@@ -140,8 +140,10 @@ func TestCapabilityParameters(t *testing.T) {
 		{"certificate replacement of no certificate", "{certificate-replace: {}}", false},
 		{"certificate replacement of a certificate at no path", "{certificate-replace: {certificate: C/1}}", false},
 		{"stored settings by pointer", "{stored-settings: {pointers: [{pointer: /Oem/X, kind: boolean}]}}", true},
+		{"stored settings of a list of texts", "{stored-settings: {pointers: [{pointer: /X/Servers, kind: strings}]}}", true},
 		{"stored settings of nothing", "{stored-settings: {}}", false},
 		{"stored settings of another kind", "{stored-settings: {pointers: [{pointer: /X, kind: object}]}}", false},
+		{"stored settings of any list", "{stored-settings: {pointers: [{pointer: /X, kind: array}]}}", false},
 		{"stored settings at an identity", "{stored-settings: {pointers: [{pointer: /Id, kind: string}]}}", false},
 		{"stored settings at an annotation", "{stored-settings: {pointers: [{pointer: /Oem/@odata.type, kind: string}]}}",
 			false},
@@ -202,13 +204,15 @@ func TestEveryCapabilityLoadsAlone(t *testing.T) {
 		"event-log":            "{logs: {sel: {service: '{system}/Log', capacity: 1, full: stop, entries: {e: " + entry + "}}}}",
 		"event-service":        "{subscriptions: 1, streams: 1, timeout: 1s}",
 		"certificate-replace":  "{certificate: '{manager}/NetworkProtocol/HTTPS/Certificates/1'}",
-		"machine-acts":         "{acts: [{path: '{system}/Actions/Oem/V.Reset', pointer: /ResetType, value: X, act: ac-cycle}]}"}
+		"machine-acts":         "{acts: [{path: '{system}/Actions/Oem/V.Reset', pointer: /ResetType, value: X, act: ac-cycle}]}",
+		"choices":              "{places: [{choice: bios.mode, at: '{system}#/Mode'}]}"}
 	if len(alone) != len(platform.CapabilityNames()) {
 		t.Fatalf("%d rows for %d capabilities", len(alone), len(platform.CapabilityNames()))
 	}
 	for _, name := range platform.CapabilityNames() {
 		t.Run(name, func(t *testing.T) {
-			fsys := tree(map[string]string{bmcSet: bmcWith("{" + name + ": " + alone[name] + "}")})
+			fsys := tree(map[string]string{"hardware.yaml": choosing(aMode, ""),
+				bmcSet: bmcWith("{" + name + ": " + alone[name] + "}")})
 			p, err := platform.Load(fsys, b1)
 			if err != nil {
 				t.Fatalf("Load = %v", err)

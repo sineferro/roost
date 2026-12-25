@@ -713,7 +713,7 @@ request too short to name one is answered with the family's code for `length`.
 | `startsWith` | what those bytes begin with, in hexadecimal; left out, anything |
 | `code` | the completion code of the answer; left out, `0x00` |
 | `answer` | the bytes of the answer, in order; left out, none. With the group at most 247 |
-| `act` | what the system's computer does, in the words of a [chassis control](#ipmi-1): `on`, `off`, `shutdown`, `restart`, `nmi`, `button`, `host-reset`, `dc-cycle` or `ac-cycle`. The answer, which can have no source then, is given once it is done |
+| `act` | what the system's computer does, in the words of a [chassis control](#ipmi-1): `on`, `off`, `shutdown`, `restart`, `nmi`, `button`, `host-reset`, `dc-cycle`, `ac-cycle` or `dc-cycle-forced`. The answer, which can have no source then, is given once it is done |
 | `guard` | the state the host must be in for `act`; left out, the machine alone judges |
 | `write` | a setting that the request gives the value of. It has no `act` beside it, and no source in the answer |
 
@@ -958,6 +958,30 @@ A computer has no keys of its own: write `host: {}`.
 | `class` | sets it apart from others of its kind that carry their own firmware line |
 | `board` | the component that carries it, whose seating its own follows |
 | `firmware` | its firmware kinds; each needs a firmware rule. `staged`, `setting`, `media`, `cable` and `link-down`, words of the machine's own keys, are refused |
+| `choices` | its choices, by name, at most 64: settings that take one of a list of values. A name of the part's firmware, or one of the words refused there, is refused |
+
+A choice is a setting of a part that the machine takes at a reset, such as the mode a card starts in: `mode: {values:
+[Smart, Plain], realisedBy: [host-reset, host-reset, dc-cycle]}`. The machine holds the value in effect at
+`<part>.<choice>.active`. A client writes one where a set's [`choices`](capabilities.md#choices) says, and an operator
+at any time. A value set waits at `<part>.<choice>.pending`. Each reset that reaches the part, as for firmware, is one
+step at most, and counts where it is at least as strong as the next class of `realisedBy`; how many have passed is held
+at `<part>.<choice>.passed` once any has. At the last step the value is the active one, before the computer starts.
+Setting a value starts the count anew, and setting the active one drops what waits. What follows from a value is only
+what the file says of it, by a guard or a host's `startsWhile`, and what the rows show; a row of the `pending` value shows
+the active one while none waits. A choice belongs to the part, so a replace puts it back at its first value.
+
+A reset counts for a choice as it ends, when the part's power is back, so one that a power-off cuts short counts as the
+power-on after it alone. A power-off and a power-on count as a `dc-cycle`, and a restart that the computer's OS carries
+out as a `host-reset`, though the computer goes off and on for it. Where AC returns, or the part is put back, and its
+computer stays off, only a step that the power-on would not take is taken, an `ac-cycle` or a `controller-reset`: the
+power-on takes the others.
+
+<!-- keys platform.Choice -->
+
+| Key | Holds |
+|---|---|
+| `values` | the values it takes, 2 to 64, each at most 512 bytes and given once; it starts at the first. One that `startsWhile` or a guard is to name must be a word that a guard can spell, of letters, digits, `_`, `.` and `-` alone, so `Plain` and not `Plain mode` |
+| `realisedBy` | the resets that make a staged value active: `none`, for one that is active as it is set, `host-reset`, `dc-cycle`, `ac-cycle` or `controller-reset`, or a list of 2 to 4 of them, gone through in order; `none` only alone, and `controller-reset` only of a part that a controller flashes |
 
 <!-- keys platform.Power -->
 
@@ -1117,6 +1141,15 @@ ignores.
 | `settings` | the firmware of a part that holds the host's settings, below; none where left out |
 | `shutdownTime` | how long its OS takes to honour a graceful request, over zero and at most a day; 1s where left out |
 | `powerTime` | how long the computer takes to power on or off, over zero and at most a day; 2s where left out |
+| `startsWhile` | what must hold for the computer to run what it holds as it starts, in the form of a chart's guards, such as `mirror(card.mode.active) != Plain`; always where left out. An empty string is refused, and so is the `pending` or `passed` of a choice, or the computer's own `halted` |
+| `resetWhenOff` | `start`: a `host-reset` or a `dc-cycle` of the computer turns it on where it is off, if its guards and the power constraints let both the reset and a power-on by; nothing happens to one that is off where left out. A `dc-cycle-forced` passes both guards, and not the constraints. The exception is the power cycle of IPMI's Chassis Control, which is refused of a computer that is off whatever this says, as IPMI has it |
+
+A computer is judged by `startsWhile` as it starts: at a power-on, at the end of a reset, and as AC returns to one that
+comes on with it. Where it does not hold the computer has power and runs nothing: its boot progress stays `none`, no
+virtual machine or program is started for it, a graceful request comes to nothing, and `<computer>.halted` holds the key
+that keeps it from running, the one that `startsWhile` reads. Other words may come there, for other causes. It takes a
+power-off and every reset as any computer does, and is judged again at each. What changes in the meantime neither stops
+a computer that runs nor starts one that does not.
 
 <!-- keys platform.HostSettings -->
 
@@ -1140,12 +1173,14 @@ With no `post`, a host steps through two default states a second each. Every tim
 zero, and a `shutdownTime`, `powerTime` or `boot` that is written is over zero: a zero is refused, since leaving the key
 out is how the default is asked for. A POST has at most 64 states.
 
-A hardware file is refused for a firmware with no rule, a board that is not a component, a controller the wiring does not
-name, wiring for a controller the topology does not list, a wiring pattern that is not one or matches nothing, power
+A hardware file is refused for a firmware with no rule, a board that is not a component, a controller the wiring does
+not name, wiring for a controller the topology does not list, a wiring pattern that is not one or matches nothing, power
 wired to something that is not a computer, a flash two controllers write, a power graph from an undeclared source or to
 a non-component, a link of a part that is not a component or of a width out of range, a fault key naming an outcome or
-event that is none, a signal of nothing the model holds, a statechart parent out of order, in a cycle or with no chart of
-its own, a computer whose chart has no `power` region, and a bundle version for no component's firmware.
+event that is none, a signal of nothing the model holds, a statechart parent out of order, in a cycle or with no chart
+of its own, a choice of a value given twice or of a reset that is none or never reaches its part, a computer that runs
+while a choice has a value it does not take, or by what waits of a choice or its own halt, a computer whose chart has no
+`power` region, and a bundle version for no component's firmware.
 
 Each expression, a signal's `from`, a constraint's `when` and `require` and a chart's guards, is read as the file loads. One
 that does not parse, or names what the file does not have, is refused at its own place, as in
@@ -1394,7 +1429,7 @@ A `machine-acts` form acts on the computer of the system that its path is at or 
 `computer`, which is the one the controller's wiring gives as its `power`: so a shelf that shows no system, and whose
 hardware states a computer for what it switches, takes the resets of its chassis, and a tray's chassis a reset of its
 auxiliary power, as an `ac-cycle`. No reset acts on a part alone, so a form names no part, and hardware with no computer has
-nothing that a form switches.
+nothing that a form switches. A form with neither `pointer` nor `value` is a POST that holds nothing.
 
 The stated rows are binding rows written by hand: each binds a captured value to the machine's state. A stated row wins
 over a generated row at the same place. A start whose capture holds no answer of the set's controller (a dark relayed
@@ -1411,6 +1446,7 @@ rows name, answered as another controller's, the rows are not skipped and the st
 | `transform` | `floor`, or nothing |
 | `form` | how it writes the value: `as-captured`, `shortest` or `int-string`; none follows the surface's number form |
 | `shared` | true: its name may stand at the places of several quantities, which then share it |
+| `words` | what it shows for words of the machine, by the word, as `{off: Paused}` of a computer's power; a word left out is shown as in any row. Only a source with a list of words has any: a power, a health, or whether a boot request is enabled. Two words that would show one text are refused |
 
 #### IPMI
 

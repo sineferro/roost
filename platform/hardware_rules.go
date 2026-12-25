@@ -21,6 +21,7 @@ type Rules struct {
 	Signals     *signal.Graph
 	Constraints map[string]Requirement
 	Guards      map[string]map[string]Guard // by computer or component, then by the event each gates
+	Starts      map[string]Guard            // by computer, what its host starts while, where it states it
 }
 
 // Requirement is what a constraint asks: while the component When is there, or always where that is empty, at least Least
@@ -115,28 +116,54 @@ func (h *Hardware) guards(r *Rules) error {
 	return refusedBy(hardwareFile, fault.Values("statechart", h.Statechart, func(id string, c Chart) error {
 		r.Guards[id] = make(map[string]Guard, len(c.Guards))
 		return fault.Values("guards", c.Guards, func(ev, text string) error {
-			m := guardForm.FindStringSubmatch(text)
-			if err := cmp.Or(word("", ev, Events), refuse(m == nil, "",
-				"a guard of another form than mirror, of a key, equal or not to a word")); err != nil {
+			if err := word("", ev, Events); err != nil {
 				return err
 			}
-			g := Guard{Key: statekey.Key(m[1]), Equal: m[2] == "==", Word: m[3]}
-			if !h.mirrors(g.Key) {
-				return &fault.Error{Kind: ErrReference, Why: "a key at which the machine holds nothing"}
-			}
-			if states := statekey.States(g.Key); states != nil {
-				if err := word("", g.Word, states); err != nil {
-					return err
-				}
-			}
-			r.Guards[id][ev] = g
-			return nil
+			var err error
+			r.Guards[id][ev], err = h.guard(text)
+			return err
 		})
 	}))
 }
 
-// mirrors says whether a guard can read k: a quantity, a slot of a part's firmware, a region a chart, a link or a computer
-// has, the health of a part, an item of a computer's mailbox, or a fault that a part or a host takes.
+// runs parses what each host starts while into r. What waits of a choice changes nothing of its part yet, and a
+// computer's own halt is over as it is judged, so none could run by it.
+func (h *Hardware) runs(r *Rules) error {
+	return refusedBy(hardwareFile, fault.Values("hosts", h.Hosts, func(id string, c Host) error {
+		if c.StartsWhile == "" {
+			return nil
+		}
+		g, err := h.guard(c.StartsWhile)
+		r.Starts[id] = g
+		p := g.Key.Parts()
+		_, chosen := h.Components[p.Owner].Choices[p.Name]
+		return cmp.Or(fault.Under(err, "startsWhile"),
+			refuse(chosen && (p.Slot == statekey.Pending || p.Slot == statekey.Passed), "/startsWhile", "what waits of a choice"),
+			refuse(g.Key == statekey.Region(id, statekey.Halted), "/startsWhile", "the computer's own halt"))
+	}))
+}
+
+// guard parses one guard, of a key that the machine holds and a word that the key can have.
+func (h *Hardware) guard(text string) (Guard, error) {
+	m := guardForm.FindStringSubmatch(text)
+	if m == nil {
+		return Guard{}, refuse(true, "", "a guard of another form than mirror, of a key, equal or not to a word")
+	}
+	g := Guard{Key: statekey.Key(m[1]), Equal: m[2] == "==", Word: m[3]}
+	if !h.mirrors(g.Key) {
+		return Guard{}, &fault.Error{Kind: ErrReference, Why: "a key at which the machine holds nothing"}
+	}
+	if states := statekey.States(g.Key); states != nil {
+		return g, word("", g.Word, states)
+	}
+	p := g.Key.Parts()
+	ch, chosen := h.Components[p.Owner].Choices[p.Name]
+	valued := chosen && p.Class == statekey.SlotKey && p.Slot != statekey.Passed
+	return g, refuse(valued && !slices.Contains(ch.Values, g.Word), "", "a value that the choice does not have")
+}
+
+// mirrors says whether a guard can read k: a quantity, a slot of a part's firmware or of its choice, a region a chart, a link or
+// a computer has, the health of a part, an item of a computer's mailbox, or a fault that a part or a host takes.
 func (h *Hardware) mirrors(k statekey.Key) bool {
 	p := k.Parts()
 	_, computer := h.Computers[p.Owner]
@@ -145,7 +172,9 @@ func (h *Hardware) mirrors(k statekey.Key) bool {
 	case statekey.QuantityKey:
 		return true
 	case statekey.SlotKey:
-		return slices.Contains(h.Components[p.Owner].Firmware, p.Name)
+		c := h.Components[p.Owner]
+		ch, chosen := c.Choices[p.Name]
+		return chosen && ch.Holds(p.Slot) || slices.Contains(c.Firmware, p.Name) && p.Slot != statekey.Passed
 	case statekey.FaultKey:
 		switch p.Name {
 		case statekey.FaultAbsent, statekey.FaultDark, statekey.FaultFallback, statekey.FaultMisseat:
@@ -171,6 +200,8 @@ func (h *Hardware) mirrors(k statekey.Key) bool {
 			return false
 		case statekey.OSResponse:
 			return boots
+		case statekey.Halted:
+			return h.Hosts[p.Owner].StartsWhile != ""
 		}
 		return computer
 	}

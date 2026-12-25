@@ -22,11 +22,13 @@ const (
 	ActHostReset ResetAct = "host-reset"
 	ActDCCycle   ResetAct = "dc-cycle"
 	ActACCycle   ResetAct = "ac-cycle"
+	// ActDCCycleForced is a DC cycle that no guard of the hardware keeps.
+	ActDCCycleForced ResetAct = "dc-cycle-forced"
 )
 
 // ResetActs lists every ResetAct.
 var ResetActs = []ResetAct{ActOn, ActOff, ActShutdown, ActRestart, ActNMI, ActButton, ActHostReset, ActDCCycle,
-	ActACCycle}
+	ActACCycle, ActDCCycleForced}
 
 // Reset switches a system's reset on, and gives the act each of its ResetTypes does over the defaults.
 type Reset struct {

@@ -74,6 +74,7 @@ type Capabilities struct {
 	CertificateReplace *CertificateReplace `yaml:"certificate-replace"`
 	// MachineActs has the writes it states do machine acts.
 	MachineActs *MachineActs `yaml:"machine-acts"`
+	Choices     *Choices     `yaml:"choices"`
 }
 
 // param is what every capability's parameters do: hold themselves to their forms.

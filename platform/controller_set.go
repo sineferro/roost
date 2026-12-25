@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/sineferro/roost/internal/fault"
+	"github.com/sineferro/roost/platform/statekey"
 	"github.com/sineferro/roost/redfish"
 )
 
@@ -96,6 +97,8 @@ type StatedRow struct {
 	Form      string `yaml:"form"`
 	// Shared lets the row's name stand at the authoritative places of several quantities, which then share it.
 	Shared bool `yaml:"shared,omitempty"`
+	// Words are what the row shows for words of the machine, in place of the ones they are shown as elsewhere.
+	Words map[string]string `yaml:"words,omitempty"`
 }
 
 var (
@@ -126,6 +129,30 @@ func checkSet(file string, s *ControllerSet) error {
 		at[r.At] = true
 		return cmp.Or(refuse(r.At == "", "/at", "left out"), refuse(twice, "/at", "the place of another row"),
 			word("/form", r.Form, slices.Concat([]string{""}, statedForms)),
-			word("/transform", r.Transform, slices.Concat([]string{""}, statedTransforms)))
+			word("/transform", r.Transform, slices.Concat([]string{""}, statedTransforms)), r.checkWords())
+	}))
+}
+
+// checkWords holds the words of a row to those that its source's key may hold, and what the key is shown as to one text for
+// each, by which a capture is read back.
+func (r StatedRow) checkWords() error {
+	if r.Words == nil {
+		return nil
+	}
+	k := statekey.Key(r.Source)
+	states, shown := statekey.States(k), map[string]bool{}
+	for _, s := range states {
+		text, ok := r.Words[s]
+		if !ok {
+			text = statekey.Rendered(k, s)
+		}
+		if shown[text] {
+			return refuse(true, "/words", "one text for two words of the source")
+		}
+		shown[text] = true
+	}
+	return cmp.Or(refuse(len(r.Words) == 0, "/words", "written with none"), refuse(states == nil, "/words",
+		"words of a source that has no list of them"), fault.Values("words", r.Words, func(w, text string) error {
+		return cmp.Or(word("", w, states), refuse(!value(text), "", noValue))
 	}))
 }

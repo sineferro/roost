@@ -53,6 +53,7 @@ Parameters take these forms:
 - `certificate-replace`: replaces the certificate the controller's Redfish service presents, and keeps its private key,
   in clear, in every snapshot until a factory default.
 - `machine-acts`: has the writes it states do machine acts.
+- `choices`: takes the choices of the parts that the controller flashes where a client writes them.
 
 ## `reset`
 
@@ -66,7 +67,7 @@ shows a controller that holds one list over the other.
 <!-- keys platform.Reset -->
 
 - `acts` (map of text to word); each value one of `on`, `off`, `shutdown`, `restart`, `nmi`, `button`, `host-reset`,
-  `dc-cycle`, `ac-cycle`.
+  `dc-cycle`, `ac-cycle`, `dc-cycle-forced`.
 
 ## `boot-override`
 
@@ -159,6 +160,10 @@ there.
 
 It never keeps an annotation or the properties `Id`, `Name`, `Description`, `Password`, and no resource at or under
 `/redfish/v1/AccountService/Accounts`, `/redfish/v1/SessionService/Sessions`. It names at least one resource or pointer.
+The kind `strings` is a list of texts, as `/NTP/NTPServers` of a `ManagerNetworkProtocol`, whose captured elements are
+each a text or null. A write gives the whole list: a shorter one drops the rest, an empty one empties it, and a null in
+it is an element taken away. A text of no characters is kept as one. An element of another type is refused as a value of
+the wrong type.
 
 <!-- keys platform.StoredSettings -->
 
@@ -170,7 +175,7 @@ Each entry of `pointers`:
 <!-- keys platform.StoredPointer -->
 
 - `pointer` (text).
-- `kind` (text); one of `boolean`, `number`, `string`.
+- `kind` (text); one of `boolean`, `number`, `string`, `strings`.
 
 ## `post-code`
 
@@ -245,7 +250,7 @@ Each entry of `effects`:
 <!-- keys platform.DesyncEffect -->
 
 - `effect` (text): `effect` is the machine's act as a controller issues it; one of `power-on`, `power-off`,
-  `power-cycle`, `boot-override`, `boot-order`, `settings`, `media`, `firmware-write`.
+  `power-cycle`, `boot-override`, `boot-order`, `settings`, `media`, `firmware-write`, `choice`.
 - `outcome` (text): `outcome` is dropped, where the success answer stands and nothing is done, or deferred, where it is
   done at `until`; one of `dropped`, `deferred`.
 - `until` (text): `until` is the event a deferred effect waits for: of the controller's own computer, of the controller
@@ -655,10 +660,42 @@ Each entry of `acts`:
 
 - `path` (text): `path` is an action's target, taken by a POST, or a resource, a write of which is taken by a PATCH.
 - `pointer` (text): `pointer` is where the body holds the value that names the act: the action's parameter, or the
-  property written.
+  property written. It and `value` are left out together, for a POST that holds nothing.
 - `value` (text): `value` is the text the body holds there.
-- `act` (word): `act` is what the form does, as a reset act.
+- `act` (word): `act` is what the form does, as a reset act. A `dc-cycle-forced` is a `dc-cycle` that no guard of the
+  hardware keeps, where its power constraints may.
 - `method` (text): `method`, where given, is the one method, POST or PATCH, that takes the form, in place of the one its
   path implies.
 - `computer` (text): `computer`, where given, is the computer of the hardware that `act` is done to, for a `path` that
   is no system's, such as a chassis: the one whose power the set's controller is wired to.
+
+## `choices`
+
+`choices` takes the choices of the parts that the controller flashes where a client writes them.
+
+The hardware file states each choice, its values and the resets that realise it. A value written is staged, and is the
+active one after the last of those resets; one that no reset need realise is active at once, and the active one written
+again drops what is staged. A value that the choice does not have is refused as the family refuses one outside its list.
+A resource shows the active value at the property that a PATCH sets, unless `pending` names that property too. A
+`stated` row shows a choice at any other place, of any controller. A choice of `true` and `false` is written and shown
+as a JSON boolean at a property that the capture has one at, or null, and at an action's parameter; as a string at one
+that it has a string at. A PATCH of a resource may set several choices, and a POST of an action give several: all of
+them are staged as one change of the machine, or none where any is refused. One that gives a choice two values is
+refused as malformed, and a PATCH that also sets what another capability has the machine do is refused whole. A set is
+refused, once its paths are known, whose place is one that `machine-acts` or `stored-settings` takes, that a `stated`
+row or a reading of the capture shows too, or that is an action which the controller answers by itself: a reset of a
+system or a manager, one that takes an image for the update service, or the clearing of a log in `event-log`.
+
+<!-- keys platform.Choices -->
+
+- `places` (list of object): `places` are where they are written, each of one choice.
+
+Each entry of `places`:
+
+<!-- keys platform.ChoicePlace -->
+
+- `choice` (text): `choice` is the choice written, as `<part>.<choice>`.
+- `at` (text): `at` is where it is written, as `<path>#<pointer>`: an action's target and the parameter that a POST of
+  it gives, where the path has `/Actions/` in it, and else a resource and the property that a PATCH of it sets.
+- `pending` (text): `pending`, where given, is the place, written alike, that shows the staged value, and the active one
+  while none is staged.

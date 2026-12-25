@@ -30,6 +30,8 @@ func FuzzCapabilities(f *testing.F) {
 		"{certificate-replace: {certificate: '{manager}/C/1'}}", "{certificate-replace: {certificate: ''}}",
 		"{staged-settings: {applyFailure: {messages: [A.1, A.1], settings: kept}}}",
 		"{stored-settings: {pointers: [{pointer: /X, kind: boolean}]}}", "{stored-settings: {resources: [/redfish/v1/../x]}}",
+		"{stored-settings: {pointers: [{pointer: /X/Y, kind: strings}]}}",
+		"{stored-settings: {pointers: [{pointer: /X, kind: array}]}}",
 		"{post-code: {resource: '{manager}/P', pointer: /C, off: '0', init: [a]}}", "{virtual-media: {protocols: []}}",
 		"{network-links: {}}", "{network-links: {collection: '{manager}/Interfaces'}}",
 		"{network-links: {collection: Interfaces}}",
@@ -84,7 +86,12 @@ func FuzzCapabilities(f *testing.F) {
 		"{machine-acts: {acts: [{path: x, pointer: '/A@Redfish.X', value: '', act: reseat}]}}", "{machine-acts: {acts: []}}",
 		"{machine-acts: {acts: [{path: '{system}', pointer: /P, value: C, act: off, method: POST}, " +
 			"{path: '{system}', pointer: /P, value: C, act: on, method: PATCH}, {path: x, pointer: /P, value: C, act: on, " +
-			"method: GET}]}}"} {
+			"method: GET}]}}",
+		"{machine-acts: {acts: [{path: '{system}/Oem/V/Force', method: POST, act: dc-cycle-forced}, " +
+			"{path: '{system}', act: off}]}}",
+		"{choices: {places: [{choice: bios.mode, at: '{system}/Oem/V#/Mode', pending: '{manager}#/Next'}]}}",
+		"{choices: {places: [{choice: bios.mode, at: 'x#'}, {choice: x}]}}", "{choices: {places: []}}",
+		"{desync: {effects: [{effect: choice, outcome: deferred, until: host-reset, reports: asked}]}}"} {
 		f.Add(seed)
 	}
 	for _, c := range ladderCases {

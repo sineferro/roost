@@ -58,6 +58,7 @@ type platform.Capabilities
   boot-order *platform.BootOrder
   boot-override *platform.BootOverride
   certificate-replace *platform.CertificateReplace
+  choices *platform.Choices
   desync *platform.Desync
   event-log *platform.EventLog
   event-service *platform.EventService
@@ -94,8 +95,21 @@ type platform.Chart
   parentEvents map[string]string
   regions []string
 
+type platform.Choice
+  realisedBy platform.ResetSteps
+  values []string
+
+type platform.ChoicePlace
+  at string
+  choice string
+  pending string omitempty
+
+type platform.Choices
+  places []platform.ChoicePlace
+
 type platform.Component
   board string
+  choices map[string]platform.Choice omitempty
   class string
   firmware []string
   kind string
@@ -217,8 +231,10 @@ type platform.Host
   noBoot string
   post []platform.PostStep
   powerTime *time.Duration
+  resetWhenOff string omitempty
   settings *platform.HostSettings
   shutdownTime *time.Duration
+  startsWhile string omitempty
 
 type platform.HostSettings
   firmware string
@@ -681,6 +697,7 @@ type platform.StatedRow
   shared bool omitempty
   source string
   transform string
+  words map[string]string omitempty
 
 type platform.States
   apiVersion string inline
@@ -939,6 +956,7 @@ custom pci.Speed: a text as 2.5GT/s or 32GT/s
 custom platform.EnvSet: a mapping of variable names to a text or a mapping of mac to a port
 custom platform.LANValue: a text or a whole number
 custom platform.LitValue: a boolean, or a text of 1 to 64 bytes
+custom platform.ResetSteps: a reset class, or a list of 2 to 4
 custom platform.Size: a whole number of bytes, or a whole number of KiB, MiB or GiB
 custom platform.Value: a boolean, a whole number, or a text
 custom profile.Form: empty page redfish
@@ -946,7 +964,7 @@ custom profile.Level: administrator callback none oem operator user
 custom time.Time: a date, or a date and a time
 
 words ControllerSet capabilities.boot-override.targetAfterOnce: "" keep none
-words ControllerSet capabilities.desync.effects[].effect: boot-order boot-override firmware-write media power-cycle power-off power-on settings
+words ControllerSet capabilities.desync.effects[].effect: boot-order boot-override choice firmware-write media power-cycle power-off power-on settings
 words ControllerSet capabilities.desync.effects[].outcome: deferred dropped
 words ControllerSet capabilities.desync.effects[].reports: asked truth
 words ControllerSet capabilities.desync.effects[].until: ac-cycle controller-reset dc-cycle host-reset power-on
@@ -956,21 +974,23 @@ words ControllerSet capabilities.firmware-update.refusals.*.task.phase: activate
 words ControllerSet capabilities.firmware-update.task.completes: "" activated applied
 words ControllerSet capabilities.load.clears[]: ac-cycle controller-reset manager-reset
 words ControllerSet capabilities.load.scope: controller surface
-words ControllerSet capabilities.reset.acts.* values: ac-cycle button dc-cycle host-reset nmi off on restart shutdown
+words ControllerSet capabilities.reset.acts.* values: ac-cycle button dc-cycle dc-cycle-forced host-reset nmi off on restart shutdown
 words ControllerSet capabilities.staged-settings.applyOn: "" immediate next-post
 words ControllerSet capabilities.staged-settings.copy: "" delta full
 words ControllerSet capabilities.staged-settings.livePatch: "" refuse stage
 words ControllerSet capabilities.stored-settings unstored properties: Description Id Name Password
-words ControllerSet capabilities.stored-settings.pointers[].kind: boolean number string
+words ControllerSet capabilities.stored-settings.pointers[].kind: boolean number string strings
 words ControllerSet capabilities.surface-life.redfish.triggers[].state: crashed restarting stale stuck
 words ControllerSet capabilities.virtual-media.protocols[]: CIFS FTP HTTP HTTPS NFS SCP SFTP TFTP
 words ControllerSet ipmi.boot.consumes: ipmi redfish
 words ControllerSet ipmi.boot.store: joined split
-words ControllerSet ipmi.control.* values: ac-cycle button dc-cycle host-reset nmi off on restart shutdown
+words ControllerSet ipmi.control.* values: ac-cycle button dc-cycle dc-cycle-forced host-reset nmi off on restart shutdown
 words Defect breaks: duplicate-name invalid-text
 words Divergence from: capture emulated manual provisional
+words Hardware components.*.choices.*.realisedBy: ac-cycle controller-reset dc-cycle host-reset none
 words Hardware firmwareRules.*.realisedBy: ac-cycle controller-reset dc-cycle host-reset none
 words Hardware hosts.*.consolePort: ttyS0 ttyS1
+words Hardware hosts.*.resetWhenOff: start
 words Hardware power.constraints.*.for: ac-cycle dc-cycle host-reset power-off power-on
 words Hardware statechart.*.parentEvents.*: ac-cycle ac-loss ac-restore controller-reset dc-cycle host-reset perst power-off power-on propagate reseat standby
 words Hardware statechart.*.regions: boot-progress firmware-activation power

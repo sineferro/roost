@@ -40,6 +40,12 @@ func TestMachineActs(t *testing.T) {
 			{"a method neither POST nor PATCH", with(by(action, "GET")), false},
 			{"one form with its method stated and implied", with(action, by(action, "POST")),
 				false},
+			{"forms of no body, an action's and one taken by POST", with(
+				"{path: '{system}/Actions/Oem/V.Force', act: dc-cycle-forced}",
+				"{path: '{system}/Oem/V/Force', method: POST, act: dc-cycle-forced}"), true},
+			{"a form of no body that a PATCH takes", with("{path: '{system}/Oem/V/Force', act: dc-cycle-forced}"), false},
+			{"a pointer with no value", with("{path: '{system}/Actions/Oem/V.Force', pointer: /P, act: off}"), false},
+			{"a value with no pointer", with("{path: '{system}/Actions/Oem/V.Force', value: C, act: off}"), false},
 			{"no form", with(), false},
 			{"one form given twice", with(action, strings.Replace(action, "ac-cycle", "dc-cycle", 1)), false},
 			{"an act no reset does", with(strings.Replace(action, "ac-cycle", "reseat", 1)), false},

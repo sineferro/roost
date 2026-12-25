@@ -102,7 +102,7 @@ func TestRefusedByPlace(t *testing.T) {
 			"    oem:\n      value: [{netFn: 0x2e, group: 0x0a0b0c, command: 2, level: operator, act: host-rest}]\n"+
 				"      from: manual\n    solNotices:"),
 			"roost: families/host.yaml has an OEM command of an act that no reset does: /ipmi/oem/value/0/act: none of on, " +
-				"off, shutdown, restart, nmi, button, host-reset, dc-cycle, ac-cycle"},
+				"off, shutdown, restart, nmi, button, host-reset, dc-cycle, ac-cycle, dc-cycle-forced"},
 		"an ETag of more digits than there are": {machines.Replace(machine, "digits: 16", "digits: 1600"),
 			"roost: machines/relay.yaml is not a valid machine: line 18: /styles/bmc/etag/digits: a number of digits " +
 				"outside 1 to 64"},

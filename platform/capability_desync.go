@@ -14,7 +14,7 @@ import (
 // deferred effect may wait for.
 var (
 	DesyncEffects = []string{"power-on", "power-off", "power-cycle", "boot-override", "boot-order", "settings", "media",
-		"firmware-write"}
+		"firmware-write", "choice"}
 	desyncUntil = []string{"host-reset", "dc-cycle", "ac-cycle", "controller-reset", "power-on"}
 )
 

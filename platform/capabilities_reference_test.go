@@ -169,6 +169,20 @@ func capabilityNotes() map[string]string {
 			"version of no slot of is refused in that form, before a `SimpleUpdate` fetches anything, and an update " +
 			"writes only the slots its targets name, refused as `mismatch` where its image sets none of them; an empty " +
 			"target names nothing.",
+		"Choices": "The hardware file states each choice, its values and the resets that realise it. A value written is " +
+			"staged, and is the active one after the last of those resets; one that no reset need realise is active at once, " +
+			"and the active one written again drops what is staged. A value that the choice does not have is refused as the " +
+			"family refuses one outside its list. A resource shows the active value at the property that a PATCH sets, " +
+			"unless `pending` names that property too. A `stated` row shows a choice at any other place, of any controller. " +
+			"A choice of `true` and `false` is written and shown as a JSON boolean at a property that the capture has one " +
+			"at, or null, and at an action's parameter; as a string at one that it has a string at.\n\n" +
+			"A PATCH of a resource may set several choices, and a POST of an action give several: all of them are staged as " +
+			"one change of the machine, or none where any is refused. One that gives a choice two values is refused as " +
+			"malformed, and a PATCH that also sets what another capability has the machine do is refused whole. A set is " +
+			"refused, once its paths are known, whose place is one that `machine-acts` or `stored-settings` takes, that a " +
+			"`stated` row or a reading of the capture shows too, or that is an action which the controller answers by " +
+			"itself: a reset of a system or a manager, one that takes an image for the update service, or the clearing of a " +
+			"log in `event-log`.",
 		"MachineActs": "A form whose `path` is an action takes a POST whose body holds `value` at `pointer` and nothing " +
 			"else; one whose `path` is a resource takes a PATCH setting `value` there, through every gate a write passes, " +
 			"and refuses another value as the family refuses one outside its list. Any other request is answered as where " +
@@ -193,7 +207,11 @@ func capabilityNotes() map[string]string {
 			"An override that the capture shows armed stands from the start, and the first boot takes it. " +
 			"The captured `BootNext` is null as soon as a client writes any of the override, unless that gives another.",
 		"StoredSettings": "It never keeps an annotation or the properties " + quote(unstored) + ", and no resource " +
-			"at or under " + quote(notSettings) + ". It names at least one resource or pointer.",
+			"at or under " + quote(notSettings) + ". It names at least one resource or pointer. " +
+			"The kind `strings` is a list of texts, as `/NTP/NTPServers` of a `ManagerNetworkProtocol`, whose captured " +
+			"elements are each a text or null. A write gives the whole list: a shorter one drops the rest, an empty one " +
+			"empties it, and a null in it is an element taken away. A text of no characters is kept as one. An element of " +
+			"another type is refused as a value of the wrong type.",
 	}
 }
 

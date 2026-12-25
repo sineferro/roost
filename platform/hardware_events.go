@@ -83,22 +83,22 @@ func (c Chart) passes(sent []string) []string {
 	return out
 }
 
-// flashed says whether a controller writes firmware of part.
+// flashed says whether a controller writes firmware or a choice of part.
 func (h *Hardware) flashed(part string) bool {
-	if len(h.Components[part].Firmware) == 0 {
-		return false
-	}
-	for _, w := range h.Wiring {
-		if slices.ContainsFunc(w.Flash, func(p string) bool { ok, _ := path.Match(p, part); return ok }) {
-			return true
-		}
-	}
-	return false
+	c := h.Components[part]
+	return len(c.Firmware)+len(c.Choices) > 0 &&
+		slices.ContainsFunc(slices.Collect(maps.Values(h.Wiring)), func(w Wiring) bool { return w.flashes(part) })
+}
+
+// flashes says whether the controller wired so writes part.
+func (w Wiring) flashes(part string) bool {
+	return slices.ContainsFunc(w.Flash, func(p string) bool { ok, _ := path.Match(p, part); return ok })
 }
 
 // checkEvents holds what waits on an event to one that comes: each that resets a counter reaches the counter's part, and each
-// that ends a condition or a kept health some part. It holds a part with a controller's own image, which sits on standby
-// power, apart from the events of a computer that take power: only the loss of AC does.
+// that ends a condition or a kept health some part, as a controller's reset that realises a choice reaches the choice's part. It
+// holds a part with a controller's own image, which sits on standby power, apart from the events of a computer that take power:
+// only the loss of AC does.
 func (h *Hardware) checkEvents(g *signal.Graph) error {
 	for _, id := range slices.Sorted(maps.Keys(h.Components)) {
 		own := h.flashed(id) && slices.ContainsFunc(h.Components[id].Firmware, func(fw string) bool {
@@ -108,6 +108,14 @@ func (h *Hardware) checkEvents(g *signal.Graph) error {
 		if own && slices.ContainsFunc(h.fromHost(id), func(ev string) bool { return slices.Contains(powerLoss, ev) }) {
 			return malformed("/statechart/"+fault.Key(id)+"/parentEvents",
 				"a chart that takes the host's power from a part holding a controller's own image")
+		}
+		if err := fault.Values("choices", h.Components[id].Choices, func(_ string, ch Choice) error {
+			return fault.Each("realisedBy", ch.RealisedBy, func(class string) error {
+				return refuse(class == "controller-reset" && !h.flashed(id), "",
+					"a controller's reset of a part that no controller flashes")
+			})
+		}); err != nil {
+			return refusedBy(hardwareFile, fault.Below(err, "/components/"+fault.Key(id)))
 		}
 	}
 	went := map[string][]string{}
