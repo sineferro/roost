@@ -1,0 +1,2 @@
+go test fuzz v1
+string("{desync: {effects: [{0\n\n0}]}}")

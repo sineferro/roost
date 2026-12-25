@@ -52,3 +52,20 @@ func TestPlaces(t *testing.T) {
 		t.Errorf("a map is read in the order %q, want that of its names", last)
 	}
 }
+
+// A place is one line with one end, whatever keys the file has.
+func TestKey(t *testing.T) {
+	for key, want := range map[string]string{
+		"plain-key_1":  "plain-key_1",
+		"two words":    "two words",
+		"{system}/a~b": "{system}~1a~0b",
+		"a:b:":         "a:b:",
+		"a: b":         "a%3A b",
+		"0\n\n0\u2028": "0%0A%0A0%E2%80%A8",
+		"\u00e9":       "\u00e9",
+	} {
+		if got := fault.Key(key); got != want {
+			t.Errorf("Key(%q) = %q, want %q", key, got, want)
+		}
+	}
+}
