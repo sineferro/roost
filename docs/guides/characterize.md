@@ -83,16 +83,22 @@ What a server's operating system sees of its PCI functions goes into the platfor
 
 ```
 cd /sys/bus/pci/devices
-for d in *; do echo "$d vendor=$(cat $d/vendor) device=$(cat $d/device) class=$(cat $d/class) numa=$(cat $d/numa_node)"; done > ~/functions
+for d in *; do
+  printf %s "$d"
+  for f in vendor device class subsystem_vendor subsystem_device revision numa_node secondary_bus_number \
+    current_link_speed current_link_width max_link_speed max_link_width; do
+    printf ' %s=%s' "$f" "$(cat "$d/$f" 2>/dev/null)"
+  done
+  echo
+done > ~/functions
 readlink -f * > ~/paths
-sudo lspci -nn -vv > ~/details
 ```
 
-Copy the three files to the machine that holds the roost, and make the layout of the tree's computer, which a scaffold calls
+Copy the two files to the machine that holds the roost, and make the layout of the tree's computer, which a scaffold calls
 `host`:
 
 ```
-roost pci --roost ~/roosts/lab --platform p1 --computer host --name L1 --from "a server of the first batch" ~/functions ~/paths ~/details
+roost pci --roost ~/roosts/lab --platform p1 --computer host --name L1 --from "a server of the first batch" ~/functions ~/paths
 ```
 
 This layout is for every bundle. Where the functions differ by a firmware level, make one for each, naming the firmware that the
@@ -115,10 +121,11 @@ to its `firmwareRules`
 
 and to the `components` of the bundle, `platforms/p1/bundles/b1.yaml`, the version `bios.fw: "1.2"`.
 
-A kernel with no `numa_node` leaves `numa=` empty, which `roost pci` reads as unsaid.
-
-`paths` proves every parent, and `details` adds the links, subsystems and revisions. Listings may hold serial numbers, so they are
-raw data; the layout holds none. [The reference](../reference/roost.md#pcicomputernameyaml) gives each key, and how what no
+A file that the kernel does not have for a function, as the links of one that is not PCI Express, leaves its value empty, which
+`roost pci` reads as unsaid. `paths` proves every parent. What `sudo lspci -nn -vv` prints can stand in place of `functions` or
+beside it, and says the same but for the odd fact that only one of the two has. List both at one time: a link that is idle
+may be slower than when it is in use, and listings that disagree are refused. Listings may hold serial numbers, so they are raw
+data; the layout holds none. [The reference](../reference/roost.md#pcicomputernameyaml) gives each key, and how what no
 listing says is marked.
 
 What `find /sys/devices` prints is a listing of paths too. So a machine's [sanitized in-band

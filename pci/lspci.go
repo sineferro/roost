@@ -124,11 +124,11 @@ func (r *lspciReader) detail(line string) error {
 			ok = same(&f.Root, &on)
 		}
 	case "\tLnkCap":
-		l := link(value)
-		ok = l != nil && same(&f.MaxLink, l)
+		l, is := link(value)
+		ok = is && same(&f.MaxLink, l)
 	case "\tLnkSta":
-		l := link(value)
-		ok = l != nil && same(&f.Link, l)
+		l, is := link(value)
+		ok = is && same(&f.Link, l)
 	}
 	if !ok {
 		return ErrMalformed
@@ -136,21 +136,12 @@ func (r *lspciReader) detail(line string) error {
 	return nil
 }
 
-// link is a link as a line of lspci tells it, or nil.
-func link(value string) *Link {
+// link is a link as a line of lspci tells it, as linkOf has it.
+func link(value string) (*Link, bool) {
 	m := lspciLink.FindStringSubmatch(value)
 	if m == nil {
-		return nil
+		return nil, false
 	}
-	l := &Link{}
-	l.Width, _ = strconv.Atoi(m[2]) // two digits
-	if m[1] == "unknown" || l.Width == 0 {
-		return l // a link that is down has no speed, whatever its register holds
-	}
-	s := text[Speed](m[1])
-	if s == nil || l.Width > maxWidth {
-		return nil
-	}
-	l.Speed = *s
-	return l
+	width, _ := strconv.Atoi(m[2]) // two digits
+	return linkOf(strings.TrimPrefix(m[1], "unknown"), width)
 }

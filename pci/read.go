@@ -37,7 +37,9 @@ var maxBytes, maxLine, maxFunctions = 64 << 20, 64 << 10, 16 << 10
 type Form string
 
 const (
-	// FormFunctions is a line for each function: its address, then vendor=, device=, class=, numa= and root=, as sysfs has them.
+	// FormFunctions is a line for each function: its address, then vendor=, device= and class=, and as many more of the files
+	// that sysfs has of it as there are, each as its name and what it holds. numa= is another name of numa_node=, and root= is
+	// the name of the root's directory.
 	FormFunctions Form = "functions"
 	// FormPaths is the path of each function below /sys/devices, one to a line, or all that find prints of that directory.
 	FormPaths Form = "paths"
@@ -168,19 +170,25 @@ func text[T any, P interface {
 	return v
 }
 
-var functionStart = regexp.MustCompile(`^` + addressForm + ` vendor=`)
+var (
+	functionStart = regexp.MustCompile(`^` + addressForm + ` vendor=`)
+	// The kernel writes a speed in more than one word, as 16.0 GT/s PCIe, and older ones as 8 GT/s and Unknown speed.
+	sysfsSpeed = regexp.MustCompile(`( (?:current|max)_link_speed=(?:Unknown|[0-9.]+))(?: speed| (GT/s)(?: PCIe)?)`)
+)
+
+// noWidth is what the kernel gives as the width of a link that it does not know.
+const noWidth = 255
 
 // functionReader reads FormFunctions. A key it does not know is passed over, as driver=, which is the running system's.
 type functionReader struct{ table }
 
 func (r *functionReader) line(line string) error {
-	words := strings.Split(line, " ")
+	words := strings.Split(sysfsSpeed.ReplaceAllString(line, "$1$2"), " ")
 	address := text[Address](words[0])
 	if address == nil {
 		return ErrMalformed
 	}
-	f := Function{Address: *address}
-	given := map[string]string{}
+	given := sysfs{}
 	for _, w := range words[1:] {
 		key, value, ok := strings.Cut(w, "=")
 		if _, twice := given[key]; !ok || twice {
@@ -188,29 +196,89 @@ func (r *functionReader) line(line string) error {
 		}
 		given[key] = value
 	}
-	hex := func(key string) string {
-		digits, ok := strings.CutPrefix(given[key], "0x")
-		if !ok {
-			return ""
-		}
-		return digits
-	}
-	f.ID, f.Class = text[ID](hex("vendor")+":"+hex("device")), text[Class](hex("class"))
+	f := Function{Address: *address, ID: given.id("vendor", "device"), Class: text[Class](given.hex("class"))}
 	if f.ID == nil || f.Class == nil {
 		return ErrMalformed
-	}
-	if value := given["numa"]; value != "" { // empty where the kernel tells of no node
-		if f.NUMA = node(value); f.NUMA == nil {
-			return ErrMalformed
-		}
 	}
 	if value, ok := given["root"]; ok {
 		if f.Root = rootOf(value); f.Root == nil {
 			return ErrMalformed
 		}
 	}
+	if !given.more(&f) {
+		return ErrMalformed
+	}
 	_, err := r.add(f)
 	return err
+}
+
+// sysfs is what the files of a function hold, by their names. One that is empty was not there, as numa_node on a kernel that
+// tells of no nodes, and says nothing.
+type sysfs map[string]string
+
+// hex is the digits of a number that has 0x before it, or nothing.
+func (s sysfs) hex(key string) string {
+	digits, ok := strings.CutPrefix(s[key], "0x")
+	if !ok {
+		return ""
+	}
+	return digits
+}
+
+func (s sysfs) id(vendor, device string) *ID { return text[ID](s.hex(vendor) + ":" + s.hex(device)) }
+
+// more gives f what the files say that a listing may be without, and is false where one is not in its form.
+func (s sysfs) more(f *Function) bool {
+	if s["subsystem_vendor"]+s["subsystem_device"] != "" {
+		if f.Subsystem = s.id("subsystem_vendor", "subsystem_device"); f.Subsystem == nil {
+			return false
+		}
+	}
+	if s["revision"] != "" {
+		if f.Revision = text[Byte](s.hex("revision")); f.Revision == nil {
+			return false
+		}
+	}
+	for _, key := range []string{"numa", "numa_node"} {
+		if s[key] == "" {
+			continue
+		}
+		if n := node(s[key]); n == nil || !same(&f.NUMA, n) {
+			return false
+		}
+	}
+	if value := s["secondary_bus_number"]; value != "" {
+		bus, ok := decimal(value, 0xff)
+		if !ok {
+			return false
+		}
+		if bus != 0xff { // all ones, as of a bridge that is asleep; a path says it where that is the bus
+			far := Byte(bus) //nolint:gosec // at most ff
+			f.Secondary = &far
+		}
+	}
+	var ok, is bool
+	f.Link, ok = s.link("current")
+	f.MaxLink, is = s.link("max")
+	return ok && is
+}
+
+// link is the link that the two files of which tell of, as linkOf has it.
+func (s sysfs) link(which string) (*Link, bool) {
+	speed, lanes := s[which+"_link_speed"], s[which+"_link_width"]
+	if speed == "" && lanes == "" {
+		return nil, true
+	}
+	width, ok := decimal(lanes, noWidth)
+	switch {
+	case speed == "" || !ok:
+		return nil, false
+	case width == noWidth:
+		return nil, true
+	case speed == "Unknown":
+		speed = ""
+	}
+	return linkOf(strings.Replace(speed, ".0GT/s", "GT/s", 1), width)
 }
 
 // node is a NUMA node as the kernel writes it, -1 for none, or nil.

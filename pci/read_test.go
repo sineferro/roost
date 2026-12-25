@@ -171,7 +171,8 @@ func TestRead(t *testing.T) {
 		const head = "01:00.0 3D controller [0302]: Example [aaaa:0001] (rev ff)"
 		l := read(t, head+" (prog-if ff)\n\t!!! Unknown header type 7f\n\tKernel driver in use: x\n"+
 			strings.Replace(head, "00.0", "00.1", 1)+" (prog-if 01)\n\tLatency: 0\n"+
-			strings.Replace(head, "00.0 3D controller [0302]", "00.2 Bridge [ffff]", 1)+"\n\tLatency: 0\n"+
+			strings.Replace(head, "00.0 3D controller [0302]", "00.2 Bridge [ffff]", 1)+
+			"\n\t\tLnkSta:\tSpeed unknown, Width x63\n"+
 			"01:00.3 3D controller [0302]: Example [aaaa:0001] (rev a1)\n\t!!! Unknown header type 7f\n"+
 			"01:00.4 3D controller [0302]: Example [aaaa:0001] (rev a1) (prog-if ff)\n\tLatency: 0\n")
 		wantTold(t, l.Functions, "0000:01:00.0 id=aaaa:0001", "0000:01:00.1 id=aaaa:0001 class=030201",
@@ -180,6 +181,38 @@ func TestRead(t *testing.T) {
 	t.Run("an empty NUMA node, as of a kernel that tells of none, is not said", func(t *testing.T) {
 		wantTold(t, read(t, "0001:00:00.0 vendor=0xaaaa device=0x0001 class=0x060400 numa=\n").Functions,
 			"0001:00:00.0 id=aaaa:0001 class=060400")
+	})
+	t.Run("each file that sysfs has of a function, as it is there", func(t *testing.T) {
+		wantTold(t, read(t, "0001:01:00.0 vendor=0xaaaa device=0x0001 class=0x060400 subsystem_vendor=0xbbbb "+
+			"subsystem_device=0x0002 revision=0xa1 numa_node=-1 current_link_speed=16.0 GT/s PCIe "+
+			"current_link_width=8 max_link_speed=32.0 GT/s PCIe "+
+			"max_link_width=16 secondary_bus_number=96\n").Functions, "0001:01:00.0 bus=60 id=aaaa:0001 class=060400 "+
+			"subsystem=bbbb:0002 revision=a1 numa=none link=16GT/sx|||||||| max=32GT/sx||||||||||||||||")
+	})
+	t.Run("a file that is not there is empty, and not said", func(t *testing.T) {
+		wantTold(t, read(t, "0001:01:00.0 vendor=0xaaaa device=0x0001 class=0x020000 subsystem_vendor= subsystem_device= "+
+			"revision= numa_node= current_link_speed= current_link_width= max_link_speed= max_link_width= "+
+			"secondary_bus_number=\n").Functions, "0001:01:00.0 id=aaaa:0001 class=020000")
+	})
+	t.Run("a link is as lspci has it, whichever kernel wrote it", func(t *testing.T) {
+		for _, c := range []struct{ speed, width, want string }{
+			{"2.5 GT/s", "1", " link=2.5GT/sx|"},
+			{"8 GT/s", "1", " link=8GT/sx|"},
+			{"2.5 GT/s PCIe", "0", " link=x"}, // down
+			{"Unknown", "0", " link=x"},
+			{"Unknown", "2", " link=x||"},
+			{"Unknown speed", "63", ""}, // all ones
+			{"Unknown", "255", ""},      // the kernel's own word for a width it does not know
+		} {
+			got := read(t, "0001:01:00.0 vendor=0xaaaa device=0x0001 class=0x060400 current_link_speed="+c.speed+
+				" current_link_width="+c.width+" secondary_bus_number=0\n").Functions
+			wantTold(t, got, strings.Replace("0001:01:00.0 bus=00 id=aaaa:0001 class=060400", "class=060400",
+				"class=060400"+c.want, 1))
+		}
+	})
+	t.Run("a far bus read as all ones is not said", func(t *testing.T) {
+		wantTold(t, read(t, "0001:01:00.0 vendor=0xaaaa device=0x0001 class=0x060400 secondary_bus_number=255\n").Functions,
+			"0001:01:00.0 id=aaaa:0001 class=060400")
 	})
 	t.Run("the digest is that of the bytes", func(t *testing.T) {
 		// echo /sys/devices/pci0000:00/0000:00:00.0 | sha256sum
@@ -211,6 +244,16 @@ func TestReadRefuses(t *testing.T) {
 		"no class":                      {"0001:00:00.0 vendor=0xaaaa device=0x0001\n", pci.ErrMalformed, "line 1 "},
 		"a number with no 0x":           {strings.Replace(f, "0xaaaa", "aaaa", 1) + "\n", pci.ErrMalformed, "line 1 "},
 		"a node that is none":           {f + " numa=-2\n", pci.ErrMalformed, "line 1 "},
+		"two nodes under two names":     {f + " numa=0 numa_node=1\n", pci.ErrMalformed, "line 1 "},
+		"half a subsystem":              {f + " subsystem_vendor=0xaaaa\n", pci.ErrMalformed, "line 1 "},
+		"a revision that is none":       {f + " revision=HUNTER2\n", pci.ErrMalformed, "line 1 "},
+		"a speed with no width":         {f + " current_link_speed=8.0 GT/s PCIe\n", pci.ErrMalformed, "line 1 "},
+		"a width with no speed":         {f + " max_link_width=8\n", pci.ErrMalformed, "line 1 "},
+		"a speed with no unit":          {f + " current_link_speed=8.0 current_link_width=8\n", pci.ErrMalformed, "line 1 "},
+		"a speed and more":              {f + " max_link_speed=8.0 GT/s HUNTER2 max_link_width=8\n", pci.ErrMalformed, "line 1 "},
+		"a width of too many lanes":     {f + " max_link_speed=8.0 GT/s max_link_width=64\n", pci.ErrMalformed, "line 1 "},
+		"a far bus in hexadecimal":      {f + " secondary_bus_number=0x01\n", pci.ErrMalformed, "line 1 "},
+		"a far bus past the last":       {f + " secondary_bus_number=256\n", pci.ErrMalformed, "line 1 "},
 		"a root that is none":           {f + " root=0001:00\n", pci.ErrMalformed, "line 1 "},
 		"a domain with a zero too many": {"/sys/devices/pci0000:00/00000:00:00.0\n", pci.ErrMalformed, "line 1 "},
 		"paths of no function":          {"/sys/devices\n/sys/devices/pci0000:00\n", pci.ErrForm, "line 2 "},

@@ -4,6 +4,7 @@ package pci_test
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -83,6 +84,18 @@ func TestJoin(t *testing.T) {
 			"\t!!! Unknown header type 7f\n"
 		fs := join(t, off, functions)
 		wantTold(t, fs[len(fs)-1:], "0001:80:00.0 root=0001:80 id=dddd:0004 class=010802 numa=none")
+	})
+	t.Run("the forms agree on a function whose facts both give", func(t *testing.T) {
+		sysfs := func(address, more string) string {
+			return address + " vendor=0xbbbb device=0x0002 class=0x060400 " + more + "\n"
+		}
+		alone := join(t, detailed)
+		both := join(t, detailed, sysfs("0001:01:00.0", "revision=0xa1 numa_node=0 current_link_speed=16.0 GT/s PCIe "+
+			"current_link_width=8 max_link_speed=32.0 GT/s PCIe max_link_width=16 secondary_bus_number=2")+
+			sysfs("0001:02:01.0", "revision=0x00 current_link_speed=2.5 GT/s PCIe current_link_width=0 secondary_bus_number=4"))
+		if !reflect.DeepEqual(both, alone) {
+			t.Errorf("%+v, want %+v", both, alone)
+		}
 	})
 	t.Run("each fact is there from whichever listing gives it", func(t *testing.T) {
 		wantTold(t, join(t, functions, detailed)[1:2], "0001:01:00.0 root=0001:00 bus=02 id=bbbb:0002 class=060400 revision=a1 "+

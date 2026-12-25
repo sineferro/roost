@@ -478,15 +478,17 @@ gives them: platforms/<platform>/pci/<computer>/<name>.yaml.
 
 Each LISTING is a file in one of three forms, known by its first line:
 
-  functions  a line for each function, as "0000:01:00.0 vendor=0x1234 device=0xabcd class=0x060400 numa=0 root=pci0000:00", the
-             values as sysfs has them; numa and root may be left out, numa may be empty, and any other key is
-             passed over
+  functions  a line for each function, as "0000:01:00.0 vendor=0x1234 device=0xabcd class=0x060400 numa_node=0", a key for
+             each file that sysfs has of it and the value as it is there. Read besides are subsystem_vendor and
+             subsystem_device, revision, secondary_bus_number, current_link_speed and current_link_width, max_link_speed
+             and max_link_width, and root, as root=pci0000:00, the root's directory. All but the first three may be left
+             out or, root aside, be empty; numa is another name of numa_node, and any other key is passed over
   paths      the path of each function below /sys/devices, one to a line, or all that find /sys/devices prints
   lspci      the output of lspci -nn -vv, or with more v
 
 All are of one computer, and are read together: each gives the facts it has, and two that disagree are refused. At least
 one gives the ids and class of every function. A function's parent is written only where a listing proves it: a path, or the
-bus that lspci says a bridge has on its far side. What lspci read as all ones, of a function that had dropped off the bus,
+bus that a bridge is said to have on its far side. What lspci read as all ones, of a function that had dropped off the bus,
 is not known: another listing has to give its class. What no listing says is named in the function's unsaid. No serial number,
 network address or other mark of one unit is read or written, but --from is written as given: name no site and no host.
 
