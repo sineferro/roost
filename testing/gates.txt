@@ -1,0 +1,11 @@
+# The test cases the tests carry, one suite per line: NAME ./pkg [./pkg...]: ENTRY, ENTRY... An entry is T-X-NNN or a range
+# T-X-NNN..NNN. Each case is one Go subtest of its suite's packages and of no other.
+# Read by internal/dev/gatecheck, which make gate runs.
+STUB ./testing/fixtures ./testing/stubbmc: T-STUB-001..007, T-STUB-200..218, T-STUB-220..222
+CAP ./capture ./capture/e2e ./format/capdir ./program/version ./redfish: T-CAP-001..006, T-CAP-010..023, T-CAP-030..037, T-CAP-040..056, T-CAP-060..064, T-CAP-070..081, T-CAP-200..273
+SAN ./capture/e2e ./identity ./internal/rules ./sanitize ./sanitize/e2e: T-SAN-001..012, T-SAN-020..023, T-SAN-030..037, T-SAN-040..051, T-SAN-060..067, T-SAN-200..208, T-SAN-210..245, T-SAN-247..292
+REC ./internal/record ./internal/record/e2e: T-REC-001..008, T-REC-010..014, T-REC-020..024, T-REC-026..028, T-REC-040..047, T-REC-050..054, T-REC-056, T-REC-200..201, T-REC-203..206, T-REC-210..214, T-REC-220..224, T-REC-230, T-REC-232..239
+ROOSTKIT ./characterize ./characterize/e2e ./format/roostdir ./program/commands: T-ROOST-006..007, T-ROOST-009..011, T-ROOST-013..014, T-ROOST-019..027, T-ROOST-041, T-ROOST-043, T-ROOST-059..061, T-ROOST-063..067, T-ROOST-072, T-ROOST-088..089, T-ROOST-093, T-ROOST-099, T-ROOST-104, T-ROOST-110..112, T-ROOST-115, T-ROOST-119..121, T-ROOST-123..124, T-ROOST-126, T-ROOST-128..132, T-ROOST-135..136, T-ROOST-138, T-ROOST-141..142, T-ROOST-144..145
+MODEL ./capture/e2e ./characterize/admission ./format/roostdir ./format/scenariofile ./platform: T-MODEL-239..241, T-MODEL-304..309, T-MODEL-312..313, T-MODEL-315, T-MODEL-322, T-MODEL-336, T-MODEL-352, T-MODEL-362, T-MODEL-383, T-MODEL-390..391, T-MODEL-405..410, T-MODEL-415..416, T-MODEL-437..439, T-MODEL-445, T-MODEL-448
+EMUC ./platform: T-EMUC-001..002, T-EMUC-106, T-EMUC-115..116, T-EMUC-131, T-EMUC-162, T-EMUC-167
+IMPORT ./characterize/importer: T-CAP-082, T-REPLAY-001..011, T-REPLAY-208, T-REPLAY-216, T-REPLAY-223

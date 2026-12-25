@@ -1,0 +1,158 @@
+# The formats this package reads: each file, the keys of the types it decodes into, the forms of the types that
+# decode themselves, the free nodes, and the closed word lists its checks hold. A test holds it to the code.
+# Rewrite it with: go test -tags testhooks -run '^TestRoostSchema$' -update
+
+file scenarios/*.yaml kind Scenario reader yaml type scenariofile.Scenario
+
+type scenariofile.BundleStep
+  bundle string
+
+type scenariofile.Captured
+  bytes scenariofile.PathRef
+  except []string
+  head bool
+  json scenariofile.PathRef
+
+type scenariofile.Client
+  args []string
+  auth string
+  data scenariofile.Doc
+  expect *scenariofile.Expect
+  login *scenariofile.Login
+  name string
+  save []scenariofile.Save
+  token string
+  tool string
+
+type scenariofile.Each
+  in string
+  pick string
+
+type scenariofile.Expect
+  at map[string]scenariofile.Test
+  captured *scenariofile.Captured
+  code *scenariofile.Num
+  contains []string
+  excludes []string
+  exit string
+  golden string
+  headers map[string]*scenariofile.HeaderValue
+  length *scenariofile.Num
+  login string
+  outcome string
+  status *int
+
+type scenariofile.IPMI
+  command *scenariofile.Num
+  data scenariofile.Doc
+  expect *scenariofile.Expect
+  level string
+  login scenariofile.IPMILogin
+  netFn *scenariofile.Num
+  save []scenariofile.Save
+  suite *scenariofile.Num
+
+type scenariofile.OneRequest
+  body scenariofile.Doc inline
+  each *scenariofile.Each inline
+  expect *scenariofile.Expect inline
+  login scenariofile.Login
+  match scenariofile.PathRef inline
+  method string inline
+  path string inline
+  save []scenariofile.Save inline
+
+type scenariofile.Operator
+  act string
+  body scenariofile.Doc
+  expect *scenariofile.OperatorExpect
+
+type scenariofile.OperatorExpect
+  status int
+
+type scenariofile.Override
+  start *scenariofile.Start
+  with map[string]scenariofile.Param
+
+type scenariofile.Request
+  body scenariofile.Doc
+  each *scenariofile.Each
+  expect *scenariofile.Expect
+  match scenariofile.PathRef
+  method string
+  path string
+  save []scenariofile.Save
+
+type scenariofile.Save
+  answer bool
+  at string
+  header string
+  length *scenariofile.Num
+  name string
+
+type scenariofile.Scenario
+  apiVersion string
+  checks map[string]scenariofile.Expect
+  kind string
+  machines map[string]scenariofile.Override
+  needs []string
+  require []scenariofile.Step
+  roles []string
+  schedule []scenariofile.ScheduleEntry
+  start *scenariofile.Start
+  steps []scenariofile.Step
+  with map[string]scenariofile.Param
+
+type scenariofile.ScheduleEntry
+  act string
+  after *yamlfile.Duration
+  body scenariofile.Doc
+
+type scenariofile.Session
+  login scenariofile.Login
+  requests []scenariofile.Request
+
+type scenariofile.Start
+  bundle string
+
+type scenariofile.Step
+  bundle *scenariofile.BundleStep
+  client *scenariofile.Client
+  ipmi *scenariofile.IPMI
+  name string
+  operator *scenariofile.Operator
+  request *scenariofile.OneRequest
+  session *scenariofile.Session
+  wait *scenariofile.Wait
+
+type scenariofile.Wait
+  every yamlfile.Duration
+  expect *scenariofile.Expect
+  ipmi *scenariofile.IPMI
+  operatorStatus bool
+  polls int
+  request *scenariofile.Request
+  retry int
+
+custom scenariofile.Doc: any JSON value, as YAML writes it
+custom scenariofile.Expect: the name of one of the scenario's checks | the mapping of its keys
+custom scenariofile.HeaderValue: a string, or null for a header that is absent
+custom scenariofile.IPMILogin: admin | {user, password}
+custom scenariofile.Login: admin | {user, password}
+custom scenariofile.Num: a whole number from 0, in decimal digits or as 0x and hexadecimal ones
+custom scenariofile.Param: a JSON scalar | a list of strings
+custom scenariofile.PathRef: true | a path
+custom scenariofile.Test: a scalar | {source: a row name} | one member of {not, oneOf, has, same, equal}, and a mask beside it for the bytes of an ipmi command
+custom yamlfile.Duration: a Go duration in a string: 31s, 5m, 1h
+
+words Scenario client auth: basic session token
+words Scenario expect exit: 0 1 to 255 nonzero
+words Scenario expect outcome: not-found ok refused
+words Scenario expect.at operators: equal has not oneOf same
+words Scenario ipmi expect login: refused
+words Scenario ipmi level: administrator callback operator user
+words Scenario needs: attestation boot-order boot-override certificate-replace desync divergences event-log event-service firmware-steps firmware-update host-off ipmi load machine-acts metric-report mirrored-boot-order network-links password-keeps-sessions ports post-code relay relays reset reset-keeps-sessions sensors staged-settings stored-settings surface-life virtual-media
+words Scenario redfishtool args options: -1 -E -F -I -L -M -P -a -i -l -m
+words Scenario request method: DELETE GET PATCH POST PUT
+words Scenario roles reserved: item root
+words Scenario save header: ETag Location X-Auth-Token

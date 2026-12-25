@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: BSD-3-Clause
+
+package roostdir_test
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/sineferro/roost/testing/machines"
+)
+
+// What a roost may hold and is probably a mistake, as nothing takes it up or nothing has the name, is a notice, one line
+// each, that says where it is and what is wrong with it.
+func TestNotices(t *testing.T) {
+	const sets, set = "platforms/relay/controllers/bmc/", "apiVersion: roost/v1\nkind: ControllerSet\n"
+	const counted, unnamed = "platforms/counted/controllers/bmc/L1.yaml", ": names nothing that the hardware has"
+	const unread = ": no message of the Base registry, so no error is made of it"
+	const boot = "scenarios/boot-override.yaml"
+	for name, c := range map[string]struct {
+		changes []machines.Change
+		want    []string
+	}{
+		"the module's own roost": {nil, nil},
+		"a set of a level that no bundle selects": {
+			[]machines.Change{machines.Replace("platforms/relay/topology.yaml", "exposed: [oob], levels: [L1]",
+				"exposed: [oob], levels: [L1, L2]"), machines.Write(sets+"L2.yaml", set)},
+			[]string{"platforms/relay/controllers/bmc/L2.yaml is selected by no bundle, so no node is ever at it"}},
+		"a set that no bundle selects but a selected one takes its templates from": {
+			[]machines.Change{machines.Replace("platforms/levels/topology.yaml", "[L1, L2]", "[L1, L2, L3]"),
+				machines.Replace("platforms/levels/bundles/b2.yaml", "bmc: L2", "bmc: L3"),
+				machines.Write("platforms/levels/controllers/bmc/L3.yaml", set+"templatesFrom: bmc/L2\n"+
+					"key: {image: {line: ALPHA, channel: OEM, version: L1}}\n"+
+					"capabilities: {reset: {acts: {\"On\": on, ForceOff: off, ForceRestart: restart}}}\n")}, nil},
+		"what a scenario gives a machine that does not run it": {
+			[]machines.Change{machines.Replace(boot, "  kept-target:", "  pair: {start: {bundle: b1}}\n  kept-target:")},
+			[]string{boot + " gives /machines/pair, which does not run it, as it has not all of its needs and roles"}},
+		"a set of a level that the topology does not list": {[]machines.Change{machines.Write(sets+"L7.yaml", set)}, []string{
+			"platforms/relay/controllers/bmc/L7.yaml is of a level that the topology does not list, so no node is ever at it"}},
+		"a scenario that no machine has the needs of": {
+			[]machines.Change{machines.Replace(boot, "needs: [", "needs: [firmware-steps, desync, ")},
+			[]string{boot + " is run by no machine of the roost, as none has all of its needs and roles"}},
+		"a stated row and an event of a log for what the hardware does not have": {[]machines.Change{
+			machines.Replace(counted, `gone: true}`, `gone: true}, {key: "f:card7.absent"}, {key: "card1.power"}`),
+			machines.Replace(sets+"L1.yaml", "source: host.power", "source: no.such.thing"),
+			machines.Replace(sets+"L1.yaml", "q:chassis.inlet0", "q:chassis.inlet9")}, []string{
+			counted + ": /capabilities/event-log/logs/events/entries/card-in/on/1/key" + unnamed,
+			sets + "L1.yaml: /stated/0/source" + unnamed, sets + "L1.yaml: /stated/1/source" + unnamed}},
+		"a sensor of no signal, and one with its thresholds out of order": {[]machines.Change{
+			machines.Replace(counted, "upperNonCritical: 90", "upperNonCritical: 110"),
+			machines.Replace(counted, `reading: {source: "q:card1.temp0"`, `reading: {source: "q:card7.temp0"`)}, []string{
+			counted + ": /ipmi/sdr/0/reading/source" + unnamed,
+			counted + ": /ipmi/sdr/0/full/thresholds/upperNonCritical: is above upperCritical"}},
+		"a set whose image its family has no row for": {
+			[]machines.Change{machines.Replace(sets+"L1.yaml", "version: L1}", "version: L9}")},
+			[]string{sets + "L1.yaml: /key/image: the family relayed has no row for it"}},
+		"paths that no machine of the tree has": {[]machines.Change{
+			machines.Replace("platforms/relay/divergences.yaml", "/redfish/v1/Systems/1", "/redfish/v1/System/1"),
+			machines.Write("platforms/relay/placement.yaml", "apiVersion: roost/v1\nkind: Placement\nentries:\n"+
+				"  slot: {type: integer, min: 1, max: 9, at: [\"/redfish/v1/Chassis/1#/Slot\", "+
+				"\"/redfish/v1/Chasis/1#/Slot\"]}\n")},
+			[]string{"platforms/relay/divergences.yaml: /entries/dv-1/path: a resource that no machine of the tree has",
+				"platforms/relay/placement.yaml: /entries/slot/at/1: a resource that no machine of the tree has"}},
+		"a version of no schema": {
+			[]machines.Change{machines.Replace("machines/relay.yaml", "    build: ServiceRoot\n", "")},
+			[]string{"machines/relay.yaml: /resources/0/version: a version with no build, which nothing writes"}},
+		"messages that the registry does not have": {
+			[]machines.Change{machines.Replace("machines/relay.yaml", "messageId: QueryNotSupported,",
+				"messageId: QueryNotSuported,"),
+				machines.Replace("machines/relay.yaml", "messageId: ResourceAtUriUnauthorized,", "messageId: Unauthorised,"),
+				machines.Replace("machines/boot.yaml", "\nresources:\n", "\nfailures:\n  - {path: /redfish/v1/Gone, status: 404,"+
+					" form: empty, error: {code: GeneralError, messageId: Gone}}\nresources:\n")}, []string{
+				"machines/boot.yaml: /failures/0/error/messageId" + unread,
+				"machines/relay.yaml: /answers/top/error/messageId" + unread,
+				"machines/relay.yaml: /answers/unauthorized/error/messageId" + unread}},
+		"a collection's member that is no resource of the machine": {
+			[]machines.Change{machines.Replace("machines/boot.yaml", "members: [/redfish/v1/Systems/1]",
+				"members: [/redfish/v1/Systems/1, /redfish/v1/Gone]")},
+			[]string{"machines/boot.yaml: /resources/4/collection/members/1: a member that the machine does not have"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ch, err := checked(t, machines.Crafted(t, c.changes...))
+			if err != nil {
+				t.Fatalf("Checked = %v, want the roost taken", err)
+			}
+			if got := ch.Notices(); !slices.Equal(got, c.want) {
+				t.Errorf("Notices = %q, want %q", got, c.want)
+			}
+		})
+	}
+}

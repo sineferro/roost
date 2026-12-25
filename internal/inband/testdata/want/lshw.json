@@ -1,0 +1,132 @@
+[
+  {
+    "id" : "host-4b95e3e5",
+    "class" : "system",
+    "claimed" : true,
+    "handle" : "DMI:0001",
+    "description" : "Rack Mount Chassis",
+    "product" : "EX-8G-SERVER (EX8G-SKU)",
+    "vendor" : "Example Systems",
+    "version" : "0123456789",
+    "serial" : "serial-56bcca-58d49a",
+    "width" : 64,
+    "configuration" : {
+      "boot" : "normal",
+      "chassis" : "rackmount",
+      "sku" : "EX8G-SKU",
+      "uuid" : "5a5a5a5a-5742-8612-9e56-de0f5dbd3c6d"
+    },
+    "capabilities" : {
+      "smbios-3.3.0" : "SMBIOS version 3.3.0",
+      "vsyscall32" : "32-bit processes"
+    },
+    "children" : [
+      {
+        "id" : "core",
+        "class" : "bus",
+        "claimed" : true,
+        "handle" : "DMI:0002",
+        "description" : "Motherboard",
+        "physid" : "0",
+        "serial" : "serial-b32219-a12ae6",
+        "slot" : "<redacted:14>",
+        "children" : [
+          {
+            "id" : "memory",
+            "class" : "memory",
+            "claimed" : true,
+            "physid" : "11",
+            "units" : "bytes",
+            "size" : 1099511627776,
+            "children" : [
+              {
+                "id" : "bank:0",
+                "class" : "memory",
+                "physid" : "0",
+                "product" : "EXMEM-64G-0000",
+                "serial" : "serial-cbd3e3-84fb86",
+                "slot" : "P1-DIMMA1",
+                "clock" : 4800000000
+              }
+            ]
+          },
+          {
+            "id" : "network:0",
+            "class" : "network",
+            "claimed" : true,
+            "handle" : "PCI:0000:01:00.0",
+            "description" : "Ethernet interface",
+            "product" : "EX7000 Family [1234:7000]",
+            "physid" : "0",
+            "businfo" : "pci@0000:01:00.0",
+            "logicalname" : "enp1s0f0np0",
+            "version" : "02",
+            "serial" : "00:00:5e:5a:dd:75",
+            "width" : 64,
+            "clock" : 33000000,
+            "configuration" : {
+              "autonegotiation" : "on",
+              "driver" : "ex7",
+              "driverversion" : "24.10.1.4",
+              "firmware" : "22.41.10.00 (EX_0000000224)",
+              "ip" : "192.0.2.227",
+              "latency" : 0
+            },
+            "capabilities" : {
+              "bus_master" : "bus mastering",
+              "ethernet" : true
+            }
+          },
+          {
+            "id" : "network:1",
+            "class" : "network",
+            "handle" : "PCI:0000:41:00.0",
+            "physid" : "1",
+            "businfo" : "pci@0000:41:00.0",
+            "logicalname" : ["ibp65s0", "/dev/fb0", "host-08ab3bc2"],
+            "serial" : "00:00:00:00:fe:80:00:00:00:00:00:00:00:00:5e:03:00:5a:67:c7",
+            "configuration" : {
+              "remoteip" : "2001:db8:5810:34a9:200:5eff:fe5a:6453"
+            }
+          },
+          {
+            "id" : "nvme",
+            "class" : "storage",
+            "businfo" : "pci@0000:81:00.0",
+            "logicalname" : "/dev/nvme0",
+            "version" : "EXFW0002",
+            "serial" : "serial-7f778a-9abb59",
+            "configuration" : {
+              "nqn" : "<redacted:39>",
+              "state" : "live"
+            },
+            "children" : [
+              {
+                "id" : "namespace:0",
+                "class" : "disk",
+                "physid" : "1",
+                "logicalname" : ["/dev/nvme0n1", "<redacted:13>"],
+                "configuration" : {
+                  "guid" : "5a5a5a5a-819b-40fe-951c-201f7fe0cfd2",
+                  "signature" : "serial-d64e4e-18e08e",
+                  "wwid" : "<redacted:20>",
+                  "label" : "<redacted:11>",
+                  "created" : "<redacted:19>",
+                  "<redacted:9>" : "<redacted:5>"
+                }
+              },
+              {
+                "id" : "volume",
+                "class" : "volume",
+                "handle" : "GUID:5a5a5a5a-338d-411d-ac1b-d0e57da3da0c",
+                "serial" : "5a5a5a5a-9a58-491d-8fb6-8b95ca28d610",
+                "logicalname" : "/",
+                "<redacted:5>" : "<redacted:4>"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

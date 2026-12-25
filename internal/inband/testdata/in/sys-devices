@@ -1,0 +1,25 @@
+/sys/devices
+/sys/devices/system/node/node0/cpu12
+/sys/devices/pci0000:00
+/sys/devices/pci0000:00/0000:00:01.0
+/sys/devices/pci0000:00/0000:00:01.0/numa_node
+/sys/devices/pci0000:00/0000:00:01.0/0000:00:01.0:pcie001
+/sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0
+/sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/max_link_speed
+/sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/net/enp1s0f0np0/address
+/sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/net/enx00005ea1b2c3
+/sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/net/enp1s0f0np0/upper_marble-br
+/sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/infiniband/mlx5_0/ports/1
+/sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/infiniband/tenant_fabric
+/sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/0000:5e03:00d4:e5f6
+/sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/host0/wwn-0x5001438012345678
+/sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/host0/wwpn-0x100000005e071829
+/sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/2f3e4d5c-6b7a-4899-a8b7-c6d5e4f30211
+/sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/nvme/nvme0/nvme0n1/nvme0n1p1
+/sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/usb1/1-1/1-1:1.0/0003:1234:5678.0001
+/sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/disk-EXDRIVE0000417
+/sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/port-ZX81-00417-QK-1
+/sys/devices/virtual/net/storage-lan
+/sys/devices/virtual/block/dm-0
+/sys/devices/LNXSYSTM:00/LNXSYBUS:00/PNP0A08:00
+find: '/sys/devices/x': Permission denied by marble-n17

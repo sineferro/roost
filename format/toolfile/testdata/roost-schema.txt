@@ -1,0 +1,34 @@
+# The formats this package reads: each file, the keys of the types it decodes into, the forms of the types that
+# decode themselves, the free nodes, and the closed word lists its checks hold. A test holds it to the code.
+# Rewrite it with: go test -tags testhooks -run '^TestRoostSchema$' -update
+
+file tools/*.yaml kind Tool reader yaml type toolfile.Tool
+
+type toolfile.Build
+  exe string
+  src string
+  steps [][]string
+  timeout *yamlfile.Duration
+
+type toolfile.Prebuilt
+  path string
+  sha256 string
+
+type toolfile.Run
+  argv []string
+  auth map[string][]string
+  env map[string]string
+  timeout *yamlfile.Duration
+
+type toolfile.Tool
+  apiVersion string
+  build *toolfile.Build
+  kind string
+  output string
+  prebuilt *toolfile.Prebuilt
+  run toolfile.Run
+
+custom yamlfile.Duration: a Go duration in a string: 31s, 5m, 1h
+
+words Tool output: json text
+words Tool run auth: basic session token

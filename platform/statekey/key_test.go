@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: BSD-3-Clause
+
+package statekey_test
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/sineferro/roost/platform"
+	"github.com/sineferro/roost/platform/statekey"
+)
+
+// names are identifiers in the platform's grammar, at the edges of it.
+var names = []string{"a", "A", "0", "host", "gpu1", "psu-2", "nic_1", "Z9-z_0", strings.Repeat("n", 128)}
+
+// every is a key of each class, its owner and names built from n and m.
+func every(n, m string) []statekey.Key {
+	return []statekey.Key{
+		statekey.Quantity(n), statekey.Quantity(n + "." + m), statekey.Serial(n), statekey.Held(n), statekey.Biased(n),
+		statekey.Faulted(n, statekey.FaultAbsent), statekey.Faulted(n, statekey.FaultPostHang),
+		statekey.Faulted(n, statekey.FaultMisseat), statekey.Region(n, statekey.LinkWidth),
+		statekey.Region(n, statekey.HealthRegion), statekey.Region(n, statekey.KeptHealth),
+		statekey.Region(n, statekey.PowerRegion), statekey.Region(n, statekey.BootProgress),
+		statekey.Region(n, statekey.BootProgressSince), statekey.Region(n, statekey.OSResponse),
+		statekey.Region(n, statekey.Resets),
+		statekey.Region(n, statekey.BootTarget), statekey.Region(n, statekey.BootConsumedNext),
+		statekey.Slot(n, m, statekey.Active), statekey.Slot(n, m, statekey.Pending),
+		statekey.Staged(n, m), statekey.Setting(n, m+".x.y"), statekey.Attached(n, m),
+		statekey.Unplugged(n, m), statekey.LinkDown(n, m),
+	}
+}
+
+// rebuilt is k made again from its parts, as its class says.
+func rebuilt(k statekey.Key) statekey.Key {
+	switch k.Class() {
+	case statekey.QuantityKey:
+		return statekey.Quantity(k.Name())
+	case statekey.InputKey:
+		return statekey.Input(k.Name())
+	case statekey.FaultKey:
+		return statekey.Faulted(k.Owner(), k.Name())
+	case statekey.RegionKey:
+		return statekey.Region(k.Owner(), k.Name())
+	case statekey.SlotKey:
+		return statekey.Slot(k.Owner(), k.Name(), k.Slot())
+	case statekey.StagedKey:
+		return statekey.Staged(k.Owner(), k.Name())
+	case statekey.SettingKey:
+		return statekey.Setting(k.Owner(), k.Name())
+	case statekey.MediaKey:
+		return statekey.Attached(k.Owner(), k.Name())
+	case statekey.CableKey:
+		return statekey.Unplugged(k.Owner(), k.Name())
+	case statekey.LinkDownKey:
+		return statekey.LinkDown(k.Owner(), k.Name())
+	}
+	return ""
+}
+
+func TestParseKey(t *testing.T) {
+	t.Run("every class's constructor output parses, prints the same bytes and takes apart to itself", func(t *testing.T) {
+		n := 0
+		for _, owner := range names {
+			for _, name := range names {
+				for _, k := range every(owner, name) {
+					n++
+					got, err := statekey.Parse(k.String())
+					if err != nil || got != k || rebuilt(got) != k || k.Class() == 0 {
+						t.Errorf("ParseKey(%q) = %q, %v; rebuilt %q", k, got, err, rebuilt(got))
+					}
+				}
+			}
+		}
+		if n < 1000 {
+			t.Errorf("%d keys tried", n)
+		}
+	})
+	t.Run("a key says its class, owner and names", func(t *testing.T) {
+		for _, c := range []struct {
+			key               statekey.Key
+			class             statekey.KeyClass
+			owner, name, slot string
+		}{
+			{"q:gpu1.temp0", statekey.QuantityKey, "", "gpu1.temp0", ""},
+			{"i:psu1.load0", statekey.InputKey, "", "psu1.load0", ""},
+			{"f:psu1.out.hold", statekey.FaultKey, "psu1.out", "hold", ""},
+			{"f:host.absent", statekey.FaultKey, "host", "absent", ""},
+			{"node.power", statekey.RegionKey, "node", "power", ""},
+			{"host.boot-order", statekey.RegionKey, "host", "boot-order", ""},
+			{"gpu1.fw.pending", statekey.SlotKey, "gpu1", "fw", "pending"},
+			{"host.setting.a.b.c", statekey.SettingKey, "host", "a.b.c", ""},
+			{"host.staged.Boot Mode", statekey.StagedKey, "host", "Boot Mode", ""},
+			{"host.media.Slot1", statekey.MediaKey, "host", "Slot1", ""},
+			{"host.cable.NIC.Slot.1", statekey.CableKey, "host", "NIC.Slot.1", ""},
+			{"host.link-down.NIC.Slot.1", statekey.LinkDownKey, "host", "NIC.Slot.1", ""},
+		} {
+			got, err := statekey.Parse(c.key.String())
+			if err != nil || got.Class() != c.class || got.Owner() != c.owner || got.Name() != c.name ||
+				got.Slot() != c.slot {
+				t.Errorf("%q: class %d, owner %q, name %q, slot %q (%v); want %d, %q, %q, %q", c.key, got.Class(),
+					got.Owner(), got.Name(), got.Slot(), err, c.class, c.owner, c.name, c.slot)
+			}
+		}
+	})
+	t.Run("a setting name holding dots parses whole", func(t *testing.T) {
+		k, err := statekey.Parse("host.setting.Order/Order.0.x")
+		if err != nil || k.Name() != "Order/Order.0.x" || k.Owner() != "host" {
+			t.Errorf("%q, %v; want the whole name under host", k.Name(), err)
+		}
+	})
+	t.Run("text outside the grammar is refused, quoting none of it", func(t *testing.T) {
+		const canary = "zq9canary"
+		for name, s := range map[string]string{
+			"nothing":                     "",
+			"an empty owner":              ".power",
+			"an empty owner of a slot":    ".fw.active",
+			"a bare quantity":             "q:",
+			"a bare input":                "i:",
+			"a bare fault":                "f:",
+			"a prefix of no class":        "x:host.power",
+			"a trailing dot":              "host.power.",
+			"a region and a dot":          "host.",
+			"an owner alone":              "host",
+			"a word that is no region":    "host." + canary,
+			"a word of the wrong case":    "host.Power",
+			"a slot that is neither":      "gpu1.fw.old",
+			"a slot with a dot":           "gpu1.fw.active.x",
+			"a setting with no name":      "host.setting.",
+			"a staged with no name":       "host.staged.",
+			"a media with no slot":        "host.media.",
+			"an owner that is no name":    "a b.power",
+			"an owner with a dot":         "a.b.power",
+			"a fault with no target":      "f:.hold",
+			"a fault that is none":        "f:host.melted",
+			"a fault with no fault":       "f:host",
+			"a fault of a target no name": "f:a b.absent",
+			"text that is no UTF-8":       "host.setting.\xff",
+			"a key over the bound":        "q:" + strings.Repeat("x", 1<<20),
+		} {
+			k, err := statekey.Parse(s)
+			if !errors.Is(err, statekey.ErrKey) || k != "" || strings.Contains(err.Error(), canary) {
+				t.Errorf("%s: %q, %v; want ErrKey, quoting nothing", name, k, err)
+			}
+		}
+	})
+	t.Run("the names of the grammar are the platform's identifiers", func(t *testing.T) {
+		for _, n := range []string{"", "-a", "_a", "a.b", "a b", "a/b", "a:b", "é"} {
+			if platform.IsName(n) {
+				t.Errorf("%q is taken for a name", n)
+			}
+			if k, err := statekey.Parse(n + ".power"); err == nil {
+				t.Errorf("the owner %q parsed as %q", n, k)
+			}
+		}
+	})
+}
+
+func FuzzParseKey(f *testing.F) {
+	for _, k := range every("host", "name") {
+		f.Add(k.String())
+	}
+	for _, s := range []string{"", "q:", "f:", "i:", "i:a.b", "node.power", "a.b.c.d", "x.setting.", ".", "..", "q:\xff",
+		"f:a.b.hold", "f:a.b.offset", "f:.offset", "f:a.b.misseat", "a.health-kept.x", "a.cable.", "a.cable.b.c", "a.link-down.",
+		"a.link-down.b.c"} {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, s string) {
+		k, err := statekey.Parse(s)
+		if err != nil {
+			if k != "" || k.Class() != 0 || !errors.Is(err, statekey.ErrKey) {
+				t.Fatalf("a refusal gave %q, class %d, %v", k, k.Class(), err)
+			}
+			return
+		}
+		again, err := statekey.Parse(k.String())
+		if err != nil || again != k || k.String() != s || rebuilt(k) != k {
+			t.Fatalf("%q parsed to %q, then %q (%v), rebuilt %q", s, k, again, err, rebuilt(k))
+		}
+	})
+}
+
+// The platform reads a computer's boot progress by the region word machine keys it by, which it cannot import.
+func TestBootProgressIsTheWordPlatformReads(t *testing.T) {
+	p := &platform.Platform{Hardware: platform.Hardware{
+		Wiring:     map[string]platform.Wiring{"bmc": {Power: "host"}},
+		Statechart: map[string]platform.Chart{"host": {Regions: []string{statekey.PowerRegion, statekey.BootProgress}}}}}
+	if !p.Booting("bmc") {
+		t.Error("a computer with the machine's boot progress region does not boot")
+	}
+}

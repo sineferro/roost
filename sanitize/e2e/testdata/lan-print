@@ -1,0 +1,33 @@
+Set in Progress         : Set Complete
+Auth Type Support       : NONE MD2 MD5 PASSWORD OEM 
+Auth Type Enable        : Callback : MD2 MD5 
+                        : User     : MD2 MD5 
+                        : Operator : MD2 MD5 
+                        : Admin    : MD2 MD5 PASSWORD 
+                        : OEM      : 
+IP Address Source       : Static Address
+IP Address              : 10.71.33.142
+Subnet Mask             : 255.255.255.0
+MAC Address             : 0e:11:22:a3:44:55
+SNMP Community String   : rv-lab-9xk
+IP Header               : TTL=0x40 Flags=0x40 Precedence=0x00 TOS=0x10
+BMC ARP Control         : ARP Responses Enabled, Gratuitous ARP Disabled
+Gratituous ARP Intrvl   : 2.0 seconds
+Default Gateway IP      : 10.71.33.1
+Default Gateway MAC     : 0e:11:22:a3:44:56
+Backup Gateway IP       : 10.71.33.2
+Backup Gateway MAC      : 0e:11:22:a3:44:57
+802.1q VLAN ID          : Disabled
+802.1q VLAN Priority    : 0
+RMCP+ Cipher Suites     : 1,2,3,6,7,8,11,12,17
+Cipher Suite Priv Max   : XaaaXXaaaXXaaXX
+                        :     X=Cipher Suite Unused
+                        :     c=CALLBACK
+                        :     u=USER
+                        :     o=OPERATOR
+                        :     a=ADMIN
+                        :     O=OEM
+Bad Password Threshold  : 3
+Invalid password disable: yes
+Attempt Count Reset Int.: 300
+User Lockout Interval   : 300

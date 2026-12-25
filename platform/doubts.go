@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: BSD-3-Clause
+
+package platform
+
+import (
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	"github.com/sineferro/roost/ipmi/records"
+)
+
+// serialSuffix ends the quantity that is a component's serial number, which no signal of the hardware gives.
+const serialSuffix = ".serial"
+
+// Doubts are what of the platform's sets a load allows and is probably a mistake, each by its file and its place in it:
+// a name of nothing that the hardware has, and thresholds that are out of order.
+func (p *Platform) Doubts() (doubts []string) {
+	for _, c := range slices.Sorted(maps.Keys(p.Sets)) {
+		s := p.Sets[c]
+		tell := func(at, why string) { doubts = append(doubts, setPath(s.ID)+": "+at+": "+why) }
+		named := func(at, key string) {
+			if !p.Hardware.names(key) {
+				tell(at, "names nothing that the hardware has")
+			}
+		}
+		for i, r := range s.Stated {
+			named(fmt.Sprintf("/stated/%d/source", i), r.Source)
+		}
+		if l := s.Capabilities.EventLog; l != nil {
+			for _, log := range slices.Sorted(maps.Keys(l.Logs)) {
+				for _, id := range slices.Sorted(maps.Keys(l.Logs[log].Entries)) {
+					for i, t := range l.Logs[log].Entries[id].On {
+						if t.Key != "" {
+							named(fmt.Sprintf("/capabilities/event-log/logs/%s/entries/%s/on/%d/key", log, id, i), t.Key)
+						}
+					}
+				}
+			}
+		}
+		if s.IPMI == nil {
+			continue
+		}
+		for i, r := range s.IPMI.SDR {
+			at := fmt.Sprintf("/ipmi/sdr/%d", i)
+			if g := r.Reading; g != nil && g.Source != "" {
+				named(at+"/reading/source", g.Source)
+			}
+			if low, high, ok := r.disorder(); ok {
+				tell(at+"/full/thresholds/"+low, "is above "+high)
+			}
+		}
+	}
+	return doubts
+}
+
+// names says whether the hardware has what key begins with: the component of a part's presence or of its absence, a
+// signal, or the owner of a region or a slot. What a key says further, and one with a hole in it, is for who serves it.
+func (h *Hardware) names(key string) bool {
+	if strings.Contains(key, "{") {
+		return true
+	}
+	if part, ok := strings.CutPrefix(key, partPrefix); ok {
+		return h.has(part)
+	}
+	if id, ok := strings.CutPrefix(key, quantityPrefix); ok {
+		part, serial := strings.CutSuffix(id, serialSuffix)
+		_, signal := h.Signals[id]
+		return signal || serial && h.has(part)
+	}
+	if fault, ok := strings.CutPrefix(key, "f:"); ok {
+		part, absent := strings.CutSuffix(fault, ".absent")
+		return !absent || h.has(part)
+	}
+	if strings.Contains(key, ":") {
+		return true
+	}
+	owner, _, _ := strings.Cut(key, ".")
+	_, computer := h.Computers[owner]
+	return owner == "node" || computer || h.has(owner)
+}
+
+// disorder is the first two of the stated thresholds, which stand from the lowest to the highest as they are listed here,
+// where the lower one is above the next.
+func (r IPMIRecord) disorder() (low, high string, found bool) {
+	if r.Full == nil {
+		return "", "", false
+	}
+	t := r.Full.Thresholds
+	last := 0
+	for _, x := range []struct {
+		key string
+		raw uint8
+	}{{"lowerNonRecoverable", t.LowerNonRecoverable}, {"lowerCritical", t.LowerCritical},
+		{"lowerNonCritical", t.LowerNonCritical}, {"upperNonCritical", t.UpperNonCritical},
+		{"upperCritical", t.UpperCritical}, {"upperNonRecoverable", t.UpperNonRecoverable}} {
+		if !r.thresholds[x.key] {
+			continue
+		}
+		at := records.Signed(r.Full.Format, x.raw)
+		if low != "" && last > at {
+			return low, x.key, true
+		}
+		low, last = x.key, at
+	}
+	return "", "", false
+}

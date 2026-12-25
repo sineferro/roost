@@ -1,0 +1,135 @@
+# dmidecode 3.3
+Getting SMBIOS data from sysfs.
+SMBIOS 3.3.0 present.
+# SMBIOS implementations newer than version 3.2.0 are not
+# fully supported by this version of dmidecode.
+<redacted:20>
+
+Handle 0x0000, DMI type 0, 26 bytes
+BIOS Information
+	Vendor: Example BIOS Corp.
+	Version: 1.4.10.2
+	Release Date: 03/14/2025
+	Address: <redacted:7>
+	ROM Size: 32 MB
+	Characteristics:
+		PCI is supported
+		UEFI is supported
+	BIOS Revision: 5.27
+
+Handle 0x0001, DMI type 1, 27 bytes
+System Information
+	Manufacturer: Example Systems
+	Product Name: EX-8G-SERVER
+	Version: 0123456789
+	Serial Number: serial-56bcca-58d49a
+	UUID: 5a5a5a5a-dacb-4f2c-a2b9-1d0b7ca13f45
+	Wake-up Type: Power Switch
+	SKU Number: EX8G-SKU
+	Family: Example Family
+
+Handle 0x0002, DMI type 2, 15 bytes
+Base Board Information
+	Manufacturer: Example Systems
+	Product Name: EXB-12
+	Version: 1.02
+	Serial Number: serial-b32219-a12ae6
+	Asset Tag: Default string
+	Features:
+		Board is a hosting board
+	Location In Chassis: <redacted:14>
+	Chassis Handle: 0x0003
+	Type: Motherboard
+	Contained Object Handles: 0
+
+Handle 0x0003, DMI type 3, 22 bytes
+Chassis Information
+	Manufacturer: Example Systems
+	Type: Rack Mount Chassis
+	Lock: Not Present
+	Serial Number: <redacted:3>
+	Asset Tag: serial-13e7b5-3bac01
+	OEM Information: <redacted:10>
+	Height: 8 U
+	SKU Number: Not Specified
+
+Handle 0x0004, DMI type 4, 48 bytes
+Processor Information
+	Socket Designation: CPU1
+	Type: Central Processor
+	ID: F8 06 08 00 FF FB EB BF
+	Signature: Type 0, Family 6, Model 143, Stepping 8
+	Flags:
+		FPU (Floating-point unit on-chip)
+	Version: Example CPU 8480
+	Voltage: 1.6 V
+	Status: Populated, Enabled
+	L1 Cache Handle: 0x0010
+	Serial Number: 0x0000000000000000
+	Core Count: 56
+
+Handle 0x0011, DMI type 17, 92 bytes
+Memory Device
+	Array Handle: 0x000F
+	Size: 64 GB
+	Locator: P1-DIMMA1
+	Bank Locator: P0_Node0_Channel0_Dimm0
+	Manufacturer: Example Memory
+	Serial Number: serial-cbd3e3-84fb86
+	Asset Tag: serial-c0ce1f-235cb1
+	Part Number: EXMEM-64G-0000
+	Rank: 2
+
+Handle 0x0020, DMI type 11, 5 bytes
+OEM Strings
+	String 1: <redacted:16>
+	String 2: serial-56bcca-58d49a
+
+Handle 0x0021, DMI type 12, 5 bytes
+System Configuration Options
+	Option 1: <redacted:32>
+
+Handle 0x0030, DMI type 221, 26 bytes
+OEM-specific Type
+	Header and Data:
+		<redacted:47>
+	Strings:
+		<redacted:11>
+		<redacted:14>
+
+Handle 0x0031, DMI type 42, 129 bytes
+Management Controller Host Interface
+	Host Interface Type: Network
+	Device Type: USB v2
+	idVendor: 0x046b
+	idProduct: 0xffb0
+	SerialNumber: serial-d8f749-51cfb5
+	MAC Address: 00:00:5e:5a:64:53
+	Protocol ID: 04 (Redfish over IP)
+		Service UUID: 5a5a5a5a-e063-4ee1-9eec-e96f3c6e03e2
+		Host IP Assignment Type: Static
+		Host IP Address Format: IPv4
+		IPv4 Address: 198.51.100.119
+		IPv4 Mask: <redacted:11>
+		IPv4 Redfish Service Address: 198.51.100.253
+		Redfish Service Port: 443
+		Redfish Service Hostname: host-2e999713.dom-1c734c03.invalid
+
+Handle 0x0040, DMI type 39, 22 bytes
+System Power Supply
+	Location: <redacted:4>
+	Name: EXPOWER-3000
+	Serial Number: serial-d5940e-00cc6f
+	Asset Tag: N/A
+	Model Part Number: EXPOWER-3000A
+	Max Power Capacity: 3000 W
+	Input Voltage Probe Handle: No Probe
+	<redacted:33>
+
+Handle 0x0050, DMI type 219, 81 bytes
+<redacted:24>
+	Serial Number: serial-a06c1b-18adcf
+
+Handle 0x0060, DMI type 127, 4 bytes
+End Of Table
+

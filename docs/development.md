@@ -1,0 +1,131 @@
+# Development
+
+How roost is laid out and tested, for someone who wants to change it.
+[Architecture](architecture.md) has the layers. The rules a change must meet are in
+[CONTRIBUTING.md](../CONTRIBUTING.md); [CLAUDE.md](../CLAUDE.md) holds the full check list.
+
+## Packages
+
+`go list -f '{{.ImportPath}}: {{.Doc}}' ./...` prints every package with its purpose. The ones to meet first:
+
+Tools:
+
+- `characterize/importer`: a sanitized capture read into the resources and answers of one machine.
+- `characterize/admission`: resolves what a start names, and refuses what cannot be served.
+- `characterize/quantity`: which places of a capture one quantity stands at, by the rules that hold of any capture and by a
+  set's stated rows.
+- `characterize`: the aids that write a roost from a capture, `scaffold` and `gaps`; their end-to-end tests are in
+  `characterize/e2e`.
+- `capture`, `internal/record`, `sanitize`: read a BMC, relay a client to one, and make what either wrote safe to share.
+- `program/commands`: the command line of those tools, of `characterize`'s, and of `init`, `check` and `pci`; `cmd/roost` is the
+  program.
+- `program/cli`, `program/config`, `program/exit`, `program/version`: a command line drawn from tables, its settings,
+  its exit codes, and its version.
+
+Formats, those of the files of a roost or a capture under `format/`:
+
+- `format/roostdir`: a roost's layout, its goldens and its digest, and the check of all that one holds.
+- `format/machinefile`, `format/scenariofile`, `format/toolfile`: a machine, a scenario and a tool as their files hold
+  them, and what each means.
+- `platform`: a platform tree, with `platform/profile` for a family, `platform/registry` for the DMTF's message registry,
+  `platform/statekey` for the names of a machine's state, `platform/signal` for the expressions its signals are defined by
+  and `platform/literal` for how a number is written.
+- `format/naming`: the one grammar of the names in a roost and a capture.
+- `format/capdir`, `internal/journal`, `internal/trace`: a capture directory, its journal while it can be resumed, and a trace.
+- `internal/inband`: what tools print on a machine's own operating system, taken apart and sanitized in memory.
+- `internal/rules`: the sanitizer's rule files.
+
+Underneath:
+
+- `pci`: the PCI functions of a server as its operating system lists them, and the tree they form.
+- `redfish/rfbody`: what is done with Redfish bodies: values located, `$expand`, queries and writes.
+- `wire`, `redfish`, `ipmi`: HTTP/1.1 kept byte for byte, Redfish bodies as bytes, and the numbers of IPMI.
+- `yamlfile`, `internal/strictjson`: the one reader of hand-written YAML, and the JSON of a capture directory.
+- `internal/fault`: the refusal of a hand-written file, by its place and one cause.
+- `internal/atrest`, `internal/dirlock`, `format/marker`: files protected at rest, the lock on a directory, and the `UNSANITIZED`
+  marker.
+- `identity`, `internal/scan`, `internal/credential`: what identifies a machine, how it is found, and what is a secret.
+- `clock`: time.
+
+A package outside `internal/` is there because tyto imports it or, as `pci`, because one that tyto imports has its types. One
+that only this module needs goes under `internal/`.
+
+Test support, under `testing/`:
+
+- `stubbmc`: a scripted HTTPS server that answers from a DMTF mockup and from rules, and records what it was asked.
+- `fixtures`: synthetic captures and traces, built from a seed, with every value invented and identifiers planted where the
+  sanitizer must find them. A seed fixes the output, so a failure reproduces. Nothing it builds is committed.
+- `authortest`, `admitted`: roosts of captures the authoring aids' tests read, and starts already admitted.
+- `machines`, `build`: the machines of the test roost, and the Redfish tree one describes.
+- `testkit`, `clocktest`: helpers, and what a clock must pass.
+- `tagdump`: the format a package decodes as text, which a golden beside its schema test holds it to.
+- `roost`: the test roost, whose machines, families and scenarios are artificial.
+
+The [dev-workflow skill](../.claude/skills/dev-workflow/SKILL.md) has the order to work in, and how to run tyto's tests on a
+change that is not released.
+
+## Make targets
+
+`make help` lists them. `make build` writes `./roost`; `make test` runs every test with the testhooks tag and then those that
+only the release build has; `make race` runs the race detector; `make lint spdx` checks style and license headers; `make gate`
+judges the cases that `testing/gates.txt` lists.
+
+## CI and releases
+
+CI lints every push. On every pull request and every push to `main` it runs `make gate` and `make test-release`
+(`unit.yml`), `make race` (`race.yml`) and the build of each target's binary (`build.yml`); on a pull request the job `full
+suite` passes only when all three do. The unit and race jobs keep every test's events, as `go test -json`, for two weeks as
+the artifacts `test-timings` and `race-timings`, from a run that failed too. `JSONDIR=<dir>` keeps them of a run of your
+own.
+
+A release starts with a pushed tag, `vX.Y.Z`. `release.yml` re-runs no test, but refuses unless the tagged commit is on
+`main` and has passed lint, unit, race and build there. It builds the binaries with the version's stamp and puts them, an
+SBOM for each, the licenses of what they hold and the checksums on a draft release, which is then published by hand. A run
+that failed can be run again: it replaces the draft it left. A tag such as `vX.Y.Z-rc.1` rehearses all of it on a draft
+marked as a pre-release. Push the tag once `main` has passed: Go's module proxy keeps a version from the first time it is
+asked for.
+
+## tyto on this roost
+
+`scripts/check-tyto.sh DIR` builds and vets the tyto checked out at DIR on this checkout, by a workspace of its own, and runs
+the tests of its packages that import roost. The workflow `tyto.yml` runs it on tyto's latest release, for every pull request
+and every push to main. A change may break tyto on purpose, so the job stands alone: branch protection need not require it,
+and a release does not wait on it. Where it is red, say in the pull request what tyto must change. A released tyto that does
+not use roost passes, and the job says so.
+
+## The testhooks tag and the release build
+
+Tests run with `-tags testhooks`, which compiles in each package's hooks: seams that let a test wait on an event instead of
+on time. A package with a hook has an untagged `hook.go` whose functions do nothing, which is what a release links, and a
+tagged `hook_testhooks.go` that holds the hooks and the setters tests call. A test that needs a hook lives in a file tagged
+`testhooks`; a test of what only the release build does lives in a file tagged `!testhooks`, and runs only in the pass
+without the tag. So a change is tested and vetted both ways.
+
+## The driven clock
+
+No logic reads the wall clock. A test passes `clock.NewDriven(epoch)`, which moves only when the test calls `Advance`.
+Before advancing, the test waits for the code under test to arm its timer with `BlockUntil`; advancing first is the classic
+flake.
+
+## Generated files
+
+Generated output is pinned by a test that compares it with the code. Regenerate only what a change moves, read the diff line
+by line, and run the test again without `-update`: a file that changes twice is a bug.
+
+| What | Command |
+|---|---|
+| Commands, settings and exit codes in `docs/reference/` | `go test ./cmd/roost -run '^TestReferences$' -update` |
+| The capability reference | `go test ./platform -run '^TestCapabilityReference$' -update` |
+| The schemas of a roost's files | `go test -tags testhooks ./format/{machinefile,roostdir,scenariofile,toolfile} ./platform ./platform/profile -run '^TestRoostSchema$' -update` |
+
+Four more pages are written by hand and held to the code by a test:
+
+- [roost.md](reference/roost.md) has a row for each key of each file: `TestSchemaReference`, in `format/roostdir`.
+- [sanitize-report.md](reference/sanitize-report.md) and [capture-format.md](reference/capture-format.md) list each member:
+  `TestReportPageMembers` and `TestCapturePageMembers`, in `sanitize`.
+- [first-roost.md](guides/first-roost.md) prints what it shows: `TestFirstRoostGuide`, in `cmd/roost`, runs its commands.
+
+## Fuzz targets
+
+Native fuzz targets cover the parsers, decoders and guards, seeded from their table cases. Findings stay as seeds under
+`testdata/fuzz/`, and seeds run as ordinary tests. `go test -tags testhooks -run '^$' -fuzz '^FuzzX$' <pkg>` fuzzes one.

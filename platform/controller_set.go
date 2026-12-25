@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: BSD-3-Clause
+
+package platform
+
+import (
+	"cmp"
+	"slices"
+
+	"github.com/sineferro/roost/internal/fault"
+	"github.com/sineferro/roost/redfish"
+)
+
+// ControllerSet is one controller's data at one level, and where its templates come from: its own capture, the
+// exposing controller's capture it was seen in, or a stand-in set of the same controller. It holds the capabilities the
+// set runs and its hand-written binding rows.
+type ControllerSet struct {
+	Header `yaml:",inline"`
+	// Key is read only on a set of an exposed controller whose family reads the image's name, and given only there.
+	Key           *Key   `yaml:"key,omitempty"`
+	CapturedIn    string `yaml:"capturedIn"`
+	TemplatesFrom string `yaml:"templatesFrom"`
+	// Captures are the captures this set holds, the first its primary: the one a start answers from when it names none.
+	Captures     []Capture    `yaml:"captures,omitempty"`
+	Capabilities Capabilities `yaml:"capabilities"`
+	// IPMI is there where the controller serves IPMI over LAN. Only a set of an exposed controller may state it.
+	IPMI *IPMI `yaml:"ipmi,omitempty"`
+	// Stated are hand-written binding rows; one wins over a generated row at the same place.
+	Stated []StatedRow `yaml:"stated"`
+}
+
+// Capture is a capture a set holds: a roost machine's, with the switches the machine is on in when it was taken, or a
+// sanitized capture the roost holds, by name. HostPower, Levels, States and Unit are the conditions it shows: the level of
+// each controller it relays, the host's power, the named states of the platform's register, and the unit it is of. It may
+// declare the defects the capture holds on purpose.
+type Capture struct {
+	Machine   string            `yaml:"machine,omitempty"`
+	Sanitized string            `yaml:"sanitized,omitempty"`
+	On        []string          `yaml:"on,omitempty"`
+	Levels    map[string]string `yaml:"levels,omitempty"`
+	HostPower HostPower         `yaml:"hostPower,omitempty"`
+	States    []string          `yaml:"states,omitempty"`
+	Unit      string            `yaml:"unit,omitempty"`
+	Defects   []Defect          `yaml:"defects,omitempty"`
+}
+
+// StartsAt says whether the bundle has the relays at the levels c shows.
+func (c Capture) StartsAt(b *Bundle) bool {
+	for id, level := range c.Levels {
+		if b.Controllers[id] != level {
+			return false
+		}
+	}
+	return true
+}
+
+// HostPower is the host's power a capture shows, when it is not on: none is on.
+type HostPower string
+
+// PowerOff is the host off.
+const PowerOff HostPower = "off"
+
+// Defect is the answers at a path the capture holds that strict JSON refuses: their path, and the one way they break. A
+// path with a query names the one answer to that query, as a parent's expand that inlines a broken member.
+type Defect struct {
+	Path   string        `yaml:"path"`
+	Breaks redfish.Fault `yaml:"breaks"`
+}
+
+// The bounds on the captures a set lists, on a capture's switches, levels and defects, and on the states a tree declares.
+const (
+	maxCaptures   = 16
+	maxRefEntries = 64
+	maxStates     = 64
+)
+
+// Key identifies a controller set by the name of the BMC image it runs.
+type Key struct {
+	Image Image `yaml:"image"`
+}
+
+// Image is the parts of a BMC image's name that its family's key names: the image's line and build channel, where it
+// has them, and its version. A part the family's key does not name is empty.
+type Image struct {
+	Line    string `yaml:"line,omitempty"`
+	Channel string `yaml:"channel,omitempty"`
+	Version string `yaml:"version"`
+}
+
+// StatedRow is one hand-written binding row.
+type StatedRow struct {
+	At string `yaml:"at"`
+	// Stated is true of every row: a hand-written row says nothing of it, and a generated one is set by its maker.
+	Stated    bool   `yaml:"-"`
+	Source    string `yaml:"source"`
+	Transform string `yaml:"transform"`
+	Form      string `yaml:"form"`
+	// Shared lets the row's name stand at the authoritative places of several quantities, which then share it.
+	Shared bool `yaml:"shared,omitempty"`
+}
+
+var (
+	// statedForms and statedTransforms are the words a hand-written binding row writes for how it writes a value and
+	// what it does to it first.
+	statedForms      = []string{"as-captured", "int-string", "shortest"}
+	statedTransforms = []string{"floor"}
+)
+
+func checkSet(file string, s *ControllerSet) error {
+	if err := s.Capabilities.check(); err != nil {
+		return refusedBy(file, err)
+	}
+	if s.IPMI != nil {
+		if err := s.IPMI.check(); err != nil {
+			return refusal(file, ErrMalformed, err.Error())
+		}
+		if s.IPMI.Boot != nil && s.Capabilities.BootOverride == nil {
+			return refusal(file, ErrMalformed, "/ipmi/boot: a store for a set without the boot-override capability")
+		}
+		if err := s.IPMI.checkSEL(&s.Capabilities); err != nil {
+			return refusal(file, ErrMalformed, err.Error())
+		}
+	}
+	at := map[string]bool{}
+	return refusedBy(file, fault.Each("stated", s.Stated, func(r StatedRow) error {
+		twice := at[r.At]
+		at[r.At] = true
+		return cmp.Or(refuse(r.At == "", "/at", "left out"), refuse(twice, "/at", "the place of another row"),
+			word("/form", r.Form, slices.Concat([]string{""}, statedForms)),
+			word("/transform", r.Transform, slices.Concat([]string{""}, statedTransforms)))
+	}))
+}

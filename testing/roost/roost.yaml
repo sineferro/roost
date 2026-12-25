@@ -1,0 +1,2 @@
+apiVersion: roost/v1
+kind: Roost

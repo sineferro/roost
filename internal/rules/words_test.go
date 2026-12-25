@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: BSD-3-Clause
+
+package rules_test
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/sineferro/roost/identity"
+	"github.com/sineferro/roost/internal/rules"
+)
+
+func TestWords(t *testing.T) {
+	for name, want := range map[string][]string{
+		"SerialNumber": {"serial", "number"}, "ChassisSN": {"chassis", "sn"}, "serial_number": {"serial", "number"},
+		"BMCHostName": {"bmc", "host", "name"}, "AssociatedPortGUIDs": {"associated", "port", "guids"},
+		"Nic1MAC": {"nic", "1", "mac"}, "IPv4Address": {"ip", "address"}, "x-served-by": {"x", "served", "by"},
+		"GUIDsSeen": {"guids", "seen"}, "": nil,
+	} {
+		if got := rules.Words(name); !slices.Equal(got, want) {
+			t.Errorf("%q: %q, want %q", name, got, want)
+		}
+	}
+}
+
+// A name that no rule names is classed by its last words, and its value stays where it is a setting, a link or a count.
+func TestNamesClassTheirValues(t *testing.T) {
+	const uuid, mac = "3f2a9c1e-7b4d-4e6f-9a10-2b3c4d5e6f70", "0e:11:22:a3:44:55"
+	const none = identity.Class("")
+	for _, c := range []struct {
+		name, value string // the value as JSON
+		want        identity.Class
+	}{
+		{"BoardSerial", `"RVB1234"`, identity.Serial}, {"ChassisSN", `"RVB1234"`, identity.Serial},
+		{"SN", `"RVB1234"`, identity.Serial}, {"SerialNo", `"RVB1234"`, identity.Serial},
+		{"serial_number", `"RVB1234"`, identity.Serial}, {"serialno2", `"RVB1234"`, identity.Serial},
+		{"SystemAssetTag", `"RVB1234"`, identity.Serial}, {"IscsiInitiatorName", `"iqn.2026-01.rv:n1"`, identity.Serial},
+		{"BoardPPIN", `"0x2b3c4d5e6f708192"`, identity.Serial}, {"PortWWNs", `["5000c500a1b2c3d4"]`, identity.Serial},
+		{"ServerFQDN", `"n1.rv.example"`, identity.Name}, {"BMCHostName", `"rvbmc1"`, identity.Name},
+		{"bmchostname", `"rvbmc1"`, identity.Name}, {"NodeName", `"rvnode1"`, identity.Name},
+		{"RackOwner", `"Rv Person"`, identity.Name}, {"SysLocation", `"Rvtown, hall 4"`, identity.Name},
+		{"SysContact", `"Rv Person"`, identity.Name}, {"LDAPBindDN", `"cn=rv,dc=example"`, identity.Name},
+		{"PeerIPv4Address", `"10.77.3.11"`, identity.IP}, {"PortGUIDsList", `["` + uuid + `"]`, identity.UUID},
+		{"LastLoginUser", `"rvjoe"`, identity.Account}, {"LoginName", `"rvjoe"`, identity.Account},
+		{"User", `"rvjoe"`, identity.Account}, {"User", `"bob"`, identity.Account}, {"NodeName", `"db1"`, identity.Name},
+		{"NodeName", `"` + uuid + `"`, identity.UUID}, {"ChassisSerial", `"` + mac + `"`, identity.MAC},
+
+		{"LoginName", `"10.77.3.11"`, identity.IP}, {"NodeName", `"00000000-0000-0000-0000-000000000000"`, none},
+		{"UserLabel", `"Rv label"`, identity.Name}, {"UserLabel", `"` + uuid + `"`, identity.UUID},
+		{"AdminPin", `"4711"`, identity.Secret}, {"Pin", `"4711"`, identity.Secret}, {"PeerMac", `"` + mac + `"`, identity.MAC},
+		{"BoardSerial", `12345678`, identity.Serial}, {"AssetLocation", `"Row 4 rack 12"`, identity.Name},
+		{"AssetLocation", `"B12"`, identity.Name}, {"AssetLocation", `"node 12"`, identity.Name},
+		{"AssetLocation", `"GPU 1"`, none},
+		{"AssetLocation", `"Slot #3 of the chassis"`, none}, {"AssetLocation", `"Rear"`, none},
+
+		{"ChassisId", `"RVB1234"`, none}, {"LLDPReceive", `{"ChassisId": "RVB1234"}`, identity.Serial},
+		{"SerialConsole", `"RVB1234"`, none}, {"HostPowerState", `"On"`, none}, {"UserEnabled", `"maybe"`, none},
+		{"LocationIndicatorActive", `"maybe"`, none}, {"NoiseFloor", `"quiet room"`, none}, {"PowerDomain", `"PD0x"`, none},
+		{"Description", `"RVB1234"`, none}, {"SpinPinout", `"4711"`, none}, {"PinName", `"A14_x"`, none},
+		{"ConfigPin", `"GPIO7"`, none}, {"NodeOwner", `"Enabled"`, none}, {"NodeOwner", `"true"`, none},
+		{"NodeOwner", `"/redfish/v1/Systems/1"`, none}, {"BoardSerial", `12`, none}, {"HostUser", `{"Level": "RVB1234"}`, none},
+		{"@Vendor.BoardSerial", `"RVB1234"`, none}, {"NodeOwner", `"2026-01-02T03:04:05Z"`, none},
+	} {
+		var got []identity.Class
+		if _, err := loaded(t, false).Walk([]byte(`{"`+c.name+`": `+c.value+`}`), func(h rules.Hit) {
+			if h.Kind == rules.Identify {
+				got = append(got, h.Original.Class)
+			}
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if c.want == none && len(got) > 0 || c.want != none && !slices.Equal(got, []identity.Class{c.want}) {
+			t.Errorf("%s: %s is classed %q, want %q", c.name, c.value, got, c.want)
+		}
+	}
+}

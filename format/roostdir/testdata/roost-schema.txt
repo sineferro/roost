@@ -1,0 +1,36 @@
+# The formats this package reads: each file, the keys of the types it decodes into, the forms of the types that
+# decode themselves, the free nodes, and the closed word lists its checks hold. A test holds it to the code.
+# Rewrite it with: go test -tags testhooks -run '^TestRoostSchema$' -update
+
+file roost.yaml kind Roost reader yaml type platform.Header
+file sanitizer/*.yaml kind SanitizerRules reader yaml type rules.RoostFile
+
+type platform.Header
+  apiVersion string
+  kind string
+
+type rules.RoostFile
+  apiVersion string
+  credentialHeaders []string
+  kind string
+  parts []rules.RoostPart
+  properties []rules.RoostRule
+  revision int
+
+type rules.RoostPart
+  pattern string
+  property string
+  type string
+
+type rules.RoostRule
+  action string
+  class string
+  domain bool
+  image bool
+  property string
+  suffix bool
+  type string
+
+words SanitizerRules action: replace
+words SanitizerRules class: account cert ip mac name secret serial session uuid
+words every file apiVersion: roost/v1

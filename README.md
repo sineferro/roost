@@ -1,0 +1,79 @@
+# roost
+
+roost turns a real server's management controller (BMC) into data that a simulator can serve. It captures what a BMC's
+Redfish service answers, records what a client asks of one, replaces what identifies the machine and its site, and makes
+and checks the directory that holds the result: a **roost**.
+
+It is a command, `roost`, and the Go packages behind it. The simulator that serves nodes from a roost is
+[tyto](https://github.com/sineferro/tyto), a separate project built on these packages.
+[Compatibility](docs/compatibility.md) says what a later release keeps, and what it may change.
+
+A roost holds what a machine answered when it was captured, and what its author stated besides. roost makes no claim that a
+node served from it behaves as the hardware does.
+
+## Start here
+
+Read [the concepts](docs/concepts.md) first, and [security](docs/security.md) before you capture a real BMC. Then pick what
+you want to do:
+
+1. **Make a roost by hand**, with a family, a machine and a platform tree: [your first roost](docs/guides/first-roost.md).
+   It needs no hardware.
+2. **Capture a BMC**, sanitize the capture and verify it: [capture a BMC](docs/guides/capture.md).
+3. **Record a client**, to see what it asks of a BMC: [record a client](docs/guides/record.md).
+4. **Characterize a machine**, from its captures to a roost that describes it:
+   [characterize a machine](docs/guides/characterize.md). [Start a platform tree from a capture](docs/guides/author.md) has the
+   two commands that write most of it.
+
+To serve a node, write and run scenarios, or run a controller's own firmware, go on to
+[tyto's guides](https://github.com/sineferro/tyto#start-here).
+
+## The commands
+
+```
+roost capture                          capture a BMC's Redfish service, read-only, and sanitize it
+roost capture sanitize|verify|tag      sanitize a raw capture, scan a sanitized one, record its family or states
+roost record                           relay a client to a BMC and write a trace of what passed
+roost record sanitize|verify           sanitize a trace, and scan a sanitized one
+roost record summarize|ipmi            count what a trace holds, and log calls of ipmitool
+roost init DIR                         make a directory a roost
+roost check [DIR]                      check a roost's data
+roost scaffold                         write a platform tree's repetitive files from a sanitized capture
+roost gaps                             list what a capture shows that the roost does not say, and propose it
+roost pci                              write a computer's PCI layout from what lspci or sysfs lists
+```
+
+A tyto binary has them too, as `tyto capture`, `tyto record` and `tyto roost`. What starts a node needs tyto: its
+`tyto roost check` also starts each node that the roost describes, and `tyto roost gaps --propose` one on each capture it
+puts into a tree.
+
+## Read
+
+- Concepts: [what a roost is](docs/concepts.md), [how data moves](docs/data-path.md),
+  [how roost is put together](docs/architecture.md), [security](docs/security.md), [bounds](docs/bounds.md),
+  [design decisions](docs/design-decisions.md), [compatibility](docs/compatibility.md),
+  [how it works, and why this way](docs/implementation-notes.md).
+- Formats: [the roost](docs/reference/roost.md) and its [capabilities](docs/reference/capabilities.md),
+  [the capture directory](docs/reference/capture-format.md), [the trace](docs/reference/trace-format.md),
+  [the sanitize report](docs/reference/sanitize-report.md).
+- References: [commands](docs/reference/cli.md), [settings](docs/reference/config.md),
+  [exit codes](docs/reference/exit-codes.md), [glossary](docs/reference/glossary.md).
+- Contributing: [CONTRIBUTING.md](CONTRIBUTING.md), [how roost is laid out and tested](docs/development.md).
+
+## Build and test
+
+You need Go 1.27 and a unix system: Linux, macOS or a BSD.
+
+```
+go build ./cmd/roost                                  # the roost binary, ./roost
+go install github.com/sineferro/roost/cmd/roost@latest   # installed on the Go bin path
+go test -tags testhooks ./...                         # the tests
+```
+
+## License
+
+Licensed under BSD-3-Clause (`LICENSE`). Vendored DMTF mockups under `testing/testdata/dmtf/` keep their own BSD-3-Clause
+license (`testing/testdata/dmtf/LICENSE.md`). So does the DMTF data built into the binary, each file under the
+`LICENSE-DMTF.md` beside it: `platform/registry/Base.1.20.4.json`, `internal/rules/files/dmtf-vocabulary.txt`,
+`internal/rules/files/dmtf-properties.txt` and `internal/rules/files/public-documents.txt`.
+
+Redfish is a trademark of DMTF. roost is not affiliated with or endorsed by DMTF.

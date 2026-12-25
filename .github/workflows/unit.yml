@@ -1,0 +1,46 @@
+name: unit tests
+# The full test run, tagged, with the gate cases judged from it, and the release build's own tests untagged: on every push
+# to main, by hand, and on every pull request, through full.yml.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  # A commit on main has a group of its own, as a release needs every run of it.
+  group: unit-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          # A key is saved once, by the first job to end that has it, so each workflow has its own: under a shared one a job may
+          # find only what another compiled.
+          cache-dependency-path: |
+            go.sum
+            .github/workflows/unit.yml
+      - name: test (with test hooks), and the gate cases
+        run: |
+          # The CPUs the run has and the GOMAXPROCS Go takes from them, a cgroup's quota included, which set how many
+          # test processes run at once.
+          printf 'package main\n\nimport (\n\t"fmt"\n\t"runtime"\n)\n\nfunc main() { fmt.Println(runtime.GOMAXPROCS(0)) }\n' \
+            > "$RUNNER_TEMP/procs.go"
+          echo "nproc $(nproc), GOMAXPROCS $(go run "$RUNNER_TEMP/procs.go")"
+          make gate JSONDIR=timings
+      - name: test (the release build)
+        run: make test-release COUNT=1 JSONDIR=timings
+      # Every test's events, kept so that test times can be studied across runs: from a pull request too, where a slower
+      # suite first shows, and when the run fails.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: test-timings
+          path: timings/
+          retention-days: 14

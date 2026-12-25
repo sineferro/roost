@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: BSD-3-Clause
+
+package roostdir
+
+import (
+	"fmt"
+	"maps"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/sineferro/roost/format/machinefile"
+	"github.com/sineferro/roost/platform"
+	"github.com/sineferro/roost/platform/profile"
+	"github.com/sineferro/roost/platform/registry"
+)
+
+// treeNotices are what of the trees is allowed and is probably a mistake: a set that no bundle uses, a set
+// whose image the family has no row for, where it has any, and what a platform says of its own sets.
+func treeNotices(table profile.Table, names []string, trees map[string]*loaded) (notices []string) {
+	rows := map[string]bool{}
+	for k := range table.Images {
+		rows[k.Family] = true
+	}
+	for _, name := range names {
+		at := platforms + "/" + name + "/"
+		tell := func(says string) {
+			if !slices.Contains(notices, at+says) {
+				notices = append(notices, at+says)
+			}
+		}
+		for _, p := range trees[name].platforms {
+			for _, d := range p.Doubts() {
+				tell(d)
+			}
+			c, set := p.Exposing()
+			family := p.Topology.Controllers[c].Family
+			if set == nil || set.Key == nil || !rows[family] {
+				continue
+			}
+			k := set.Key.Image
+			key := profile.Key{Family: family, Line: k.Line, Channel: k.Channel, Version: k.Version}
+			if _, held := table.Select(key); !held {
+				tell("controllers/" + set.ID + ".yaml: /key/image: the family " + family + " has no row for it")
+			}
+		}
+		p := trees[name].platforms[0]
+		for _, sid := range p.Unselected {
+			controller, level, _ := strings.Cut(sid, "/")
+			why := "is selected by no bundle, so no node is ever at it"
+			if !slices.Contains(p.Topology.Controllers[controller].Levels, level) {
+				why = "is of a level that the topology does not list, so no node is ever at it"
+			}
+			tell("controllers/" + sid + ".yaml " + why)
+		}
+	}
+	return notices
+}
+
+// places finds, as the machines are read one after another, the resources that a collection of one lists and it does not
+// have, and those that a tree names and no machine of it has. A tree with a sanitized capture is left out, as a check does
+// not read what that has.
+type places struct {
+	wanted  map[string]map[string]string // by tree, the path that each place in its files names
+	taken   map[string]bool              // the trees that a machine is of
+	notices []string
+}
+
+func newPlaces(names []string, trees map[string]*loaded) *places {
+	w := &places{wanted: map[string]map[string]string{}, taken: map[string]bool{}}
+	for _, name := range names {
+		if slices.ContainsFunc(trees[name].platforms, func(p *platform.Platform) bool {
+			return slices.ContainsFunc(slices.Collect(maps.Values(p.Sets)), func(s *platform.Set) bool {
+				return slices.ContainsFunc(s.Captures, func(c platform.Capture) bool { return c.Sanitized != "" })
+			})
+		}) {
+			continue
+		}
+		p, want := trees[name].platforms[0], map[string]string{}
+		for id, d := range p.Divergences.Entries {
+			if d.Path != "" {
+				want["divergences.yaml: /entries/"+id+"/path"] = d.Path
+			}
+		}
+		for id, e := range p.Placement.Entries {
+			for i, at := range e.At {
+				path, _, _ := strings.Cut(at, "#")
+				want[fmt.Sprintf("placement.yaml: /entries/%s/at/%d", id, i)] = path
+			}
+		}
+		w.wanted[name] = want
+	}
+	return w
+}
+
+// of takes what the machine name has from what its tree wants, and tells of a collection's first member that it has not.
+func (w *places) of(name string, m *machinefile.Machine) {
+	has := map[string]bool{}
+	for _, r := range m.Resources {
+		has[r.Path] = true
+	}
+	for _, f := range m.Failures {
+		has[f.Path] = true
+	}
+	tell := func(says string) { w.notices = append(w.notices, machines+"/"+name+".yaml: "+says) }
+	message := func(at string, e *machinefile.ErrorObject) {
+		if e == nil {
+			return
+		}
+		if _, ok := registry.Lookup(e.MessageID); !ok {
+			tell(at + "/error/messageId: no message of the Base registry, so no error is made of it")
+		}
+	}
+	for i, f := range m.Failures {
+		message("/failures/"+strconv.Itoa(i), f.Error)
+	}
+	for _, x := range []struct {
+		at string
+		a  *machinefile.Answer
+	}{{"/answers/top", m.Answers.Top}, {"/answers/unauthorized", m.Answers.Unauthorized}} {
+		if x.a != nil {
+			message(x.at, x.a.Error)
+		}
+	}
+	for i, r := range m.Resources {
+		if r.Version != "" && r.Build == "" {
+			tell(fmt.Sprintf("/resources/%d/version: a version with no build, which nothing writes", i))
+		}
+		if r.Collection == nil {
+			continue
+		}
+		if j := slices.IndexFunc(r.Collection.Members, func(p string) bool { return !has[p] }); j >= 0 {
+			tell(fmt.Sprintf("/resources/%d/collection/members/%d: a member that the machine does not have", i, j))
+		}
+	}
+	w.taken[m.Platform] = true
+	maps.DeleteFunc(w.wanted[m.Platform], func(_, path string) bool { return has[path] })
+}
+
+// end tells of what no machine had, of each tree that has one.
+func (w *places) end(names []string) {
+	for _, name := range names {
+		if !w.taken[name] {
+			continue
+		}
+		for _, where := range slices.Sorted(maps.Keys(w.wanted[name])) {
+			w.notices = append(w.notices, platforms+"/"+name+"/"+where+": a resource that no machine of the tree has")
+		}
+	}
+}
