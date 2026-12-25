@@ -246,6 +246,7 @@ type profile.Rule
   support profile.Support omitempty
 
 type profile.Sessions
+  accountsByName profile.Value[bool] omitempty
   cap profile.Value[int] omitempty
   collection profile.Value[string] omitempty
   deleteOwnAccount profile.Value[bool] omitempty
@@ -399,6 +400,7 @@ type profile.Writes
   notReady profile.Value[profile.Refusal] omitempty
   notWritable profile.Value[profile.Refusal] omitempty
   precondition profile.Value[profile.Refusal] omitempty
+  transition profile.Value[profile.Refusal] omitempty
   typeError profile.Value[profile.Refusal] omitempty
   unsupported profile.Value[profile.Refusal] omitempty
 

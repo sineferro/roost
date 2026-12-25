@@ -34,11 +34,15 @@ type Hardware struct {
 	Hosts         map[string]Host         `yaml:"hosts"`
 }
 
-// Host is how the host of one computer, keyed by its id, boots and stops: its POST states, each held for its time,
-// the state that completes the boot, the state a POST that finds nothing to boot ends at instead, how long its OS
-// takes to honour a graceful request, how long the computer takes to power on or off, the part that holds its
-// settings, and which of its serial ports its console is on, the one wired to the controller. A field not given takes
-// the node's default; a host with no no-boot state cannot be left with nothing to boot.
+// Host is how the host of one computer, keyed by its id, boots and stops: its POST states, each held for its time, the
+// state that completes the boot, the state a POST that finds nothing to boot ends at instead, how long its OS takes to
+// honour a graceful request, how long the computer takes to power on or off, the part that holds its settings, and which
+// of its serial ports its console is on, the one wired to the controller. A field not given takes the node's default; a
+// host with no no-boot state cannot be left with nothing to boot. StartsWhile is the condition, a guard's, under which
+// the computer runs as it is powered on or reset: while it does not hold, it has power and starts nothing. ResetWhenOff
+// is ResetStarts where a host reset or a DC cycle of the computer turns it on when it is off, but for a power cycle over
+// IPMI, which is refused then. Install is what an image that installs the computer does, whatever StartsWhile says, and
+// nothing where none can.
 type Host struct {
 	Post         []PostStep     `yaml:"post"`
 	Complete     string         `yaml:"complete"`
@@ -47,7 +51,13 @@ type Host struct {
 	Settings     *HostSettings  `yaml:"settings"`
 	ShutdownTime *time.Duration `yaml:"shutdownTime"`
 	PowerTime    *time.Duration `yaml:"powerTime"`
+	StartsWhile  string         `yaml:"startsWhile,omitempty"`
+	ResetWhenOff string         `yaml:"resetWhenOff,omitempty"`
+	Install      *HostInstall   `yaml:"install,omitempty"`
 }
+
+// ResetStarts is a computer that a reset turns on when it is off, which it otherwise leaves so.
+const ResetStarts = "start"
 
 // HostSettings names the firmware of a part that holds a host's settings: a change of the image active in it empties
 // the settings staged for the host, unless Kept says they outlive it.
@@ -67,12 +77,14 @@ type PostStep struct {
 type Computer struct{}
 
 // Component is one part. Class sets a part apart from others of its kind that carry their own firmware line.
-// Board is the part that carries it, whose seating its own follows. Firmware lists its firmware kinds.
+// Board is the part that carries it, whose seating its own follows. Firmware lists its firmware kinds, and Choices its
+// choices, by name.
 type Component struct {
-	Kind     string   `yaml:"kind"`
-	Class    string   `yaml:"class"`
-	Board    string   `yaml:"board"`
-	Firmware []string `yaml:"firmware"`
+	Kind     string            `yaml:"kind"`
+	Class    string            `yaml:"class"`
+	Board    string            `yaml:"board"`
+	Firmware []string          `yaml:"firmware"`
+	Choices  map[string]Choice `yaml:"choices,omitempty"`
 }
 
 // Power is the power graph: the feeds, which parts each feeds, and the constraints on requests to the hardware,
@@ -244,12 +256,12 @@ func (h *Hardware) Rules() (*Rules, error) {
 	if err := h.check(); err != nil {
 		return nil, err
 	}
-	r := &Rules{Constraints: map[string]Requirement{}, Guards: map[string]map[string]Guard{}}
+	r := &Rules{Constraints: map[string]Requirement{}, Guards: map[string]map[string]Guard{}, Starts: map[string]Guard{}}
 	var err error
 	if r.Signals, err = h.graph(); err != nil {
 		return nil, err
 	}
-	if err := cmp.Or(h.requirements(r), h.guards(r), checkCounters(h, r.Signals)); err != nil {
+	if err := cmp.Or(h.requirements(r), h.guards(r), h.runs(r), checkCounters(h, r.Signals)); err != nil {
 		return nil, err
 	}
 	if err := h.checkEvents(r.Signals); err != nil {
@@ -278,6 +290,9 @@ func (h *Hardware) check() error {
 			if slices.Contains(statekey.ClassWords, fw) {
 				return malformed(at, "a firmware kind that is a word of the machine's own keys")
 			}
+		}
+		if err := comp.checkChoices(); err != nil {
+			return refusedBy(hardwareFile, fault.Below(err, at))
 		}
 		if _, ok := h.Components[comp.Board]; comp.Board != "" && !ok {
 			return reference(at+"/board", "a board that is not a component")
@@ -518,6 +533,7 @@ func checkHosts(h *Hardware) error {
 		if err := cmp.Or(refuse(len(host.Post) > maxPost, "/post", "more than 64 states"),
 			refuse(!stated(host.ShutdownTime), "/shutdownTime", outOfBounds),
 			refuse(!stated(host.PowerTime), "/powerTime", outOfBounds),
+			word("/resetWhenOff", host.ResetWhenOff, []string{"", ResetStarts}),
 			held("/complete", host.Complete), held("/noBoot", host.NoBoot),
 			word("/consolePort", host.ConsolePort, slices.Concat([]string{""}, consolePorts)),
 			fault.Each("post", host.Post, func(s PostStep) error {
@@ -534,6 +550,9 @@ func checkHosts(h *Hardware) error {
 		}
 		if s := host.Settings; s != nil && !slices.Contains(h.Components[s.Part].Firmware, s.Firmware) {
 			return refusal(hardwareFile, ErrReference, at+"/settings: settings held by no firmware of a part")
+		}
+		if err := h.checkInstall(c); err != nil {
+			return refusedBy(hardwareFile, fault.Below(err, at+"/install"))
 		}
 	}
 	return refusedBy(hardwareFile, fault.Values("wiring", h.Wiring, func(_ string, w Wiring) error {

@@ -71,7 +71,8 @@ directories are optional; a roost without one has none of its kind. `roost check
   level that the topology does not list; a set whose image has no row in a family that has rows; the source of a stated row or
   of a sensor, or the key of a log's entry, that begins with nothing the hardware has; thresholds of a sensor that are out of
   order; a member of a machine's `collection` that is no resource of the machine; a `version` with no `build`;
-  a `messageId` that the DMTF Base registry does not have; a path of `divergences.yaml` or
+  a `messageId` that the DMTF Base registry does not have; an update's refusal with more or fewer `messageArgs` than its
+  message has places for, where that registry has it; a path of `divergences.yaml` or
   `placement.yaml` that no machine of the tree has, where the tree lists no sanitized capture; a scenario that no machine can
   run; and what a scenario gives under `machines` to one that does not run it.
 - Errors name the file and a fixed reason, at most with an id the file declares, such as a controller's. They never
@@ -244,7 +245,8 @@ A roost that declares nothing gets these, each `provisional`, and a run's status
   sessions of type `#Session.v1_9_0.Session` named `User Session`, with tokens of 32 lower-case hex digits.
 - Bodies: a fresh ETag of 20 hex digits for a body a write changes. A family whose fingerprint tells controllers by
   their ETag digits gives each controller the form it fingerprints, or a fresh tag is told as no controller's.
-- Writes: every write form but `precondition` and `annotated` (below).
+- Writes: every write form but `precondition` and `annotated` (below), `transition` only where the family gives no
+  `machine` form.
 - IPMI: every value of a profile's `ipmi` but `commandLevels`, each with the default given [below](#ipmi). The role
   `Administrator` up to `administrator`, `Operator` up to `operator`, `ReadOnly` up to `user`, and any other role without
   access.
@@ -333,6 +335,11 @@ The `from` words say who stands behind a value, and the status lists the values 
 | `refusal` | the answer to an expand it does not serve |
 | `checked` | true: serve the expand only where every expand of the type in the capture rebuilds from its bodies |
 
+These rules answer every query of a GET, whoever holds the resource: the capture, or the controller itself, as it does its
+accounts, its sessions, the tasks of its updates, its subscriptions and a log that it grows. A family that pages a
+collection by `perPage` pages it there too, and an answer that the capture holds to that very query is no answer to one of
+those. Nothing switches this on: it holds in a roost of any age.
+
 A refusal is a fixed answer. Its status is 200 to 599.
 
 <!-- keys profile.Refusal -->
@@ -356,6 +363,7 @@ A refusal is a fixed answer. Its status is 200 to 599.
 | `malformed` | the answer to a body that is not what the request needs |
 | `forbidden` | the answer to a request the credentials' role may not make |
 | `deleteOwnAccount` | true: a DELETE of an account that its own request is logged in as is carried out, and the account's sessions end as for any deleted account, that one's among them; by default not set, and it is refused with the `forbidden` answer. A configured account is never deleted |
+| `accountsByName` | true: an account's `Id` and the last segment of its path are its user name, as `Accounts/root`, so a rename moves the path; by default not set, and accounts are numbered in the order they are made. A user name that makes no such segment is refused as one of the wrong form where a client gives it, and at the start where an account the controller is configured with has it: one of anything but ASCII letters, digits and `-._~!$&'()*+,;=@`, or `.` or `..` |
 | `notFound` | the answer to a session that is not live; none answers it as any path not found |
 | `logout` | the answer to a logout; a 2xx |
 | `session` | the session resource's type and name |
@@ -412,6 +420,7 @@ action for `unsupported`; the others have none. `ServiceTemporarilyUnavailable` 
 | `malformed` | a body that is not one JSON object, a PATCH of `{}` or of annotations alone, or an action body naming none of its parameters |
 | `unsupported` | an action the controller does not carry out |
 | `machine` | a write the machine did not carry out |
+| `transition` | a power request or a reset that the machine did not carry out because another is under way; without it `machine` answers, as it does where a family gives `machine` and not this |
 | `exists` | a create naming what the controller already holds |
 | `missing` | a create lacking a property it must set |
 | `limit` | a create past the most the controller holds |
@@ -711,7 +720,7 @@ request too short to name one is answered with the family's code for `length`.
 | `startsWith` | what those bytes begin with, in hexadecimal; left out, anything |
 | `code` | the completion code of the answer; left out, `0x00` |
 | `answer` | the bytes of the answer, in order; left out, none. With the group at most 247 |
-| `act` | what the system's computer does, in the words of a [chassis control](#ipmi-1): `on`, `off`, `shutdown`, `restart`, `nmi`, `button`, `host-reset`, `dc-cycle` or `ac-cycle`. The answer, which can have no source then, is given once it is done |
+| `act` | what the system's computer does, in the words of a [chassis control](#ipmi-1): `on`, `off`, `shutdown`, `restart`, `nmi`, `button`, `host-reset`, `dc-cycle`, `ac-cycle` or `dc-cycle-forced`. The answer, which can have no source then, is given once it is done |
 | `guard` | the state the host must be in for `act`; left out, the machine alone judges |
 | `write` | a setting that the request gives the value of. It has no `act` beside it, and no source in the answer |
 
@@ -956,6 +965,30 @@ A computer has no keys of its own: write `host: {}`.
 | `class` | sets it apart from others of its kind that carry their own firmware line |
 | `board` | the component that carries it, whose seating its own follows |
 | `firmware` | its firmware kinds; each needs a firmware rule. `staged`, `setting`, `media`, `cable` and `link-down`, words of the machine's own keys, are refused |
+| `choices` | its choices, by name, at most 64: settings that take one of a list of values. A name of the part's firmware, or one of the words refused there, is refused |
+
+A choice is a setting of a part that the machine takes at a reset, such as the mode a card starts in: `mode: {values:
+[Smart, Plain], realisedBy: [host-reset, host-reset, dc-cycle]}`. The machine holds the value in effect at
+`<part>.<choice>.active`. A client writes one where a set's [`choices`](capabilities.md#choices) says, and an operator
+at any time. A value set waits at `<part>.<choice>.pending`. Each reset that reaches the part, as for firmware, is one
+step at most, and counts where it is at least as strong as the next class of `realisedBy`; how many have passed is held
+at `<part>.<choice>.passed` once any has. At the last step the value is the active one, before the computer starts.
+Setting a value starts the count anew, and setting the active one drops what waits. What follows from a value is only
+what the file says of it, by a guard or a host's `startsWhile`, and what the rows show; a row of the `pending` value shows
+the active one while none waits. A choice belongs to the part, so a replace puts it back at its first value.
+
+A reset counts for a choice as it ends, when the part's power is back, so one that a power-off cuts short counts as the
+power-on after it alone. A power-off and a power-on count as a `dc-cycle`, and a restart that the computer's OS carries
+out as a `host-reset`, though the computer goes off and on for it. Where AC returns, or the part is put back, and its
+computer stays off, only a step that the power-on would not take is taken, an `ac-cycle` or a `controller-reset`: the
+power-on takes the others.
+
+<!-- keys platform.Choice -->
+
+| Key | Holds |
+|---|---|
+| `values` | the values it takes, 2 to 64, each at most 512 bytes and given once; it starts at the first. One that `startsWhile` or a guard is to name must be a word that a guard can spell, of letters, digits, `_`, `.` and `-` alone, so `Plain` and not `Plain mode` |
+| `realisedBy` | the resets that make a staged value active: `none`, for one that is active as it is set, `host-reset`, `dc-cycle`, `ac-cycle` or `controller-reset`, or a list of 2 to 4 of them, gone through in order; `none` only alone, and `controller-reset` only of a part that a controller flashes |
 
 <!-- keys platform.Power -->
 
@@ -988,6 +1021,10 @@ range and decimals of any other value. A whole rate is rounded as any value is w
 cannot count from, such as one past 2^63-1 or written with an exponent, reads as it was captured and counts no further.
 A counter is never noised, a sum over one is refused, and a signal reading a count past that range, or one it does not
 count, reads nothing.
+
+A machine starts with its signals sampled, so that a guard that names one is judged by it from the first instant on. A signal
+that the capture shows starts at the value captured, which those that read it take, and a count that it does not show at zero.
+From then on each is sampled at every whole second.
 
 A whole `from` may also be a number in exponent form, such as `1.5e-254`, for a reading past what any other signal
 holds, such as a very small error rate. The signal always reads that text as it is written, and a place captured in
@@ -1115,6 +1152,40 @@ ignores.
 | `settings` | the firmware of a part that holds the host's settings, below; none where left out |
 | `shutdownTime` | how long its OS takes to honour a graceful request, over zero and at most a day; 1s where left out |
 | `powerTime` | how long the computer takes to power on or off, over zero and at most a day; 2s where left out |
+| `startsWhile` | what must hold for the computer to run what it holds as it starts, in the form of a chart's guards, such as `mirror(card.mode.active) != Plain`; always where left out. An empty string is refused, and so is the `pending` or `passed` of a choice, or the computer's own `halted` |
+| `resetWhenOff` | `start`: a `host-reset` or a `dc-cycle` of the computer turns it on where it is off, if its guards and the power constraints let both the reset and a power-on by; nothing happens to one that is off where left out. A `dc-cycle-forced` passes both guards, and not the constraints. The exception is the power cycle of IPMI's Chassis Control, which is refused of a computer that is off whatever this says, as IPMI has it |
+| `install` | what an image that installs an OS on the computer does, below; none can be installed where left out |
+
+A computer is judged by `startsWhile` as it starts: at a power-on, at the end of a reset, and as AC returns to one that
+comes on with it. Where it does not hold the computer has power and runs nothing: its boot progress stays `none`, no
+virtual machine or program is started for it, a graceful request comes to nothing, and `<computer>.halted` holds the key
+that keeps it from running, the one that `startsWhile` reads, or `install` while an image is being installed. Other words
+may come there, for other causes. It takes a
+power-off and every reset as any computer does, and is judged again at each. What changes in the meantime neither stops
+a computer that runs nor starts one that does not.
+
+<!-- keys platform.HostInstall -->
+
+| Key | Holds |
+|---|---|
+| `part` | the component with firmware that the image is for, one that the controller which powers the computer flashes. An image that sets no firmware of it installs nothing |
+| `state` | the boot progress state shown while the image is installed, apart from every other of the host's; `none` and `None` are refused. Where `post` or `complete` is left out, it must also be none of the states that the host then has, which are refused as a node starts and not here: `SystemHardwareInitializationComplete`, or for `post`, `PrimaryProcessorInitializationStarted` and `MemoryInitializationStarted` |
+| `for` | how long the install takes from the reset that begins it, over zero and at most an hour, whatever `applyFor` its firmware's rules give |
+
+An image that has arrived for a computer goes one way, whoever sent it. The computer is reset, or powered on where it is
+off, and in place of what it holds it runs the install: it shows `state`, and `<computer>.halted` holds `install`. After
+`for` the versions that the image sets are written: one that no reset need realise is active, and one that waits for a
+reset is staged. The computer then resets, which counts as any reset of it does, and boots. An image may set firmware of
+other parts too, such as the boot firmware, and all of it is written at that one time.
+
+An install does not ask `startsWhile`: an image is installed on a computer that is halted by it, or that would be, as on any
+other. The condition is judged at the reset that ends the install, or that cuts it, and a computer that it does not hold for is
+halted by its key then.
+
+What takes the computer's power, or resets it, before the end cuts the install, and leaves each firmware of the image as its
+rule's `interrupted` says. A computer whose `part` is then in recovery ends each POST at `noBoot` until an image is
+installed, and one whose `part` is dark, which takes no image, until the part is replaced; a hardware file whose rules may
+leave the part so must give the host a `noBoot`. A reset of a controller cuts nothing of it.
 
 <!-- keys platform.HostSettings -->
 
@@ -1138,12 +1209,15 @@ With no `post`, a host steps through two default states a second each. Every tim
 zero, and a `shutdownTime`, `powerTime` or `boot` that is written is over zero: a zero is refused, since leaving the key
 out is how the default is asked for. A POST has at most 64 states.
 
-A hardware file is refused for a firmware with no rule, a board that is not a component, a controller the wiring does not
-name, wiring for a controller the topology does not list, a wiring pattern that is not one or matches nothing, power
+A hardware file is refused for a firmware with no rule, a board that is not a component, a controller the wiring does
+not name, wiring for a controller the topology does not list, a wiring pattern that is not one or matches nothing, power
 wired to something that is not a computer, a flash two controllers write, a power graph from an undeclared source or to
 a non-component, a link of a part that is not a component or of a width out of range, a fault key naming an outcome or
-event that is none, a signal of nothing the model holds, a statechart parent out of order, in a cycle or with no chart of
-its own, a computer whose chart has no `power` region, and a bundle version for no component's firmware.
+event that is none, a signal of nothing the model holds, a statechart parent out of order, in a cycle or with no chart
+of its own, a choice of a value given twice or of a reset that is none or never reaches its part, a computer that runs
+while a choice has a value it does not take, or by what waits of a choice or its own halt, a computer whose chart has no
+`power` region, an install of a computer that shows no boot progress, of a part that no controller of its own writes, or in a
+state that its boot has, and a bundle version for no component's firmware.
 
 Each expression, a signal's `from`, a constraint's `when` and `require` and a chart's guards, is read as the file loads. One
 that does not parse, or names what the file does not have, is refused at its own place, as in
@@ -1172,7 +1246,13 @@ that names one the tree does not declare.
 
 `kind: Images`. Optional. What the firmware images pushed to a controller with the `firmware-update` capability are, by
 the SHA-256 digest of their bytes: at most 64 images. An image sets the versions of the firmware it holds, or is refused.
-A digest is 64 lower-case hex digits, given once. No image is stored; the digest alone names it.
+A digest is 64 lower-case hex digits, given once, with a `size` or without. No image is stored; the digest alone names it.
+
+Some images are configured by a text of the site's own, joined to their end (`cat image config > new`), so that the digest of
+the whole differs from site to site. An entry with a `size` is of the image before that: its digest is of the first `size`
+bytes, and nothing at all or anything may follow them, up to the set's `maxImage`, or that of its `fetch` for an image
+that is fetched. An image shorter than `size` is not the entry's. Where several entries name one image, the entry with
+no `size` that has the digest of the whole wins, then the one of the largest `size`.
 
 <!-- keys platform.Images -->
 
@@ -1184,12 +1264,14 @@ A digest is 64 lower-case hex digits, given once. No image is stored; the digest
 
 | Key | Holds |
 |---|---|
-| `sha256` | the digest of the image |
+| `sha256` | the digest of the image, as `sha256sum` prints it, before anything is joined to it |
+| `size` | the bytes of the image that the digest is of, 1 to 4294967296 (4 GiB), where anything may follow them; where not given, the digest is of all of them |
 | `sets` | the version each firmware key the image sets, as `<kind>[/<class>].<firmware>`, each naming firmware some component has |
 | `refuse` | instead of `sets`, the name of a refusal the controller sets state in their `firmware-update` `refusals`; exactly one of the two |
 
-An operator can state an image too, with the `update-expect` act, and what it states wins over this file. The
-`update-refuse` act arms one of the set's `refusals` for the next updates, whatever their image is.
+An operator can state an image too, with the `update-expect` act, and what it states wins over this file. Its
+digest is always of the whole image as sent, with what is joined to it. The `update-refuse` act arms one of the set's
+`refusals` for the next updates, whatever their image is.
 
 A set's `firmware-update` may state a `lock`, the vendor's refusals while an update verifies or applies:
 `manager-reset` refuses the controller's own Manager reset action and `writes` every other write but the update's own,
@@ -1201,6 +1283,11 @@ It may also state, with `phases`, when the task of an update is `Completed`, as 
 where nothing is stated, once the reset that realises the image has come, or `applied`, as soon as the image is applied.
 `applied` is there for the update clients that wait for the task before they reset anything; it says what they expect, and
 not what every BMC does.
+
+With `phases.activate.resets` the controller makes the reset by itself, as many BMCs restart after an update of their own:
+`controller-reset` for an image that its own reset realises, `host-reset` or `dc-cycle` for one of the computer it powers.
+Without it an applied image waits for a client or the operator. `phases.activate.state` is the `TaskState` that the task
+shows while it waits, `Running` where nothing is stated.
 
 What a message of a task says, its `Message` and `MessageArgs`, comes from the message registry the capture holds, for a
 `Base` message else from the DMTF's own, and from `task.messages`, which gives by the message's id a `message`, a
@@ -1348,7 +1435,7 @@ the primary's levels. A `capture.json` that records states must record exactly t
 unit and an entry that names one must agree on it.
 
 A sanitized capture shows the host off where every stated row of the platform whose source is `host.power` reads `Off` in
-it, and tags hold both ways: one that shows the host off, the primary included, carries `hostPower: off`, and one that
+it, or the row's own word for `off` where its `words` give one, and tags hold both ways: one that shows the host off, the primary included, carries `hostPower: off`, and one that
 does not, carries no `hostPower`; serve and `tyto roost check` refuse either kind of mismatch. A tree that binds no `host.power`
 shows nothing of its host's power, so none of its captures may be tagged off. A machine's power is what its file says:
 `hostPower` is refused on a `machine`, and a machine's capture is not held to its power.
@@ -1381,13 +1468,15 @@ The capabilities a set names are the ones its controller runs; each takes the pa
 
 Some systems take a boot order at a settings resource of theirs too, as a change that waits for the next POST, beside
 the write of the system itself that acts at once. The `boot-order` capability's `settings` names that resource,
-and the system's own write stays.
+and the system's own write stays, unless `livePatch: refuse` has the settings resource alone take the order. The boot
+override may be written at such a resource too, by the same two keys of `boot-override`; it waits for no POST there, as
+the next boot takes it in any case.
 
 A `machine-acts` form acts on the computer of the system that its path is at or under. A path outside every system names its
 `computer`, which is the one the controller's wiring gives as its `power`: so a shelf that shows no system, and whose
 hardware states a computer for what it switches, takes the resets of its chassis, and a tray's chassis a reset of its
 auxiliary power, as an `ac-cycle`. No reset acts on a part alone, so a form names no part, and hardware with no computer has
-nothing that a form switches.
+nothing that a form switches. A form with neither `pointer` nor `value` is a POST that holds nothing.
 
 The stated rows are binding rows written by hand: each binds a captured value to the machine's state. A stated row wins
 over a generated row at the same place. A start whose capture holds no answer of the set's controller (a dark relayed
@@ -1404,6 +1493,9 @@ rows name, answered as another controller's, the rows are not skipped and the st
 | `transform` | `floor`, or nothing |
 | `form` | how it writes the value: `as-captured`, `shortest` or `int-string`; none follows the surface's number form |
 | `shared` | true: its name may stand at the places of several quantities, which then share it |
+| `words` | what it shows for words of the machine, by the word, as `{off: Paused}` of a computer's power; a word left out is shown as in any row. Only a source with a list of words has any: a power, a health, whether a boot request is enabled, or a choice's `active` or `pending`, whose words are its values, as `{"true": Enabled, "false": Disabled}`. Two words that would show one text are refused |
+| `while` | a guard, in the form of a chart's, as `mirror(card.key.active) == true`: while it does not hold, the row shows `else`, whatever its source holds. So a row can show that a choice is in effect only beside another |
+| `else` | what it shows then: one of the texts it shows for a word of its source. A capture that shows it is read as that word |
 
 #### IPMI
 

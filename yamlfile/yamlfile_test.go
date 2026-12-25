@@ -582,6 +582,8 @@ func TestPlaces(t *testing.T) {
 		"apiVersion: roost/v1\nkind: Things\n": "is of another kind: line 2: /kind: not Thing, which is read here",
 		head + "nmae: x\n": "has an unknown field: line 3: /nmae: the keys here are any, apiVersion, inner, kind, " +
 			"list, marker, name, port, ready, table, wait; a later release may read more",
+		head + "list: [{? 'a: b\n\n  c' : 1}]\n": "has an unknown field: line 3: /list/0/a%3A b%0Ac: the keys here are a; " +
+			"a later release may read more",
 		head + "list:\n  - {a: 1}\n  - {b: 1}\n": "has an unknown field: line 5: /list/1/b: the keys here are a; " +
 			"a later release may read more",
 		head + "name: [x]\n":                  mistyped + "3: /name: a list, where a text is read",

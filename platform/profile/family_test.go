@@ -672,22 +672,26 @@ func TestFamilyBounds(t *testing.T) {
 	})
 }
 
-// A family that says nothing of deleting one's own account refuses it, and one that says so allows it, at a level as at
-// the defaults.
-func TestDeleteOwnAccount(t *testing.T) {
-	const lvl = "images: [{line: g, channel: c, version: l, profile: {sessions: {deleteOwnAccount: " +
-		"{value: true, from: manual}}}}]\n"
+// A switch of the accounts is off in a family that says nothing of it, and on where one says so, at a level as at the
+// defaults.
+func TestAccountSwitches(t *testing.T) {
 	key := profile.Key{Family: "fam", Line: "g", Channel: "c", Version: "l"}
-	none := loads(t, keyedFam)
-	if p, _ := none.Select(key); p.Sessions.DeleteOwnAccount.V {
-		t.Error("a family that is silent allows an account to delete itself")
-	}
-	set := loads(t, keyedFam+"defaults: {sessions: {deleteOwnAccount: {value: true, from: manual}}}\n")
-	if p, _ := set.Select(key); !p.Sessions.DeleteOwnAccount.V || p.Sessions.DeleteOwnAccount.From != profile.Manual {
-		t.Errorf("the defaults' deleteOwnAccount reads %+v, want true from manual", p.Sessions.DeleteOwnAccount)
-	}
-	if p, ok := loads(t, keyedFam+lvl).Select(key); !ok || !p.Sessions.DeleteOwnAccount.V {
-		t.Errorf("a level's deleteOwnAccount reads %+v (%v), want true", p.Sessions.DeleteOwnAccount, ok)
+	for name, of := range map[string]func(profile.Sessions) profile.Value[bool]{
+		"deleteOwnAccount": func(s profile.Sessions) profile.Value[bool] { return s.DeleteOwnAccount },
+		"accountsByName":   func(s profile.Sessions) profile.Value[bool] { return s.AccountsByName },
+	} {
+		stated := "{sessions: {" + name + ": {value: true, from: manual}}}"
+		if p, _ := loads(t, keyedFam).Select(key); of(p.Sessions).V {
+			t.Errorf("a family that is silent has %s set", name)
+		}
+		p, _ := loads(t, keyedFam+"defaults: "+stated+"\n").Select(key)
+		if got := of(p.Sessions); !got.V || got.From != profile.Manual {
+			t.Errorf("the defaults' %s reads %+v, want true from manual", name, got)
+		}
+		level := "images: [{line: g, channel: c, version: l, profile: " + stated + "}]\n"
+		if p, ok := loads(t, keyedFam+level).Select(key); !ok || !of(p.Sessions).V {
+			t.Errorf("a level's %s reads %+v (%v), want true", name, of(p.Sessions), ok)
+		}
 	}
 }
 
@@ -739,6 +743,7 @@ func TestFamilyValues(t *testing.T) {
 		{"an answer of status 599", "sessions: {full: {value: {status: 599}, from: manual}}", ""},
 		{"an answer of status 600", "sessions: {full: {value: {status: 600}, from: manual}}", status},
 		{"a switch of deleting one's own account", "sessions: {deleteOwnAccount: {value: true, from: manual}}", ""},
+		{"a switch of naming accounts by their users", "sessions: {accountsByName: {value: true, from: manual}}", ""},
 		{"no session not-found answer", "sessions: {notFound: null}", ""},
 		{"a session not-found answer of a body and no status", "sessions: {notFound: {value: {body: x}, from: manual}}", status},
 		{"no login refusal", "sessions: {loginRefused: null}", status},

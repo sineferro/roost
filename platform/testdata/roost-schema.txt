@@ -20,6 +20,8 @@ type pci.Link
 
 type platform.ActivatePhase
   messages []string omitempty
+  resets []string omitempty
+  state string omitempty
 
 type platform.ApplyFailure
   messages []string
@@ -38,11 +40,14 @@ type platform.AttestedPart
   shows []platform.SymptomForm omitempty
 
 type platform.BootOrder
+  livePatch string omitempty
   settings string omitempty
 
 type platform.BootOverride
   enablements []string
+  livePatch string omitempty
   modes []string
+  settings string omitempty
   targetAfterOnce string
 
 type platform.Bundle
@@ -56,6 +61,8 @@ type platform.Capabilities
   boot-order *platform.BootOrder
   boot-override *platform.BootOverride
   certificate-replace *platform.CertificateReplace
+  certificates *platform.Certificates
+  choices *platform.Choices
   desync *platform.Desync
   event-log *platform.EventLog
   event-service *platform.EventService
@@ -83,8 +90,17 @@ type platform.Capture
   states []string omitempty
   unit string omitempty
 
+type platform.CertificateCollection
+  answer string omitempty
+  choice string omitempty
+  collection string
+  most int
+
 type platform.CertificateReplace
   certificate string
+
+type platform.Certificates
+  collections []platform.CertificateCollection
 
 type platform.Chart
   guards map[string]string
@@ -92,8 +108,21 @@ type platform.Chart
   parentEvents map[string]string
   regions []string
 
+type platform.Choice
+  realisedBy platform.ResetSteps
+  values []string
+
+type platform.ChoicePlace
+  at string
+  choice string
+  pending string omitempty
+
+type platform.Choices
+  places []platform.ChoicePlace
+
 type platform.Component
   board string
+  choices map[string]platform.Choice omitempty
   class string
   firmware []string
   kind string
@@ -189,6 +218,8 @@ type platform.FirmwareUpdate
   mismatch string omitempty
   phases *platform.PhaseSet omitempty
   refusals map[string]platform.UpdateRefusal omitempty
+  requires []platform.UpdateRequirement omitempty
+  targetFirmware map[string]platform.FirmwareNames omitempty
   targets string omitempty
   task platform.UpdateTask omitempty
   tooLarge string omitempty
@@ -212,11 +243,19 @@ type platform.Hardware
 type platform.Host
   complete string
   consolePort string
+  install *platform.HostInstall omitempty
   noBoot string
   post []platform.PostStep
   powerTime *time.Duration
+  resetWhenOff string omitempty
   settings *platform.HostSettings
   shutdownTime *time.Duration
+  startsWhile string omitempty
+
+type platform.HostInstall
+  for time.Duration
+  part string
+  state string
 
 type platform.HostSettings
   firmware string
@@ -363,6 +402,7 @@ type platform.ImageEntry
   refuse string omitempty
   sets map[string]string omitempty
   sha256 string
+  size *int64 omitempty
 
 type platform.Images
   apiVersion string inline
@@ -432,6 +472,7 @@ type platform.LogModel
   entries map[string]platform.LogEntry
   firmwareClears bool omitempty
   full string
+  members string omitempty
   service string
   type string omitempty
 
@@ -675,10 +716,13 @@ type platform.State
 
 type platform.StatedRow
   at string
+  else string omitempty
   form string
   shared bool omitempty
   source string
   transform string
+  while string omitempty
+  words map[string]string omitempty
 
 type platform.States
   apiVersion string inline
@@ -740,18 +784,32 @@ type platform.Topology
 type platform.TransferPhase
   messages []string omitempty
 
+type platform.UpdateAnswer
+  form profile.Form omitempty
+  messageArgs []string omitempty
+  messageId string omitempty
+  status int omitempty
+
 type platform.UpdateFetch
+  background bool omitempty
   limit time.Duration omitempty
+  maxImage int64 omitempty
   protocols []string
 
 type platform.UpdateRefusal
-  now *profile.Refusal omitempty
+  now *platform.UpdateAnswer omitempty
   task *platform.TaskRefusal omitempty
+
+type platform.UpdateRequirement
+  refusal string
+  that string
 
 type platform.UpdateTask
   collection string omitempty
   completes string omitempty
   messages map[string]platform.TaskMessage omitempty
+  monitors string omitempty
+  payload string omitempty
   type string omitempty
 
 type platform.VerifyPhase
@@ -769,12 +827,6 @@ type platform.Wiring
   flash []string
   power string
   sensors []string
-
-type profile.Refusal
-  form profile.Form omitempty
-  location string omitempty
-  messageId string omitempty
-  status int omitempty
 
 type records.Capabilities
   autoRearm bool omitempty
@@ -935,38 +987,47 @@ custom pci.ID: a text as 1234:abcd, in lower-case hexadecimal
 custom pci.Node: a whole number, or none
 custom pci.Speed: a text as 2.5GT/s or 32GT/s
 custom platform.EnvSet: a mapping of variable names to a text or a mapping of mac to a port
+custom platform.FirmwareNames: a firmware of a part, or a list of several
 custom platform.LANValue: a text or a whole number
 custom platform.LitValue: a boolean, or a text of 1 to 64 bytes
+custom platform.ResetSteps: a reset class, or a list of 2 to 4
 custom platform.Size: a whole number of bytes, or a whole number of KiB, MiB or GiB
 custom platform.Value: a boolean, a whole number, or a text
 custom profile.Form: empty page redfish
 custom profile.Level: administrator callback none oem operator user
 custom time.Time: a date, or a date and a time
 
+words ControllerSet capabilities.boot-order.livePatch: "" refuse take
+words ControllerSet capabilities.boot-override.livePatch: "" refuse take
 words ControllerSet capabilities.boot-override.targetAfterOnce: "" keep none
-words ControllerSet capabilities.desync.effects[].effect: boot-order boot-override firmware-write media power-cycle power-off power-on settings
+words ControllerSet capabilities.certificates.collections[].answer: created task
+words ControllerSet capabilities.desync.effects[].effect: boot-order boot-override choice firmware-write media power-cycle power-off power-on settings
 words ControllerSet capabilities.desync.effects[].outcome: deferred dropped
 words ControllerSet capabilities.desync.effects[].reports: asked truth
 words ControllerSet capabilities.desync.effects[].until: ac-cycle controller-reset dc-cycle host-reset power-on
+words ControllerSet capabilities.firmware-update.phases.activate.resets[]: controller-reset dc-cycle host-reset
+words ControllerSet capabilities.firmware-update.phases.activate.state: "" Interrupted Pending Running Service Starting Suspended
 words ControllerSet capabilities.firmware-update.refusals.*.task.phase: activate apply transfer verify
-words ControllerSet capabilities.firmware-update.task.completes: "" activated applied
+words ControllerSet capabilities.firmware-update.task.completes: "" activated applied transferred
 words ControllerSet capabilities.load.clears[]: ac-cycle controller-reset manager-reset
 words ControllerSet capabilities.load.scope: controller surface
-words ControllerSet capabilities.reset.acts.* values: ac-cycle button dc-cycle host-reset nmi off on restart shutdown
+words ControllerSet capabilities.reset.acts.* values: ac-cycle button dc-cycle dc-cycle-forced host-reset nmi off on restart shutdown
 words ControllerSet capabilities.staged-settings.applyOn: "" immediate next-post
 words ControllerSet capabilities.staged-settings.copy: "" delta full
 words ControllerSet capabilities.staged-settings.livePatch: "" refuse stage
 words ControllerSet capabilities.stored-settings unstored properties: Description Id Name Password
-words ControllerSet capabilities.stored-settings.pointers[].kind: boolean number string
+words ControllerSet capabilities.stored-settings.pointers[].kind: boolean number string strings
 words ControllerSet capabilities.surface-life.redfish.triggers[].state: crashed restarting stale stuck
 words ControllerSet capabilities.virtual-media.protocols[]: CIFS FTP HTTP HTTPS NFS SCP SFTP TFTP
 words ControllerSet ipmi.boot.consumes: ipmi redfish
 words ControllerSet ipmi.boot.store: joined split
-words ControllerSet ipmi.control.* values: ac-cycle button dc-cycle host-reset nmi off on restart shutdown
+words ControllerSet ipmi.control.* values: ac-cycle button dc-cycle dc-cycle-forced host-reset nmi off on restart shutdown
 words Defect breaks: duplicate-name invalid-text
 words Divergence from: capture emulated manual provisional
+words Hardware components.*.choices.*.realisedBy: ac-cycle controller-reset dc-cycle host-reset none
 words Hardware firmwareRules.*.realisedBy: ac-cycle controller-reset dc-cycle host-reset none
 words Hardware hosts.*.consolePort: ttyS0 ttyS1
+words Hardware hosts.*.resetWhenOff: start
 words Hardware power.constraints.*.for: ac-cycle dc-cycle host-reset power-off power-on
 words Hardware statechart.*.parentEvents.*: ac-cycle ac-loss ac-restore controller-reset dc-cycle host-reset perst power-off power-on propagate reseat standby
 words Hardware statechart.*.regions: boot-progress firmware-activation power

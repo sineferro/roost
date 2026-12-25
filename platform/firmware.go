@@ -82,16 +82,19 @@ func (s *Steps) Follows(from, to string) bool {
 	return s == nil || from == to || slices.Contains(s.Next[from], to)
 }
 
-// Images is the tree's catalogue of the firmware images an update service takes, each by the SHA-256 of its bytes.
+// Images is the tree's catalogue of the firmware images an update service takes, each by the SHA-256 of its bytes, or of
+// its first ones.
 type Images struct {
 	Header  `yaml:",inline"`
 	Entries []ImageEntry `yaml:"images"`
 }
 
 // ImageEntry is one image: the versions it sets, by firmware key as a bundle's components give them, or the refusal it is
-// refused with, by the name a controller set states.
+// refused with, by the name a controller set states. With a Size the digest is of the image's first Size bytes, and anything may
+// follow them, as a text of a site's own does that is joined to an image to configure it.
 type ImageEntry struct {
 	SHA256 string            `yaml:"sha256"`
+	Size   *int64            `yaml:"size,omitempty"`
 	Sets   map[string]string `yaml:"sets,omitempty"`
 	Refuse string            `yaml:"refuse,omitempty"`
 }
@@ -135,6 +138,7 @@ func checkImages(c *Images, h *Hardware) error {
 		at := "/images/" + strconv.Itoa(i)
 		if err := cmp.Or(refuse(!digest.MatchString(im.SHA256), "/sha256", "a digest that is not 64 lower-case hex digits"),
 			refuse(seen[im.SHA256], "/sha256", "the digest of another image"),
+			refuse(im.Size != nil && (*im.Size <= 0 || *im.Size > maxImage), "/size", "outside 1 byte to 4 GiB"),
 			refuse(len(im.Sets) == 0 && im.Refuse == "", "", "an image that sets nothing and is not refused"),
 			refuse(len(im.Sets) > 0 && im.Refuse != "", "", "an image that both sets versions and is refused"),
 			refuse(im.Refuse != "" && !IsName(im.Refuse), "/refuse", "a refusal that is no name"),

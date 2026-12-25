@@ -24,12 +24,15 @@ func FuzzCapabilities(f *testing.F) {
 	for _, seed := range []string{"{}", "{reset: {acts: {On: on}}}", "{boot-override: {modes: [A]}}",
 		"{boot-override: {targetAfterOnce: keep}}", "{boot-override: {targetAfterOnce: other}}", "{boot-order: {}}",
 		"{boot-order: {settings: '{system}/Settings'}}", "{boot-order: {settings: x}}",
+		"{boot-override: {settings: '{system}/Settings', livePatch: refuse}}", "{boot-order: {livePatch: refuse}}",
 		"{mirrored-boot-order: {resource: '{system}/X', pointer: /O, modePointer: /M, modes: [A], deviceAfter: ':'}}",
 		"{staged-settings: {livePatch: refuse, copy: full, applyOn: immediate}}", "{staged-settings: {copy: half}}",
 		"{staged-settings: {applyFailure: {messages: [A.1.Failed], settings: emptied}}}",
 		"{certificate-replace: {certificate: '{manager}/C/1'}}", "{certificate-replace: {certificate: ''}}",
 		"{staged-settings: {applyFailure: {messages: [A.1, A.1], settings: kept}}}",
 		"{stored-settings: {pointers: [{pointer: /X, kind: boolean}]}}", "{stored-settings: {resources: [/redfish/v1/../x]}}",
+		"{stored-settings: {pointers: [{pointer: /X/Y, kind: strings}]}}",
+		"{stored-settings: {pointers: [{pointer: /X, kind: array}]}}",
 		"{post-code: {resource: '{manager}/P', pointer: /C, off: '0', init: [a]}}", "{virtual-media: {protocols: []}}",
 		"{network-links: {}}", "{network-links: {collection: '{manager}/Interfaces'}}",
 		"{network-links: {collection: Interfaces}}",
@@ -47,9 +50,11 @@ func FuzzCapabilities(f *testing.F) {
 		"{surface-life: {ipmi: {restart: 1s, triggers: [{when: {sessions: 5}, state: stale, for: 1s}]}}}",
 		"{surface-life: {redfish: {restart: 61m}}}", "{surface-life: {redfish: {restart: 1s, triggers: [{state: up}]}}}",
 		"{reset-keeps-sessions: {}}", "{reset-keeps-sessions: {for: 1s}}", "{firmware-update: {}}",
-		"{firmware-update: {maxImage: 9999999999}}",
+		"{firmware-update: {maxImage: 9999999999}}", "{firmware-update: {fetch: {protocols: [HTTP], maxImage: 9999999999}}}",
 		"{firmware-update: {phases: {verify: {for: 10s, messages: [A.1]}, apply: {for: 1m}}}}",
 		"{firmware-update: {phases: {verify: {for: 2h}}}}", "{firmware-update: {phases: {apply: {for: -1s}}}}",
+		"{firmware-update: {phases: {activate: {resets: [host-reset, dc-cycle], state: Pending}}}}",
+		"{firmware-update: {phases: {activate: {resets: [ac-cycle]}}}}", "{firmware-update: {phases: {activate: {resets: []}}}}",
 		"{firmware-update: {phases: {transfer: {messages: ['a b']}}}}", "{firmware-update: {phases: {}}}",
 		"{firmware-update: {phases: {verify: {for: 1s}}, busy: b, refusals: {b: {now: {status: 409, form: redfish, " +
 			"messageId: ResourceInUse}}}, lock: [manager-reset, writes]}}",
@@ -61,8 +66,18 @@ func FuzzCapabilities(f *testing.F) {
 		"{firmware-update: {task: {completes: applied}, phases: {apply: {for: 1m}}}}",
 		"{firmware-update: {task: {completes: applied}}}",
 		"{firmware-update: {task: {messages: {A.1: {message: 'of %1', messageArgs: [b]}}}, phases: {apply: {messages: [A.1]}}}}",
+		"{firmware-update: {fetch: {protocols: [HTTP], background: true}, task: {completes: transferred}, phases: " +
+			"{verify: {for: 1s}}}}",
+		"{firmware-update: {refusals: {a: {now: {status: 404, form: empty}}}, requires: " +
+			"[{that: 'mirror(host.power) == on', refusal: a}, {that: 'mirror(bios.fw.x) == 1', refusal: b}]}}",
+		"{firmware-update: {requires: []}}",
+		"{firmware-update: {refusals: {a: {now: {status: 404, form: empty}}}, targets: a, targetFirmware: " +
+			"{/redfish/v1/A: bios.fw, /redfish/v1/B: [bios.fw, bios.fw]}}}",
+		"{firmware-update: {refusals: {a: {now: {status: 404, form: redfish, messageId: ResourceNotFound, messageArgs: [a]}}}}}",
 		"{firmware-update: {refusals: {a: {}}}}", "{firmware-update: {busy: nope}}",
 		"{attestation: {parts: [{part: gpu1, integrity: /redfish/v1/C/G1}]}}", "{attestation: {parts: []}}",
+		"{certificates: {collections: [{collection: '{system}/C', most: 1, choice: bios.fw}]}}", "{certificates: {}}",
+		"{certificates: {collections: [{collection: C, most: 17, answer: task}]}}",
 		"{attestation: {parts: [{part: gpu1, integrity: /x, shows: [{symptom: mismatch, at: '/x#/S', value: C}]}]}}",
 		"{attestation: {parts: [{part: gpu1, integrity: /x, shows: [{symptom: odd, at: '/x#', value: ''}]}]}}",
 		"{event-log: {logs: {s: {service: '{system}/L', capacity: 2, full: wrap, firmwareClears: true, entries: {e: {on: " +
@@ -82,7 +97,12 @@ func FuzzCapabilities(f *testing.F) {
 		"{machine-acts: {acts: [{path: x, pointer: '/A@Redfish.X', value: '', act: reseat}]}}", "{machine-acts: {acts: []}}",
 		"{machine-acts: {acts: [{path: '{system}', pointer: /P, value: C, act: off, method: POST}, " +
 			"{path: '{system}', pointer: /P, value: C, act: on, method: PATCH}, {path: x, pointer: /P, value: C, act: on, " +
-			"method: GET}]}}"} {
+			"method: GET}]}}",
+		"{machine-acts: {acts: [{path: '{system}/Oem/V/Force', method: POST, act: dc-cycle-forced}, " +
+			"{path: '{system}', act: off}]}}",
+		"{choices: {places: [{choice: bios.mode, at: '{system}/Oem/V#/Mode', pending: '{manager}#/Next'}]}}",
+		"{choices: {places: [{choice: bios.mode, at: 'x#'}, {choice: x}]}}", "{choices: {places: []}}",
+		"{desync: {effects: [{effect: choice, outcome: deferred, until: host-reset, reports: asked}]}}"} {
 		f.Add(seed)
 	}
 	for _, c := range ladderCases {

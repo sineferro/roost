@@ -18,6 +18,13 @@ var (
 	logSeverities = []string{"OK", "Warning", "Critical"}
 	logDirections = []string{"assert", "deassert"}
 	logEvents     = []string{"controller-reset", LogCleared}
+	logMembers    = []string{LogLinks, LogWhole}
+)
+
+// The words of Members; one not given follows the capture.
+const (
+	LogLinks = "links"
+	LogWhole = "whole"
 )
 
 // LogCleared is the event of a log that a client cleared, which appends to that log alone.
@@ -59,6 +66,9 @@ type LogModel struct {
 	FirmwareClears bool `yaml:"firmwareClears,omitempty"`
 	// Type is the OData type of the entries it appends, `#LogEntry.v1_15_0.LogEntry` where not given.
 	Type string `yaml:"type,omitempty"`
+	// Members is what the collection of its entries holds of each unasked: `links`, or the `whole` entry. Where not given it is
+	// what the captured collection holds, and links where that holds none. With `$expand` each entry is whole, once.
+	Members string `yaml:"members,omitempty"`
 	// Entries are the entries it appends, by a name of their own, at most 64; where several match one event, they
 	// append in the order of their names.
 	Entries map[string]LogEntry `yaml:"entries"`
@@ -106,6 +116,7 @@ type LogEvent struct {
 // or going where Gone is set; or an Event of the controller's own.
 type LogTrigger struct {
 	// Key is the machine key whose change appends the entry, such as `host.power`, or `f:board.absent` for a fault.
+	// What the machine starts with is no change: a state, a fault or a signal's reading that it starts at appends nothing.
 	Key string `yaml:"key,omitempty"`
 	// To is the value Key takes that appends it; any value where not given.
 	To string `yaml:"to,omitempty"`
@@ -133,6 +144,7 @@ func (m LogModel) check() error {
 	return cmp.Or(pathAt("/service", m.Service, true),
 		refuse(m.Capacity < 1 || m.Capacity > MaxLogCapacity, "/capacity", "outside 1 to 4096"), word("/full", m.Full, logFull),
 		refuse(m.Type != "" && !taskType.MatchString(m.Type), "/type", noType),
+		word("/members", cmp.Or(m.Members, LogLinks), logMembers),
 		refuse(len(m.Entries) == 0 || len(m.Entries) > maxCapEntries, "/entries", "no entry, or more than 64"),
 		fault.Values("entries", m.Entries, func(n string, e LogEntry) error {
 			return cmp.Or(refuse(!IsName(n) || len(n) > maxCapValue, "", noID), e.check())

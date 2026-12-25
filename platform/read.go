@@ -215,14 +215,15 @@ func stated(name, kind string, doc *yaml.Node) error {
 	return nil
 }
 
-// emptied is the place at which a hardware document writes an empty string for a host's complete, noBoot or consolePort, a
-// statechart's parent or a constraint's when, each of which reads as leaving it out; "" for none. The decoder cannot tell the
-// two apart.
+// emptied is the place at which a hardware document writes an empty string for a host's complete, noBoot, consolePort,
+// startsWhile or resetWhenOff, a statechart's parent or a constraint's when, each of which reads as leaving it out; ""
+// for none. The decoder cannot tell the two apart.
 func emptied(doc *yaml.Node) string {
 	for _, group := range []struct {
 		at   []string
 		keys []string
-	}{{[]string{"hosts"}, []string{"complete", "noBoot", "consolePort"}}, {[]string{"statechart"}, []string{"parent"}},
+	}{{[]string{"hosts"}, []string{"complete", "noBoot", "consolePort", "startsWhile", "resetWhenOff"}},
+		{[]string{"statechart"}, []string{"parent"}},
 		{[]string{"power", "constraints"}, []string{"when"}}} {
 		held := yamlfile.Below(doc, group.at...)
 		if held == nil {

@@ -93,7 +93,13 @@ func capabilityWords() map[string][]string {
 	return map[string][]string{
 		"Reset.Acts":                   stringsOf(ResetActs),
 		"BootOverride.TargetAfterOnce": onceTargets,
+		"BootOverride.LivePatch":       bootPatches,
+		"BootOrder.LivePatch":          bootPatches,
 		"UpdateTask.Completes":         taskCompletes,
+		"UpdateTask.Payload":           taskPayloads,
+		"ActivatePhase.Resets":         activateResets,
+		"ActivatePhase.State":          activateStates,
+		"LogModel.Members":             logMembers,
 		"StagedSettings.LivePatch":     livePatches,
 		"StagedSettings.Copy":          copies,
 		"StagedSettings.ApplyOn":       applyOns,
@@ -107,6 +113,7 @@ func capabilityWords() map[string][]string {
 		"Ladder.Scope":                 loadScopes,
 		"Ladder.Clears":                LoadClears,
 		"SymptomForm.Symptom":          Symptoms,
+		"CertificateCollection.Answer": append([]string{""}, certificateAnswers...),
 	}
 }
 
@@ -149,28 +156,68 @@ func capabilityNotes() map[string]string {
 		"FirmwareUpdate": "A controller with it takes an image pushed to the update service's `HttpPushUri` as the request " +
 			"body, or to its `MultipartHttpPushUri` as the `UpdateFile` part of a form, and answers 202 with a `Location` " +
 			"for the task it made. The image is hashed as it streams and kept nowhere. What its SHA-256 digest names is the " +
-			"operator's expectation of it, else the tree's `images.yaml`: the versions it sets in the pending slots of the " +
-			"parts the controller flashes, or the refusal it is refused with. Where any digest is stated, an image none names " +
+			"operator's expectation of it, else the tree's `images.yaml`, which may name one by the digest of its first " +
+			"bytes and let anything follow them: the versions it sets in the pending slots of the parts the " +
+			"controller flashes, or the refusal it is refused with. Where any digest is stated, an image none names " +
 			"is refused as `mismatch`; where none is, it is taken and sets no version. A `SimpleUpdate` action is " +
 			"unsupported unless `fetch` is given. With it the controller fetches the image the action names over HTTP or " +
 			"HTTPS, with no check of the certificate, no proxy and none of the client's credentials, and following at most " +
-			"three redirects, each to a protocol it takes and an address with no login, and answers when the fetch is done: " +
-			"the image is judged as a pushed one " +
-			"is. A fetch that fails for any reason, a body over `maxImage`, one cut off and one framed only by the " +
+			"three redirects, each to a protocol it takes and an address with no login, and answers when the fetch is done, " +
+			"or before it begins where it is in the `background`: the image is judged as a pushed one " +
+			"is. A fetch that fails for any reason, a body over the bound, one cut off and one framed only by the " +
 			"connection's close included, is refused as `fetchFailed`, which says nothing of the cause. A protocol the " +
 			"action names that `fetch` does not take, or one the action does not advertise, inline or in its " +
 			"`ActionInfo`, where it advertises any, is refused as the family refuses a value outside its list, and an " +
-			"address that is not one the controller can read, one with no scheme or whose scheme is not the protocol's " +
-			"included, as one of the wrong form, before anything is fetched. A refusal that repeats the address leaves " +
-			"out any login it holds. A form's parameters and a `SimpleUpdate` may name `Targets`, the inventory resources " +
+			"address that is not one the controller can read, as one of the wrong form, before anything is fetched. " +
+			"An address with no scheme has that of the protocol the action names, and is refused where it names none; one " +
+			"with a scheme keeps it, whatever protocol taken is named beside it, and is refused where `fetch` takes no " +
+			"protocol of that scheme. A refusal that repeats the address leaves out any login it holds. " +
+			"A form's parameters and a `SimpleUpdate` may name `Targets`, the inventory resources " +
 			"an update is for. Where `targets` is given, a target whose resource the controller's binding shows the " +
-			"version of no slot of is refused in that form, before a `SimpleUpdate` fetches anything, and an update " +
-			"writes only the slots its targets name, refused as `mismatch` where its image sets none of them; an empty " +
-			"target names nothing.",
+			"version of no slot of, and that `targetFirmware` does not list, is refused in that form, before a " +
+			"`SimpleUpdate` fetches anything, and an update writes only the slots its targets name, refused as `mismatch` " +
+			"where its image sets none of them; an empty " +
+			"target names nothing, and a path without its leading slash is the one with it.",
+		"Choices": "The hardware file states each choice, its values and the resets that realise it. A value written is " +
+			"staged, and is the active one after the last of those resets; one that no reset need realise is active at once, " +
+			"and the active one written again drops what is staged. A value that the choice does not have is refused as the " +
+			"family refuses one outside its list. A resource shows the active value at the property that a PATCH sets, " +
+			"unless `pending` names that property too. A `stated` row shows a choice at any other place, of any controller. " +
+			"A choice of `true` and `false` is written and shown as a JSON boolean at a property that the capture has one " +
+			"at, or null, and at an action's parameter; as a string at one that it has a string at.\n\n" +
+			"A PATCH of a resource may set several choices, and a POST of an action give several: all of them are staged as " +
+			"one change of the machine, or none where any is refused. One that gives a choice two values is refused as " +
+			"malformed. A PATCH that also sets the boot override, the boot order or staged settings is one change with them " +
+			"too, taken whole or refused whole. A set is " +
+			"refused, once its paths are known, whose place is one that `machine-acts` or `stored-settings` takes, that a " +
+			"`stated` row or a reading of the capture shows too, or that is an action which the controller answers by " +
+			"itself: a reset of a system or a manager, one that takes an image for the update service, or the clearing of a " +
+			"log in `event-log`.",
+		"Certificates": "A POST gives `CertificateString`, the PEM of one certificate, and `CertificateType`, which is `PEM`; " +
+			"any other property is not kept. A private key, a second certificate, one that does not parse and one whose PEM " +
+			"is over 4 KiB are refused as the family refuses a value of the wrong form, and one past `most` as it refuses " +
+			"a subscription past the most; no refusal quotes a value. The certificate is the member after the highest id " +
+			"that the collection has had, and is listed and read at once, with its issuer, its subject and the dates it " +
+			"is valid between. A DELETE takes it away, as it does a captured one unless the `Allow` captured with that " +
+			"leaves DELETE out. What the capture holds one level below a collection and is no member of it is served as " +
+			"captured. The actions of a database and of a certificate, as `ResetKeys` and `Rekey`, are not taken.\n\n" +
+			"Nothing is checked by a certificate held here: no signature, no date and no chain. Only `choice` follows " +
+			"from whether the collection holds any, after the resets that realise it, and what follows from that is what " +
+			"the hardware file and the `stated` rows say. An operator who sets the choice, and the replacement of its " +
+			"part, leave the collection as it is; the next certificate that is added sets the choice again. The Task of " +
+			"`task` completes once the choice is `true`, at once where a deleted certificate still has it so, and ends in " +
+			"an exception where it no longer waits to be, as when the certificate is deleted first or an operator sets " +
+			"the choice back. Certificates that wait for one choice at once are answered with one Task; a reset of the " +
+			"controller loses it, as it does an update's.\n\n" +
+			"The certificates are kept across resets, a loss of power and a factory default, and in snapshots. As with a " +
+			"stored value, a move to a level whose set does not hold them is refused while there are any that a client " +
+			"added, or captured ones that it deleted. The certificate of `certificate-replace` cannot be of one of the " +
+			"collections.",
 		"MachineActs": "A form whose `path` is an action takes a POST whose body holds `value` at `pointer` and nothing " +
 			"else; one whose `path` is a resource takes a PATCH setting `value` there, through every gate a write passes, " +
 			"and refuses another value as the family refuses one outside its list. Any other request is answered as where " +
-			"no form is stated. A form that gives `method` is taken by that method alone, an action by a PATCH whose body " +
+			"no form is stated. A PATCH that also sets another property the machine acts on is refused whole, as a " +
+			"conflict of the two. A form that gives `method` is taken by that method alone, an action by a PATCH whose body " +
 			"holds `value` at `pointer` and nothing else, and a resource likewise by a POST, each through the gates an " +
 			"action passes, and an action its owner does not list is not found by either method. A `method` the " +
 			"captured `Allow` of the resource excludes is refused. An `ac-cycle`, here or of a `reset` type, is done as " +
@@ -189,9 +236,20 @@ func capabilityNotes() map[string]string {
 			"again. A factory default leaves the target of an override as such a boot does. " +
 			"A `Continuous` override stays as it is, and one that a client disabled keeps its target. " +
 			"An override that the capture shows armed stands from the start, and the first boot takes it. " +
-			"The captured `BootNext` is null as soon as a client writes any of the override, unless that gives another.",
+			"The captured `BootNext` is null as soon as a client writes any of the override, unless that gives another.\n\n" +
+			"The resource at `settings` shows each property of the override that its capture shows, as it stands, before a " +
+			"boot takes it and after. One that its capture does not show is there only while an override is armed. A write " +
+			"there may give the override and the boot order together, where `boot-order` names the resource too: the next " +
+			"boot takes the override, and the order waits for the POST.",
+		"BootOrder": "The resource at `settings` shows the order that waits. Where its capture shows an order it goes on " +
+			"showing one once that is applied, the one in force, as the capture shows it to when none waits; where the " +
+			"capture shows none there, or an empty one, it shows none again.",
 		"StoredSettings": "It never keeps an annotation or the properties " + quote(unstored) + ", and no resource " +
-			"at or under " + quote(notSettings) + ". It names at least one resource or pointer.",
+			"at or under " + quote(notSettings) + ". It names at least one resource or pointer. " +
+			"The kind `strings` is a list of texts, as `/NTP/NTPServers` of a `ManagerNetworkProtocol`, whose captured " +
+			"elements are each a text or null. A write gives the whole list: a shorter one drops the rest, an empty one " +
+			"empties it, and a null in it is an element taken away. A text of no characters is kept as one. An element of " +
+			"another type is refused as a value of the wrong type.",
 	}
 }
 
@@ -205,6 +263,9 @@ with its parameters, or ` + "`{}`" + ` for none. A capability the set does not n
 value at all (` + "`reset:`" + `) is refused. A platform tree offers each capability any of its sets switches on, so a
 scenario that ` + "`needs`" + ` one runs only on machines whose tree has it. The roost reference,
 [roost.md](roost.md), documents the files around these.
+
+A resource that a client is to PATCH needs PATCH in the ` + "`Allow`" + ` that its capture shows. tyto answers a PATCH of any
+other 405, whatever a capability states of it, and ` + "`tyto roost check`" + ` prints a notice of each.
 
 Parameters take these forms:
 
@@ -340,6 +401,9 @@ func oneOf(ws []string, k reflect.Kind) string {
 
 // kindOf is a parameter's Go type as the page names it.
 func kindOf(t reflect.Type) (string, error) {
+	if t == reflect.TypeFor[FirmwareNames]() {
+		return "text or list of text", nil
+	}
 	switch t.Kind() {
 	case reflect.String:
 		if t.PkgPath() != "" {
@@ -349,6 +413,9 @@ func kindOf(t reflect.Type) (string, error) {
 	case reflect.Bool:
 		return "true or false", nil
 	case reflect.Int:
+		if t.PkgPath() != "" {
+			return "word", nil
+		}
 		return "integer", nil
 	case reflect.Int64:
 		if t == reflect.TypeFor[time.Duration]() {

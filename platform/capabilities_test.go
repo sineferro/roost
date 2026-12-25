@@ -86,6 +86,15 @@ func TestCapabilityParameters(t *testing.T) {
 		{"a boot order at a settings resource too", "{boot-order: {settings: '{system}/Settings'}}", true},
 		{"a boot order at settings that are no path", "{boot-order: {settings: Settings}}", false},
 		{"a boot order at settings that are the system", "{boot-order: {settings: '{system}'}}", false},
+		{"an override at a settings resource too", "{boot-override: {settings: '{system}/Settings', livePatch: take}}", true},
+		{"an override at settings that are no path", "{boot-override: {settings: Settings}}", false},
+		{"an override at settings that are the system", "{boot-override: {settings: '{system}'}}", false},
+		{"both boot capabilities at a settings resource alone", "{boot-override: {settings: '{system}/Settings', " +
+			"livePatch: refuse}, boot-order: {settings: '{system}/Settings', livePatch: refuse}}", true},
+		{"an override that nothing takes", "{boot-override: {livePatch: refuse}}", false},
+		{"a boot order that nothing takes", "{boot-order: {livePatch: refuse}}", false},
+		{"an override that the system stages", "{boot-override: {settings: '{system}/Settings', livePatch: stage}}", false},
+		{"a boot order that the system stages", "{boot-order: {settings: '{system}/Settings', livePatch: stage}}", false},
 		{"sessions kept across a reset, with a parameter", "{reset-keeps-sessions: {for: 1s}}", false},
 		{"a mirrored boot order of no modes", "{" + strings.Replace(mirror(""), "modes: [A]", "modes: []", 1) + "}", false},
 		{"a mirrored boot order of no device rule or mode", "{mirrored-boot-order: {resource: '{system}/Oem/Fixed', " +
@@ -140,8 +149,10 @@ func TestCapabilityParameters(t *testing.T) {
 		{"certificate replacement of no certificate", "{certificate-replace: {}}", false},
 		{"certificate replacement of a certificate at no path", "{certificate-replace: {certificate: C/1}}", false},
 		{"stored settings by pointer", "{stored-settings: {pointers: [{pointer: /Oem/X, kind: boolean}]}}", true},
+		{"stored settings of a list of texts", "{stored-settings: {pointers: [{pointer: /X/Servers, kind: strings}]}}", true},
 		{"stored settings of nothing", "{stored-settings: {}}", false},
 		{"stored settings of another kind", "{stored-settings: {pointers: [{pointer: /X, kind: object}]}}", false},
+		{"stored settings of any list", "{stored-settings: {pointers: [{pointer: /X, kind: array}]}}", false},
 		{"stored settings at an identity", "{stored-settings: {pointers: [{pointer: /Id, kind: string}]}}", false},
 		{"stored settings at an annotation", "{stored-settings: {pointers: [{pointer: /Oem/@odata.type, kind: string}]}}",
 			false},
@@ -202,13 +213,16 @@ func TestEveryCapabilityLoadsAlone(t *testing.T) {
 		"event-log":            "{logs: {sel: {service: '{system}/Log', capacity: 1, full: stop, entries: {e: " + entry + "}}}}",
 		"event-service":        "{subscriptions: 1, streams: 1, timeout: 1s}",
 		"certificate-replace":  "{certificate: '{manager}/NetworkProtocol/HTTPS/Certificates/1'}",
-		"machine-acts":         "{acts: [{path: '{system}/Actions/Oem/V.Reset', pointer: /ResetType, value: X, act: ac-cycle}]}"}
+		"machine-acts":         "{acts: [{path: '{system}/Actions/Oem/V.Reset', pointer: /ResetType, value: X, act: ac-cycle}]}",
+		"choices":              "{places: [{choice: bios.mode, at: '{system}#/Mode'}]}",
+		"certificates":         "{collections: [{collection: '{system}/C', most: 1}]}"}
 	if len(alone) != len(platform.CapabilityNames()) {
 		t.Fatalf("%d rows for %d capabilities", len(alone), len(platform.CapabilityNames()))
 	}
 	for _, name := range platform.CapabilityNames() {
 		t.Run(name, func(t *testing.T) {
-			fsys := tree(map[string]string{bmcSet: bmcWith("{" + name + ": " + alone[name] + "}")})
+			fsys := tree(map[string]string{"hardware.yaml": choosing(aMode, ""),
+				bmcSet: bmcWith("{" + name + ": " + alone[name] + "}")})
 			p, err := platform.Load(fsys, b1)
 			if err != nil {
 				t.Fatalf("Load = %v", err)

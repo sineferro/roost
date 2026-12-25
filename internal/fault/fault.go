@@ -4,10 +4,12 @@
 package fault
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 )
 
 // Error refuses a file for one cause. Line is the file's, zero where it is not known. At is the place, a JSON pointer of the
@@ -53,8 +55,22 @@ func As(kind, err error) error {
 	return &Error{kind, e.Line, e.At, join(e.Kind.Error(), e.Why)}
 }
 
-// Key is a key of a mapping as a pointer writes it.
-func Key(key string) string { return strings.NewReplacer("~", "~0", "/", "~1").Replace(key) }
+// Key is a key of a mapping as a pointer writes it. What would break a refusal's one line, or read as the end of its place, is
+// written as a URI escapes it.
+func Key(key string) string {
+	key = strings.NewReplacer("~", "~0", "/", "~1", ": ", "%3A ").Replace(key)
+	var b strings.Builder
+	for _, c := range key {
+		if unicode.IsPrint(c) {
+			b.WriteRune(c)
+			continue
+		}
+		for _, octet := range []byte(string(c)) {
+			fmt.Fprintf(&b, "%%%02X", octet)
+		}
+	}
+	return b.String()
+}
 
 // Under is err with its place put below key, and below index where one is given. An err that is no *Error is as it was.
 func Under(err error, key string, index ...int) error {

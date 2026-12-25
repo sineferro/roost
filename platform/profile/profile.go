@@ -135,6 +135,9 @@ type Sessions struct {
 	// DeleteOwnAccount lets an account be deleted by a request that is logged in as it, which is refused with the forbidden
 	// form where it is not set.
 	DeleteOwnAccount Value[bool] `yaml:"deleteOwnAccount,omitempty" sourced:"own account deletable"`
+	// AccountsByName has an account's user name as its id, in its path too, which moves as the account is renamed. Where it is
+	// not set accounts are numbered in the order they are made.
+	AccountsByName Value[bool] `yaml:"accountsByName,omitempty" sourced:"accounts by name"`
 	// NotFound answers a session that is not live; zero answers it as any path not found.
 	NotFound Value[Answer] `yaml:"notFound,omitempty" sourced:"session not-found form"`
 	Logout   Value[Answer] `yaml:"logout,omitempty" sourced:"logout form"`       // a session logged out

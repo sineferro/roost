@@ -74,6 +74,9 @@ type Capabilities struct {
 	CertificateReplace *CertificateReplace `yaml:"certificate-replace"`
 	// MachineActs has the writes it states do machine acts.
 	MachineActs *MachineActs `yaml:"machine-acts"`
+	Choices     *Choices     `yaml:"choices"`
+	// Certificates holds the certificates that a client posts.
+	Certificates *Certificates `yaml:"certificates"`
 }
 
 // param is what every capability's parameters do: hold themselves to their forms.
@@ -230,6 +233,7 @@ func (*ResetKeepsSessions) check() error { return nil }
 
 var (
 	taskType    = regexp.MustCompile(`^#[A-Za-z]+\.v[0-9]+_[0-9]+_[0-9]+\.[A-Za-z]+$`)
+	taskVersion = regexp.MustCompile(`\.v([0-9]+)_([0-9]+)_`)
 	messageName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9._]{0,127}$`)
 )
 

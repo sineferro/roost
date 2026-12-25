@@ -51,8 +51,8 @@ const (
 )
 
 var (
-	// storedKinds are the JSON kinds a stored pointer is kept at.
-	storedKinds = []string{"boolean", "number", "string"}
+	// storedKinds are the kinds of value a stored pointer is kept at: a JSON kind, or a list of texts.
+	storedKinds = []string{"boolean", "number", "string", "strings"}
 	// The positions of the staged settings' switches; "" takes the first.
 	livePatches = []string{"", "stage", "refuse"}
 	copies      = []string{"", "delta", "full"}
@@ -102,7 +102,7 @@ type StoredSettings struct {
 	Pointers  []StoredPointer `yaml:"pointers"`
 }
 
-// StoredPointer is a property kept wherever a captured body holds a value of its JSON kind at it.
+// StoredPointer is a property kept wherever a captured body holds a value of its kind at it.
 type StoredPointer struct {
 	Pointer string `yaml:"pointer"`
 	Kind    string `yaml:"kind"`

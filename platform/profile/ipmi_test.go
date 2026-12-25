@@ -121,7 +121,7 @@ var ipmiRefusals = []struct{ name, keys, at, said string }{
 	{"no command levels", "{commandLevels: {value: [], from: manual}}", "/commandLevels/value", "an empty list"},
 	{"a role of no name", "{roles: {'': {value: user, from: manual}}}", "/roles/",
 		"a role whose name is not printable text of 1 to 64 bytes"},
-	{"a role with a control character", `{roles: {"zq9\u0007": {value: user, from: manual}}}`, "/roles/zq9\a",
+	{"a role with a control character", `{roles: {"zq9\u0007": {value: user, from: manual}}}`, "/roles/zq9%07",
 		"a role whose name is not printable text of 1 to 64 bytes"},
 	{"a role not in ASCII", `{roles: {"zq9\u00e9": {value: user, from: manual}}}`, "/roles/zq9\u00e9",
 		"a role whose name is not printable text of 1 to 64 bytes"},

@@ -24,6 +24,10 @@ type Writes struct {
 	Unsupported Value[Refusal] `yaml:"unsupported,omitempty" sourced:"action not supported" args:"action"`
 	// a write the machine did not carry out
 	Machine Value[Refusal] `yaml:"machine,omitempty" sourced:"write the machine refused"`
+	// Transition is a power request or a reset that the machine did not carry out because another is under way, which a client
+	// may send again soon. A family that states Machine and not this answers with that: what it says of the machine's refusals
+	// is not set aside by a baseline's.
+	Transition Value[Refusal] `yaml:"transition,omitempty" sourced:"write refused in a transition,optional"`
 	// a create naming what the controller already holds
 	Exists Value[Refusal] `yaml:"exists,omitempty" sourced:"create of what exists" args:"type,property,value"`
 	// a create lacking a property it must set

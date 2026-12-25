@@ -89,6 +89,8 @@ func TestParseKey(t *testing.T) {
 			{"node.power", statekey.RegionKey, "node", "power", ""},
 			{"host.boot-order", statekey.RegionKey, "host", "boot-order", ""},
 			{"gpu1.fw.pending", statekey.SlotKey, "gpu1", "fw", "pending"},
+			{"card.mode.passed", statekey.SlotKey, "card", "mode", "passed"},
+			{"host.halted", statekey.RegionKey, "host", "halted", ""},
 			{"host.setting.a.b.c", statekey.SettingKey, "host", "a.b.c", ""},
 			{"host.staged.Boot Mode", statekey.StagedKey, "host", "Boot Mode", ""},
 			{"host.media.Slot1", statekey.MediaKey, "host", "Slot1", ""},

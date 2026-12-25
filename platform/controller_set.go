@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/sineferro/roost/internal/fault"
+	"github.com/sineferro/roost/platform/statekey"
 	"github.com/sineferro/roost/redfish"
 )
 
@@ -96,6 +97,13 @@ type StatedRow struct {
 	Form      string `yaml:"form"`
 	// Shared lets the row's name stand at the authoritative places of several quantities, which then share it.
 	Shared bool `yaml:"shared,omitempty"`
+	// Words are what the row shows for words of the machine, in place of the ones they are shown as elsewhere.
+	Words map[string]string `yaml:"words,omitempty"`
+	// While is a guard: where it does not hold, the row shows Else, one of the texts it has, whatever its source holds.
+	While string `yaml:"while,omitempty"`
+	Else  string `yaml:"else,omitempty"`
+	// Guard is While as it was read.
+	Guard Guard `yaml:"-"`
 }
 
 var (
@@ -105,7 +113,7 @@ var (
 	statedTransforms = []string{"floor"}
 )
 
-func checkSet(file string, s *ControllerSet) error {
+func (h *Hardware) checkSet(file string, s *ControllerSet) error {
 	if err := s.Capabilities.check(); err != nil {
 		return refusedBy(file, err)
 	}
@@ -126,6 +134,44 @@ func checkSet(file string, s *ControllerSet) error {
 		at[r.At] = true
 		return cmp.Or(refuse(r.At == "", "/at", "left out"), refuse(twice, "/at", "the place of another row"),
 			word("/form", r.Form, slices.Concat([]string{""}, statedForms)),
-			word("/transform", r.Transform, slices.Concat([]string{""}, statedTransforms)))
+			word("/transform", r.Transform, slices.Concat([]string{""}, statedTransforms)), r.checkWords(h), r.checkWhile(h))
+	}))
+}
+
+// checkWhile holds the guard of a row to one that the hardware can judge, and what it shows without it to a text of the row's.
+func (r StatedRow) checkWhile(h *Hardware) error {
+	if r.While == "" {
+		return refuse(r.Else != "", "/while", "left out beside else")
+	}
+	_, err := h.Guard(r.While)
+	shows := slices.ContainsFunc(h.states(statekey.Key(r.Source)), func(s string) bool { return r.Text(s) == r.Else })
+	return cmp.Or(fault.Under(err, "while"), refuse(!shows, "/else", "a text that the row shows of no word of its source"))
+}
+
+// Text is what the row shows for w, a word that the machine holds at its source.
+func (r StatedRow) Text(w string) string {
+	if text, ok := r.Words[w]; ok {
+		return text
+	}
+	return statekey.Rendered(statekey.Key(r.Source), w)
+}
+
+// checkWords holds the words of a row to those that its source's key may hold, and what the key is shown as to one text for
+// each, by which a capture is read back.
+func (r StatedRow) checkWords(h *Hardware) error {
+	if r.Words == nil {
+		return nil
+	}
+	states, shown := h.states(statekey.Key(r.Source)), map[string]bool{}
+	for _, s := range states {
+		text := r.Text(s)
+		if shown[text] {
+			return refuse(true, "/words", "one text for two words of the source")
+		}
+		shown[text] = true
+	}
+	return cmp.Or(refuse(len(r.Words) == 0, "/words", "written with none"), refuse(states == nil, "/words",
+		"words of a source that has no list of them"), fault.Values("words", r.Words, func(w, text string) error {
+		return cmp.Or(word("", w, states), refuse(!value(text), "", noValue))
 	}))
 }

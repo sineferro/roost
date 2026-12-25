@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/sineferro/roost/format/naming"
+	"github.com/sineferro/roost/internal/fault"
 )
 
 // Load reads the platform tree at the root of fsys for sel, and refuses it unless every file it reads is known
@@ -340,7 +341,7 @@ func (l *loader) set(sid string) (*setFile, error) {
 		return nil, refusal(file, ErrMalformed,
 			"/capabilities/surface-life/ipmi: a life of the ipmi surface on a set that states no ipmi")
 	}
-	if err := checkSet(file, &s.ControllerSet); err != nil {
+	if err := l.p.Hardware.checkSet(file, &s.ControllerSet); err != nil {
 		return nil, err
 	}
 	if i := s.IPMI; i != nil && i.Firmware != nil && !firmwareOf(&l.p.Hardware, *i.Firmware) {
@@ -374,6 +375,12 @@ func (l *loader) set(sid string) (*setFile, error) {
 		return nil, refusal(file, ErrReference,
 			"/capabilities/machine-acts: a machine act on a computer the controller does not power")
 	}
+	if err := l.p.Hardware.checkChoices(controller, s.Capabilities.Choices); err != nil {
+		return nil, refusedBy(file, err)
+	}
+	if err := l.p.Hardware.checkCertificates(controller, &s.Capabilities); err != nil {
+		return nil, refusedBy(file, err)
+	}
 	if u := s.Capabilities.FirmwareUpdate; u != nil {
 		for _, im := range l.p.Images.Entries {
 			if _, stated := u.Refusals[im.Refuse]; im.Refuse != "" && !stated {
@@ -381,9 +388,20 @@ func (l *loader) set(sid string) (*setFile, error) {
 					"/capabilities/firmware-update/refusals: an image refused by a refusal the set does not state")
 			}
 		}
+		if err := cmp.Or(l.p.Hardware.checkRequires(u), l.p.Hardware.checkTargets(controller, u)); err != nil {
+			return nil, refusedBy(file, fault.Below(err, "/capabilities/firmware-update"))
+		}
+		if u.Phases != nil {
+			if err := l.p.Hardware.checkResets(controller, u.Phases.Activate); err != nil {
+				return nil, refusedBy(file, fault.Below(err, "/capabilities/firmware-update/phases/activate"))
+			}
+		}
 	}
 	for i := range s.Stated {
 		s.Stated[i].Stated = true
+		if while := s.Stated[i].While; while != "" {
+			s.Stated[i].Guard, _ = l.p.Hardware.Guard(while) // which checkSet has held to its form
+		}
 	}
 	if s.Captures != nil && len(s.Captures) == 0 {
 		return nil, refusal(file, ErrMalformed, "/captures: a list of captures with none")

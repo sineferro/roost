@@ -9,6 +9,9 @@ value at all (`reset:`) is refused. A platform tree offers each capability any o
 scenario that `needs` one runs only on machines whose tree has it. The roost reference,
 [roost.md](roost.md), documents the files around these.
 
+A resource that a client is to PATCH needs PATCH in the `Allow` that its capture shows. tyto answers a PATCH of any
+other 405, whatever a capability states of it, and `tyto roost check` prints a notice of each.
+
 Parameters take these forms:
 
 - A path is absolute under `/redfish/v1`, or starts `{system}` or `{manager}`: the system
@@ -53,6 +56,8 @@ Parameters take these forms:
 - `certificate-replace`: replaces the certificate the controller's Redfish service presents, and keeps its private key,
   in clear, in every snapshot until a factory default.
 - `machine-acts`: has the writes it states do machine acts.
+- `choices`: takes the choices of the parts that the controller flashes where a client writes them.
+- `certificates`: holds the certificates that a client posts.
 
 ## `reset`
 
@@ -66,7 +71,7 @@ shows a controller that holds one list over the other.
 <!-- keys platform.Reset -->
 
 - `acts` (map of text to word); each value one of `on`, `off`, `shutdown`, `restart`, `nmi`, `button`, `host-reset`,
-  `dc-cycle`, `ac-cycle`.
+  `dc-cycle`, `ac-cycle`, `dc-cycle-forced`.
 
 ## `boot-override`
 
@@ -83,24 +88,40 @@ stays the one the boot took, so that a client's write of what it reads is one th
 then arms that target again. A factory default leaves the target of an override as such a boot does. A `Continuous`
 override stays as it is, and one that a client disabled keeps its target. An override that the capture shows armed
 stands from the start, and the first boot takes it. The captured `BootNext` is null as soon as a client writes any of
-the override, unless that gives another.
+the override, unless that gives another. The resource at `settings` shows each property of the override that its capture
+shows, as it stands, before a boot takes it and after. One that its capture does not show is there only while an
+override is armed. A write there may give the override and the boot order together, where `boot-order` names the
+resource too: the next boot takes the override, and the order waits for the POST.
 
 <!-- keys platform.BootOverride -->
 
 - `modes` (list of text).
 - `enablements` (list of text).
 - `targetAfterOnce` (text); one of `none`, `keep`; `none` where not given.
+- `settings` (text): `settings` is the path of the resource of the system's pending settings, held to what that of
+  `boot-order` is, where the override is taken too: a PATCH of it there does what a PATCH of the system does, and is
+  refused as that is. The system shows the override as it stands, whichever took it.
+- `livePatch` (text): `livePatch` is `refuse` where the settings resource alone takes the override, so that the system
+  refuses a write of it as of a property that is not writable. It is given only with `settings`; one of `take`,
+  `refuse`; `take` where not given.
 
 ## `boot-order`
 
 `boot-order` takes the system's boot order, a permutation of its boot options.
+
+The resource at `settings` shows the order that waits. Where its capture shows an order it goes on showing one once that
+is applied, the one in force, as the capture shows it to when none waits; where the capture shows none there, or an
+empty one, it shows none again.
 
 <!-- keys platform.BootOrder -->
 
 - `settings` (text): `settings` is the path of the resource of the system's pending settings, which may start with
   `{system}`, where the order is taken too, for a system that takes it there: a write of it at `/Boot/BootOrder` waits
   for the next POST, and the system shows it from then. The capture must hold the resource, and its `Allow` must have
-  PATCH where it gives one.
+  PATCH where it gives one; without one a PATCH of it is answered 405.
+- `livePatch` (text): `livePatch` is `refuse` where the settings resource alone takes the order, so that the system
+  refuses a write of it as of a property that is not writable. It is given only with `settings`; one of `take`,
+  `refuse`; `take` where not given.
 
 ## `mirrored-boot-order`
 
@@ -159,6 +180,10 @@ there.
 
 It never keeps an annotation or the properties `Id`, `Name`, `Description`, `Password`, and no resource at or under
 `/redfish/v1/AccountService/Accounts`, `/redfish/v1/SessionService/Sessions`. It names at least one resource or pointer.
+The kind `strings` is a list of texts, as `/NTP/NTPServers` of a `ManagerNetworkProtocol`, whose captured elements are
+each a text or null. A write gives the whole list: a shorter one drops the rest, an empty one empties it, and a null in
+it is an element taken away. A text of no characters is kept as one. An element of another type is refused as a value of
+the wrong type.
 
 <!-- keys platform.StoredSettings -->
 
@@ -170,7 +195,7 @@ Each entry of `pointers`:
 <!-- keys platform.StoredPointer -->
 
 - `pointer` (text).
-- `kind` (text); one of `boolean`, `number`, `string`.
+- `kind` (text); one of `boolean`, `number`, `string`, `strings`.
 
 ## `post-code`
 
@@ -245,7 +270,7 @@ Each entry of `effects`:
 <!-- keys platform.DesyncEffect -->
 
 - `effect` (text): `effect` is the machine's act as a controller issues it; one of `power-on`, `power-off`,
-  `power-cycle`, `boot-override`, `boot-order`, `settings`, `media`, `firmware-write`.
+  `power-cycle`, `boot-override`, `boot-order`, `settings`, `media`, `firmware-write`, `choice`.
 - `outcome` (text): `outcome` is dropped, where the success answer stands and nothing is done, or deferred, where it is
   done at `until`; one of `dropped`, `deferred`.
 - `until` (text): `until` is the event a deferred effect waits for: of the controller's own computer, of the controller
@@ -375,55 +400,76 @@ The members of `last` are those of `slow` of `load` above.
 A controller with it takes an image pushed to the update service's `HttpPushUri` as the request body, or to its
 `MultipartHttpPushUri` as the `UpdateFile` part of a form, and answers 202 with a `Location` for the task it made. The
 image is hashed as it streams and kept nowhere. What its SHA-256 digest names is the operator's expectation of it, else
-the tree's `images.yaml`: the versions it sets in the pending slots of the parts the controller flashes, or the refusal
-it is refused with. Where any digest is stated, an image none names is refused as `mismatch`; where none is, it is taken
-and sets no version. A `SimpleUpdate` action is unsupported unless `fetch` is given. With it the controller fetches the
-image the action names over HTTP or HTTPS, with no check of the certificate, no proxy and none of the client's
-credentials, and following at most three redirects, each to a protocol it takes and an address with no login, and
-answers when the fetch is done: the image is judged as a pushed one is. A fetch that fails for any reason, a body over
-`maxImage`, one cut off and one framed only by the connection's close included, is refused as `fetchFailed`, which says
-nothing of the cause. A protocol the action names that `fetch` does not take, or one the action does not advertise,
-inline or in its `ActionInfo`, where it advertises any, is refused as the family refuses a value outside its list, and
-an address that is not one the controller can read, one with no scheme or whose scheme is not the protocol's included,
-as one of the wrong form, before anything is fetched. A refusal that repeats the address leaves out any login it holds.
-A form's parameters and a `SimpleUpdate` may name `Targets`, the inventory resources an update is for. Where `targets`
-is given, a target whose resource the controller's binding shows the version of no slot of is refused in that form,
-before a `SimpleUpdate` fetches anything, and an update writes only the slots its targets name, refused as `mismatch`
-where its image sets none of them; an empty target names nothing.
+the tree's `images.yaml`, which may name one by the digest of its first bytes and let anything follow them: the versions
+it sets in the pending slots of the parts the controller flashes, or the refusal it is refused with. Where any digest is
+stated, an image none names is refused as `mismatch`; where none is, it is taken and sets no version. A `SimpleUpdate`
+action is unsupported unless `fetch` is given. With it the controller fetches the image the action names over HTTP or
+HTTPS, with no check of the certificate, no proxy and none of the client's credentials, and following at most three
+redirects, each to a protocol it takes and an address with no login, and answers when the fetch is done, or before it
+begins where it is in the `background`: the image is judged as a pushed one is. A fetch that fails for any reason, a
+body over the bound, one cut off and one framed only by the connection's close included, is refused as `fetchFailed`,
+which says nothing of the cause. A protocol the action names that `fetch` does not take, or one the action does not
+advertise, inline or in its `ActionInfo`, where it advertises any, is refused as the family refuses a value outside its
+list, and an address that is not one the controller can read, as one of the wrong form, before anything is fetched. An
+address with no scheme has that of the protocol the action names, and is refused where it names none; one with a scheme
+keeps it, whatever protocol taken is named beside it, and is refused where `fetch` takes no protocol of that scheme. A
+refusal that repeats the address leaves out any login it holds. A form's parameters and a `SimpleUpdate` may name
+`Targets`, the inventory resources an update is for. Where `targets` is given, a target whose resource the controller's
+binding shows the version of no slot of, and that `targetFirmware` does not list, is refused in that form, before a
+`SimpleUpdate` fetches anything, and an update writes only the slots its targets name, refused as `mismatch` where its
+image sets none of them; an empty target names nothing, and a path without its leading slash is the one with it.
 
 <!-- keys platform.FirmwareUpdate -->
 
-- `maxImage` (integer): `maxImage` is the most bytes of an image, at most 4 GiB; 256 MiB where not given.
+- `maxImage` (integer): `maxImage` is the most bytes of an image, at most 4 GiB; 256 MiB where not given. A `fetch` may
+  state one of its own.
 - `fetch` (object): `fetch` lets a SimpleUpdate name an image to fetch, as `protocols`, which are among `HTTP` and
   `HTTPS`, and `limit`, the most a fetch may take, at most 30m and 2m where not given. The fetch finishes before the
-  update is answered.
+  update is answered, unless `background` says otherwise.
 - `task` (object): `task` is where the tasks of updates are made, as `collection` and `type`, the service's own where
   not given, when one is done, as `completes`, and what its messages say, as `messages`.
 - `refusals` (map of text to object): `refusals` are the forms an update is refused in, by name; each is `now` (an
-  answer in the family's forms: a `status`, a `form` of `empty` or `redfish`, and a `messageId`) or `task` (a task that
-  ends in an exception, in a `phase` of `transfer`, `verify`, `apply` or `activate`, holding `messages` by id).
+  answer in the family's forms: a `status`, a `form` of `empty` or `redfish`, a `messageId` and its `messageArgs`) or
+  `task` (a task that ends in an exception, in a `phase` of `transfer`, `verify`, `apply` or `activate`, holding
+  `messages` by id).
 - `mismatch` (text): `mismatch` names the refusal for an image no digest names.
 - `busy` (text): `busy` names the refusal for an update begun while another runs.
-- `tooLarge` (text): `tooLarge` names the refusal for an image over `maxImage`.
+- `tooLarge` (text): `tooLarge` names the refusal for a pushed image over `maxImage`.
 - `fetchFailed` (text): `fetchFailed` names the refusal for an image that could not be fetched, whatever the cause;
   where not given, a task that ends in `Update.1.0.TransferFailed` in the transfer.
 - `targets` (text): `targets`, where given, has the controller honour the targets an update's request names: it names
   the refusal for a target, a resource, that shows no firmware the controller flashes, and an update writes only the
   firmware its targets name, all its image sets where they name none. Where it is not given, the request's targets are
   read under their bounds and ignored.
+- `targetFirmware` (map of text to text or list of text): `targetFirmware` is the firmware that a target stands for
+  where it is not the one whose version its resource shows, by the target's path: one as `<part>.<firmware>`, or a list
+  of several, such as all that an image for a computer sets. An update that names the target writes what its image sets
+  of them all. It is stated only with targets, of firmware that the controller flashes, and is never empty. A controller
+  refuses two targets that `{system}` or `{manager}` makes one path.
 - `phases` (object): `phases`, where given, has an accepted update run in phases on the node clock, each showing its
-  messages in the `task`, in place of completing at once. `phases` that state no message and no time are refused.
+  messages in the `task`, in place of completing at once. Without them only an update whose image installs a computer
+  runs on, to the end of what it installs. `phases` that state no message, no time, and no state or resets of the
+  activate are refused.
 - `lock` (list of text): `lock` is what the controller refuses, in the `busy` form, while an update verifies or applies:
   `manager-reset`, its own Manager's reset action, and `writes`, every other write but the update's own. Nothing is
   locked where it is not given, as the standard has it; it is stated only with phases and a `busy` form that answers
   `now`, and is never empty.
+- `requires` (list of object): `requires` is what must hold for an update to be taken, in order: the first that does not
+  hold refuses it, before the controller reads or fetches any image.
 
 The members of `fetch`:
 
 <!-- keys platform.UpdateFetch -->
 
 - `protocols` (list of text).
+- `maxImage` (integer): `maxImage` is the most bytes of an image that is fetched, at most 4 GiB; the `maxImage` of the
+  update where not given, which a push is held to in any case. An image over it is a fetch that failed.
 - `limit` (duration).
+- `background` (true or false): `background`, where true, has the update answered with its task as soon as what the
+  request says is found good, and the image fetched after that, the task running meanwhile. What is wrong with the fetch
+  or the image then ends the task in an exception in the transfer, which holds no message where the refusal is one that
+  answers `now`. An image that the machine refuses, in a set of no phases, ends it with the message of the family's
+  answer to a write refused so.
 
 The members of `task`:
 
@@ -433,13 +479,26 @@ The members of `task`:
 - `type` (text).
 - `completes` (text): `completes` is when the task of an update that runs in `phases` is `Completed`, at 100 %, and is
   stated only with them. With `activated` it is running until the reset that realises the image; with `applied` it is
-  done once the image is applied, and that reset is left to the client. `applied` shows what some update clients expect,
-  and not what every BMC does; one of `activated`, `applied`; `activated` where not given.
+  done once the image is applied, and that reset is left to the client; with `transferred` it is done once the image has
+  arrived and none of the refusals is for it, and shows nothing of what the machine does with it after, so no refusal's
+  task ends in the `apply` or `activate` phase. `applied` shows what some update clients expect, and not what every BMC
+  does; one of `activated`, `applied`, `transferred`; `activated` where not given.
 - `messages` (map of text to object): `messages` are what the messages the tasks show say, each by an id that a phase or
   a refusal gives, or by `Update.1.0.TransferFailed` where a failed fetch ends in it. What is not given here is taken
   from the message registry of that name and version in the capture, or for a `Base` message from the DMTF's own. A
   task's message has its `Message` where the text is known and an argument is given for each place in it, and its
   `MessageArgs` where they are given or a known text has no place; what is not known is left out.
+- `payload` (text): `payload` is what the tasks say of the request that made them, in the property of that name: `shown`
+  gives it, beside a `HidePayload` of false; `hidden` gives a `HidePayload` of true alone; and neither property is there
+  where it is not given. Shown are the method, the path without its query, the headers that say nothing of who asked,
+  and, of a `SimpleUpdate`, what the controller read of its body. A login, a password, a token, a cookie and the query
+  of the image's address never are. It needs a `type` of v1_3_0 or later; one of `shown`, `hidden`.
+- `monitors` (text): `monitors` is the path that the task monitors are below, each by the id of its task and shown as
+  the task's `TaskMonitor`. Where a monitor's path does not end in that id, it is the path of one, with `{id}` as the
+  segment that is the id: so `/redfish/v1/TaskService/Tasks/{id}/Monitor` is a monitor below its own task. A GET of one
+  answers 202 with the task while it runs; then the family's answer to a write done, or the general error where the task
+  ended in an exception. None is shown or served where not given. It needs a `type` of v1_2_0 or later, and but for a
+  monitor below its own task is neither above nor below the tasks.
 
 Each entry of `messages`:
 
@@ -454,6 +513,17 @@ Each entry of `refusals`:
 
 - `now` (object).
 - `task` (object).
+
+The members of `now`:
+
+<!-- keys platform.UpdateAnswer -->
+
+- `status` (integer): `status` is its HTTP status.
+- `form` (word): `form` is that of its body: `redfish`, an error object, or `empty`, none.
+- `messageId` (text): `messageId` is the id of a Redfish body's message, without its registry prefix.
+- `messageArgs` (list of text): `messageArgs` are the arguments of the message as they are written, one for each of its
+  places and at most 8, each cut to 256 bytes in the answer. Where not given the message shows its places as `%1` and
+  on.
 
 The members of `task`:
 
@@ -496,6 +566,26 @@ The members of `activate`:
 <!-- keys platform.ActivatePhase -->
 
 - `messages` (list of text).
+- `state` (text): `state` is the `TaskState` of the task while its image waits, a word of the DMTF's for a task that is
+  not finished. It is not stated of a task that `completes` as the image is `applied` or `transferred`, which is then
+  done; one of `Running`, `Starting`, `Pending`, `Suspended`, `Interrupted`, `Service`; `Running` where not given.
+- `resets` (list of text): `resets` are the resets that the controller does by itself as soon as an image that waits for
+  one is applied: its own `controller-reset`, and a `host-reset` or a `dc-cycle` of the computer it powers. It does none
+  where it is not given, and the image waits until a client, or the operator, makes the reset. A computer's reset is the
+  weakest stated one that realises every image of the update that one of them does, and is made before the controller's
+  own. One is made as a client's is, once: it waits for a power request or a reset under way to end, and where the
+  machine refuses it for another reason, or the computer is off, the image waits as where none is stated. Until then the
+  controller refuses another update in the `busy` form. A controller that is reset first, or restored from a snapshot,
+  makes none. The list is never empty, and one that the controller would make for no firmware that it flashes is
+  refused; each one of `controller-reset`, `host-reset`, `dc-cycle`.
+
+Each entry of `requires`:
+
+<!-- keys platform.UpdateRequirement -->
+
+- `that` (text): `that` is the condition, in the form of a chart's guards, such as `mirror(card.link.active) == true`,
+  of a key that the machine of the hardware file may hold.
+- `refusal` (text): `refusal` names the refusal for an update while it does not hold.
 
 ## `attestation`
 
@@ -551,6 +641,9 @@ Each entry of `logs`:
 - `firmwareClears` (true or false): `firmwareClears` empties it, its ids starting again, when the controller's own
   firmware changes.
 - `type` (text): `type` is the OData type of the entries it appends, `#LogEntry.v1_15_0.LogEntry` where not given.
+- `members` (text): `members` is what the collection of its entries holds of each unasked: `links`, or the `whole`
+  entry. Where not given it is what the captured collection holds, and links where that holds none. With `$expand` each
+  entry is whole, once; one of `links`, `whole`.
 - `entries` (map of text to object): `entries` are the entries it appends, by a name of their own, at most 64; where
   several match one event, they append in the order of their names.
 
@@ -571,7 +664,8 @@ Each entry of `on`:
 <!-- keys platform.LogTrigger -->
 
 - `key` (text): `key` is the machine key whose change appends the entry, such as `host.power`, or `f:board.absent` for a
-  fault.
+  fault. What the machine starts with is no change: a state, a fault or a signal's reading that it starts at appends
+  nothing.
 - `to` (text): `to` is the value `key` takes that appends it; any value where not given.
 - `gone` (true or false): `gone` appends it as `key` goes, in place of `to`.
 - `event` (text): `event` is an event of the controller's own in place of `key`: `controller-reset`, or `log-cleared`, a
@@ -623,14 +717,15 @@ captured one. No refusal quotes a value.
 
 A form whose `path` is an action takes a POST whose body holds `value` at `pointer` and nothing else; one whose `path`
 is a resource takes a PATCH setting `value` there, through every gate a write passes, and refuses another value as the
-family refuses one outside its list. Any other request is answered as where no form is stated. A form that gives
-`method` is taken by that method alone, an action by a PATCH whose body holds `value` at `pointer` and nothing else, and
-a resource likewise by a POST, each through the gates an action passes, and an action its owner does not list is not
-found by either method. A `method` the captured `Allow` of the resource excludes is refused. An `ac-cycle`, here or of a
-`reset` type, is done as the operator's AC cycle is, once the write is answered: the controllers lose their power and
-answer nothing until their boot ends. Only the BMC hands an AC cycle on: on a relayed controller's set it is refused. A
-`path` outside every system, such as a chassis' reset on a shelf that shows no system, or a tray's reset of its
-auxiliary power, names its `computer`; one inside a system may, and then names that system's own.
+family refuses one outside its list. Any other request is answered as where no form is stated. A PATCH that also sets
+another property the machine acts on is refused whole, as a conflict of the two. A form that gives `method` is taken by
+that method alone, an action by a PATCH whose body holds `value` at `pointer` and nothing else, and a resource likewise
+by a POST, each through the gates an action passes, and an action its owner does not list is not found by either method.
+A `method` the captured `Allow` of the resource excludes is refused. An `ac-cycle`, here or of a `reset` type, is done
+as the operator's AC cycle is, once the write is answered: the controllers lose their power and answer nothing until
+their boot ends. Only the BMC hands an AC cycle on: on a relayed controller's set it is refused. A `path` outside every
+system, such as a chassis' reset on a shelf that shows no system, or a tray's reset of its auxiliary power, names its
+`computer`; one inside a system may, and then names that system's own.
 
 <!-- keys platform.MachineActs -->
 
@@ -642,10 +737,82 @@ Each entry of `acts`:
 
 - `path` (text): `path` is an action's target, taken by a POST, or a resource, a write of which is taken by a PATCH.
 - `pointer` (text): `pointer` is where the body holds the value that names the act: the action's parameter, or the
-  property written.
+  property written. It and `value` are left out together, for a POST that holds nothing.
 - `value` (text): `value` is the text the body holds there.
-- `act` (word): `act` is what the form does, as a reset act.
+- `act` (word): `act` is what the form does, as a reset act. A `dc-cycle-forced` is a `dc-cycle` that no guard of the
+  hardware keeps, where its power constraints may.
 - `method` (text): `method`, where given, is the one method, POST or PATCH, that takes the form, in place of the one its
   path implies.
 - `computer` (text): `computer`, where given, is the computer of the hardware that `act` is done to, for a `path` that
   is no system's, such as a chassis: the one whose power the set's controller is wired to.
+
+## `choices`
+
+`choices` takes the choices of the parts that the controller flashes where a client writes them.
+
+The hardware file states each choice, its values and the resets that realise it. A value written is staged, and is the
+active one after the last of those resets; one that no reset need realise is active at once, and the active one written
+again drops what is staged. A value that the choice does not have is refused as the family refuses one outside its list.
+A resource shows the active value at the property that a PATCH sets, unless `pending` names that property too. A
+`stated` row shows a choice at any other place, of any controller. A choice of `true` and `false` is written and shown
+as a JSON boolean at a property that the capture has one at, or null, and at an action's parameter; as a string at one
+that it has a string at. A PATCH of a resource may set several choices, and a POST of an action give several: all of
+them are staged as one change of the machine, or none where any is refused. One that gives a choice two values is
+refused as malformed. A PATCH that also sets the boot override, the boot order or staged settings is one change with
+them too, taken whole or refused whole. A set is refused, once its paths are known, whose place is one that
+`machine-acts` or `stored-settings` takes, that a `stated` row or a reading of the capture shows too, or that is an
+action which the controller answers by itself: a reset of a system or a manager, one that takes an image for the update
+service, or the clearing of a log in `event-log`.
+
+<!-- keys platform.Choices -->
+
+- `places` (list of object): `places` are where they are written, each of one choice.
+
+Each entry of `places`:
+
+<!-- keys platform.ChoicePlace -->
+
+- `choice` (text): `choice` is the choice written, as `<part>.<choice>`.
+- `at` (text): `at` is where it is written, as `<path>#<pointer>`: an action's target and the parameter that a POST of
+  it gives, where the path has `/Actions/` in it, and else a resource and the property that a PATCH of it sets.
+- `pending` (text): `pending`, where given, is the place, written alike, that shows the staged value, and the active one
+  while none is staged.
+
+## `certificates`
+
+`certificates` holds the certificates that a client posts.
+
+A POST gives `CertificateString`, the PEM of one certificate, and `CertificateType`, which is `PEM`; any other property
+is not kept. A private key, a second certificate, one that does not parse and one whose PEM is over 4 KiB are refused as
+the family refuses a value of the wrong form, and one past `most` as it refuses a subscription past the most; no refusal
+quotes a value. The certificate is the member after the highest id that the collection has had, and is listed and read
+at once, with its issuer, its subject and the dates it is valid between. A DELETE takes it away, as it does a captured
+one unless the `Allow` captured with that leaves DELETE out. What the capture holds one level below a collection and is
+no member of it is served as captured. The actions of a database and of a certificate, as `ResetKeys` and `Rekey`, are
+not taken. Nothing is checked by a certificate held here: no signature, no date and no chain. Only `choice` follows from
+whether the collection holds any, after the resets that realise it, and what follows from that is what the hardware file
+and the `stated` rows say. An operator who sets the choice, and the replacement of its part, leave the collection as it
+is; the next certificate that is added sets the choice again. The Task of `task` completes once the choice is `true`, at
+once where a deleted certificate still has it so, and ends in an exception where it no longer waits to be, as when the
+certificate is deleted first or an operator sets the choice back. Certificates that wait for one choice at once are
+answered with one Task; a reset of the controller loses it, as it does an update's. The certificates are kept across
+resets, a loss of power and a factory default, and in snapshots. As with a stored value, a move to a level whose set
+does not hold them is refused while there are any that a client added, or captured ones that it deleted. The certificate
+of `certificate-replace` cannot be of one of the collections.
+
+<!-- keys platform.Certificates -->
+
+- `collections` (list of object): `collections` are the collections that take them, each as the capture holds it.
+
+Each entry of `collections`:
+
+<!-- keys platform.CertificateCollection -->
+
+- `collection` (text): `collection` is its path; `{system}` or `{manager}` may start it.
+- `most` (integer): `most` is the most certificates that it holds, the captured ones among them, 1 to 16.
+- `choice` (text): `choice`, where given, is a choice whose values are false and true, in that order, as
+  `<part>.<choice>`: true is set as a certificate is added, unless it is in effect or about to be, and false as the
+  collection loses its last.
+- `answer` (text): `answer` is what a certificate that is taken is answered with: `created`, a 201 with the certificate,
+  or `task`, a 202 with a Task that runs until the choice is in effect; one of `created`, `task`; `created` where not
+  given.

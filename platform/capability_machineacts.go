@@ -15,15 +15,18 @@ type MachineActs struct {
 	Acts []MachineAct `yaml:"acts"`
 }
 
-// MachineAct is one form, doing Act to the computer of the system Path is at or under, or to Computer.
+// MachineAct is one form, doing Act to the computer of the system Path is at or under, or to Computer. One with neither
+// Pointer nor Value is a POST with no body, or one that holds nothing.
 type MachineAct struct {
 	// Path is an action's target, taken by a POST, or a resource, a write of which is taken by a PATCH.
 	Path string `yaml:"path"`
-	// Pointer is where the body holds the value that names the act: the action's parameter, or the property written.
+	// Pointer is where the body holds the value that names the act: the action's parameter, or the property written. It and
+	// Value are left out together, for a POST that holds nothing.
 	Pointer string `yaml:"pointer"`
 	// Value is the text the body holds there.
 	Value string `yaml:"value"`
-	// Act is what the form does, as a reset act.
+	// Act is what the form does, as a reset act. A `dc-cycle-forced` is a `dc-cycle` that no guard of the hardware keeps, where
+	// its power constraints may.
 	Act ResetAct `yaml:"act"`
 	// Method, where given, is the one method, POST or PATCH, that takes the form, in place of the one its path implies.
 	Method string `yaml:"method,omitempty"`
@@ -41,8 +44,11 @@ func (m *MachineActs) check() error {
 		form := [4]string{a.Taken(), a.Path, a.Pointer, a.Value}
 		twice := seen[form]
 		seen[form] = true
-		return cmp.Or(pathAt("/path", a.Path, true), pointerAt("/pointer", a.Pointer, true),
-			refuse(strings.Contains(a.Pointer, "@"), "/pointer", "an annotation"), refuse(!value(a.Value), "/value", noValue),
+		bare := a.Pointer == "" && a.Value == ""
+		return cmp.Or(pathAt("/path", a.Path, true), pointerAt("/pointer", a.Pointer, !bare),
+			refuse(strings.Contains(a.Pointer, "@"), "/pointer", "an annotation"),
+			refuse(!bare && !value(a.Value), "/value", noValue),
+			refuse(bare && a.Taken() != "POST", "/pointer", "left out, of a form that no POST takes"),
 			word("/act", a.Act, ResetActs), word("/method", a.Method, []string{"", "POST", "PATCH"}), refuse(twice, "", repeated))
 	})
 }

@@ -23,6 +23,7 @@ import (
 //	<computer>.cable.<port>               a network cable pulled out of a port, held while it is out
 //	<computer>.link-down.<port>           a network port whose link its other end keeps down, held while it does
 //	<component>.<firmware>.<slot>         a firmware slot, active, pending or applying
+//	<component>.<choice>.<slot>           a choice's value, active or pending, or how many of its resets have passed
 type Key string
 
 // String is the key's text.
@@ -84,6 +85,16 @@ const (
 	// machine writes: its apply ends it, or an interruption does.
 	Applying = "applying"
 
+	// Passed is the slot that holds how many of the resets a pending choice waits for have passed, while any has. No roost
+	// states it and no one but the machine writes it.
+	Passed = "passed"
+
+	// Halted is the region holding why a computer that has power runs nothing: the key that keeps it from running, or
+	// Installing. Other words may come, for other causes.
+	Halted = "halted"
+	// Installing is the word of Halted while an image is being installed on the computer.
+	Installing = "install"
+
 	// UnitPower is the key of the whole unit's power region, the one a machine's AC state is held in.
 	UnitPower Key = Unit + "." + PowerRegion
 )
@@ -143,7 +154,7 @@ var (
 	Healths = []string{HealthOK, HealthWarning, HealthCritical}
 	// RegionWords are the words a region of a chart or of a computer's own state may be.
 	RegionWords = []string{PowerRegion, BootProgress, BootProgressSince, OSResponse, Activation, LinkSet, LinkWidth,
-		HealthRegion, KeptHealth, Resets, Supplies, ClockOffset}
+		HealthRegion, KeptHealth, Resets, Supplies, ClockOffset, Halted}
 	// ItemWords are the words of a computer's mailbox.
 	ItemWords = []string{BootTarget, BootMode, BootNext, BootEnabled, BootEntries, BootConsumed, BootConsumedNext,
 		BootIgnored, SettingsEmptied, ApplyFailed}
@@ -252,7 +263,7 @@ func decode(s string) (p Parts, ok bool) {
 		return Parts{Class: LinkDownKey, Owner: owner, Name: tail}, tail != ""
 	}
 	return Parts{Class: SlotKey, Owner: owner, Name: word, Slot: tail},
-		IsName(word) && (slices.Contains(Slots, tail) || tail == Applying)
+		IsName(word) && (slices.Contains(Slots, tail) || tail == Applying || tail == Passed)
 }
 
 // Parse reads a key's text: the one parser of it. It refuses text outside the grammar, naming nothing of it.
@@ -277,18 +288,18 @@ func (k Key) Class() KeyClass { return k.Parts().Class }
 // Owner is the node, computer or component a key belongs to, and the target of a fault; a quantity and an input have none.
 func (k Key) Owner() string { return k.Parts().Owner }
 
-// Name is the region or item of a region key, the firmware kind of a slot, the name of a setting, the slot of a
+// Name is the region or item of a region key, the firmware kind or the choice of a slot, the name of a setting, the slot of a
 // media attachment, the port of a cable or a link, the fault of a fault key and the id of a quantity or an input.
 func (k Key) Name() string { return k.Parts().Name }
 
-// Slot is the slot, Active or Pending, of a slot key.
+// Slot is the slot, such as Active or Pending, of a slot key.
 func (k Key) Slot() string { return k.Parts().Slot }
 
 // Region is the key of one region or mailbox item of owner.
 func Region(owner, region string) Key { return Key(owner + "." + region) }
 
-// Slot is the key of one firmware slot of a component.
-func Slot(component, firmware, slot string) Key { return Key(component + "." + firmware + "." + slot) }
+// Slot is the key of one slot of a component's firmware or choice.
+func Slot(component, name, slot string) Key { return Key(component + "." + name + "." + slot) }
 
 // Quantity is the key of one signal quantity.
 func Quantity(id string) Key { return Key("q:" + id) }
