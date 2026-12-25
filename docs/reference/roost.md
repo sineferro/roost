@@ -69,8 +69,9 @@ directories are optional; a roost without one has none of its kind. `roost check
   there has the same notice, unless it leads to a file in the roost.
 - `roost check` prints a notice, and passes, for what is allowed and is probably a mistake: a set that no bundle uses, or of a
   level that the topology does not list; a set whose image has no row in a family that has rows; the source of a stated row or
-  of a sensor, or the key of a log's entry, that begins with nothing the hardware has; thresholds of a sensor that are out of
-  order; a member of a machine's `collection` that is no resource of the machine; a `version` with no `build`;
+  of a sensor, or the key of a log's entry, that begins with nothing the hardware has; a signal with a name kept for
+  [the identity of a part](#the-identity-of-a-part) that the hardware has; thresholds of a sensor that are out of order; a
+  member of a machine's `collection` that is no resource of the machine; a `version` with no `build`;
   a `messageId` that the DMTF Base registry does not have; an update's refusal with more or fewer `messageArgs` than its
   message has places for, where that registry has it; a path of `divergences.yaml` or
   `placement.yaml` that no machine of the tree has, where the tree lists no sanitized capture; a scenario that no machine can
@@ -1489,13 +1490,52 @@ rows name, answered as another controller's, the rows are not skipped and the st
 | Key | Holds |
 |---|---|
 | `at` | the place: `<path>#<pointer>`; each row at a place no other row takes |
-| `source` | what it shows: a region or setting `<owner>.<name>` (`host.power`), a quantity `q:<signal>`, a presence `c:<part>` |
+| `source` | what it shows: a region or setting `<owner>.<name>` (`host.power`), a quantity `q:<signal>`, [the identity of a part](#the-identity-of-a-part) such as `q:<part>.serial`, a presence `c:<part>` |
 | `transform` | `floor`, or nothing |
 | `form` | how it writes the value: `as-captured`, `shortest` or `int-string`; none follows the surface's number form |
 | `shared` | true: its name may stand at the places of several quantities, which then share it |
 | `words` | what it shows for words of the machine, by the word, as `{off: Paused}` of a computer's power; a word left out is shown as in any row. Only a source with a list of words has any: a power, a health, whether a boot request is enabled, or a choice's `active` or `pending`, whose words are its values, as `{"true": Enabled, "false": Disabled}`. Two words that would show one text are refused |
 | `while` | a guard, in the form of a chart's, as `mirror(card.key.active) == true`: while it does not hold, the row shows `else`, whatever its source holds. So a row can show that a choice is in effect only beside another |
 | `else` | what it shows then: one of the texts it shows for a word of its source. A capture that shows it is read as that word |
+
+#### The identity of a part
+
+These names are kept for what a part is known by. `<part>` is a component of `hardware.yaml`, and none of them is a signal
+there:
+
+| Source | Names |
+|---|---|
+| `q:<part>.serial` | its serial number |
+| `q:<part>.part-number` | its part number |
+| `q:<part>.uuid` | its UUID |
+| `q:<part>.guid` | the GUID of the part itself: the node GUID of a network card, or the one by which a fabric knows a GPU |
+| `q:<part>.mac.<port>` | the MAC address in use of one of its network ports |
+| `q:<part>.guid.<port>` | the GUID of one of its network ports, as InfiniBand has it |
+
+```yaml
+stated:
+  - {at: "/redfish/v1/Chassis/1/NetworkAdapters/Nic1#/SerialNumber", source: "q:nic1.serial"}
+  - {at: "/redfish/v1/Systems/1/EthernetInterfaces/P1#/MACAddress", source: "q:nic1.mac.P1"}
+```
+
+They are bound to a place and never given as a value, since the captured bodies hold them, and each node of a fleet has its own
+there. Rows at several places that show the same one have the same source. A place with no row shows what was captured.
+
+A port is named by the `Id` of the system's `EthernetInterface` that shows its address, in the same case, and by that name also
+where the part has one port. A port that no such interface shows, as one of InfiniBand alone, is named by the `Id` of the card's
+`NetworkDeviceFunction` that shows its GUID, or of the card's `Port` where no function shows it. Give a port one name, the same
+for its address and its GUID. A `<port>` holds only letters, digits, `_`, `.` and `-`. With another character in it a source is
+no identity, and nor is `q:nic1.mac`, which has no port.
+
+`q:<part>.mac.<port>` is the address in use, as the system's interface shows it: the one that a VM's card takes. A permanent
+address that differs from it has no name yet. Give its place no row, since one with the same source would give the name two
+values. The same goes for a permanent GUID that differs. A system image GUID has no name: it is not `q:<part>.guid`, though a card
+may show one value for both.
+
+A part number is of the model and not of the unit. So it has no identity class and the sanitizer leaves it as it is, two parts
+may show the same one, and the replacement of a part by another of its model does not change it.
+
+`roost check` holds no value to the kind that its name says, as it holds no serial number to one.
 
 #### IPMI
 
@@ -2550,7 +2590,8 @@ as virtual functions can go past the bus of their card. `roost pci` refuses list
 bus below the one that the bridge says.
 The order of bus numbers proves nothing, nor does it that only one bridge is left, since a listing may leave functions out.
 
-**What is one unit's has no key**: serial numbers, vital product data and network addresses. Nor has what the running system
+**What is one unit's has no key** in a layout: serial numbers, vital product data and network addresses. A controller's set binds
+[those of a part](#the-identity-of-a-part) where the BMC shows them. Nor has what the running system
 chose, as drivers and memory ranges.
 
 A layout is refused for:

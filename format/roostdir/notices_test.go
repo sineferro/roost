@@ -14,6 +14,8 @@ import (
 func TestNotices(t *testing.T) {
 	const sets, set = "platforms/relay/controllers/bmc/", "apiVersion: roost/v1\nkind: ControllerSet\n"
 	const counted, unnamed = "platforms/counted/controllers/bmc/L1.yaml", ": names nothing that the hardware has"
+	const hardware = "platforms/counted/hardware.yaml"
+	const kept = ": has a name kept for the part's identity, which is no signal's"
 	const unread = ": no message of the Base registry, so no error is made of it"
 	const boot, update = "scenarios/boot-override.yaml", "platforms/update/controllers/bmc/L1.yaml"
 	const refusals = update + ": /capabilities/firmware-update/refusals/"
@@ -46,6 +48,25 @@ func TestNotices(t *testing.T) {
 			machines.Replace(sets+"L1.yaml", "q:chassis.inlet0", "q:chassis.inlet9")}, []string{
 			counted + ": /capabilities/event-log/logs/events/entries/card-in/on/1/key" + unnamed,
 			sets + "L1.yaml: /stated/0/source" + unnamed, sets + "L1.yaml: /stated/1/source" + unnamed}},
+		"a part's identity, by each name kept for it": {[]machines.Change{
+			machines.Replace(counted, `Uptime", source: "q:chassis.uptime0"`, `Uptime", source: "q:chassis.part-number"`),
+			machines.Replace(counted, `Errors", source: "q:card1.errors0"`, `Errors", source: "q:card1.uuid"`),
+			machines.Replace(counted, `Retrains", source: "q:card1.retrains0"`, `Retrains", source: "q:card1.mac.NIC.1-1"`),
+			machines.Replace(counted, `Lifetime", source: "q:card1.lifetime0"`, `Lifetime", source: "q:card1.guid.1"`),
+			machines.Replace(counted, `Energy", source: "q:chassis.energy0"`, `Energy", source: "q:card1.guid"`)}, nil},
+		"an identity of a part that the hardware lacks, or of a computer, and names close to those kept": {[]machines.Change{
+			machines.Replace(counted, `Errors", source: "q:card1.errors0"`, `Errors", source: "q:card7.uuid"`),
+			machines.Replace(counted, `Retrains", source: "q:card1.retrains0"`, `Retrains", source: "q:card1.mac"`),
+			machines.Replace(counted, `Lifetime", source: "q:card1.lifetime0"`, `Lifetime", source: "q:card1.mac.P 1"`),
+			machines.Replace(counted, `Uptime", source: "q:chassis.uptime0"`, `Uptime", source: "q:host.mac.1"`),
+			machines.Replace(counted, `Energy", source: "q:chassis.energy0"`, `Energy", source: "q:chassis.guid."`)}, []string{
+			counted + ": /stated/11/source" + unnamed, counted + ": /stated/12/source" + unnamed,
+			counted + ": /stated/13/source" + unnamed, counted + ": /stated/14/source" + unnamed,
+			counted + ": /stated/15/source" + unnamed}},
+		"signals with a name kept for a part's identity": {[]machines.Change{machines.Replace(hardware,
+			"  chassis.inlet0:", "  card1.serial: {from: 7}\n  card1.mac.1: {from: 8}\n  card1.mac: {from: 9}\n"+
+				"  host.uuid: {from: 10}\n  chassis.inlet0:")}, []string{
+			hardware + ": /signals/card1.mac.1" + kept, hardware + ": /signals/card1.serial" + kept}},
 		"a sensor of no signal, and one with its thresholds out of order": {[]machines.Change{
 			machines.Replace(counted, "upperNonCritical: 90", "upperNonCritical: 110"),
 			machines.Replace(counted, `reading: {source: "q:card1.temp0"`, `reading: {source: "q:card7.temp0"`)}, []string{
