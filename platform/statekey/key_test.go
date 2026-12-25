@@ -17,7 +17,8 @@ var names = []string{"a", "A", "0", "host", "gpu1", "psu-2", "nic_1", "Z9-z_0", 
 // every is a key of each class, its owner and names built from n and m.
 func every(n, m string) []statekey.Key {
 	return []statekey.Key{
-		statekey.Quantity(n), statekey.Quantity(n + "." + m), statekey.Serial(n), statekey.Held(n), statekey.Biased(n),
+		statekey.Quantity(n), statekey.Quantity(n + "." + m), statekey.Serial(n), statekey.PartNumber(n),
+		statekey.UUID(n), statekey.NodeGUID(n), statekey.MAC(n, m), statekey.GUID(n, m), statekey.Held(n), statekey.Biased(n),
 		statekey.Faulted(n, statekey.FaultAbsent), statekey.Faulted(n, statekey.FaultPostHang),
 		statekey.Faulted(n, statekey.FaultMisseat), statekey.Region(n, statekey.LinkWidth),
 		statekey.Region(n, statekey.HealthRegion), statekey.Region(n, statekey.KeptHealth),
@@ -158,6 +159,29 @@ func TestParseKey(t *testing.T) {
 	})
 }
 
+// A part's identity is known by the names kept for it alone, and by no signal's that is close to one.
+func TestIdentified(t *testing.T) {
+	for k, want := range map[statekey.Key]statekey.Key{statekey.Serial("card1"): "q:card1.serial",
+		statekey.PartNumber("card1"): "q:card1.part-number", statekey.UUID("card1"): "q:card1.uuid",
+		statekey.MAC("card1", "NIC.1-1"): "q:card1.mac.NIC.1-1", statekey.GUID("card1", "1"): "q:card1.guid.1",
+		statekey.NodeGUID("card1"): "q:card1.guid"} {
+		if part, ok := k.Identified(); k != want || !ok || part != "card1" {
+			t.Errorf("%q is the identity of %q, %v; want %q, of card1", k, part, ok, want)
+		}
+	}
+	for _, k := range []statekey.Key{
+		"q:card1.mac", "q:card1.guid.", "q:card1.mac.", "q:card1.mac.P 1", "q:card1.mac.P/1", "q:card1.guid.P{1}",
+		"q:card1.guid.\n",
+		"q:card1.mac.\u00e9", "q:card1.uuid.1", "q:card1.serial.", "q:card1.temp0", "q:card1.a.serial", "q:card1",
+		"q:.uuid", "q:/redfish/v1/Chassis/1#/SerialNumber", "q:a b.uuid", "card1.uuid", "i:card1.uuid", "f:card1.uuid.hold",
+		"q:", "",
+	} {
+		if part, ok := k.Identified(); ok || part != "" {
+			t.Errorf("%q is the identity of %q, %v; want of none", k, part, ok)
+		}
+	}
+}
+
 func FuzzParseKey(f *testing.F) {
 	for _, k := range every("host", "name") {
 		f.Add(k.String())
@@ -178,6 +202,9 @@ func FuzzParseKey(f *testing.F) {
 		again, err := statekey.Parse(k.String())
 		if err != nil || again != k || k.String() != s || rebuilt(k) != k {
 			t.Fatalf("%q parsed to %q, then %q (%v), rebuilt %q", s, k, again, err, rebuilt(k))
+		}
+		if part, ok := k.Identified(); ok != (part != "") || ok && !strings.HasPrefix(s, "q:"+part+".") {
+			t.Fatalf("%q is the identity of %q, %v", s, part, ok)
 		}
 	})
 }

@@ -132,7 +132,7 @@ func source(text string) (Source, bool) {
 		return Source(text), platform.IsName(part)
 	}
 	k, ok := Source(text).Key()
-	return Source(text), ok && (k.Class() == statekey.QuantityKey || sourceText(text))
+	return Source(text), ok && (k.Class() == statekey.QuantityKey || statekey.IsHoleText(text))
 }
 
 // splitPointer cuts a pointer template at each slash outside a selector's quoted value. A quote left open leaves
@@ -194,11 +194,6 @@ func holeName(s string) bool {
 		return false
 	}
 	return strings.Trim(s, "abcdefghijklmnopqrstuvwxyz0123456789") == ""
-}
-
-// sourceText says whether a hole may write s into a source: a name's characters only.
-func sourceText(s string) bool {
-	return strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-") == ""
 }
 
 // match binds the segments of a template to those of a path or pointer, in bound, or says they do not match. A
@@ -357,6 +352,15 @@ func Room(rs []Resource, rows []platform.StatedRow) int {
 // each has; a row that does not read, or binds a place another binds or none, binds none, and rows past the tries or
 // places a binding reads within bind none at all.
 func Bound(rs []Resource, rows []platform.StatedRow) map[string]bool {
+	places := map[string]bool{}
+	for at := range sources(rs, rows) {
+		places[at] = true
+	}
+	return places
+}
+
+// sources are the places Bound gives, each with its row there.
+func sources(rs []Resource, rows []platform.StatedRow) map[string]StatedRow {
 	var ok []platform.StatedRow
 	for _, r := range rows {
 		r.Stated = true
@@ -365,11 +369,7 @@ func Bound(rs []Resource, rows []platform.StatedRow) map[string]bool {
 		}
 	}
 	out, _, _ := walk(rs, ok, true) // past a bound, walk binds none
-	places := map[string]bool{}
-	for at := range out {
-		places[at] = true
-	}
-	return places
+	return out
 }
 
 // walk is Expand of rows, with the tries it took. Lax counts what the rows try and bind, leaving a row out where it
@@ -418,6 +418,7 @@ func walk(rs []Resource, rows []platform.StatedRow, lax bool) (map[string]Stated
 			}
 			if !read {
 				var err error
+				bodyRead()
 				if list, byPointer, err = readBody(r.Body); err != nil {
 					return nil, 0, refused(i, err)
 				}
@@ -486,7 +487,7 @@ func literalOf(segs []segment) (string, bool) {
 func (t template) row(r Resource, pointer string, bound map[string]string) (Row, error) {
 	var src strings.Builder
 	for _, s := range t.source {
-		if s.hole != "" && !sourceText(bound[s.hole]) {
+		if s.hole != "" && !statekey.IsHoleText(bound[s.hole]) {
 			return Row{}, ErrRow
 		}
 		src.WriteString(s.pre)

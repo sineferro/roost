@@ -8,6 +8,8 @@ import (
 	"cmp"
 	"context"
 	"sync/atomic"
+
+	"github.com/sineferro/roost/characterize/quantity"
 )
 
 // OnStep calls f each time a scaffold has done one step of its read and plan, named step, with the context it
@@ -32,3 +34,6 @@ func signalBound() int { return cmp.Or(int(signalled.Load()), maxSignals) }
 
 // decodeBody is object, whose calls a test counts.
 var decodeBody = object
+
+// identitiesIn is quantity.ShownIn, whose calls a test counts.
+var identitiesIn = quantity.ShownIn

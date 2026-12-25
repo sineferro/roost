@@ -142,6 +142,19 @@ func TestTytosVariables(t *testing.T) {
 	}
 }
 
+// Who looks for the version among the commands gets what --version prints, and nothing for more words.
+func TestVersionCommand(t *testing.T) {
+	_, want, _ := ran("--version")
+	if code, stdout, stderr := ran("version"); code != 0 || want == "" || stdout != want || stderr != "" {
+		t.Errorf("roost version: exit %d, stdout %q, stderr %q; want 0 and %q", code, stdout, stderr, want)
+	}
+	for _, args := range [][]string{{"version", "x"}, {"version", "--bogus"}, {"version", "--version"}} {
+		if code, stdout, stderr := ran(args...); code != 2 || stdout != "" || stderr != usage+"\n" {
+			t.Errorf("roost %q: exit %d, stdout %q, stderr %q; want 2 and the usage", args, code, stdout, stderr)
+		}
+	}
+}
+
 // Who knows tyto's commands types some here that are named otherwise, or are tyto's alone: the refusal says what to type.
 func TestTytosCommands(t *testing.T) {
 	first := func(command string) string { return "roost: leave out the first word: " + command + "\n" }

@@ -124,6 +124,7 @@ func TestDigest(t *testing.T) {
 			{"a sanitized capture edited", put("captures/sanitized/c/capture.json", "edited"), false},
 			{"a raw capture edited", put("captures/raw/c/capture.json", "edited"), false},
 			{"a waiver edited", put("waivers/w.yaml", "edited"), false},
+			{"another program's file added", put("sites/s.yaml", "x"), false},
 			{"the ignore file edited", put(".gitignore", "/captures/\n"), false},
 			{"a git directory added", put(".git/HEAD", "ref: refs/heads/main\n"), false},
 			{"a file beside the layout edited", put("notes.txt", "edited"), false},

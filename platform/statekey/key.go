@@ -13,7 +13,7 @@ import (
 // Key names one piece of machine state, and is the key of a platform's initial state. Parse is the one reader
 // of a key's text, and the constructors below are the only writers. The text is the key's spelling on disk:
 //
-//	q:<id>                                a signal quantity
+//	q:<id>                                a signal quantity, or a part's identity
 //	i:<id>                                the value a signal was given from outside the machine, held once it was
 //	f:<target>.<fault>                    a fault on a target, held while it is set
 //	<owner>.<region or item>              a region of the node, a computer or a component, or an item of a computer's mailbox
@@ -199,6 +199,15 @@ const (
 // MaxText is the most bytes a key has.
 const MaxText = 4 << 10
 
+// The words that name a part's identity after the part: mac with a port after it, and guid with one or without.
+const (
+	serialWord     = "serial"
+	partNumberWord = "part-number"
+	uuidWord       = "uuid"
+	macWord        = "mac"
+	guidWord       = "guid"
+)
+
 const (
 	stagedWord   = "staged"
 	settingWord  = "setting"
@@ -213,6 +222,11 @@ var name = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*$`)
 
 // IsName says whether s is a plain name, as a key's owner and words are.
 func IsName(s string) bool { return name.MatchString(s) }
+
+// IsHoleText says whether a hole of a stated row may write s into a key: the characters of names and of the dots between them.
+func IsHoleText(s string) bool {
+	return strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-") == ""
+}
 
 // Parts are what a key names: its class, and the owner, the name and the slot Owner, Name and Slot give.
 type Parts struct {
@@ -323,7 +337,43 @@ func Staged(computer, name string) Key { return Key(computer + "." + stagedWord 
 func Setting(computer, name string) Key { return Key(computer + "." + settingWord + "." + name) }
 
 // Serial is the key of a component's serial number, a quantity a replace gives anew.
-func Serial(component string) Key { return Quantity(component + ".serial") }
+func Serial(component string) Key { return Quantity(component + "." + serialWord) }
+
+// PartNumber is the key of a component's part number, which is its model's: a replace leaves it as it is.
+func PartNumber(component string) Key { return Quantity(component + "." + partNumberWord) }
+
+// UUID is the key of a component's UUID.
+func UUID(component string) Key { return Quantity(component + "." + uuidWord) }
+
+// NodeGUID is the key of the GUID of a component itself: a network card's node GUID, or the one by which a fabric knows a GPU.
+func NodeGUID(component string) Key { return Quantity(component + "." + guidWord) }
+
+// MAC is the key of the MAC address of one network port of a component. The port is the Id of the EthernetInterface that
+// shows it, as in the key of a cable, or where none does, of the card's function or port that shows its GUID.
+func MAC(component, port string) Key { return Quantity(component + "." + macWord + "." + port) }
+
+// GUID is the key of the GUID of one network port of a component, the port named as for its MAC address.
+func GUID(component, port string) Key { return Quantity(component + "." + guidWord + "." + port) }
+
+// Identified is the component that k names a part of the identity of, and whether it names one: by Serial, PartNumber, UUID,
+// NodeGUID, MAC or GUID. A port's name holds only what a hole may write.
+func (k Key) Identified() (component string, ok bool) {
+	if k.Class() != QuantityKey {
+		return "", false
+	}
+	component, rest, _ := strings.Cut(k.Name(), ".")
+	word, port, ported := strings.Cut(rest, ".")
+	switch word {
+	case serialWord, partNumberWord, uuidWord:
+		ok = !ported
+	case macWord, guidWord:
+		ok = word == guidWord && !ported || port != "" && IsHoleText(port)
+	}
+	if !ok || !IsName(component) {
+		return "", false
+	}
+	return component, true
+}
 
 // Faulted is the key of one fault on a target, held while the fault is set.
 func Faulted(target, fault string) Key { return Key("f:" + target + "." + fault) }

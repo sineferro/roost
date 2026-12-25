@@ -32,6 +32,7 @@ type Hardware struct {
 	FirmwareRules map[string]FirmwareRule `yaml:"firmwareRules"`
 	Statechart    map[string]Chart        `yaml:"statechart"`
 	Hosts         map[string]Host         `yaml:"hosts"`
+	Enclosure     *Enclosure              `yaml:"enclosure,omitempty"`
 }
 
 // Host is how the host of one computer, keyed by its id, boots and stops: its POST states, each held for its time, the
@@ -261,7 +262,8 @@ func (h *Hardware) Rules() (*Rules, error) {
 	if r.Signals, err = h.graph(); err != nil {
 		return nil, err
 	}
-	if err := cmp.Or(h.requirements(r), h.guards(r), h.runs(r), checkCounters(h, r.Signals)); err != nil {
+	if err := cmp.Or(h.requirements(r), h.guards(r), h.runs(r), checkCounters(h, r.Signals),
+		h.checkEnclosure(r.Signals)); err != nil {
 		return nil, err
 	}
 	if err := h.checkEvents(r.Signals); err != nil {

@@ -9,7 +9,7 @@ and its exit codes in [exit-codes.md](exit-codes.md).
 ## `roost`
 
 ```text
-usage: roost capture [flags], roost capture sanitize|verify|tag [flags], roost record [flags], roost record sanitize|verify|summarize|ipmi [flags], roost init DIR, roost check [DIR], roost scaffold [flags], roost gaps [flags], roost pci [flags] LISTING..., or roost --version
+usage: roost capture [flags], roost capture sanitize|verify|tag [flags], roost record [flags], roost record sanitize|verify|summarize|ipmi [flags], roost init DIR, roost check [DIR], roost scaffold [flags], roost gaps [flags], roost pci [flags] LISTING..., roost version, or roost --version
 
 Usage:
   roost [flags]
@@ -25,6 +25,7 @@ Available Commands:
   pci         Write a platform's PCI layout from listings, or compare them with it
   record      Record a Redfish client's traffic to a BMC
   scaffold    Write a platform tree from a sanitized capture
+  version     Print the version of this build
 
 Flags:
   -h, --help[=true|false]      help for roost
@@ -327,7 +328,7 @@ as one that carries the UNSANITIZED marker, or whose marker cannot be looked for
 cannot be read does, all with the exit of a policy refusal.
 
 A line holds the capture, the class of the gap, the file of the roost that would say it, how many answers or states show it,
-and where in that file, or for a measure in the capture, it belongs. The classes:
+and where in that file, or for a measure or an identity in the capture, it belongs. The classes:
 
   answer-form    an answer the capture shows, the form of a not-found or an unauthorised one, that the family states no form of
   header-order   the headers of the unauthorised answer, which the family states in another order
@@ -335,6 +336,8 @@ and where in that file, or for a measure in the capture, it belongs. The classes
   error-form     the error bodies of its failures: the envelope, the code and the message id, which the family states none of
   quantity       a measure the capture shows that no stated row of the platform tree binds, listed at the set of the
                  controller that answered it, where a row binds it
+  identity       a serial or part number, a UUID, a MAC address or a GUID the capture shows of a part of the hardware, as a
+                 stated row says whose the resource is, that no stated row of the platform tree binds, listed as a measure is
   state          a named state the capture records that the set's entry for it does not tag
   level          the level of a relayed controller that the set's entry for it does not tag
   fingerprint    answers the family's fingerprint names no controller of, but for the known ones below
@@ -792,4 +795,16 @@ Flags:
       --platform string     the name of the platform tree to write, which must not be there; required
       --roost string        the roost; the working directory by default (default ".")
       --waivers string      a file of waivers for residual findings, as capture verify takes it
+```
+
+## `roost version`
+
+```text
+Print the version of this build, then the format it reads, as --version does.
+
+Usage:
+  roost version [flags]
+
+Flags:
+  -h, --help[=true|false]   help for version
 ```

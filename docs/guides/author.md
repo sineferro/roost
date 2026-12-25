@@ -114,6 +114,7 @@ A line is the capture, a class, the file that would say it, a count, and where. 
 | `etag-form` | the capture's ETags have a form the family does not state |
 | `error-form` | its failures have an envelope, code or message id the family does not state |
 | `quantity` | a measure the capture shows that no stated row of the tree binds |
+| `identity` | the capture shows a serial number, part number, UUID, MAC address or GUID of a part of the hardware that no stated row of the tree binds, listed by its place as a measure is; see [below](#the-identity-of-a-part) |
 | `state`, `level` | a state or level the capture records that the set's entry for it does not tag |
 | `fingerprint` | answers the family's fingerprint marks name no controller of, but for the known ones below |
 | `image-key` | the BMC's firmware inventory names its image, and the family has no image key rule |
@@ -232,6 +233,50 @@ that names the capture and does not bind it.
 `gaps` exits 0 when there is no gap to list, 1 when it lists gaps or a capture refused. A roost that holds no captures
 prints the line `the roost holds no captures to compare` (`--json` adds an `empty` member with the same words) and exits
 0: that is no error, and it is no claim that anything is covered.
+
+### The identity of a part
+
+The programs that play a card or a GPU take its serial number, part number, UUID, MAC addresses and GUIDs from
+[the names kept for them](../reference/roost.md#the-identity-of-a-part). Say first whose a resource is: add the part to the
+`components` of `hardware.yaml`, and bind one of its numbers by hand, as
+`{at: "/redfish/v1/Chassis/1/NetworkAdapters/Nic1#/SerialNumber", source: "q:nic1.serial"}`. No row is proposed before that,
+since a name that is like the part's proves nothing. `gaps` then lists what else the capture shows of the part, and
+`--propose` gives the rows:
+
+- the serial number, part number and UUID of a resource, or of a member of an old `PowerSupplies` or `Assemblies` array, that
+  a row has bound a number of;
+- the GUID of a network card, where the functions of its `NetworkAdapter` that show a `NodeGUID` agree on it;
+- the MAC address in use of a port, where a system's `EthernetInterface` and a function of the card show the same one, and the
+  port's GUID, which that function shows. The interface's `Id` is the port's name;
+- the GUID of a port that no interface shows, and its MAC address where the function that shows the GUID has one. The function's
+  `Id` is the port's name. Where no function of the card shows a port, a `Port` of the card that lists one GUID stands for it.
+
+A row that binds an address or a GUID of a port already gives the port its name, before any `Id`. A permanent address or GUID is
+proposed only where it is the one in use, or where no other is shown.
+
+What is not certain is not listed:
+
+- a placeholder, as zeros, `N/A` or a group's address;
+- a serial number, UUID, address or GUID that another part shows too, and places that show two values for one name. Two parts of
+  one model do share a part number, which is proposed for each;
+- a MAC address that two interfaces have in use, or that no interface shows and the function shows with no GUID beside it, and
+  a port that no interface but a controller's own shows;
+- a port that has two names, or whose name another port has;
+- a port whose `Id` has a character that [a port's name](../reference/roost.md#the-identity-of-a-part) does not take, is not the
+  last segment of the resource's path, or holds an address, a GUID or the part's serial number, which is one unit's and not the
+  platform's. No other resource names the port then;
+- the GUID of a GPU, which the Redfish schema has no place for, and a system image GUID;
+- what a row binds already, or a name that a signal of `hardware.yaml` has.
+
+Bind such a place by hand once you know.
+
+### What feeds and cools the machine
+
+A capture does not say which of its values stand for the machine's own plugs and pipes, so no gap is listed for it. If the
+machine is to share power or coolant with others, add [`enclosure`](../reference/roost.md#the-enclosure) to `hardware.yaml` by
+hand: what says that the machine has power at its ports, the signal of all that it draws, its leak detectors and its flow
+sensors, and of a power shelf what says that it delivers and the signal that takes its share of a load. Leave out what you do
+not know.
 
 ### Proposals
 

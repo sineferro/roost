@@ -8,14 +8,14 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/roost/internal/fault"
 	"github.com/sineferro/roost/ipmi/records"
+	"github.com/sineferro/roost/platform/statekey"
 )
 
-// serialSuffix ends the quantity that is a component's serial number, which no signal of the hardware gives.
-const serialSuffix = ".serial"
-
-// Doubts are what of the platform's sets a load allows and is probably a mistake, each by its file and its place in it:
-// a name of nothing that the hardware has, and thresholds that are out of order.
+// Doubts are what of the platform's sets and hardware a load allows and is probably a mistake, each by its file and its place
+// in it: a name of nothing that the hardware has, thresholds that are out of order, and a signal that has a name kept for a
+// part's identity.
 func (p *Platform) Doubts() (doubts []string) {
 	for _, c := range slices.Sorted(maps.Keys(p.Sets)) {
 		s := p.Sets[c]
@@ -52,11 +52,18 @@ func (p *Platform) Doubts() (doubts []string) {
 			}
 		}
 	}
+	for _, id := range slices.Sorted(maps.Keys(p.Hardware.Signals)) {
+		if part, ok := statekey.Quantity(id).Identified(); ok && p.Hardware.has(part) {
+			doubts = append(doubts, hardwareFile+": /signals/"+fault.Key(id)+
+				": has a name kept for the part's identity, which is no signal's")
+		}
+	}
 	return doubts
 }
 
-// names says whether the hardware has what key begins with: the component of a part's presence or of its absence, a
-// signal, or the owner of a region or a slot. What a key says further, and one with a hole in it, is for who serves it.
+// names says whether the hardware has what key begins with: the component of a part's presence, of its absence or of its
+// identity, a signal, or the owner of a region or a slot. What a key says further, and one with a hole in it, is for who
+// serves it.
 func (h *Hardware) names(key string) bool {
 	if strings.Contains(key, "{") {
 		return true
@@ -65,9 +72,9 @@ func (h *Hardware) names(key string) bool {
 		return h.has(part)
 	}
 	if id, ok := strings.CutPrefix(key, quantityPrefix); ok {
-		part, serial := strings.CutSuffix(id, serialSuffix)
+		part, identity := statekey.Quantity(id).Identified()
 		_, signal := h.Signals[id]
-		return signal || serial && h.has(part)
+		return signal || identity && h.has(part)
 	}
 	if fault, ok := strings.CutPrefix(key, "f:"); ok {
 		part, absent := strings.CutSuffix(fault, ".absent")

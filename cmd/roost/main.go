@@ -22,7 +22,7 @@ import (
 const usage = "usage: roost capture [flags], roost capture sanitize|verify|tag [flags], roost record [flags], " +
 	"roost record sanitize|verify|summarize|ipmi [flags], roost init DIR, roost check [DIR], " +
 	"roost scaffold [flags], roost gaps [flags], " +
-	"roost pci [flags] LISTING..., or roost --version"
+	"roost pci [flags] LISTING..., roost version, or roost --version"
 
 // stamped is the version that a build gives with -ldflags -X; see scripts/version.sh.
 var stamped string

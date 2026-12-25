@@ -20,7 +20,7 @@ families/<family>.yaml                       a family: a baseline, what it adds,
 sanitizer/<name>.yaml                        a sanitizer rule file, which may only make sanitizing stricter
 platforms/<tree>/topology.yaml               the controllers and their joins
 platforms/<tree>/bundles/<bundle>.yaml       a level for each controller, a version for each firmware
-platforms/<tree>/hardware.yaml               the machine: parts, power, signals, wiring, statechart, hosts
+platforms/<tree>/hardware.yaml               the machine: parts, power, signals, wiring, statechart, hosts, enclosure
 platforms/<tree>/divergences.yaml            stated differences from the hardware (optional)
 platforms/<tree>/states.yaml                 the named states a capture of the tree may show (optional)
 platforms/<tree>/firmware-steps.yaml         which bundle a move may take the node to from which (optional)
@@ -39,6 +39,7 @@ goldens/<name>                               the output a client or tool step's 
 captures/sanitized/<name>/                   a sanitized capture, which a set may name
 waivers/<name>.jsonl                         the findings of that capture that were read and waived (optional)
 captures/                                    other captures, which no roost check reads
+networks/, sites/                            files of other programs that read a roost, which no roost check reads (optional)
 ```
 
 `roost init DIR` makes the marker, the `.gitignore` and the `families` and `platforms` directories. The other
@@ -67,10 +68,14 @@ directories are optional; a roost without one has none of its kind. `roost check
 - At the roost's top, a file of any other name, such as a README, is left alone. So is a directory, but `roost check`
   prints a notice of it, since it may be a kind's name misspelled: nothing in `scenario/` is ever read. A symbolic link
   there has the same notice, unless it leads to a file in the roost.
+- `networks/` and `sites/` at the top are for other programs that read a roost. What is in them has a form of its own, which
+  those programs check. `roost check` reads nothing there and prints no notice of it, so a roost that passes says nothing of
+  them.
 - `roost check` prints a notice, and passes, for what is allowed and is probably a mistake: a set that no bundle uses, or of a
   level that the topology does not list; a set whose image has no row in a family that has rows; the source of a stated row or
-  of a sensor, or the key of a log's entry, that begins with nothing the hardware has; thresholds of a sensor that are out of
-  order; a member of a machine's `collection` that is no resource of the machine; a `version` with no `build`;
+  of a sensor, or the key of a log's entry, that begins with nothing the hardware has; a signal with a name kept for
+  [the identity of a part](#the-identity-of-a-part) that the hardware has; thresholds of a sensor that are out of order; a
+  member of a machine's `collection` that is no resource of the machine; a `version` with no `build`;
   a `messageId` that the DMTF Base registry does not have; an update's refusal with more or fewer `messageArgs` than its
   message has places for, where that registry has it; a path of `divergences.yaml` or
   `placement.yaml` that no machine of the tree has, where the tree lists no sanitized capture; a scenario that no machine can
@@ -954,6 +959,7 @@ regions, constraints) are plain names, and none is `node`.
 | `firmwareRules` | which reset realises a pending image of each firmware, by `<kind>[/<class>].<firmware>` |
 | `statechart` | the statechart of each computer or component, by id |
 | `hosts` | how each computer's host boots and stops, by computer id |
+| `enclosure` | what the machine is towards what it is plugged into, [below](#the-enclosure); not known where left out |
 
 A computer has no keys of its own: write `host: {}`.
 
@@ -1209,6 +1215,56 @@ With no `post`, a host steps through two default states a second each. Every tim
 zero, and a `shutdownTime`, `powerTime` or `boot` that is written is over zero: a zero is refused, since leaving the key
 out is how the default is asked for. A POST has at most 64 states.
 
+#### The enclosure
+
+What feeds a machine, cools it or takes power from it lies outside the machine. `enclosure` says by which of the file's names a
+program that joins several machines finds what they share. It changes nothing of the machine, and tyto does nothing with it.
+A power shelf, for one:
+
+```yaml
+components:
+  shelf: {kind: shelf}
+  output: {kind: output}
+  leak1: {kind: leak-detector}
+  flow1: {kind: flow-sensor}
+signals:
+  output.load: {from: 0, input: true}
+  shelf.draw: {from: "sum(output.load, 50)"}
+statechart:
+  shelf: {regions: [power]}
+  output: {regions: [power]}
+enclosure:
+  powered: {shelf.power: "on"}
+  load: shelf.draw
+  delivers: {output.power: "on"}
+  share: output.load
+  leaks: [leak1]
+  flows: [flow1]
+```
+
+<!-- keys platform.Enclosure -->
+
+| Key | Holds |
+|---|---|
+| `powered` | the machine keys, and the text of each, that together say that the machine has power at its ports |
+| `load` | the signal of all that the machine draws, in watts; no counter, and none in exponent form |
+| `delivers` | of a power shelf: the machine keys, and the text of each, that together say that it delivers to a bus |
+| `share` | of a power shelf: the signal that takes its part of the load of a bus, in watts, one with `input: true` |
+| `leaks` | the components that detect a leak |
+| `flows` | the components that are ok only while coolant flows, as a flow sensor |
+
+Each key is optional, and what is left out is not known: no program should take a machine with no `leaks` for one without
+detectors. So a key with nothing in it, a null and an empty block are refused. What a site chooses, such as a machine's
+name, its place or its networks, is no part of the block.
+
+`powered` and `delivers` hold machine keys as a guard's `mirror` writes them, and say so only while every one of them has its
+text. A key is taken where the texts it can have are
+listed: a `power` region, that of the node, `node.power`, among them, a `health`, a computer's `boot-enabled`, and the
+`active` value of a choice, whose text may be any of its `values`. The text is one of those, in the machine's words: `on`, not
+`On`. A reading, a version and a boot progress are refused, as is a key of what the machine does not have. `load` and `share`
+name a signal as `signals` does, without the `q:` of its machine key. `leaks` and `flows` name each component whole, not by a
+pattern, and none is named twice in the two.
+
 A hardware file is refused for a firmware with no rule, a board that is not a component, a controller the wiring does
 not name, wiring for a controller the topology does not list, a wiring pattern that is not one or matches nothing, power
 wired to something that is not a computer, a flash two controllers write, a power graph from an undeclared source or to
@@ -1217,7 +1273,8 @@ event that is none, a signal of nothing the model holds, a statechart parent out
 of its own, a choice of a value given twice or of a reset that is none or never reaches its part, a computer that runs
 while a choice has a value it does not take, or by what waits of a choice or its own halt, a computer whose chart has no
 `power` region, an install of a computer that shows no boot progress, of a part that no controller of its own writes, or in a
-state that its boot has, and a bundle version for no component's firmware.
+state that its boot has, an enclosure that names what the file does not have, and a bundle version for no component's
+firmware.
 
 Each expression, a signal's `from`, a constraint's `when` and `require` and a chart's guards, is read as the file loads. One
 that does not parse, or names what the file does not have, is refused at its own place, as in
@@ -1489,13 +1546,52 @@ rows name, answered as another controller's, the rows are not skipped and the st
 | Key | Holds |
 |---|---|
 | `at` | the place: `<path>#<pointer>`; each row at a place no other row takes |
-| `source` | what it shows: a region or setting `<owner>.<name>` (`host.power`), a quantity `q:<signal>`, a presence `c:<part>` |
+| `source` | what it shows: a region or setting `<owner>.<name>` (`host.power`), a quantity `q:<signal>`, [the identity of a part](#the-identity-of-a-part) such as `q:<part>.serial`, a presence `c:<part>` |
 | `transform` | `floor`, or nothing |
 | `form` | how it writes the value: `as-captured`, `shortest` or `int-string`; none follows the surface's number form |
 | `shared` | true: its name may stand at the places of several quantities, which then share it |
 | `words` | what it shows for words of the machine, by the word, as `{off: Paused}` of a computer's power; a word left out is shown as in any row. Only a source with a list of words has any: a power, a health, whether a boot request is enabled, or a choice's `active` or `pending`, whose words are its values, as `{"true": Enabled, "false": Disabled}`. Two words that would show one text are refused |
 | `while` | a guard, in the form of a chart's, as `mirror(card.key.active) == true`: while it does not hold, the row shows `else`, whatever its source holds. So a row can show that a choice is in effect only beside another |
 | `else` | what it shows then: one of the texts it shows for a word of its source. A capture that shows it is read as that word |
+
+#### The identity of a part
+
+These names are kept for what a part is known by. `<part>` is a component of `hardware.yaml`, and none of them is a signal
+there:
+
+| Source | Names |
+|---|---|
+| `q:<part>.serial` | its serial number |
+| `q:<part>.part-number` | its part number |
+| `q:<part>.uuid` | its UUID |
+| `q:<part>.guid` | the GUID of the part itself: the node GUID of a network card, or the one by which a fabric knows a GPU |
+| `q:<part>.mac.<port>` | the MAC address in use of one of its network ports |
+| `q:<part>.guid.<port>` | the GUID of one of its network ports, as InfiniBand has it |
+
+```yaml
+stated:
+  - {at: "/redfish/v1/Chassis/1/NetworkAdapters/Nic1#/SerialNumber", source: "q:nic1.serial"}
+  - {at: "/redfish/v1/Systems/1/EthernetInterfaces/P1#/MACAddress", source: "q:nic1.mac.P1"}
+```
+
+They are bound to a place and never given as a value, since the captured bodies hold them, and each node of a fleet has its own
+there. Rows at several places that show the same one have the same source. A place with no row shows what was captured.
+
+A port is named by the `Id` of the system's `EthernetInterface` that shows its address, in the same case, and by that name also
+where the part has one port. A port that no such interface shows, as one of InfiniBand alone, is named by the `Id` of the card's
+`NetworkDeviceFunction` that shows its GUID, or of the card's `Port` where no function shows it. Give a port one name, the same
+for its address and its GUID. A `<port>` holds only letters, digits, `_`, `.` and `-`. With another character in it a source is
+no identity, and nor is `q:nic1.mac`, which has no port.
+
+`q:<part>.mac.<port>` is the address in use, as the system's interface shows it: the one that a VM's card takes. A permanent
+address that differs from it has no name yet. Give its place no row, since one with the same source would give the name two
+values. The same goes for a permanent GUID that differs. A system image GUID has no name: it is not `q:<part>.guid`, though a card
+may show one value for both.
+
+A part number is of the model and not of the unit. So it has no identity class and the sanitizer leaves it as it is, two parts
+may show the same one, and the replacement of a part by another of its model does not change it.
+
+`roost check` holds no value to the kind that its name says, as it holds no serial number to one.
 
 #### IPMI
 
@@ -2550,7 +2646,8 @@ as virtual functions can go past the bus of their card. `roost pci` refuses list
 bus below the one that the bridge says.
 The order of bus numbers proves nothing, nor does it that only one bridge is left, since a listing may leave functions out.
 
-**What is one unit's has no key**: serial numbers, vital product data and network addresses. Nor has what the running system
+**What is one unit's has no key** in a layout: serial numbers, vital product data and network addresses. A controller's set binds
+[those of a part](#the-identity-of-a-part) where the BMC shows them. Nor has what the running system
 chose, as drivers and memory ranges.
 
 A layout is refused for:
@@ -3244,8 +3341,9 @@ name below the roost and its bytes, and each link by its name and the name it ho
 taken as the bytes they are, in any encoding. They are taken in a fixed order: `roost.yaml`, then the kinds' directories
 in the order above, each directory's entries in the byte order of their names. A file's mode counts for nothing, but for
 the owner's exec bit of a file under `tools/<tool>/`, which the tool's build keeps; a directory with nothing in it and
-the roost's own place count for nothing either. `captures/`, the `.gitignore` and
-anything else beside the layout are not tracked content, so a capture changes no digest. The same digest is computed
+the roost's own place count for nothing either. `captures/`, the `.gitignore`, the `networks/` and `sites/` of other
+programs and anything else beside the layout are not tracked content, so a capture changes no digest, and neither does a
+change to what those programs read. The same digest is computed
 by tyto, whose status and reports name the roost by it; [bounds.md](../bounds.md#the-roosts-digest) gives its bounds.
 
 A sanitized capture a node serves is named by a digest of its own: `sha256:` and the SHA-256, in hex, of the sorted

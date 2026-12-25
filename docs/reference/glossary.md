@@ -67,10 +67,14 @@ from which, and which firmware updates a controller takes. With none, every bund
 update is taken.
 
 **Hardware model.** A platform tree's `hardware.yaml`: the machine's computers and components, its power graph,
-signals, counter table, links, machine faults, wiring, firmware rules, statechart and hosts.
+signals, counter table, links, machine faults, wiring, firmware rules, statechart, hosts and enclosure.
 
 **Host.** A computer's operating side: its POST states, the state that completes its boot, how its OS answers a
 graceful request, and how long it takes to power on or off.
+
+**Identity of a part.** What tells one part from another of its kind, its serial number, UUID, MAC addresses and GUIDs, and
+the part number of its model: each a quantity [with a name kept for it](roost.md#the-identity-of-a-part), such as
+`q:nic1.serial`. Stated rows bind it to where the BMC shows it.
 
 **Identity class.** The class of an identifying value, such as `serial`, `mac` or `secret`. The sanitizer replaces a
 value with a stand-in of its class; a machine's `identity` lists its values by class.

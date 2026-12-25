@@ -278,6 +278,7 @@ type reads struct {
 	listed  map[string][]platform.Capture // the captures each set file lists as the run holds it, read once
 	trees   map[string][]bundleOf         // the bundles of each tree as the run holds it, read once
 	served  map[string]*served            // what each capture a set lists holds, read once a run
+	shows   *shows                        // what the captures read so far show of identities
 	held    int                           // the bytes of what served holds
 	full    bool                          // whether the run has read as much of them as it may
 	roost   *roostdir.Roost               // the roost the captures served reads are read from
@@ -293,6 +294,9 @@ func (p *proposer) r() *reads {
 	if rd.applied == nil {
 		rd.applied, rd.rows, rd.listed = map[string]*yaml.Node{}, map[string]*rowsRead{}, map[string][]platform.Capture{}
 		rd.trees, rd.served = map[string][]bundleOf{}, map[string]*served{}
+	}
+	if rd.shows == nil {
+		rd.shows = &shows{}
 	}
 	if rd.proposed == nil {
 		rd.proposed = &proposed{at: map[string]string{}, signals: map[string]bool{}, chassis: map[string]bool{},

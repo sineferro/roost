@@ -35,6 +35,7 @@ const (
 	ETagForm    = "etag-form"    // the ETags the capture shows, which the family states no form of
 	ErrorForm   = "error-form"   // the error bodies the capture shows, which the family states no form of
 	Quantity    = "quantity"     // a measure the capture shows that no stated row of the platform binds
+	Identity    = "identity"     // an identity of a part the capture shows that no stated row of the platform binds
 	State       = "state"        // a named state the capture shows that the set's capture entry does not tag
 	Level       = "level"        // a level of a relayed controller the capture shows that the set's entry does not tag
 	Unlinked    = "unlinked"     // a set whose capture entry names a machine, not a capture, which the gaps cannot follow
@@ -48,8 +49,8 @@ const (
 )
 
 // Gap is one thing the capture shows that the roost does not say. File is where the roost would say it, and Pointer the place
-// in that file, or for a measure the place in the capture; Count is how many answers or states show it. It is never a value
-// the capture holds: a name only, and a path only as the roost's own files and the capture's resources are named.
+// in that file, or for a measure or an identity the place in the capture; Count is how many answers or states show it. It is
+// never a value the capture holds: a name only, and a path only as the roost's own files and the capture's resources are named.
 type Gap struct {
 	Class   string `json:"class"`
 	File    string `json:"file,omitempty"`
@@ -246,8 +247,8 @@ func statable(c importer.BodyClass) bool {
 	return c == importer.FormHTML || c == importer.FormEmpty || c == importer.FormRedfish
 }
 
-// platform lists what the capture shows that the sets naming it do not state: the measures no row binds, and the states
-// and levels their entries for it do not tag.
+// platform lists what the capture shows that the sets naming it do not state: the measures and identities no row binds, and the
+// states and levels their entries for it do not tag.
 func (l *lister) platform(o *opened, b bound) {
 	rs := o.resources()
 	machines := o.unlinked()
@@ -265,7 +266,16 @@ func (l *lister) platform(o *opened, b bound) {
 	}
 	shown := relayLevels(o.store, rs)
 	places := make([]map[string]bool, len(b.trees))
-	for _, q := range quantity.Aliases(rs, o.rules().Aliases).Quantities {
+	table := quantity.Aliases(rs, o.rules().Aliases)
+	for _, t := range b.trees {
+		ids := t.identities(rs, func() quantity.Shown { return o.shows.of(o.name, rs) }, table)
+		o.identified[treeOfFile(t.named.file)] = ids
+		for at, r := range ids {
+			path, _, _ := strings.Cut(r.At, "#")
+			l.add(Identity, measureSet(t.named, owners[path], shown), at, 1)
+		}
+	}
+	for _, q := range table.Quantities {
 		if q.Kind != quantity.Gauge && q.Kind != quantity.Counter && q.Kind != quantity.Discrete {
 			continue
 		}

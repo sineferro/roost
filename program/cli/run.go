@@ -65,12 +65,7 @@ func New(program config.Program, usage string, tools []Tool, environ []string) *
 		// program prints help: a word that names no command, a --, or --version set false is a usage error.
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if v, _ := cmd.Flags().GetBool("version"); v && len(args) == 0 {
-				if _, err := fmt.Fprint(cmd.OutOrStdout(), versions()); err != nil {
-					failed := &exit.Error{Kind: exit.Internal, Err: err}
-					exit.Report(cmd.ErrOrStderr(), program.Name, failed)
-					return failed
-				}
-				return nil
+				return printVersions(cmd, program)
 			}
 			if len(args) > 0 || cmd.ArgsLenAtDash() >= 0 || cmd.Flags().Changed("version") {
 				return errUsage
@@ -84,8 +79,32 @@ func New(program config.Program, usage string, tools []Tool, environ []string) *
 	for _, t := range tools {
 		root.AddCommand(t.command(program, environ))
 	}
-	root.AddCommand(completionCommand())
+	root.AddCommand(completionCommand(), versionCommand(program))
 	return root
+}
+
+// versionCommand prints what --version does, for those who look for it among the commands.
+func versionCommand(program config.Program) *cobra.Command {
+	return &cobra.Command{
+		Use:   "version",
+		Short: "Print the version of this build",
+		Long:  "Print the version of this build, then the format it reads, as --version does.",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) > 0 {
+				return errUsage
+			}
+			return printVersions(cmd, program)
+		},
+	}
+}
+
+func printVersions(cmd *cobra.Command, program config.Program) error {
+	if _, err := fmt.Fprint(cmd.OutOrStdout(), versions()); err != nil {
+		failed := &exit.Error{Kind: exit.Internal, Err: err}
+		exit.Report(cmd.ErrOrStderr(), program.Name, failed)
+		return failed
+	}
+	return nil
 }
 
 // versions is what --version prints: the build's version on the first line, which scripts read, then a line for each thing

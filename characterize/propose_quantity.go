@@ -33,6 +33,9 @@ type measure struct {
 	set, hw string
 }
 
+// unprinted is why nothing is proposed at a place whose name in the capture a gap does not show as it is.
+const unprinted = "the place holds characters a proposal does not print: bind it by hand"
+
 func (p *proposer) quantity(g Gap) {
 	// Where the run lists a capture that no set names, the set it goes in binds its measures.
 	if len(p.o.sets.names) == 0 && p.listedAs == nil {
@@ -41,7 +44,7 @@ func (p *proposer) quantity(g Gap) {
 	}
 	q := p.quantityOf(g.Pointer)
 	if q == nil {
-		p.judge(g.fragment(g.File, ""), "the place holds characters a proposal does not print: bind it by hand")
+		p.judge(g.fragment(g.File, ""), unprinted)
 		return
 	}
 	if len(p.o.sets.names) == 0 {
@@ -81,6 +84,33 @@ func (p *proposer) noSetNames(g Gap) {
 		p.judge(g.fragment("", ""), "no set names the capture, so no tree binds its measures: list it in a set, as its "+
 			"untagged proposal says, then propose again")
 		p.measures = 0
+	}
+}
+
+// identity proposes the row that binds the identity of a part, at the place of the gap, to the name that is kept for it.
+func (p *proposer) identity(g Gap) {
+	r := p.o.identified[treeOfFile(g.File)][g.Pointer]
+	if r.At != g.Pointer {
+		p.judge(g.fragment(g.File, ""), unprinted)
+		return
+	}
+	path, pointer, _ := strings.Cut(r.At, "#")
+	m, ok := p.measureOf(g, &quantity.Quantity{Places: []quantity.Place{{Path: path, Pointer: pointer}}})
+	if !ok || p.rowProposed(m) {
+		return
+	}
+	why := p.rowFits(m.set, r.At)
+	if _, _, _, at := p.besideOf(m.set, m.hw, r.At); at != "" {
+		why = "a set of another bundle that selects the set binds the place: bind it by hand"
+	}
+	if why != "" {
+		p.withheld(m.set, g.fragment("", ""), why)
+		return
+	}
+	row := g.fragment(m.set, "/stated")
+	row.Value = List{Map{{"at", r.At}, {"source", r.Source}}}
+	if p.putAll(row) {
+		p.run().rows[m.set+"\x00"+r.At] = true
 	}
 }
 

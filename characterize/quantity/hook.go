@@ -17,3 +17,9 @@ const (
 // literalIndex tries a row of a literal path at that path alone, and one of a literal pointer at that pointer alone. A
 // test turns it off to hold the index to the try at every place.
 const literalIndex = true
+
+// bodyRead is called for each body that a binding reads.
+func bodyRead() {}
+
+// step is called for each fact that finding identities looks at, where one that many resources show could cost their square.
+func step() {}

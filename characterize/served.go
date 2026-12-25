@@ -81,12 +81,13 @@ func (p *proposer) rowFits(set, place string) string {
 		if p.rowRoom(b, files) < 1 {
 			return overRows
 		}
+		named := slices.ContainsFunc(files, func(file string) bool { return p.rowsOf(file).named })
 		for _, file := range files {
 			for _, e := range p.entriesOf(file) {
 				if e.Sanitized == p.o.name {
 					continue
 				}
-				s, err := p.served(e)
+				s, err := p.served(e, named)
 				switch {
 				case err != nil:
 					return unread
@@ -145,12 +146,14 @@ type rowsRead struct {
 	literal int
 	holed   []platform.StatedRow
 	paths   map[string]bool
+	named   bool // whether one may name a part
 }
 
 // add counts rows among those read.
 func (rr *rowsRead) add(rows ...platform.StatedRow) {
 	for _, r := range rows {
 		rr.rows = append(rr.rows, r)
+		rr.named = rr.named || quantity.NamesPart([]platform.StatedRow{r}, func(string) bool { return true })
 		rr.used += quantity.RowsLeft(nil) - quantity.RowsLeft([]platform.StatedRow{r})
 		if quantity.Literal(r) {
 			rr.literal++
@@ -211,10 +214,14 @@ type served struct {
 }
 
 // served is what the capture of entry e holds, read once a run; nil for one the checkout does not hold or that does not
-// resolve, which a check passes over or refuses, and an error where the run has read as much as it may.
-func (p *proposer) served(e platform.Capture) (*served, error) {
+// resolve, which a check passes over or refuses, and an error where the run has read as much as it may. Named says that rows
+// of the tree name parts, whose identities have places too.
+func (p *proposer) served(e platform.Capture, named bool) (*served, error) {
 	rd := p.r()
 	key := strings.Join(append([]string{e.Machine, e.Sanitized}, slices.Sorted(slices.Values(e.On))...), "\x00")
+	if named {
+		key += "\x00\x00"
+	}
 	if s, ok := rd.served[key]; ok {
 		return s, nil
 	}
@@ -257,7 +264,17 @@ func (p *proposer) served(e platform.Capture) (*served, error) {
 			rd.held += len(path) + len(at)
 		}
 	}
-	if rd.held > maxServed {
+	if named {
+		from := rd.shows
+		if e.Sanitized == "" {
+			from = &shows{}
+		}
+		for _, at := range from.of(e.Sanitized, rs).Places() {
+			s.places[at] = true
+			rd.held += len(at)
+		}
+	}
+	if rd.held+rd.shows.held > maxServed {
 		rd.full = true
 		return nil, ErrBounds
 	}

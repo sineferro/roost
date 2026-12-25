@@ -42,6 +42,10 @@ const SanitizedDir = "captures/sanitized"
 // WaiversDir is where a roost keeps the waivers each sanitized capture's report is verified with, as <capture>.jsonl.
 const WaiversDir = "waivers"
 
+// others are the directories at a roost's top that other programs keep files in. A check reads nothing of them, and its notice
+// of a stray directory would read as a mistake.
+var others = []string{"networks", "sites"}
+
 // The limits: the marker's bytes and nesting, the platform trees, the bundles of one tree, which with the tree's
 // other files stay within the files one tree read takes, and the bytes a check reads of every tree in all.
 var maxMarker, maxMarkerDepth, maxPlatforms, maxBundles, maxPlatformBytes = 4 << 10, 8, 256, 256, 256 << 20
@@ -197,9 +201,9 @@ func marked(root *os.Root) error {
 
 func refused(name string, err error) error { return fmt.Errorf("roost: %s %w", name, err) }
 
-// topNotices names each directory at the roost's top that the layout does not have, which may be a kind's misspelled, and
-// each symbolic link but one to a file in the roost. A site may keep what it likes there, so none is refused, nor is a top
-// that cannot be looked through.
+// topNotices names each directory at the roost's top that neither the layout nor another program has, which may be a kind's
+// misspelled, and each symbolic link but one to a file in the roost. A site may keep what it likes there, so none is refused,
+// nor is a top that cannot be looked through.
 func (r *Roost) topNotices() (notices []string) {
 	const unread = "so nothing in it was checked"
 	var es []fs.DirEntry
@@ -220,7 +224,8 @@ func (r *Roost) topNotices() (notices []string) {
 	}
 	for _, e := range es {
 		switch name := e.Name(); {
-		case !directory(e) || slices.Contains(digested, name) || name == WaiversDir || name == path.Dir(SanitizedDir):
+		case !directory(e) || slices.Contains(digested, name) || slices.Contains(others, name) || name == WaiversDir ||
+			name == path.Dir(SanitizedDir):
 		case naming.Valid(name):
 			notices = append(notices, name+" is no directory that a roost has, "+unread)
 		default:
