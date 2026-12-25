@@ -113,6 +113,7 @@ func capabilityWords() map[string][]string {
 		"Ladder.Scope":                 loadScopes,
 		"Ladder.Clears":                LoadClears,
 		"SymptomForm.Symptom":          Symptoms,
+		"CertificateCollection.Answer": append([]string{""}, certificateAnswers...),
 	}
 }
 
@@ -192,6 +193,26 @@ func capabilityNotes() map[string]string {
 			"`stated` row or a reading of the capture shows too, or that is an action which the controller answers by " +
 			"itself: a reset of a system or a manager, one that takes an image for the update service, or the clearing of a " +
 			"log in `event-log`.",
+		"Certificates": "A POST gives `CertificateString`, the PEM of one certificate, and `CertificateType`, which is `PEM`; " +
+			"any other property is not kept. A private key, a second certificate, one that does not parse and one whose PEM " +
+			"is over 4 KiB are refused as the family refuses a value of the wrong form, and one past `most` as it refuses " +
+			"a subscription past the most; no refusal quotes a value. The certificate is the member after the highest id " +
+			"that the collection has had, and is listed and read at once, with its issuer, its subject and the dates it " +
+			"is valid between. A DELETE takes it away, as it does a captured one unless the `Allow` captured with that " +
+			"leaves DELETE out. What the capture holds one level below a collection and is no member of it is served as " +
+			"captured. The actions of a database and of a certificate, as `ResetKeys` and `Rekey`, are not taken.\n\n" +
+			"Nothing is checked by a certificate held here: no signature, no date and no chain. Only `choice` follows " +
+			"from whether the collection holds any, after the resets that realise it, and what follows from that is what " +
+			"the hardware file and the `stated` rows say. An operator who sets the choice, and the replacement of its " +
+			"part, leave the collection as it is; the next certificate that is added sets the choice again. The Task of " +
+			"`task` completes once the choice is `true`, at once where a deleted certificate still has it so, and ends in " +
+			"an exception where it no longer waits to be, as when the certificate is deleted first or an operator sets " +
+			"the choice back. Certificates that wait for one choice at once are answered with one Task; a reset of the " +
+			"controller loses it, as it does an update's.\n\n" +
+			"The certificates are kept across resets, a loss of power and a factory default, and in snapshots. As with a " +
+			"stored value, a move to a level whose set does not hold them is refused while there are any that a client " +
+			"added, or captured ones that it deleted. The certificate of `certificate-replace` cannot be of one of the " +
+			"collections.",
 		"MachineActs": "A form whose `path` is an action takes a POST whose body holds `value` at `pointer` and nothing " +
 			"else; one whose `path` is a resource takes a PATCH setting `value` there, through every gate a write passes, " +
 			"and refuses another value as the family refuses one outside its list. Any other request is answered as where " +

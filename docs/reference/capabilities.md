@@ -57,6 +57,7 @@ Parameters take these forms:
   in clear, in every snapshot until a factory default.
 - `machine-acts`: has the writes it states do machine acts.
 - `choices`: takes the choices of the parts that the controller flashes where a client writes them.
+- `certificates`: holds the certificates that a client posts.
 
 ## `reset`
 
@@ -776,3 +777,42 @@ Each entry of `places`:
   it gives, where the path has `/Actions/` in it, and else a resource and the property that a PATCH of it sets.
 - `pending` (text): `pending`, where given, is the place, written alike, that shows the staged value, and the active one
   while none is staged.
+
+## `certificates`
+
+`certificates` holds the certificates that a client posts.
+
+A POST gives `CertificateString`, the PEM of one certificate, and `CertificateType`, which is `PEM`; any other property
+is not kept. A private key, a second certificate, one that does not parse and one whose PEM is over 4 KiB are refused as
+the family refuses a value of the wrong form, and one past `most` as it refuses a subscription past the most; no refusal
+quotes a value. The certificate is the member after the highest id that the collection has had, and is listed and read
+at once, with its issuer, its subject and the dates it is valid between. A DELETE takes it away, as it does a captured
+one unless the `Allow` captured with that leaves DELETE out. What the capture holds one level below a collection and is
+no member of it is served as captured. The actions of a database and of a certificate, as `ResetKeys` and `Rekey`, are
+not taken. Nothing is checked by a certificate held here: no signature, no date and no chain. Only `choice` follows from
+whether the collection holds any, after the resets that realise it, and what follows from that is what the hardware file
+and the `stated` rows say. An operator who sets the choice, and the replacement of its part, leave the collection as it
+is; the next certificate that is added sets the choice again. The Task of `task` completes once the choice is `true`, at
+once where a deleted certificate still has it so, and ends in an exception where it no longer waits to be, as when the
+certificate is deleted first or an operator sets the choice back. Certificates that wait for one choice at once are
+answered with one Task; a reset of the controller loses it, as it does an update's. The certificates are kept across
+resets, a loss of power and a factory default, and in snapshots. As with a stored value, a move to a level whose set
+does not hold them is refused while there are any that a client added, or captured ones that it deleted. The certificate
+of `certificate-replace` cannot be of one of the collections.
+
+<!-- keys platform.Certificates -->
+
+- `collections` (list of object): `collections` are the collections that take them, each as the capture holds it.
+
+Each entry of `collections`:
+
+<!-- keys platform.CertificateCollection -->
+
+- `collection` (text): `collection` is its path; `{system}` or `{manager}` may start it.
+- `most` (integer): `most` is the most certificates that it holds, the captured ones among them, 1 to 16.
+- `choice` (text): `choice`, where given, is a choice whose values are false and true, in that order, as
+  `<part>.<choice>`: true is set as a certificate is added, unless it is in effect or about to be, and false as the
+  collection loses its last.
+- `answer` (text): `answer` is what a certificate that is taken is answered with: `created`, a 201 with the certificate,
+  or `task`, a 202 with a Task that runs until the choice is in effect; one of `created`, `task`; `created` where not
+  given.

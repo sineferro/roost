@@ -341,7 +341,7 @@ func (l *loader) set(sid string) (*setFile, error) {
 		return nil, refusal(file, ErrMalformed,
 			"/capabilities/surface-life/ipmi: a life of the ipmi surface on a set that states no ipmi")
 	}
-	if err := checkSet(file, &s.ControllerSet); err != nil {
+	if err := l.p.Hardware.checkSet(file, &s.ControllerSet); err != nil {
 		return nil, err
 	}
 	if i := s.IPMI; i != nil && i.Firmware != nil && !firmwareOf(&l.p.Hardware, *i.Firmware) {
@@ -378,6 +378,9 @@ func (l *loader) set(sid string) (*setFile, error) {
 	if err := l.p.Hardware.checkChoices(controller, s.Capabilities.Choices); err != nil {
 		return nil, refusedBy(file, err)
 	}
+	if err := l.p.Hardware.checkCertificates(controller, &s.Capabilities); err != nil {
+		return nil, refusedBy(file, err)
+	}
 	if u := s.Capabilities.FirmwareUpdate; u != nil {
 		for _, im := range l.p.Images.Entries {
 			if _, stated := u.Refusals[im.Refuse]; im.Refuse != "" && !stated {
@@ -396,6 +399,9 @@ func (l *loader) set(sid string) (*setFile, error) {
 	}
 	for i := range s.Stated {
 		s.Stated[i].Stated = true
+		if while := s.Stated[i].While; while != "" {
+			s.Stated[i].Guard, _ = l.p.Hardware.Guard(while) // which checkSet has held to its form
+		}
 	}
 	if s.Captures != nil && len(s.Captures) == 0 {
 		return nil, refusal(file, ErrMalformed, "/captures: a list of captures with none")

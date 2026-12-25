@@ -1493,7 +1493,9 @@ rows name, answered as another controller's, the rows are not skipped and the st
 | `transform` | `floor`, or nothing |
 | `form` | how it writes the value: `as-captured`, `shortest` or `int-string`; none follows the surface's number form |
 | `shared` | true: its name may stand at the places of several quantities, which then share it |
-| `words` | what it shows for words of the machine, by the word, as `{off: Paused}` of a computer's power; a word left out is shown as in any row. Only a source with a list of words has any: a power, a health, or whether a boot request is enabled. Two words that would show one text are refused |
+| `words` | what it shows for words of the machine, by the word, as `{off: Paused}` of a computer's power; a word left out is shown as in any row. Only a source with a list of words has any: a power, a health, whether a boot request is enabled, or a choice's `active` or `pending`, whose words are its values, as `{"true": Enabled, "false": Disabled}`. Two words that would show one text are refused |
+| `while` | a guard, in the form of a chart's, as `mirror(card.key.active) == true`: while it does not hold, the row shows `else`, whatever its source holds. So a row can show that a choice is in effect only beside another |
+| `else` | what it shows then: one of the texts it shows for a word of its source. A capture that shows it is read as that word |
 
 #### IPMI
 

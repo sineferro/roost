@@ -301,12 +301,17 @@ func TestStatedWords(t *testing.T) {
 		{"none", "host.power", "{}", false},
 		{"a word that the source never holds", "host.power", "{paused: Paused}", false},
 		{"a word of a source that has no list of them", "bios.fw.active", "{a: b}", false},
+		{"values of a choice", "bios.mode.active", "{Smart: Enabled, Plain: Disabled}", true},
+		{"one value of what is staged of a choice", "bios.mode.pending", "{Plain: Off}", true},
+		{"a value that the choice does not have", "bios.mode.active", "{Other: Enabled}", false},
+		{"the text of a choice's other value", "bios.mode.active", "{Smart: Plain}", false},
+		{"the resets of a choice", "bios.mode.passed", "{'1': One}", false},
 		{"an empty word", "host.power", "{off: ''}", false},
 		{"one word for two", "host.power", "{off: Idle, on: Idle}", false},
 		{"the word that another state is shown as", "host.power", "{off: 'On'}", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			p, err := platform.Load(tree(map[string]string{bmcSet: base[bmcSet] +
+			p, err := platform.Load(tree(map[string]string{"hardware.yaml": choosing(aMode, ""), bmcSet: base[bmcSet] +
 				"  - {at: '/redfish/v1/Systems/1#/PowerState', source: " + c.source + ", words: " + c.words + "}\n"}), b1)
 			if c.ok != (err == nil) || err != nil && (!errors.Is(err, platform.ErrMalformed) ||
 				!strings.Contains(err.Error(), "/stated/1/words")) {
@@ -317,6 +322,41 @@ func TestStatedWords(t *testing.T) {
 			}
 			if err == nil && len(p.Sets["bmc"].Stated[1].Words) != strings.Count(c.words, ":") {
 				t.Errorf("read %v, want the words", p.Sets["bmc"].Stated[1].Words)
+			}
+		})
+	}
+}
+
+func TestStatedWhile(t *testing.T) {
+	const words = "words: {Smart: Enabled, Plain: Disabled}, "
+	const noText = "a text that the row shows of no word of its source"
+	holds := platform.Guard{Key: "bios.mode.active", Equal: true, Word: "Smart"}
+	for _, c := range []struct {
+		name, source, keys, at, why string
+		kind                        error
+	}{
+		{"a choice's own text", "bios.mode.active", "while: 'mirror(bios.mode.active) == Smart', else: Plain", "", "", nil},
+		{"a word of the row's", "bios.mode.active", words + "while: 'mirror(bios.mode.active) == Smart', else: Disabled", "", "",
+			nil},
+		{"a word that the row's stands in place of", "bios.mode.active",
+			words + "while: 'mirror(bios.mode.active) == Smart', else: Plain", "/else: ", noText, platform.ErrMalformed},
+		{"no text", "bios.mode.active", "while: 'mirror(bios.mode.active) == Smart'", "/else: ", noText, platform.ErrMalformed},
+		{"a source with no list of words", "bios.fw.active", "while: 'mirror(bios.mode.active) == Smart', else: '1'", "/else: ",
+			noText, platform.ErrMalformed},
+		{"no guard", "bios.mode.active", "else: Plain", "/while: ", "left out beside else", platform.ErrMalformed},
+		{"a guard that is none", "bios.mode.active", "while: Smart, else: Plain", "/while: ",
+			"a guard of another form than mirror, of a key, equal or not to a word", platform.ErrMalformed},
+		{"a guard of nothing", "bios.mode.active", "while: 'mirror(bios.other.active) == Smart', else: Plain", "/while: ",
+			"a key at which the machine holds nothing", platform.ErrReference},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p, err := platform.Load(tree(map[string]string{"hardware.yaml": choosing(aMode, ""), bmcSet: base[bmcSet] +
+				"  - {at: '/redfish/v1/Systems/1#/PowerState', source: " + c.source + ", " + c.keys + "}\n"}), b1)
+			if !errors.Is(err, c.kind) || err != nil && !strings.HasSuffix(err.Error(), "/stated/1"+c.at+c.why) {
+				t.Fatalf("Load = %v, want %v: %s%s", err, c.kind, c.at, c.why)
+			}
+			if err == nil && (p.Sets["bmc"].Stated[1].Guard != holds || p.Sets["bmc"].Stated[1].Else == "") {
+				t.Errorf("read %+v, want the row held to %+v", p.Sets["bmc"].Stated[1], holds)
 			}
 		})
 	}

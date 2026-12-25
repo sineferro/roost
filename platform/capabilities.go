@@ -75,6 +75,8 @@ type Capabilities struct {
 	// MachineActs has the writes it states do machine acts.
 	MachineActs *MachineActs `yaml:"machine-acts"`
 	Choices     *Choices     `yaml:"choices"`
+	// Certificates holds the certificates that a client posts.
+	Certificates *Certificates `yaml:"certificates"`
 }
 
 // param is what every capability's parameters do: hold themselves to their forms.

@@ -156,10 +156,8 @@ func (h *Hardware) Guard(text string) (Guard, error) {
 	if states := statekey.States(g.Key); states != nil {
 		return g, word("", g.Word, states)
 	}
-	p := g.Key.Parts()
-	ch, chosen := h.Components[p.Owner].Choices[p.Name]
-	valued := chosen && p.Class == statekey.SlotKey && p.Slot != statekey.Passed
-	return g, refuse(valued && !slices.Contains(ch.Values, g.Word), "", "a value that the choice does not have")
+	values := h.states(g.Key)
+	return g, refuse(values != nil && !slices.Contains(values, g.Word), "", "a value that the choice does not have")
 }
 
 // mirrors says whether a guard can read k: a quantity, a slot of a part's firmware or of its choice, a region a chart, a link or

@@ -214,7 +214,8 @@ func TestEveryCapabilityLoadsAlone(t *testing.T) {
 		"event-service":        "{subscriptions: 1, streams: 1, timeout: 1s}",
 		"certificate-replace":  "{certificate: '{manager}/NetworkProtocol/HTTPS/Certificates/1'}",
 		"machine-acts":         "{acts: [{path: '{system}/Actions/Oem/V.Reset', pointer: /ResetType, value: X, act: ac-cycle}]}",
-		"choices":              "{places: [{choice: bios.mode, at: '{system}#/Mode'}]}"}
+		"choices":              "{places: [{choice: bios.mode, at: '{system}#/Mode'}]}",
+		"certificates":         "{collections: [{collection: '{system}/C', most: 1}]}"}
 	if len(alone) != len(platform.CapabilityNames()) {
 		t.Fatalf("%d rows for %d capabilities", len(alone), len(platform.CapabilityNames()))
 	}

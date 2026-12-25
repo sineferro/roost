@@ -66,6 +66,16 @@ func (c Choice) Holds(slot string) bool {
 	return false
 }
 
+// states are the texts that k may hold, those of the values of a choice among them, and nil where it holds any text.
+func (h *Hardware) states(k statekey.Key) []string {
+	p := k.Parts()
+	ch, chosen := h.Components[p.Owner].Choices[p.Name]
+	if chosen && p.Class == statekey.SlotKey && p.Slot != statekey.Passed {
+		return ch.Values
+	}
+	return statekey.States(k)
+}
+
 func (c Choice) check() error {
 	return cmp.Or(refuse(len(c.Values) < 2 || len(c.Values) > maxCapEntries, "/values", "fewer than 2 values, or more than 64"),
 		texts("values", c.Values), once("values", c.Values),

@@ -99,6 +99,11 @@ type StatedRow struct {
 	Shared bool `yaml:"shared,omitempty"`
 	// Words are what the row shows for words of the machine, in place of the ones they are shown as elsewhere.
 	Words map[string]string `yaml:"words,omitempty"`
+	// While is a guard: where it does not hold, the row shows Else, one of the texts it has, whatever its source holds.
+	While string `yaml:"while,omitempty"`
+	Else  string `yaml:"else,omitempty"`
+	// Guard is While as it was read.
+	Guard Guard `yaml:"-"`
 }
 
 var (
@@ -108,7 +113,7 @@ var (
 	statedTransforms = []string{"floor"}
 )
 
-func checkSet(file string, s *ControllerSet) error {
+func (h *Hardware) checkSet(file string, s *ControllerSet) error {
 	if err := s.Capabilities.check(); err != nil {
 		return refusedBy(file, err)
 	}
@@ -129,23 +134,39 @@ func checkSet(file string, s *ControllerSet) error {
 		at[r.At] = true
 		return cmp.Or(refuse(r.At == "", "/at", "left out"), refuse(twice, "/at", "the place of another row"),
 			word("/form", r.Form, slices.Concat([]string{""}, statedForms)),
-			word("/transform", r.Transform, slices.Concat([]string{""}, statedTransforms)), r.checkWords())
+			word("/transform", r.Transform, slices.Concat([]string{""}, statedTransforms)), r.checkWords(h), r.checkWhile(h))
 	}))
+}
+
+// checkWhile holds the guard of a row to one that the hardware can judge, and what it shows without it to a text of the row's.
+func (r StatedRow) checkWhile(h *Hardware) error {
+	if r.While == "" {
+		return refuse(r.Else != "", "/while", "left out beside else")
+	}
+	_, err := h.Guard(r.While)
+	k := statekey.Key(r.Source)
+	shows := slices.ContainsFunc(h.states(k), func(s string) bool { return r.text(k, s) == r.Else })
+	return cmp.Or(fault.Under(err, "while"), refuse(!shows, "/else", "a text that the row shows of no word of its source"))
+}
+
+// text is what the row shows for the word w at k.
+func (r StatedRow) text(k statekey.Key, w string) string {
+	if text, ok := r.Words[w]; ok {
+		return text
+	}
+	return statekey.Rendered(k, w)
 }
 
 // checkWords holds the words of a row to those that its source's key may hold, and what the key is shown as to one text for
 // each, by which a capture is read back.
-func (r StatedRow) checkWords() error {
+func (r StatedRow) checkWords(h *Hardware) error {
 	if r.Words == nil {
 		return nil
 	}
 	k := statekey.Key(r.Source)
-	states, shown := statekey.States(k), map[string]bool{}
+	states, shown := h.states(k), map[string]bool{}
 	for _, s := range states {
-		text, ok := r.Words[s]
-		if !ok {
-			text = statekey.Rendered(k, s)
-		}
+		text := r.text(k, s)
 		if shown[text] {
 			return refuse(true, "/words", "one text for two words of the source")
 		}

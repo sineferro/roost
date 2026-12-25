@@ -61,6 +61,7 @@ type platform.Capabilities
   boot-order *platform.BootOrder
   boot-override *platform.BootOverride
   certificate-replace *platform.CertificateReplace
+  certificates *platform.Certificates
   choices *platform.Choices
   desync *platform.Desync
   event-log *platform.EventLog
@@ -89,8 +90,17 @@ type platform.Capture
   states []string omitempty
   unit string omitempty
 
+type platform.CertificateCollection
+  answer string omitempty
+  choice string omitempty
+  collection string
+  most int
+
 type platform.CertificateReplace
   certificate string
+
+type platform.Certificates
+  collections []platform.CertificateCollection
 
 type platform.Chart
   guards map[string]string
@@ -706,10 +716,12 @@ type platform.State
 
 type platform.StatedRow
   at string
+  else string omitempty
   form string
   shared bool omitempty
   source string
   transform string
+  while string omitempty
   words map[string]string omitempty
 
 type platform.States
@@ -988,6 +1000,7 @@ custom time.Time: a date, or a date and a time
 words ControllerSet capabilities.boot-order.livePatch: "" refuse take
 words ControllerSet capabilities.boot-override.livePatch: "" refuse take
 words ControllerSet capabilities.boot-override.targetAfterOnce: "" keep none
+words ControllerSet capabilities.certificates.collections[].answer: created task
 words ControllerSet capabilities.desync.effects[].effect: boot-order boot-override choice firmware-write media power-cycle power-off power-on settings
 words ControllerSet capabilities.desync.effects[].outcome: deferred dropped
 words ControllerSet capabilities.desync.effects[].reports: asked truth

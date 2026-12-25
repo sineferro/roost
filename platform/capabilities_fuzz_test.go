@@ -76,6 +76,8 @@ func FuzzCapabilities(f *testing.F) {
 		"{firmware-update: {refusals: {a: {now: {status: 404, form: redfish, messageId: ResourceNotFound, messageArgs: [a]}}}}}",
 		"{firmware-update: {refusals: {a: {}}}}", "{firmware-update: {busy: nope}}",
 		"{attestation: {parts: [{part: gpu1, integrity: /redfish/v1/C/G1}]}}", "{attestation: {parts: []}}",
+		"{certificates: {collections: [{collection: '{system}/C', most: 1, choice: bios.fw}]}}", "{certificates: {}}",
+		"{certificates: {collections: [{collection: C, most: 17, answer: task}]}}",
 		"{attestation: {parts: [{part: gpu1, integrity: /x, shows: [{symptom: mismatch, at: '/x#/S', value: C}]}]}}",
 		"{attestation: {parts: [{part: gpu1, integrity: /x, shows: [{symptom: odd, at: '/x#', value: ''}]}]}}",
 		"{event-log: {logs: {s: {service: '{system}/L', capacity: 2, full: wrap, firmwareClears: true, entries: {e: {on: " +

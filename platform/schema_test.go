@@ -98,6 +98,7 @@ func schemaLayout() tagdump.Layout {
 			"ControllerSet capabilities.desync.effects[].until":                   desyncUntil,
 			"ControllerSet capabilities.desync.effects[].reports":                 {ReportsTruth, ReportsAsked},
 			"ControllerSet capabilities.surface-life.redfish.triggers[].state":    surfaceStates,
+			"ControllerSet capabilities.certificates.collections[].answer":        certificateAnswers,
 			"ControllerSet capabilities.load.scope":                               loadScopes,
 			"ControllerSet capabilities.load.clears[]":                            LoadClears,
 			"ControllerSet capabilities.firmware-update.refusals.*.task.phase":    updatePhases,
