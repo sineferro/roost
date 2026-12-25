@@ -120,7 +120,8 @@ func (f *Function) check() error {
 // Join is what the listings of one machine say together: each function once, by address, with every fact that any of them
 // gives. Two that differ in a fact are refused, and a refusal names the function. A function's parent is what a listing
 // says it is, or the bridge that has the function's bus on its far side, or that of another function of its bus, and is
-// never concluded from the order of bus numbers or from what else is listed.
+// never concluded from the order of bus numbers or from what else is listed. A bridge that no listing gives a far bus has the
+// lowest bus of what it is the parent of.
 func Join(listings ...*Listing) ([]Function, error) {
 	if len(listings) == 0 {
 		return nil, ErrNothing
@@ -206,7 +207,32 @@ func hang(fs []Function) error {
 			return of(f, fmt.Errorf("%w on its root", ErrDiffer))
 		}
 	}
-	return lift(fs, at)
+	if err := lift(fs, at); err != nil {
+		return err
+	}
+	return reach(fs, at)
+}
+
+// reach gives a bridge with no far bus the lowest bus of what is behind it, as virtual functions can be past the bus of their
+// card. A parent that breaks the order of a tree is left for Check to refuse.
+func reach(fs []Function, at map[Address]int) error {
+	for i := range fs {
+		f := &fs[i]
+		if f.Parent == nil || f.Parent.Domain != f.Address.Domain || f.Parent.Bus >= f.Address.Bus {
+			continue
+		}
+		j, ok := at[*f.Parent]
+		if !ok {
+			continue
+		}
+		p, on := &fs[j], Byte(f.Address.Bus)
+		if p.Secondary == nil {
+			p.Secondary = &on // the lowest, as the functions are in order
+		} else if *p.Secondary == 0 || *p.Secondary > on {
+			return of(p, fmt.Errorf("%w on its far bus", ErrDiffer))
+		}
+	}
+	return nil
 }
 
 // lift moves the root that a function with a parent names to the function that its parents lead up to.

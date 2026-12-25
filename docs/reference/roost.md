@@ -2545,6 +2545,9 @@ Two layouts of a computer must give one firmware different versions, so that no 
 `numa`, `link` and `maxLink` that the function lacks, in that order. `root` is not lacking beside a `parent`, `parent` is not
 lacking on a root's own bus, and `bus` is lacking on a bridge alone. So a missing key is never read as a zero, and nothing is
 filled in unnoticed. A parent is written only on proof: a path in sysfs, or a bridge that says which bus is on its far side.
+So is that `bus`: the bridge says it, or it is the lowest of what the paths show behind the bridge. There may be more than one,
+as virtual functions can go past the bus of their card. `roost pci` refuses listings that show a function behind a bridge on a
+bus below the one that the bridge says.
 The order of bus numbers proves nothing, nor does it that only one bridge is left, since a listing may leave functions out.
 
 **What is one unit's has no key**: serial numbers, vital product data and network addresses. Nor has what the running system

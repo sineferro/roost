@@ -83,6 +83,14 @@ func TestPCILayout(t *testing.T) {
 			t.Errorf("%+v", p.PCI)
 		}
 	})
+	t.Run("a layout may leave the far bus unsaid of a bridge that is a parent, as one made before that was read does",
+		func(t *testing.T) {
+			l := strings.Replace(changed("bus: 01, ", ""), "maxLink: {speed: 32GT/s, width: 16}}",
+				"maxLink: {speed: 32GT/s, width: 16}, unsaid: [bus]}", 1)
+			if load(t, tree(map[string]string{pciFile: l}), b1).PCI["host"].Functions[0].Secondary != nil {
+				t.Error("the bus is filled in")
+			}
+		})
 	t.Run("a tree with none has none", func(t *testing.T) {
 		if p := load(t, tree(nil), b1); p.PCI != nil {
 			t.Errorf("%+v", p.PCI)
@@ -175,7 +183,7 @@ func TestNewPCILayout(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := l.Functions[0].Unsaid; !slices.Equal(got, []string{"bus", "subsystem", "revision", "link", "maxLink"}) {
+		if got := l.Functions[0].Unsaid; !slices.Equal(got, []string{"subsystem", "revision", "link", "maxLink"}) {
 			t.Errorf("unsaid %v", got)
 		}
 		if l.Functions[1].Part != "gpu1" || l.Source.Listings[1] !=

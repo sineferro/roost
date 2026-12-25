@@ -73,6 +73,26 @@ func TestJoin(t *testing.T) {
 			}
 		})
 	}
+	t.Run("a bridge that a path has something behind has that bus on its far side, and one with nothing says none",
+		func(t *testing.T) {
+			wantTold(t, join(t, paths), "0001:00:00.0 root=0001:00 bus=01", "0001:01:00.0 parent=0001:00:00.0 bus=02",
+				"0001:02:00.0 parent=0001:01:00.0 bus=03", "0001:02:01.0 parent=0001:01:00.0",
+				"0001:03:00.0 parent=0001:02:00.0", "0001:03:00.1 parent=0001:02:00.0", "0001:80:00.0 root=0001:80")
+		})
+	t.Run("a bridge with functions on more buses than one, as virtual ones past their card's, has the lowest on its far side",
+		func(t *testing.T) {
+			const spilt = "/sys/devices/pci0000:00/0000:00:01.0/0000:03:00.0\n" +
+				"/sys/devices/pci0000:00/0000:00:01.0/0000:02:00.0\n"
+			port := func(far string) string {
+				return "0000:00:01.0 vendor=0xaaaa device=0x0001 class=0x060400 secondary_bus_number=" + far + "\n"
+			}
+			behind := []string{"0000:02:00.0 parent=0000:00:01.0", "0000:03:00.0 parent=0000:00:01.0"}
+			wantTold(t, join(t, spilt), slices.Concat([]string{"0000:00:01.0 root=0000:00 bus=02"}, behind)...)
+			for _, said := range []string{"1", "2"} {
+				wantTold(t, join(t, spilt, port(said)), slices.Concat([]string{"0000:00:01.0 root=0000:00 bus=0" + said +
+					" id=aaaa:0001 class=060400"}, behind)...)
+			}
+		})
 	t.Run("a root said below a function whose own is unsaid is that function's", func(t *testing.T) {
 		got := places(join(t, detailed, strings.Split(functions, "\n")[4]))
 		if got[0] != "0001:01:00.0/0001:00" {
@@ -125,7 +145,10 @@ func TestJoinRefuses(t *testing.T) {
 		"two roots for one bus": {[]string{functions + "0001:80:01.0 vendor=0xdddd device=0x0004 class=0x010802 " +
 			"root=pci0001:00\n"},
 			pci.ErrDiffer, "0001:80:01.0"},
-		"a path that a bridge's bus belies": {[]string{paths, bridge("0001:01:00.0", "03")}, pci.ErrBuses, "0001:03:00.0"},
+		"a path to a bus below the one a bridge has": {[]string{paths, bridge("0001:01:00.0", "03")}, pci.ErrDiffer,
+			"0001:01:00.0"},
+		"a path below a bridge that is not configured": {[]string{paths, bridge("0001:01:00.0", "00")}, pci.ErrDiffer,
+			"0001:01:00.0"},
 		"a bridge whose far bus is its own": {[]string{bridge("01:00.0", "01")}, pci.ErrOrder, "0000:01:00.0"},
 		"a path in a circle, of a function whose root is said": {
 			[]string{"/sys/devices/pci0000:00/0000:02:00.0/0000:01:00.0/0000:02:00.0\n"}, pci.ErrOrder, "0000:01:00.0"},
@@ -155,9 +178,11 @@ func TestJoinRefuses(t *testing.T) {
 // A caller's own listing may name a parent that nothing lists.
 func TestJoinNamesTheParentless(t *testing.T) {
 	at, parent := pci.Address{Bus: 2}, pci.Address{Bus: 1}
-	_, err := pci.Join(&pci.Listing{Functions: []pci.Function{{Address: at, Parent: &parent, Root: &pci.Bus{}}}})
-	if !errors.Is(err, pci.ErrParent) || !strings.HasPrefix(err.Error(), "function 0000:02:00.0: ") {
-		t.Error(err)
+	for _, root := range []*pci.Bus{nil, {}} {
+		_, err := pci.Join(&pci.Listing{Functions: []pci.Function{{Address: at, Parent: &parent, Root: root}}})
+		if !errors.Is(err, pci.ErrParent) || !strings.HasPrefix(err.Error(), "function 0000:02:00.0: ") {
+			t.Error(err)
+		}
 	}
 }
 
