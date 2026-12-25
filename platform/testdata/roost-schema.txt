@@ -40,11 +40,14 @@ type platform.AttestedPart
   shows []platform.SymptomForm omitempty
 
 type platform.BootOrder
+  livePatch string omitempty
   settings string omitempty
 
 type platform.BootOverride
   enablements []string
+  livePatch string omitempty
   modes []string
+  settings string omitempty
   targetAfterOnce string
 
 type platform.Bundle
@@ -979,6 +982,8 @@ custom profile.Form: empty page redfish
 custom profile.Level: administrator callback none oem operator user
 custom time.Time: a date, or a date and a time
 
+words ControllerSet capabilities.boot-order.livePatch: "" refuse take
+words ControllerSet capabilities.boot-override.livePatch: "" refuse take
 words ControllerSet capabilities.boot-override.targetAfterOnce: "" keep none
 words ControllerSet capabilities.desync.effects[].effect: boot-order boot-override choice firmware-write media power-cycle power-off power-on settings
 words ControllerSet capabilities.desync.effects[].outcome: deferred dropped

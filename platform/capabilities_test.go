@@ -86,6 +86,15 @@ func TestCapabilityParameters(t *testing.T) {
 		{"a boot order at a settings resource too", "{boot-order: {settings: '{system}/Settings'}}", true},
 		{"a boot order at settings that are no path", "{boot-order: {settings: Settings}}", false},
 		{"a boot order at settings that are the system", "{boot-order: {settings: '{system}'}}", false},
+		{"an override at a settings resource too", "{boot-override: {settings: '{system}/Settings', livePatch: take}}", true},
+		{"an override at settings that are no path", "{boot-override: {settings: Settings}}", false},
+		{"an override at settings that are the system", "{boot-override: {settings: '{system}'}}", false},
+		{"both boot capabilities at a settings resource alone", "{boot-override: {settings: '{system}/Settings', " +
+			"livePatch: refuse}, boot-order: {settings: '{system}/Settings', livePatch: refuse}}", true},
+		{"an override that nothing takes", "{boot-override: {livePatch: refuse}}", false},
+		{"a boot order that nothing takes", "{boot-order: {livePatch: refuse}}", false},
+		{"an override that the system stages", "{boot-override: {settings: '{system}/Settings', livePatch: stage}}", false},
+		{"a boot order that the system stages", "{boot-order: {settings: '{system}/Settings', livePatch: stage}}", false},
 		{"sessions kept across a reset, with a parameter", "{reset-keeps-sessions: {for: 1s}}", false},
 		{"a mirrored boot order of no modes", "{" + strings.Replace(mirror(""), "modes: [A]", "modes: []", 1) + "}", false},
 		{"a mirrored boot order of no device rule or mode", "{mirrored-boot-order: {resource: '{system}/Oem/Fixed', " +

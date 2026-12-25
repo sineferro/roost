@@ -88,6 +88,8 @@ func schemaLayout() tagdump.Layout {
 			"ControllerSet ipmi.control.* values":                                 stringsOf(ResetActs),
 			"ControllerSet capabilities.staged-settings.livePatch":                livePatches,
 			"ControllerSet capabilities.boot-override.targetAfterOnce":            onceTargets,
+			"ControllerSet capabilities.boot-override.livePatch":                  bootPatches,
+			"ControllerSet capabilities.boot-order.livePatch":                     bootPatches,
 			"ControllerSet capabilities.staged-settings.copy":                     copies,
 			"ControllerSet capabilities.staged-settings.applyOn":                  applyOns,
 			"ControllerSet capabilities.virtual-media.protocols[]":                slices.Collect(maps.Keys(TransferProtocols)),

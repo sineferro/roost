@@ -87,17 +87,30 @@ stays the one the boot took, so that a client's write of what it reads is one th
 then arms that target again. A factory default leaves the target of an override as such a boot does. A `Continuous`
 override stays as it is, and one that a client disabled keeps its target. An override that the capture shows armed
 stands from the start, and the first boot takes it. The captured `BootNext` is null as soon as a client writes any of
-the override, unless that gives another.
+the override, unless that gives another. The resource at `settings` shows each property of the override that its capture
+shows, as it stands, before a boot takes it and after. One that its capture does not show is there only while an
+override is armed. A write there may give the override and the boot order together, where `boot-order` names the
+resource too: the next boot takes the override, and the order waits for the POST.
 
 <!-- keys platform.BootOverride -->
 
 - `modes` (list of text).
 - `enablements` (list of text).
 - `targetAfterOnce` (text); one of `none`, `keep`; `none` where not given.
+- `settings` (text): `settings` is the path of the resource of the system's pending settings, held to what that of
+  `boot-order` is, where the override is taken too: a PATCH of it there does what a PATCH of the system does, and is
+  refused as that is. The system shows the override as it stands, whichever took it.
+- `livePatch` (text): `livePatch` is `refuse` where the settings resource alone takes the override, so that the system
+  refuses a write of it as of a property that is not writable. It is given only with `settings`; one of `take`,
+  `refuse`; `take` where not given.
 
 ## `boot-order`
 
 `boot-order` takes the system's boot order, a permutation of its boot options.
+
+The resource at `settings` shows the order that waits. Where its capture shows an order it goes on showing one once that
+is applied, the one in force, as the capture shows it to when none waits; where the capture shows none there, or an
+empty one, it shows none again.
 
 <!-- keys platform.BootOrder -->
 
@@ -105,6 +118,9 @@ the override, unless that gives another.
   `{system}`, where the order is taken too, for a system that takes it there: a write of it at `/Boot/BootOrder` waits
   for the next POST, and the system shows it from then. The capture must hold the resource, and its `Allow` must have
   PATCH where it gives one; without one a PATCH of it is answered 405.
+- `livePatch` (text): `livePatch` is `refuse` where the settings resource alone takes the order, so that the system
+  refuses a write of it as of a property that is not writable. It is given only with `settings`; one of `take`,
+  `refuse`; `take` where not given.
 
 ## `mirrored-boot-order`
 
@@ -686,14 +702,15 @@ captured one. No refusal quotes a value.
 
 A form whose `path` is an action takes a POST whose body holds `value` at `pointer` and nothing else; one whose `path`
 is a resource takes a PATCH setting `value` there, through every gate a write passes, and refuses another value as the
-family refuses one outside its list. Any other request is answered as where no form is stated. A form that gives
-`method` is taken by that method alone, an action by a PATCH whose body holds `value` at `pointer` and nothing else, and
-a resource likewise by a POST, each through the gates an action passes, and an action its owner does not list is not
-found by either method. A `method` the captured `Allow` of the resource excludes is refused. An `ac-cycle`, here or of a
-`reset` type, is done as the operator's AC cycle is, once the write is answered: the controllers lose their power and
-answer nothing until their boot ends. Only the BMC hands an AC cycle on: on a relayed controller's set it is refused. A
-`path` outside every system, such as a chassis' reset on a shelf that shows no system, or a tray's reset of its
-auxiliary power, names its `computer`; one inside a system may, and then names that system's own.
+family refuses one outside its list. Any other request is answered as where no form is stated. A PATCH that also sets
+another property the machine acts on is refused whole, as a conflict of the two. A form that gives `method` is taken by
+that method alone, an action by a PATCH whose body holds `value` at `pointer` and nothing else, and a resource likewise
+by a POST, each through the gates an action passes, and an action its owner does not list is not found by either method.
+A `method` the captured `Allow` of the resource excludes is refused. An `ac-cycle`, here or of a `reset` type, is done
+as the operator's AC cycle is, once the write is answered: the controllers lose their power and answer nothing until
+their boot ends. Only the BMC hands an AC cycle on: on a relayed controller's set it is refused. A `path` outside every
+system, such as a chassis' reset on a shelf that shows no system, or a tray's reset of its auxiliary power, names its
+`computer`; one inside a system may, and then names that system's own.
 
 <!-- keys platform.MachineActs -->
 
@@ -726,10 +743,11 @@ A resource shows the active value at the property that a PATCH sets, unless `pen
 as a JSON boolean at a property that the capture has one at, or null, and at an action's parameter; as a string at one
 that it has a string at. A PATCH of a resource may set several choices, and a POST of an action give several: all of
 them are staged as one change of the machine, or none where any is refused. One that gives a choice two values is
-refused as malformed, and a PATCH that also sets what another capability has the machine do is refused whole. A set is
-refused, once its paths are known, whose place is one that `machine-acts` or `stored-settings` takes, that a `stated`
-row or a reading of the capture shows too, or that is an action which the controller answers by itself: a reset of a
-system or a manager, one that takes an image for the update service, or the clearing of a log in `event-log`.
+refused as malformed. A PATCH that also sets the boot override, the boot order or staged settings is one change with
+them too, taken whole or refused whole. A set is refused, once its paths are known, whose place is one that
+`machine-acts` or `stored-settings` takes, that a `stated` row or a reading of the capture shows too, or that is an
+action which the controller answers by itself: a reset of a system or a manager, one that takes an image for the update
+service, or the clearing of a log in `event-log`.
 
 <!-- keys platform.Choices -->
 

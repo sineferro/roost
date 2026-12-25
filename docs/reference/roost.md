@@ -1462,7 +1462,9 @@ The capabilities a set names are the ones its controller runs; each takes the pa
 
 Some systems take a boot order at a settings resource of theirs too, as a change that waits for the next POST, beside
 the write of the system itself that acts at once. The `boot-order` capability's `settings` names that resource,
-and the system's own write stays.
+and the system's own write stays, unless `livePatch: refuse` has the settings resource alone take the order. The boot
+override may be written at such a resource too, by the same two keys of `boot-override`; it waits for no POST there, as
+the next boot takes it in any case.
 
 A `machine-acts` form acts on the computer of the system that its path is at or under. A path outside every system names its
 `computer`, which is the one the controller's wiring gives as its `power`: so a shelf that shows no system, and whose

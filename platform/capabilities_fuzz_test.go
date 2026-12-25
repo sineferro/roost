@@ -24,6 +24,7 @@ func FuzzCapabilities(f *testing.F) {
 	for _, seed := range []string{"{}", "{reset: {acts: {On: on}}}", "{boot-override: {modes: [A]}}",
 		"{boot-override: {targetAfterOnce: keep}}", "{boot-override: {targetAfterOnce: other}}", "{boot-order: {}}",
 		"{boot-order: {settings: '{system}/Settings'}}", "{boot-order: {settings: x}}",
+		"{boot-override: {settings: '{system}/Settings', livePatch: refuse}}", "{boot-order: {livePatch: refuse}}",
 		"{mirrored-boot-order: {resource: '{system}/X', pointer: /O, modePointer: /M, modes: [A], deviceAfter: ':'}}",
 		"{staged-settings: {livePatch: refuse, copy: full, applyOn: immediate}}", "{staged-settings: {copy: half}}",
 		"{staged-settings: {applyFailure: {messages: [A.1.Failed], settings: emptied}}}",

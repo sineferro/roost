@@ -93,6 +93,8 @@ func capabilityWords() map[string][]string {
 	return map[string][]string{
 		"Reset.Acts":                   stringsOf(ResetActs),
 		"BootOverride.TargetAfterOnce": onceTargets,
+		"BootOverride.LivePatch":       bootPatches,
+		"BootOrder.LivePatch":          bootPatches,
 		"UpdateTask.Completes":         taskCompletes,
 		"ActivatePhase.Resets":         activateResets,
 		"ActivatePhase.State":          activateStates,
@@ -182,7 +184,8 @@ func capabilityNotes() map[string]string {
 			"at, or null, and at an action's parameter; as a string at one that it has a string at.\n\n" +
 			"A PATCH of a resource may set several choices, and a POST of an action give several: all of them are staged as " +
 			"one change of the machine, or none where any is refused. One that gives a choice two values is refused as " +
-			"malformed, and a PATCH that also sets what another capability has the machine do is refused whole. A set is " +
+			"malformed. A PATCH that also sets the boot override, the boot order or staged settings is one change with them " +
+			"too, taken whole or refused whole. A set is " +
 			"refused, once its paths are known, whose place is one that `machine-acts` or `stored-settings` takes, that a " +
 			"`stated` row or a reading of the capture shows too, or that is an action which the controller answers by " +
 			"itself: a reset of a system or a manager, one that takes an image for the update service, or the clearing of a " +
@@ -190,7 +193,8 @@ func capabilityNotes() map[string]string {
 		"MachineActs": "A form whose `path` is an action takes a POST whose body holds `value` at `pointer` and nothing " +
 			"else; one whose `path` is a resource takes a PATCH setting `value` there, through every gate a write passes, " +
 			"and refuses another value as the family refuses one outside its list. Any other request is answered as where " +
-			"no form is stated. A form that gives `method` is taken by that method alone, an action by a PATCH whose body " +
+			"no form is stated. A PATCH that also sets another property the machine acts on is refused whole, as a " +
+			"conflict of the two. A form that gives `method` is taken by that method alone, an action by a PATCH whose body " +
 			"holds `value` at `pointer` and nothing else, and a resource likewise by a POST, each through the gates an " +
 			"action passes, and an action its owner does not list is not found by either method. A `method` the " +
 			"captured `Allow` of the resource excludes is refused. An `ac-cycle`, here or of a `reset` type, is done as " +
@@ -209,7 +213,14 @@ func capabilityNotes() map[string]string {
 			"again. A factory default leaves the target of an override as such a boot does. " +
 			"A `Continuous` override stays as it is, and one that a client disabled keeps its target. " +
 			"An override that the capture shows armed stands from the start, and the first boot takes it. " +
-			"The captured `BootNext` is null as soon as a client writes any of the override, unless that gives another.",
+			"The captured `BootNext` is null as soon as a client writes any of the override, unless that gives another.\n\n" +
+			"The resource at `settings` shows each property of the override that its capture shows, as it stands, before a " +
+			"boot takes it and after. One that its capture does not show is there only while an override is armed. A write " +
+			"there may give the override and the boot order together, where `boot-order` names the resource too: the next " +
+			"boot takes the override, and the order waits for the POST.",
+		"BootOrder": "The resource at `settings` shows the order that waits. Where its capture shows an order it goes on " +
+			"showing one once that is applied, the one in force, as the capture shows it to when none waits; where the " +
+			"capture shows none there, or an empty one, it shows none again.",
 		"StoredSettings": "It never keeps an annotation or the properties " + quote(unstored) + ", and no resource " +
 			"at or under " + quote(notSettings) + ". It names at least one resource or pointer. " +
 			"The kind `strings` is a list of texts, as `/NTP/NTPServers` of a `ManagerNetworkProtocol`, whose captured " +
