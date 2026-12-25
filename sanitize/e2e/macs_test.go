@@ -111,3 +111,69 @@ func TestVerifyOfATraceWithoutItsStamp(t *testing.T) {
 		})
 	}
 }
+
+// A GUID made from a MAC address leaves no trace of either. What a capture and a listing of the same machine agree on is the
+// address: a capture gives a GUID a pseudonym of its own, one for its digits in a row, which no longer holds the address's.
+func TestGUIDOfAMAC(t *testing.T) {
+	t.Parallel()
+	out, r := sanitized(t, small(t, nil, jsonAt(sys, `{"PartNumber": "SYN-100-0001", `+
+		`"MACAddress": "02:00:5e:a1:b2:c3", "Ethernet": `+
+		`{"PermanentMACAddress": "02-00-5E-A1-B2-C3"}, "InfiniBand": {"PortGUID": "02005e0300a1b2c3", `+
+		`"PermanentPortGUID": "0x02005e0300a1b2c3", "NodeGUID": "02005E0300A1B2C3", "SystemGUID": "0200:5e03:00a1:b2c3", `+
+		`"PermanentNodeGUID": "02:00:5e:03:00:a1:b2:c3"}, "Description": "port 0200:5e03:00a1:b2c3 up"}`)), testKey)
+	listed, l := sanitized(t, ipmiDir(t, map[string]string{
+		"sys-devices": "/sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/net/enx02005ea1b2c3\n",
+		"lspci-vvv": "01:00.0 Ethernet controller [0200]: Example Adapter [1234:7000]\n" +
+			"\tCapabilities: [140 v1] Device Serial Number 02-00-5e-03-00-a1-b2-c3\n",
+		"lshw.json": `{"id": "x", "children": [{"id": "network", "serial": "02:00:5e:a1:b2:c3"}]}`}), testKey)
+	if r.code != 0 || l.code != 0 {
+		t.Fatalf("exits %d (%s) and %d (%s), want both 0", r.code, r.stderr, l.code, l.stderr)
+	}
+	digits := strings.NewReplacer(":", "", "-", "")
+	left := func(name string, data []byte) {
+		if s := digits.Replace(strings.ToLower(string(data))); strings.Contains(s, "a1b2") || strings.Contains(s, "b2c3") {
+			t.Errorf("%s holds digits of the address: %s", name, data)
+		}
+	}
+	body := bodyFor(t, out, sys)
+	left("the capture", body)
+	files := outputFiles(t, listed)
+	for name, data := range files {
+		left(name, data)
+	}
+	shown := func(pointer string) string {
+		return strings.ToLower(digits.Replace(stringAt(t, decoded(t, body), pointer)))
+	}
+
+	mac, guid := shown("/MACAddress"), shown("/InfiniBand/PortGUID")
+	if shown("/Ethernet/PermanentMACAddress") != mac {
+		t.Errorf("one address became %s and %s", mac, shown("/Ethernet/PermanentMACAddress"))
+	}
+	if shown("/InfiniBand/PermanentPortGUID") != "0x"+guid || shown("/InfiniBand/NodeGUID") != guid {
+		t.Errorf("the digits of one GUID became %s, %s and %s", guid, shown("/InfiniBand/PermanentPortGUID"),
+			shown("/InfiniBand/NodeGUID"))
+	}
+	grouped := stringAt(t, decoded(t, body), "/InfiniBand/SystemGUID")
+	if got := stringAt(t, decoded(t, body), "/Description"); got != "port "+grouped+" up" {
+		t.Errorf("the GUID in groups became %s in its field and %q in a text", grouped, got)
+	}
+	pairs := shown("/InfiniBand/PermanentNodeGUID")
+	for name, g := range map[string]string{"in a row": guid, "in groups": strings.ToLower(digits.Replace(grouped)),
+		"in pairs": pairs} {
+		if len(g) != 16 || strings.Contains(g, mac[6:]) {
+			t.Errorf("the GUID %s became %s, want 16 characters without the end of the address, %s", name, g, mac)
+		}
+	}
+	if s := strings.ToLower(digits.Replace(grouped)); s == guid || pairs == guid || pairs == s {
+		t.Errorf("a GUID in a row, in groups and in pairs became %s, %s and %s, want one for each spelling", guid, s, pairs)
+	}
+	if got := stringAt(t, decoded(t, body), "/PartNumber"); got != "SYN-100-0001" {
+		t.Errorf("the part number became %q", got)
+	}
+	for name, want := range map[string]string{"sys-devices": "enx" + mac, "lshw.json": mac,
+		"lspci-vvv": mac[:6] + "0300" + mac[6:]} {
+		if !strings.Contains(digits.Replace(string(files[name])), want) {
+			t.Errorf("%s lacks %s, the capture's address: %s", name, want, files[name])
+		}
+	}
+}
