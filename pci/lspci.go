@@ -65,10 +65,6 @@ func (r *lspciReader) line(line string) error {
 	if class[1] != allOnes+allOnes && device[3] != allOnes {
 		f.Class = text[Class](class[1] + orZero(device[3]))
 	}
-	if address.Bus == 0 {
-		on := address.On()
-		f.Root = &on // no bridge can have bus 00 on its far side: there the number says that none is configured
-	}
 	var err error
 	r.f, err = r.add(f)
 	r.detailed = false

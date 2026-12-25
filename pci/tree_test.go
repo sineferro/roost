@@ -129,6 +129,10 @@ func TestJoinRefuses(t *testing.T) {
 		"a bridge whose far bus is its own": {[]string{bridge("01:00.0", "01")}, pci.ErrOrder, "0000:01:00.0"},
 		"a path in a circle, of a function whose root is said": {
 			[]string{"/sys/devices/pci0000:00/0000:02:00.0/0000:01:00.0/0000:02:00.0\n"}, pci.ErrOrder, "0000:01:00.0"},
+		"a path to bus 00 behind a bridge": {[]string{"/sys/devices/pci0000:00/0000:00:01.0/0000:00:02.0\n"}, pci.ErrOrder,
+			"0000:00:01.0"},
+		"a function on bus 00 with another root": {[]string{"0001:00:01.0 vendor=0xaaaa device=0x0001 class=0x020000 " +
+			"root=pci0002:00\n"}, pci.ErrOrder, "0001:00:01.0"},
 		"a path that goes down to its start": {[]string{"/sys/devices/pci0000:00/0000:02:00.0/0000:01:00.0\n"}, pci.ErrOrder,
 			"0000:01:00.0"},
 	} {

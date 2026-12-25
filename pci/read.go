@@ -151,6 +151,9 @@ func (t *table) add(f Function) (*Function, error) {
 	if t.at == nil {
 		t.at = map[Address]int{}
 	}
+	if on := f.Address.On(); on.Number == 0 && f.Root == nil {
+		f.Root = &on // no bridge can have bus 00 on its far side: there the number says that none is configured
+	}
 	t.at[f.Address] = len(t.fs)
 	t.fs = append(t.fs, f)
 	return &t.fs[len(t.fs)-1], nil

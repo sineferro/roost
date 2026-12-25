@@ -180,7 +180,12 @@ func TestRead(t *testing.T) {
 	})
 	t.Run("an empty NUMA node, as of a kernel that tells of none, is not said", func(t *testing.T) {
 		wantTold(t, read(t, "0001:00:00.0 vendor=0xaaaa device=0x0001 class=0x060400 numa=\n").Functions,
-			"0001:00:00.0 id=aaaa:0001 class=060400")
+			"0001:00:00.0 root=0001:00 id=aaaa:0001 class=060400")
+	})
+	t.Run("a line for a function on bus 00 says its root, and one on another bus does not", func(t *testing.T) {
+		wantTold(t, read(t, "0001:00:00.0 vendor=0xaaaa device=0x0001 class=0x060400\n"+
+			"0001:01:00.0 vendor=0xaaaa device=0x0001 class=0x060400\n").Functions,
+			"0001:00:00.0 root=0001:00 id=aaaa:0001 class=060400", "0001:01:00.0 id=aaaa:0001 class=060400")
 	})
 	t.Run("each file that sysfs has of a function, as it is there", func(t *testing.T) {
 		wantTold(t, read(t, "0001:01:00.0 vendor=0xaaaa device=0x0001 class=0x060400 subsystem_vendor=0xbbbb "+
