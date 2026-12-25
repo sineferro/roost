@@ -282,3 +282,16 @@ link:
 		}
 	}
 }
+
+// Listings may have as many functions together as one may, each counted once however many list it.
+func TestJoinBounds(t *testing.T) {
+	line := func(bus string) string { return "0000:" + bus + ":00.0 vendor=0xaaaa device=0x0001 class=0x020000\n" }
+	two, other := read(t, line("01")+line("02")), read(t, line("02")+line("03"))
+	defer pci.SetBounds(1<<10, 1<<10, 3)()
+	if fs, err := pci.Join(two, other, two); err != nil || len(fs) != 3 {
+		t.Errorf("%d functions, %v; want 3", len(fs), err)
+	}
+	if _, err := pci.Join(two, other, read(t, line("04"))); !errors.Is(err, pci.ErrMany) {
+		t.Errorf("a function more: %v", err)
+	}
+}

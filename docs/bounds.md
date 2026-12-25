@@ -210,7 +210,8 @@ of memory.
 
 - The listings that a PCI layout is made of: 16 (`platform.maxPCIListings`). `roost pci` reads each as a stream: at most 64 MiB
   (`pci.maxBytes`), 64 KiB in one line (`pci.maxLine`) and 16 Ki functions (`pci.maxFunctions`). Past any of these, the
-  listing is refused by its line, and nothing is written.
+  listing is refused by its line, and nothing is written. The listings of one computer have no more functions together
+  than one may, each counted once, or they are refused before a layout is made of them.
 
 A family's pattern, as the `version` of its `ipmi`, is at most 1 KiB (`profile.maxPattern`). Its OEM commands are at most 128
 rows (`profile.maxOEMRows`), each of which may tell of 255 bytes of a request (`profile.maxOEMData`) and answer 247

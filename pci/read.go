@@ -30,7 +30,7 @@ var (
 	ErrTooLarge  = errors.New("is over the size limit")
 )
 
-// The bounds on one listing: its bytes, those of one line, and its functions.
+// The bounds on one listing: its bytes, those of one line, and its functions, which bound those of several joined too.
 var maxBytes, maxLine, maxFunctions = 64 << 20, 64 << 10, 16 << 10
 
 // Form is a form of listing.

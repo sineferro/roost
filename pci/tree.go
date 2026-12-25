@@ -19,6 +19,7 @@ var (
 	ErrLink    = errors.New("a link of more lanes than there are, or a speed with none")
 	ErrDiffer  = errors.New("the listings disagree")
 	ErrNothing = errors.New("no listing")
+	ErrMany    = errors.New("more functions together than are taken of one computer")
 )
 
 // Check holds functions to the rules of a tree, as far as they say where they are, and is the index of the first that breaks
@@ -133,6 +134,9 @@ func Join(listings ...*Listing) ([]Function, error) {
 			f := &l.Functions[i]
 			j, ok := at[f.Address]
 			if !ok {
+				if len(fs) == maxFunctions {
+					return nil, ErrMany
+				}
 				at[f.Address] = len(fs)
 				fs = append(fs, *f)
 			} else if err := fs[j].take(f); err != nil {
