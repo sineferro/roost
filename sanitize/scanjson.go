@@ -116,7 +116,7 @@ func (j *jsonScan) run(data []byte) error {
 		}
 		v := rules.Unquote(data[js.Start:js.End])
 		o := textOpts{shapes: true, path: j.verbatim || strings.HasPrefix(v, "/") || strings.HasPrefix(v, "./"),
-			registry: j.registry, raw: j.raw}
+			registry: j.registry, unruled: j.raw}
 		o.static = j.registry && staticText(js.Names, js.Index)
 		if js.Name {
 			// A body's member names are never rewritten; capture.json's host state keys are.

@@ -188,7 +188,7 @@ func captureVerify(ctx context.Context, env config.Env, set map[string]string) e
 			v.Unproved[0].Pointer)
 	}
 	for _, f := range v.Findings {
-		fmt.Fprintf(env.Stderr, "%s: finding in %q at %q\n", name, f.File, f.Pointer)
+		fmt.Fprintf(env.Stderr, "%s: %s\n", name, f)
 	}
 	if errors.Is(err, sanitize.ErrNoInput) {
 		return exit.Usagef("--in is required")

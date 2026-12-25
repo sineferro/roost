@@ -203,7 +203,8 @@ if given, must name the same files in the same order. The run exits 2, naming th
 or a file's digest is not the one the report lists. Without the report it says so, holds no file to a digest,
 and says that it cannot vouch for the output and what it checked: the exit code is the scan's alone. A MAC address in the form of
 a pseudonym is a finding when the report does not list it among those the run wrote; with no list verify says that it cannot
-tell. ROOST_ROOST names the roost whose sanitizer directory holds them, as --roost does.
+tell, but one in a schema or a registry, which no rule reads, is a finding then too. ROOST_ROOST names the roost whose sanitizer
+directory holds them, as --roost does.
 
 Exit codes:
   0   clean
@@ -664,7 +665,8 @@ a HEAD, a session's create or its logout that was answered 2xx in a trace declar
 stamped output of a trace, a clean scan removes the marker; the directory must hold only what the trace names, as
 its stamp hashed it. Of a trace with no stamp verify says that it cannot vouch for it and what it checked, and the marker
 stays; the exit code is the scan's. A MAC address in the form of a pseudonym is then a finding, unless the report beside the
-trace, <trace directory>.sanitize-report.json, lists it among those the run wrote.
+trace, <trace directory>.sanitize-report.json, lists it among those the run wrote. In a registry or a JSON
+schema it is so of a trace with a stamp too.
 
 Exit codes:
   0   clean

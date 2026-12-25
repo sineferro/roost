@@ -554,8 +554,8 @@ func TestVendorShapes(t *testing.T) {
 		)
 		nic := "port (MAC:" + bare + ") " + colon + " next to " + near + " and " + own
 		args := jsonText(t, map[string][]string{residueArray: {nic, seven, "SN0A1B2C3D4E60"}})
-		// In a verbatim document not on the pinned list the MACs are reported, one in a pseudonym's form too, for
-		// none is written there; in a resource they are collected.
+		// In a verbatim document not on the pinned list the MACs are reported, one in a pseudonym's form too, as
+		// the run did not write it; in a resource they are collected.
 		out, _ := sanitized(t, small(t, nil, jsonAt(shapeSchema, args)), testKey)
 		report, file := reportOf(t, out), fileOf(t, out, shapeSchema)
 		got := placesIn(report, file, "/MessageArgs/0")

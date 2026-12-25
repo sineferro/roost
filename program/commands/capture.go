@@ -99,7 +99,8 @@ if given, must name the same files in the same order. The run exits 2, naming th
 or a file's digest is not the one the report lists. Without the report it says so, holds no file to a digest,
 and says that it cannot vouch for the output and what it checked: the exit code is the scan's alone. A MAC address in the form of
 a pseudonym is a finding when the report does not list it among those the run wrote; with no list verify says that it cannot
-tell. {env}ROOST names the roost whose sanitizer directory holds them, as --roost does.`
+tell, but one in a schema or a registry, which no rule reads, is a finding then too. {env}ROOST names the roost whose sanitizer
+directory holds them, as --roost does.`
 
 func captureTool() cli.Tool {
 	return cli.Tool{

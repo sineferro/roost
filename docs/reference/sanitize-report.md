@@ -350,7 +350,8 @@ On macOS use `shasum -a 256` for `sha256sum`.
   members name, and the denylist's words, and not a serial number or any other word that has no shape of its own. Such an
   output may be a good one whose report lies elsewhere, so this alone does not change the exit code.
 - With no `macs`, for want of a report or in one of an older build, verify says how many addresses have the form of a
-  pseudonym, that it cannot tell whether they are, and where the first is. They are no findings.
+  pseudonym, that it cannot tell whether they are, and where the first is. They are no findings, but for each in a schema or a
+  registry: no rule reads those, so it may well be an original. Its line says that the report would tell.
 
 ```console
 $ roost capture verify --in san4 --roost r --rules site
@@ -413,4 +414,5 @@ A trace with no stamp is a raw one, the output of a run with findings, or one th
 cannot vouch for it, and what it checked: identifiers by their shape, credentials by their place and shape, and the denylist's
 words. A serial number, a host, a user or any other word that has no shape of its own is not told. It exits 0 when that finds
 nothing, and the marker stays. A MAC address with the fourth octet of a pseudonym is a finding unless the report beside the
-trace lists it in `macs`: with no report, each is one, as a raw trace holds no pseudonym.
+trace lists it in `macs`: with no report, each is one, as a raw trace holds no pseudonym. In a registry or a JSON schema it is one
+of a stamped trace too.
