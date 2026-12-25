@@ -222,7 +222,7 @@ func hang(fs []Function) error {
 func reach(fs []Function, at map[Address]int) error {
 	for i := range fs {
 		f := &fs[i]
-		if f.Parent == nil || f.Parent.Domain != f.Address.Domain || f.Parent.Bus >= f.Address.Bus {
+		if f.Parent == nil || f.Parent.Bus >= f.Address.Bus {
 			continue
 		}
 		j, ok := at[*f.Parent]

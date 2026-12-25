@@ -128,6 +128,47 @@ may be slower than when it is in use, and listings that disagree are refused. Li
 data; the layout holds none. [The reference](../reference/roost.md#pcicomputernameyaml) gives each key, and how what no
 listing says is marked.
 
+Once the layout is in the roost, `--against` compares other listings with it, in place of writing one, and exits 10 where
+anything differs. It goes by where each function is below its root bus, not by addresses.
+[The help](../reference/cli.md#roost-pci) says how root buses are matched, and what each class of difference is.
+
+After a repair or an update of the server, take the same two listings there again:
+
+```
+roost pci --roost ~/roosts/lab --platform p1 --computer host --against L1 ~/functions ~/paths
+```
+
+A server that came back without its second network card, and with another revision of a switch, is told so:
+
+```
+platforms/p1/pci/host/L1.yaml
+24 functions, 23 found: missing 1, revision 1
+missing 0000:61:00.0
+revision 0000:40:01.0 at 0000:40:01.0: 01 is 02
+```
+
+In a guest that tyto shows the layout, take them too, and add `--guest`:
+
+```
+roost pci --roost ~/roosts/lab --platform p1 --computer host --against L1 --guest ~/functions ~/paths
+```
+
+A guest has devices of its own on bus `0000:00`, its bridges are the hypervisor's, and root buses have other numbers. That is
+told, and is no difference:
+
+```
+platforms/p1/pci/host/L1.yaml
+24 functions, 22 found: missing 2
+missing 0000:00:00.0
+missing 0000:01:00.0
+own 0000:00:00.0
+own 0000:00:1f.0
+otherwise in any guest: root 3, id 9, revision 9
+```
+
+What tyto cannot show, as storage, is `missing` like anything else, and so is the server's host bridge, whose place the guest's
+own has. The `divergences` of the run say how many functions were left out, and why.
+
 What `find /sys/devices` prints is a listing of paths too. So a machine's [sanitized in-band
 output](capture.md#sanitize-what-tools-print-on-the-server-itself) makes a layout: give `roost pci` its `sys-devices` and its
 `lspci-vvv`.

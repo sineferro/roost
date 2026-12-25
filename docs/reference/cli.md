@@ -22,7 +22,7 @@ Available Commands:
   gaps        List what a capture shows that the roost does not say
   help        Help about any command
   init        Make a directory a roost
-  pci         Write a platform's PCI layout from listings of its functions
+  pci         Write a platform's PCI layout from listings, or compare them with it
   record      Record a Redfish client's traffic to a BMC
   scaffold    Write a platform tree from a sanitized capture
 
@@ -495,24 +495,60 @@ network address or other mark of one unit is read or written, but --from is writ
 The layout is for the firmware that --firmware names, or, without it, for every bundle, and is then the computer's only one.
 A layout that roost check would refuse is not written, and one that is there is replaced only with --replace.
 
+With --against nothing is written: the listings are compared with the layout of that name. They are of the computer itself at
+another time, where everything counts, or with --guest of a guest that is shown the layout. What counts is where a function is,
+not its address, as buses are numbered anew when another card is in, or in a guest. Root buses are matched first: each with
+the one of its own number where the two agree in some function, and the others in their order, or all in their order where
+more functions agree so. Of roots in their order as many functions as can be agree, and the first of several that are alike
+are taken. On a root that matches none, every function of the layout is missing and every one listed is extra. Below two that
+match, a function is the one that the same device and function numbers lead to, and, for virtual functions past the bus of
+their card, that is as many buses past it. The listings have to say where each bridge is, but for one with the address and the
+id of a bridge in the layout.
+
+The file is named, then how many functions the layout has and how many of them were found, and "same" or the number of
+differences in each class. Then each difference has a line, at most 20 of a class:
+
+  missing    a function of the layout that is not there
+  extra      one that is there and not in the layout
+  moved      one that is missing at its place where one of its id is extra at another; not a bridge
+  root       a root bus that has another number
+  id, class, subsystem, revision, link, maxLink
+             a number of a function that is found, moved or not
+
+The last two have the layout's first, then what is there.
+
+With --guest two things are told and are no difference. The guest's own devices have a line each that starts with "own", at most
+20: what is on bus 0000:00 or below it and is not in the layout, or is there in place of a function of the layout, which is
+missing then; and an empty port on another root bus that stands for a function 0. And one line counts, by their class, what
+a guest shows otherwise whatever the layout has: the numbers of its root buses; the id, the subsystem, the revision and the
+link of its bridges, which are its hypervisor's, though not their maxLink; and the link of a function that is down on either
+side, as a guest has none that is, and shows none on bus 0000:00.
+What a guest cannot be shown is missing, as what is lost is.
+
+The last line counts what was not compared: a fact that one side alone says, and the place where a side does not say it, for
+which a function is found by its address or its id. The NUMA node is never compared.
+
 Exit codes:
   0   done
   2   usage error: a bad flag or argument, or a directory or listing that is not there or
       cannot be used
   4   a listing, the layout or the roost is refused, or the layout is there already
   5   internal error
+  10  with --against, the listings differ from the layout
 
 Usage:
   roost pci LISTING... [flags]
 
 Flags:
+      --against string         the name of a layout to compare the listings with, in place of writing one; with no flag but --roost, --platform, --computer and --guest
       --computer string        the computer of its hardware that was listed; required
       --firmware string        the firmware the listings were taken at, as <kind>[/<class>].<firmware>=<version>, with commas between
-      --from string            where the listings were taken, in words that the file keeps; required
+      --from string            where the listings were taken, in words that the file keeps; required, but with --against
+      --guest[=true|false]     the listings to compare are of a guest that is shown the layout
   -h, --help[=true|false]      help for pci
-      --name string            the name of the layout, as that of the firmware level; required
+      --name string            the name of the layout, as that of the firmware level; required, but with --against
       --parts string           the components that functions are of, as <address>=<component>, with commas between
-      --platform string        the platform tree to write into; required
+      --platform string        the platform tree to write into, or that has the layout; required
       --replace[=true|false]   write in place of a layout of that name
       --roost string           the roost; the working directory by default (default ".")
 ```

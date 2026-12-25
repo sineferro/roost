@@ -208,10 +208,12 @@ of memory.
   (`platform.maxEMMC`), a piece's `from` and the default environment's `at` within an image of 64 GiB, and the flashes
   at most 16 GiB in all (`platform.MaxWritten`). tyto holds the drives it then builds to the same 16 GiB.
 
-- The listings that a PCI layout is made of: 16 (`platform.maxPCIListings`). `roost pci` reads each as a stream: at most 64 MiB
-  (`pci.maxBytes`), 64 KiB in one line (`pci.maxLine`) and 16 Ki functions (`pci.maxFunctions`). Past any of these, the
-  listing is refused by its line, and nothing is written. The listings of one computer have no more functions together
-  than one may, each counted once, or they are refused before a layout is made of them.
+- The listings that a PCI layout is made of, or is compared with: 16 (`platform.MaxPCIListings`). `roost pci` reads each as a
+  stream: at most 64 MiB (`pci.maxBytes`), 64 KiB in one line (`pci.maxLine`) and 16 Ki functions (`pci.maxFunctions`). Past
+  any of these, the listing is refused by its line, and nothing is written. The listings of one computer have no more functions
+  together than one may, each counted once, or they are refused before a layout is made of them. A comparison takes at most
+  1024 root buses on either side (`pci.maxRoots`), and prints at most 20 lines for a class of difference (`commands.pciShown`),
+  and as many for a guest's own devices.
 
 A family's pattern, as the `version` of its `ipmi`, is at most 1 KiB (`profile.maxPattern`). Its OEM commands are at most 128
 rows (`profile.maxOEMRows`), each of which may tell of 255 bytes of a request (`profile.maxOEMData`) and answer 247
