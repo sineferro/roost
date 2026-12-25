@@ -27,7 +27,8 @@ func (o *BootOverride) check() error {
 type BootOrder struct {
 	// Settings is the path of the resource of the system's pending settings, which may start with `{system}`, where the order
 	// is taken too, for a system that takes it there: a write of it at `/Boot/BootOrder` waits for the next POST, and the
-	// system shows it from then. The capture must hold the resource, and its `Allow` must have PATCH where it gives one.
+	// system shows it from then. The capture must hold the resource, and its `Allow` must have PATCH where it gives one;
+	// without one a PATCH of it is answered 405.
 	Settings string `yaml:"settings,omitempty"`
 }
 

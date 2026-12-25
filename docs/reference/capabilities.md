@@ -9,6 +9,9 @@ value at all (`reset:`) is refused. A platform tree offers each capability any o
 scenario that `needs` one runs only on machines whose tree has it. The roost reference,
 [roost.md](roost.md), documents the files around these.
 
+A resource that a client is to PATCH needs PATCH in the `Allow` that its capture shows. tyto answers a PATCH of any
+other 405, whatever a capability states of it, and `tyto roost check` prints a notice of each.
+
 Parameters take these forms:
 
 - A path is absolute under `/redfish/v1`, or starts `{system}` or `{manager}`: the system
@@ -101,7 +104,7 @@ the override, unless that gives another.
 - `settings` (text): `settings` is the path of the resource of the system's pending settings, which may start with
   `{system}`, where the order is taken too, for a system that takes it there: a write of it at `/Boot/BootOrder` waits
   for the next POST, and the system shows it from then. The capture must hold the resource, and its `Allow` must have
-  PATCH where it gives one.
+  PATCH where it gives one; without one a PATCH of it is answered 405.
 
 ## `mirrored-boot-order`
 
@@ -380,56 +383,76 @@ The members of `last` are those of `slow` of `load` above.
 A controller with it takes an image pushed to the update service's `HttpPushUri` as the request body, or to its
 `MultipartHttpPushUri` as the `UpdateFile` part of a form, and answers 202 with a `Location` for the task it made. The
 image is hashed as it streams and kept nowhere. What its SHA-256 digest names is the operator's expectation of it, else
-the tree's `images.yaml`: the versions it sets in the pending slots of the parts the controller flashes, or the refusal
-it is refused with. Where any digest is stated, an image none names is refused as `mismatch`; where none is, it is taken
-and sets no version. A `SimpleUpdate` action is unsupported unless `fetch` is given. With it the controller fetches the
-image the action names over HTTP or HTTPS, with no check of the certificate, no proxy and none of the client's
-credentials, and following at most three redirects, each to a protocol it takes and an address with no login, and
-answers when the fetch is done: the image is judged as a pushed one is. A fetch that fails for any reason, a body over
-`maxImage`, one cut off and one framed only by the connection's close included, is refused as `fetchFailed`, which says
-nothing of the cause. A protocol the action names that `fetch` does not take, or one the action does not advertise,
-inline or in its `ActionInfo`, where it advertises any, is refused as the family refuses a value outside its list, and
-an address that is not one the controller can read, one with no scheme or whose scheme is not the protocol's included,
-as one of the wrong form, before anything is fetched. A refusal that repeats the address leaves out any login it holds.
-A form's parameters and a `SimpleUpdate` may name `Targets`, the inventory resources an update is for. Where `targets`
-is given, a target whose resource the controller's binding shows the version of no slot of is refused in that form,
-before a `SimpleUpdate` fetches anything, and an update writes only the slots its targets name, refused as `mismatch`
-where its image sets none of them; an empty target names nothing.
+the tree's `images.yaml`, which may name one by the digest of its first bytes and let anything follow them: the versions
+it sets in the pending slots of the parts the controller flashes, or the refusal it is refused with. Where any digest is
+stated, an image none names is refused as `mismatch`; where none is, it is taken and sets no version. A `SimpleUpdate`
+action is unsupported unless `fetch` is given. With it the controller fetches the image the action names over HTTP or
+HTTPS, with no check of the certificate, no proxy and none of the client's credentials, and following at most three
+redirects, each to a protocol it takes and an address with no login, and answers when the fetch is done, or before it
+begins where it is in the `background`: the image is judged as a pushed one is. A fetch that fails for any reason, a
+body over the bound, one cut off and one framed only by the connection's close included, is refused as `fetchFailed`,
+which says nothing of the cause. A protocol the action names that `fetch` does not take, or one the action does not
+advertise, inline or in its `ActionInfo`, where it advertises any, is refused as the family refuses a value outside its
+list, and an address that is not one the controller can read, as one of the wrong form, before anything is fetched. An
+address with no scheme has that of the protocol the action names, and is refused where it names none; one with a scheme
+keeps it, whatever protocol taken is named beside it, and is refused where `fetch` takes no protocol of that scheme. A
+refusal that repeats the address leaves out any login it holds. A form's parameters and a `SimpleUpdate` may name
+`Targets`, the inventory resources an update is for. Where `targets` is given, a target whose resource the controller's
+binding shows the version of no slot of, and that `targetFirmware` does not list, is refused in that form, before a
+`SimpleUpdate` fetches anything, and an update writes only the slots its targets name, refused as `mismatch` where its
+image sets none of them; an empty target names nothing, and a path without its leading slash is the one with it.
 
 <!-- keys platform.FirmwareUpdate -->
 
-- `maxImage` (integer): `maxImage` is the most bytes of an image, at most 4 GiB; 256 MiB where not given.
+- `maxImage` (integer): `maxImage` is the most bytes of an image, at most 4 GiB; 256 MiB where not given. A `fetch` may
+  state one of its own.
 - `fetch` (object): `fetch` lets a SimpleUpdate name an image to fetch, as `protocols`, which are among `HTTP` and
   `HTTPS`, and `limit`, the most a fetch may take, at most 30m and 2m where not given. The fetch finishes before the
-  update is answered.
+  update is answered, unless `background` says otherwise.
 - `task` (object): `task` is where the tasks of updates are made, as `collection` and `type`, the service's own where
   not given, when one is done, as `completes`, and what its messages say, as `messages`.
 - `refusals` (map of text to object): `refusals` are the forms an update is refused in, by name; each is `now` (an
-  answer in the family's forms: a `status`, a `form` of `empty` or `redfish`, and a `messageId`) or `task` (a task that
-  ends in an exception, in a `phase` of `transfer`, `verify`, `apply` or `activate`, holding `messages` by id).
+  answer in the family's forms: a `status`, a `form` of `empty` or `redfish`, a `messageId` and its `messageArgs`) or
+  `task` (a task that ends in an exception, in a `phase` of `transfer`, `verify`, `apply` or `activate`, holding
+  `messages` by id).
 - `mismatch` (text): `mismatch` names the refusal for an image no digest names.
 - `busy` (text): `busy` names the refusal for an update begun while another runs.
-- `tooLarge` (text): `tooLarge` names the refusal for an image over `maxImage`.
+- `tooLarge` (text): `tooLarge` names the refusal for a pushed image over `maxImage`.
 - `fetchFailed` (text): `fetchFailed` names the refusal for an image that could not be fetched, whatever the cause;
   where not given, a task that ends in `Update.1.0.TransferFailed` in the transfer.
 - `targets` (text): `targets`, where given, has the controller honour the targets an update's request names: it names
   the refusal for a target, a resource, that shows no firmware the controller flashes, and an update writes only the
   firmware its targets name, all its image sets where they name none. Where it is not given, the request's targets are
   read under their bounds and ignored.
+- `targetFirmware` (map of text to text or list of text): `targetFirmware` is the firmware that a target stands for
+  where it is not the one whose version its resource shows, by the target's path: one as `<part>.<firmware>`, or a list
+  of several, such as all that an image for a computer sets. An update that names the target writes what its image sets
+  of them all. It is stated only with targets, of firmware that the controller flashes, and is never empty. A controller
+  refuses two targets that `{system}` or `{manager}` makes one path.
 - `phases` (object): `phases`, where given, has an accepted update run in phases on the node clock, each showing its
-  messages in the `task`, in place of completing at once. `phases` that state no message, no time, and no state or
-  resets of the activate are refused.
+  messages in the `task`, in place of completing at once. Without them only an update whose image installs a computer
+  runs on, to the end of what it installs. `phases` that state no message, no time, and no state or resets of the
+  activate are refused.
 - `lock` (list of text): `lock` is what the controller refuses, in the `busy` form, while an update verifies or applies:
   `manager-reset`, its own Manager's reset action, and `writes`, every other write but the update's own. Nothing is
   locked where it is not given, as the standard has it; it is stated only with phases and a `busy` form that answers
   `now`, and is never empty.
+- `requires` (list of object): `requires` is what must hold for an update to be taken, in order: the first that does not
+  hold refuses it, before the controller reads or fetches any image.
 
 The members of `fetch`:
 
 <!-- keys platform.UpdateFetch -->
 
 - `protocols` (list of text).
+- `maxImage` (integer): `maxImage` is the most bytes of an image that is fetched, at most 4 GiB; the `maxImage` of the
+  update where not given, which a push is held to in any case. An image over it is a fetch that failed.
 - `limit` (duration).
+- `background` (true or false): `background`, where true, has the update answered with its task as soon as what the
+  request says is found good, and the image fetched after that, the task running meanwhile. What is wrong with the fetch
+  or the image then ends the task in an exception in the transfer, which holds no message where the refusal is one that
+  answers `now`. An image that the machine refuses, in a set of no phases, ends it with the message of the family's
+  answer to a write refused so.
 
 The members of `task`:
 
@@ -439,8 +462,10 @@ The members of `task`:
 - `type` (text).
 - `completes` (text): `completes` is when the task of an update that runs in `phases` is `Completed`, at 100 %, and is
   stated only with them. With `activated` it is running until the reset that realises the image; with `applied` it is
-  done once the image is applied, and that reset is left to the client. `applied` shows what some update clients expect,
-  and not what every BMC does; one of `activated`, `applied`; `activated` where not given.
+  done once the image is applied, and that reset is left to the client; with `transferred` it is done once the image has
+  arrived and none of the refusals is for it, and shows nothing of what the machine does with it after, so no refusal's
+  task ends in the `apply` or `activate` phase. `applied` shows what some update clients expect, and not what every BMC
+  does; one of `activated`, `applied`, `transferred`; `activated` where not given.
 - `messages` (map of text to object): `messages` are what the messages the tasks show say, each by an id that a phase or
   a refusal gives, or by `Update.1.0.TransferFailed` where a failed fetch ends in it. What is not given here is taken
   from the message registry of that name and version in the capture, or for a `Base` message from the DMTF's own. A
@@ -460,6 +485,17 @@ Each entry of `refusals`:
 
 - `now` (object).
 - `task` (object).
+
+The members of `now`:
+
+<!-- keys platform.UpdateAnswer -->
+
+- `status` (integer): `status` is its HTTP status.
+- `form` (word): `form` is that of its body: `redfish`, an error object, or `empty`, none.
+- `messageId` (text): `messageId` is the id of a Redfish body's message, without its registry prefix.
+- `messageArgs` (list of text): `messageArgs` are the arguments of the message as they are written, one for each of its
+  places and at most 8, each cut to 256 bytes in the answer. Where not given the message shows its places as `%1` and
+  on.
 
 The members of `task`:
 
@@ -503,8 +539,8 @@ The members of `activate`:
 
 - `messages` (list of text).
 - `state` (text): `state` is the `TaskState` of the task while its image waits, a word of the DMTF's for a task that is
-  not finished. It is not stated of a task that `completes` as the image is `applied`, which is then done; one of
-  `Running`, `Starting`, `Pending`, `Suspended`, `Interrupted`, `Service`; `Running` where not given.
+  not finished. It is not stated of a task that `completes` as the image is `applied` or `transferred`, which is then
+  done; one of `Running`, `Starting`, `Pending`, `Suspended`, `Interrupted`, `Service`; `Running` where not given.
 - `resets` (list of text): `resets` are the resets that the controller does by itself as soon as an image that waits for
   one is applied: its own `controller-reset`, and a `host-reset` or a `dc-cycle` of the computer it powers. It does none
   where it is not given, and the image waits until a client, or the operator, makes the reset. A computer's reset is the
@@ -514,6 +550,14 @@ The members of `activate`:
   controller refuses another update in the `busy` form. A controller that is reset first, or restored from a snapshot,
   makes none. The list is never empty, and one that the controller would make for no firmware that it flashes is
   refused; each one of `controller-reset`, `host-reset`, `dc-cycle`.
+
+Each entry of `requires`:
+
+<!-- keys platform.UpdateRequirement -->
+
+- `that` (text): `that` is the condition, in the form of a chart's guards, such as `mirror(card.link.active) == true`,
+  of a key that the machine of the hardware file may hold.
+- `refusal` (text): `refusal` names the refusal for an update while it does not hold.
 
 ## `attestation`
 
@@ -589,7 +633,8 @@ Each entry of `on`:
 <!-- keys platform.LogTrigger -->
 
 - `key` (text): `key` is the machine key whose change appends the entry, such as `host.power`, or `f:board.absent` for a
-  fault.
+  fault. What the machine starts with is no change: a state, a fault or a signal's reading that it starts at appends
+  nothing.
 - `to` (text): `to` is the value `key` takes that appends it; any value where not given.
 - `gone` (true or false): `gone` appends it as `key` goes, in place of `to`.
 - `event` (text): `event` is an event of the controller's own in place of `key`: `controller-reset`, or `log-cleared`, a

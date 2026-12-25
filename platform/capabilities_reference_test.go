@@ -151,24 +151,28 @@ func capabilityNotes() map[string]string {
 		"FirmwareUpdate": "A controller with it takes an image pushed to the update service's `HttpPushUri` as the request " +
 			"body, or to its `MultipartHttpPushUri` as the `UpdateFile` part of a form, and answers 202 with a `Location` " +
 			"for the task it made. The image is hashed as it streams and kept nowhere. What its SHA-256 digest names is the " +
-			"operator's expectation of it, else the tree's `images.yaml`: the versions it sets in the pending slots of the " +
-			"parts the controller flashes, or the refusal it is refused with. Where any digest is stated, an image none names " +
+			"operator's expectation of it, else the tree's `images.yaml`, which may name one by the digest of its first " +
+			"bytes and let anything follow them: the versions it sets in the pending slots of the parts the " +
+			"controller flashes, or the refusal it is refused with. Where any digest is stated, an image none names " +
 			"is refused as `mismatch`; where none is, it is taken and sets no version. A `SimpleUpdate` action is " +
 			"unsupported unless `fetch` is given. With it the controller fetches the image the action names over HTTP or " +
 			"HTTPS, with no check of the certificate, no proxy and none of the client's credentials, and following at most " +
-			"three redirects, each to a protocol it takes and an address with no login, and answers when the fetch is done: " +
-			"the image is judged as a pushed one " +
-			"is. A fetch that fails for any reason, a body over `maxImage`, one cut off and one framed only by the " +
+			"three redirects, each to a protocol it takes and an address with no login, and answers when the fetch is done, " +
+			"or before it begins where it is in the `background`: the image is judged as a pushed one " +
+			"is. A fetch that fails for any reason, a body over the bound, one cut off and one framed only by the " +
 			"connection's close included, is refused as `fetchFailed`, which says nothing of the cause. A protocol the " +
 			"action names that `fetch` does not take, or one the action does not advertise, inline or in its " +
 			"`ActionInfo`, where it advertises any, is refused as the family refuses a value outside its list, and an " +
-			"address that is not one the controller can read, one with no scheme or whose scheme is not the protocol's " +
-			"included, as one of the wrong form, before anything is fetched. A refusal that repeats the address leaves " +
-			"out any login it holds. A form's parameters and a `SimpleUpdate` may name `Targets`, the inventory resources " +
+			"address that is not one the controller can read, as one of the wrong form, before anything is fetched. " +
+			"An address with no scheme has that of the protocol the action names, and is refused where it names none; one " +
+			"with a scheme keeps it, whatever protocol taken is named beside it, and is refused where `fetch` takes no " +
+			"protocol of that scheme. A refusal that repeats the address leaves out any login it holds. " +
+			"A form's parameters and a `SimpleUpdate` may name `Targets`, the inventory resources " +
 			"an update is for. Where `targets` is given, a target whose resource the controller's binding shows the " +
-			"version of no slot of is refused in that form, before a `SimpleUpdate` fetches anything, and an update " +
-			"writes only the slots its targets name, refused as `mismatch` where its image sets none of them; an empty " +
-			"target names nothing.",
+			"version of no slot of, and that `targetFirmware` does not list, is refused in that form, before a " +
+			"`SimpleUpdate` fetches anything, and an update writes only the slots its targets name, refused as `mismatch` " +
+			"where its image sets none of them; an empty " +
+			"target names nothing, and a path without its leading slash is the one with it.",
 		"Choices": "The hardware file states each choice, its values and the resets that realise it. A value written is " +
 			"staged, and is the active one after the last of those resets; one that no reset need realise is active at once, " +
 			"and the active one written again drops what is staged. A value that the choice does not have is refused as the " +
@@ -225,6 +229,9 @@ with its parameters, or ` + "`{}`" + ` for none. A capability the set does not n
 value at all (` + "`reset:`" + `) is refused. A platform tree offers each capability any of its sets switches on, so a
 scenario that ` + "`needs`" + ` one runs only on machines whose tree has it. The roost reference,
 [roost.md](roost.md), documents the files around these.
+
+A resource that a client is to PATCH needs PATCH in the ` + "`Allow`" + ` that its capture shows. tyto answers a PATCH of any
+other 405, whatever a capability states of it, and ` + "`tyto roost check`" + ` prints a notice of each.
 
 Parameters take these forms:
 
@@ -360,6 +367,9 @@ func oneOf(ws []string, k reflect.Kind) string {
 
 // kindOf is a parameter's Go type as the page names it.
 func kindOf(t reflect.Type) (string, error) {
+	if t == reflect.TypeFor[FirmwareNames]() {
+		return "text or list of text", nil
+	}
 	switch t.Kind() {
 	case reflect.String:
 		if t.PkgPath() != "" {
@@ -369,6 +379,9 @@ func kindOf(t reflect.Type) (string, error) {
 	case reflect.Bool:
 		return "true or false", nil
 	case reflect.Int:
+		if t.PkgPath() != "" {
+			return "word", nil
+		}
 		return "integer", nil
 	case reflect.Int64:
 		if t == reflect.TypeFor[time.Duration]() {

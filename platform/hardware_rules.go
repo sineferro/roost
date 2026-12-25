@@ -120,7 +120,7 @@ func (h *Hardware) guards(r *Rules) error {
 				return err
 			}
 			var err error
-			r.Guards[id][ev], err = h.guard(text)
+			r.Guards[id][ev], err = h.Guard(text)
 			return err
 		})
 	}))
@@ -133,7 +133,7 @@ func (h *Hardware) runs(r *Rules) error {
 		if c.StartsWhile == "" {
 			return nil
 		}
-		g, err := h.guard(c.StartsWhile)
+		g, err := h.Guard(c.StartsWhile)
 		r.Starts[id] = g
 		p := g.Key.Parts()
 		_, chosen := h.Components[p.Owner].Choices[p.Name]
@@ -143,8 +143,8 @@ func (h *Hardware) runs(r *Rules) error {
 	}))
 }
 
-// guard parses one guard, of a key that the machine holds and a word that the key can have.
-func (h *Hardware) guard(text string) (Guard, error) {
+// Guard parses one guard, in the form of a chart's: of a key that the machine holds, and a word that the key can have.
+func (h *Hardware) Guard(text string) (Guard, error) {
 	m := guardForm.FindStringSubmatch(text)
 	if m == nil {
 		return Guard{}, refuse(true, "", "a guard of another form than mirror, of a key, equal or not to a word")
@@ -201,7 +201,7 @@ func (h *Hardware) mirrors(k statekey.Key) bool {
 		case statekey.OSResponse:
 			return boots
 		case statekey.Halted:
-			return h.Hosts[p.Owner].StartsWhile != ""
+			return h.Hosts[p.Owner].StartsWhile != "" || h.Hosts[p.Owner].Install != nil
 		}
 		return computer
 	}

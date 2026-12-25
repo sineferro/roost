@@ -385,6 +385,9 @@ func (l *loader) set(sid string) (*setFile, error) {
 					"/capabilities/firmware-update/refusals: an image refused by a refusal the set does not state")
 			}
 		}
+		if err := cmp.Or(l.p.Hardware.checkRequires(u), l.p.Hardware.checkTargets(controller, u)); err != nil {
+			return nil, refusedBy(file, fault.Below(err, "/capabilities/firmware-update"))
+		}
 		if u.Phases != nil {
 			if err := l.p.Hardware.checkResets(controller, u.Phases.Activate); err != nil {
 				return nil, refusedBy(file, fault.Below(err, "/capabilities/firmware-update/phases/activate"))

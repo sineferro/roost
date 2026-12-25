@@ -71,7 +71,8 @@ directories are optional; a roost without one has none of its kind. `roost check
   level that the topology does not list; a set whose image has no row in a family that has rows; the source of a stated row or
   of a sensor, or the key of a log's entry, that begins with nothing the hardware has; thresholds of a sensor that are out of
   order; a member of a machine's `collection` that is no resource of the machine; a `version` with no `build`;
-  a `messageId` that the DMTF Base registry does not have; a path of `divergences.yaml` or
+  a `messageId` that the DMTF Base registry does not have; an update's refusal with more or fewer `messageArgs` than its
+  message has places for, where that registry has it; a path of `divergences.yaml` or
   `placement.yaml` that no machine of the tree has, where the tree lists no sanitized capture; a scenario that no machine can
   run; and what a scenario gives under `machines` to one that does not run it.
 - Errors name the file and a fixed reason, at most with an id the file declares, such as a controller's. They never
@@ -1015,6 +1016,10 @@ cannot count from, such as one past 2^63-1 or written with an exponent, reads as
 A counter is never noised, a sum over one is refused, and a signal reading a count past that range, or one it does not
 count, reads nothing.
 
+A machine starts with its signals sampled, so that a guard that names one is judged by it from the first instant on. A signal
+that the capture shows starts at the value captured, which those that read it take, and a count that it does not show at zero.
+From then on each is sampled at every whole second.
+
 A whole `from` may also be a number in exponent form, such as `1.5e-254`, for a reading past what any other signal
 holds, such as a very small error rate. The signal always reads that text as it is written, and a place captured in
 exponent form is served in the form it has, so one whose capture holds the same text gives it back byte for byte, but
@@ -1143,13 +1148,38 @@ ignores.
 | `powerTime` | how long the computer takes to power on or off, over zero and at most a day; 2s where left out |
 | `startsWhile` | what must hold for the computer to run what it holds as it starts, in the form of a chart's guards, such as `mirror(card.mode.active) != Plain`; always where left out. An empty string is refused, and so is the `pending` or `passed` of a choice, or the computer's own `halted` |
 | `resetWhenOff` | `start`: a `host-reset` or a `dc-cycle` of the computer turns it on where it is off, if its guards and the power constraints let both the reset and a power-on by; nothing happens to one that is off where left out. A `dc-cycle-forced` passes both guards, and not the constraints. The exception is the power cycle of IPMI's Chassis Control, which is refused of a computer that is off whatever this says, as IPMI has it |
+| `install` | what an image that installs an OS on the computer does, below; none can be installed where left out |
 
 A computer is judged by `startsWhile` as it starts: at a power-on, at the end of a reset, and as AC returns to one that
 comes on with it. Where it does not hold the computer has power and runs nothing: its boot progress stays `none`, no
 virtual machine or program is started for it, a graceful request comes to nothing, and `<computer>.halted` holds the key
-that keeps it from running, the one that `startsWhile` reads. Other words may come there, for other causes. It takes a
+that keeps it from running, the one that `startsWhile` reads, or `install` while an image is being installed. Other words
+may come there, for other causes. It takes a
 power-off and every reset as any computer does, and is judged again at each. What changes in the meantime neither stops
 a computer that runs nor starts one that does not.
+
+<!-- keys platform.HostInstall -->
+
+| Key | Holds |
+|---|---|
+| `part` | the component with firmware that the image is for, one that the controller which powers the computer flashes. An image that sets no firmware of it installs nothing |
+| `state` | the boot progress state shown while the image is installed, apart from every other of the host's; `none` and `None` are refused. Where `post` or `complete` is left out, it must also be none of the states that the host then has, which are refused as a node starts and not here: `SystemHardwareInitializationComplete`, or for `post`, `PrimaryProcessorInitializationStarted` and `MemoryInitializationStarted` |
+| `for` | how long the install takes from the reset that begins it, over zero and at most an hour, whatever `applyFor` its firmware's rules give |
+
+An image that has arrived for a computer goes one way, whoever sent it. The computer is reset, or powered on where it is
+off, and in place of what it holds it runs the install: it shows `state`, and `<computer>.halted` holds `install`. After
+`for` the versions that the image sets are written: one that no reset need realise is active, and one that waits for a
+reset is staged. The computer then resets, which counts as any reset of it does, and boots. An image may set firmware of
+other parts too, such as the boot firmware, and all of it is written at that one time.
+
+An install does not ask `startsWhile`: an image is installed on a computer that is halted by it, or that would be, as on any
+other. The condition is judged at the reset that ends the install, or that cuts it, and a computer that it does not hold for is
+halted by its key then.
+
+What takes the computer's power, or resets it, before the end cuts the install, and leaves each firmware of the image as its
+rule's `interrupted` says. A computer whose `part` is then in recovery ends each POST at `noBoot` until an image is
+installed, and one whose `part` is dark, which takes no image, until the part is replaced; a hardware file whose rules may
+leave the part so must give the host a `noBoot`. A reset of a controller cuts nothing of it.
 
 <!-- keys platform.HostSettings -->
 
@@ -1180,7 +1210,8 @@ a non-component, a link of a part that is not a component or of a width out of r
 event that is none, a signal of nothing the model holds, a statechart parent out of order, in a cycle or with no chart
 of its own, a choice of a value given twice or of a reset that is none or never reaches its part, a computer that runs
 while a choice has a value it does not take, or by what waits of a choice or its own halt, a computer whose chart has no
-`power` region, and a bundle version for no component's firmware.
+`power` region, an install of a computer that shows no boot progress, of a part that no controller of its own writes, or in a
+state that its boot has, and a bundle version for no component's firmware.
 
 Each expression, a signal's `from`, a constraint's `when` and `require` and a chart's guards, is read as the file loads. One
 that does not parse, or names what the file does not have, is refused at its own place, as in
@@ -1209,7 +1240,13 @@ that names one the tree does not declare.
 
 `kind: Images`. Optional. What the firmware images pushed to a controller with the `firmware-update` capability are, by
 the SHA-256 digest of their bytes: at most 64 images. An image sets the versions of the firmware it holds, or is refused.
-A digest is 64 lower-case hex digits, given once. No image is stored; the digest alone names it.
+A digest is 64 lower-case hex digits, given once, with a `size` or without. No image is stored; the digest alone names it.
+
+Some images are configured by a text of the site's own, joined to their end (`cat image config > new`), so that the digest of
+the whole differs from site to site. An entry with a `size` is of the image before that: its digest is of the first `size`
+bytes, and nothing at all or anything may follow them, up to the set's `maxImage`, or that of its `fetch` for an image
+that is fetched. An image shorter than `size` is not the entry's. Where several entries name one image, the entry with
+no `size` that has the digest of the whole wins, then the one of the largest `size`.
 
 <!-- keys platform.Images -->
 
@@ -1221,12 +1258,14 @@ A digest is 64 lower-case hex digits, given once. No image is stored; the digest
 
 | Key | Holds |
 |---|---|
-| `sha256` | the digest of the image |
+| `sha256` | the digest of the image, as `sha256sum` prints it, before anything is joined to it |
+| `size` | the bytes of the image that the digest is of, 1 to 4294967296 (4 GiB), where anything may follow them; where not given, the digest is of all of them |
 | `sets` | the version each firmware key the image sets, as `<kind>[/<class>].<firmware>`, each naming firmware some component has |
 | `refuse` | instead of `sets`, the name of a refusal the controller sets state in their `firmware-update` `refusals`; exactly one of the two |
 
-An operator can state an image too, with the `update-expect` act, and what it states wins over this file. The
-`update-refuse` act arms one of the set's `refusals` for the next updates, whatever their image is.
+An operator can state an image too, with the `update-expect` act, and what it states wins over this file. Its
+digest is always of the whole image as sent, with what is joined to it. The `update-refuse` act arms one of the set's
+`refusals` for the next updates, whatever their image is.
 
 A set's `firmware-update` may state a `lock`, the vendor's refusals while an update verifies or applies:
 `manager-reset` refuses the controller's own Manager reset action and `writes` every other write but the update's own,

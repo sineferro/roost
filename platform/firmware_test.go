@@ -108,7 +108,16 @@ func TestImages(t *testing.T) {
 			{"a version for no firmware", "  - {sha256: " + sumA + ", sets: {gpu.nothing: '2.0'}}\n", platform.ErrReference},
 			{"a version that is empty", "  - {sha256: " + sumA + ", sets: {gpu.fw: ''}}\n", platform.ErrMalformed},
 			{"a refusal the set does not state", "  - {sha256: " + sumA + ", refuse: elsewhere}\n", platform.ErrReference},
-			{"an unknown member", "  - {sha256: " + sumA + ", refuse: bad, size: 1}\n", platform.ErrMalformed},
+			{"an unknown member", "  - {sha256: " + sumA + ", refuse: bad, length: 1}\n", platform.ErrMalformed},
+			{"an image of one byte that text may follow", "  - {sha256: " + sumA + ", size: 1, refuse: bad}\n", nil},
+			{"an image of the most bytes a set may take", "  - {sha256: " + sumA + ", size: 4294967296, refuse: bad}\n", nil},
+			{"an image past the most bytes a set may take", "  - {sha256: " + sumA + ", size: 4294967297, refuse: bad}\n",
+				platform.ErrMalformed},
+			{"an image of no bytes", "  - {sha256: " + sumA + ", size: 0, refuse: bad}\n", platform.ErrMalformed},
+			{"a size below none", "  - {sha256: " + sumA + ", size: -1, refuse: bad}\n", platform.ErrMalformed},
+			{"a size with no digest", "  - {size: 1, refuse: bad}\n", platform.ErrMalformed},
+			{"a digest with a size and without", "  - {sha256: " + sumA + ", size: 1, refuse: bad}\n  - {sha256: " + sumA +
+				", refuse: bad}\n", platform.ErrMalformed},
 		} {
 			t.Run(c.name, func(t *testing.T) {
 				p, err := load(c.images)
@@ -139,11 +148,13 @@ func TestImages(t *testing.T) {
 			}
 		})
 		t.Run("the images are read as written", func(t *testing.T) {
-			p, err := load("  - {sha256: " + sumA + ", sets: {gpu.fw: '2.0'}}\n")
+			p, err := load("  - {sha256: " + sumA + ", sets: {gpu.fw: '2.0'}}\n" +
+				"  - {sha256: " + sumB + ", size: 7, refuse: bad}\n")
 			if err != nil {
 				t.Fatal(err)
 			}
-			if e := p.Images.Entries; len(e) != 1 || e[0].SHA256 != sumA || e[0].Sets["gpu.fw"] != "2.0" || e[0].Refuse != "" {
+			if e := p.Images.Entries; len(e) != 2 || e[0].SHA256 != sumA || e[0].Sets["gpu.fw"] != "2.0" || e[0].Refuse != "" ||
+				e[0].Size != nil || e[1].Size == nil || *e[1].Size != 7 {
 				t.Errorf("read %+v", e)
 			}
 		})
@@ -151,12 +162,13 @@ func TestImages(t *testing.T) {
 }
 
 // FuzzImages holds the images file to its word: whatever it holds, the tree loads with at most 64 images, each of a
-// digest and exactly one of versions and a refusal the set states, or is refused.
+// digest, a size if any that a set may take, and exactly one of versions and a refusal the set states, or is refused.
 func FuzzImages(f *testing.F) {
 	for _, seed := range []string{"  - {sha256: " + sumA + ", sets: {gpu.fw: '2.0'}}\n",
 		"  - {sha256: " + sumA + ", refuse: bad}\n",
 		"  - {sha256: x, refuse: bad}\n", "  - {sha256: " + sumA + "}\n", "  []\n", "  - {sha256: " + sumA + ", refuse: nope}\n",
-		"  - {sha256: " + sumA + ", sets: {nothing: 1}}\n", ""} {
+		"  - {sha256: " + sumA + ", sets: {nothing: 1}}\n", "",
+		"  - {sha256: " + sumA + ", size: 7, refuse: bad}\n", "  - {sha256: " + sumA + ", size: 0, refuse: bad}\n"} {
 		f.Add(seed)
 	}
 	update := bmcWith("{firmware-update: {refusals: {bad: {now: {status: 400, form: empty}}}}}")
@@ -172,7 +184,7 @@ func FuzzImages(f *testing.F) {
 		seen := map[string]bool{}
 		for _, e := range p.Images.Entries {
 			if seen[e.SHA256] || len(e.SHA256) != 64 || (len(e.Sets) == 0) == (e.Refuse == "") || len(p.Images.Entries) > 64 ||
-				e.Refuse != "" && e.Refuse != "bad" {
+				e.Refuse != "" && e.Refuse != "bad" || e.Size != nil && (*e.Size <= 0 || *e.Size > 4<<30) {
 				t.Fatalf("loaded the image %+v of %d", e, len(p.Images.Entries))
 			}
 			seen[e.SHA256] = true

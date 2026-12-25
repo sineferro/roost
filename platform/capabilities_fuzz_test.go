@@ -49,7 +49,7 @@ func FuzzCapabilities(f *testing.F) {
 		"{surface-life: {ipmi: {restart: 1s, triggers: [{when: {sessions: 5}, state: stale, for: 1s}]}}}",
 		"{surface-life: {redfish: {restart: 61m}}}", "{surface-life: {redfish: {restart: 1s, triggers: [{state: up}]}}}",
 		"{reset-keeps-sessions: {}}", "{reset-keeps-sessions: {for: 1s}}", "{firmware-update: {}}",
-		"{firmware-update: {maxImage: 9999999999}}",
+		"{firmware-update: {maxImage: 9999999999}}", "{firmware-update: {fetch: {protocols: [HTTP], maxImage: 9999999999}}}",
 		"{firmware-update: {phases: {verify: {for: 10s, messages: [A.1]}, apply: {for: 1m}}}}",
 		"{firmware-update: {phases: {verify: {for: 2h}}}}", "{firmware-update: {phases: {apply: {for: -1s}}}}",
 		"{firmware-update: {phases: {activate: {resets: [host-reset, dc-cycle], state: Pending}}}}",
@@ -65,6 +65,14 @@ func FuzzCapabilities(f *testing.F) {
 		"{firmware-update: {task: {completes: applied}, phases: {apply: {for: 1m}}}}",
 		"{firmware-update: {task: {completes: applied}}}",
 		"{firmware-update: {task: {messages: {A.1: {message: 'of %1', messageArgs: [b]}}}, phases: {apply: {messages: [A.1]}}}}",
+		"{firmware-update: {fetch: {protocols: [HTTP], background: true}, task: {completes: transferred}, phases: " +
+			"{verify: {for: 1s}}}}",
+		"{firmware-update: {refusals: {a: {now: {status: 404, form: empty}}}, requires: " +
+			"[{that: 'mirror(host.power) == on', refusal: a}, {that: 'mirror(bios.fw.x) == 1', refusal: b}]}}",
+		"{firmware-update: {requires: []}}",
+		"{firmware-update: {refusals: {a: {now: {status: 404, form: empty}}}, targets: a, targetFirmware: " +
+			"{/redfish/v1/A: bios.fw, /redfish/v1/B: [bios.fw, bios.fw]}}}",
+		"{firmware-update: {refusals: {a: {now: {status: 404, form: redfish, messageId: ResourceNotFound, messageArgs: [a]}}}}}",
 		"{firmware-update: {refusals: {a: {}}}}", "{firmware-update: {busy: nope}}",
 		"{attestation: {parts: [{part: gpu1, integrity: /redfish/v1/C/G1}]}}", "{attestation: {parts: []}}",
 		"{attestation: {parts: [{part: gpu1, integrity: /x, shows: [{symptom: mismatch, at: '/x#/S', value: C}]}]}}",

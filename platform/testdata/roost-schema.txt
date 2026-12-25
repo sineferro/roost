@@ -205,6 +205,8 @@ type platform.FirmwareUpdate
   mismatch string omitempty
   phases *platform.PhaseSet omitempty
   refusals map[string]platform.UpdateRefusal omitempty
+  requires []platform.UpdateRequirement omitempty
+  targetFirmware map[string]platform.FirmwareNames omitempty
   targets string omitempty
   task platform.UpdateTask omitempty
   tooLarge string omitempty
@@ -228,6 +230,7 @@ type platform.Hardware
 type platform.Host
   complete string
   consolePort string
+  install *platform.HostInstall omitempty
   noBoot string
   post []platform.PostStep
   powerTime *time.Duration
@@ -235,6 +238,11 @@ type platform.Host
   settings *platform.HostSettings
   shutdownTime *time.Duration
   startsWhile string omitempty
+
+type platform.HostInstall
+  for time.Duration
+  part string
+  state string
 
 type platform.HostSettings
   firmware string
@@ -381,6 +389,7 @@ type platform.ImageEntry
   refuse string omitempty
   sets map[string]string omitempty
   sha256 string
+  size *int64 omitempty
 
 type platform.Images
   apiVersion string inline
@@ -759,13 +768,25 @@ type platform.Topology
 type platform.TransferPhase
   messages []string omitempty
 
+type platform.UpdateAnswer
+  form profile.Form omitempty
+  messageArgs []string omitempty
+  messageId string omitempty
+  status int omitempty
+
 type platform.UpdateFetch
+  background bool omitempty
   limit time.Duration omitempty
+  maxImage int64 omitempty
   protocols []string
 
 type platform.UpdateRefusal
-  now *profile.Refusal omitempty
+  now *platform.UpdateAnswer omitempty
   task *platform.TaskRefusal omitempty
+
+type platform.UpdateRequirement
+  refusal string
+  that string
 
 type platform.UpdateTask
   collection string omitempty
@@ -788,12 +809,6 @@ type platform.Wiring
   flash []string
   power string
   sensors []string
-
-type profile.Refusal
-  form profile.Form omitempty
-  location string omitempty
-  messageId string omitempty
-  status int omitempty
 
 type records.Capabilities
   autoRearm bool omitempty
@@ -954,6 +969,7 @@ custom pci.ID: a text as 1234:abcd, in lower-case hexadecimal
 custom pci.Node: a whole number, or none
 custom pci.Speed: a text as 2.5GT/s or 32GT/s
 custom platform.EnvSet: a mapping of variable names to a text or a mapping of mac to a port
+custom platform.FirmwareNames: a firmware of a part, or a list of several
 custom platform.LANValue: a text or a whole number
 custom platform.LitValue: a boolean, or a text of 1 to 64 bytes
 custom platform.ResetSteps: a reset class, or a list of 2 to 4
@@ -971,7 +987,7 @@ words ControllerSet capabilities.desync.effects[].until: ac-cycle controller-res
 words ControllerSet capabilities.firmware-update.phases.activate.resets[]: controller-reset dc-cycle host-reset
 words ControllerSet capabilities.firmware-update.phases.activate.state: "" Interrupted Pending Running Service Starting Suspended
 words ControllerSet capabilities.firmware-update.refusals.*.task.phase: activate apply transfer verify
-words ControllerSet capabilities.firmware-update.task.completes: "" activated applied
+words ControllerSet capabilities.firmware-update.task.completes: "" activated applied transferred
 words ControllerSet capabilities.load.clears[]: ac-cycle controller-reset manager-reset
 words ControllerSet capabilities.load.scope: controller surface
 words ControllerSet capabilities.reset.acts.* values: ac-cycle button dc-cycle dc-cycle-forced host-reset nmi off on restart shutdown

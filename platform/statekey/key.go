@@ -89,9 +89,11 @@ const (
 	// states it and no one but the machine writes it.
 	Passed = "passed"
 
-	// Halted is the region holding why a computer that has power runs nothing: the key that keeps it from running. Other words
-	// may come, for other causes.
+	// Halted is the region holding why a computer that has power runs nothing: the key that keeps it from running, or
+	// Installing. Other words may come, for other causes.
 	Halted = "halted"
+	// Installing is the word of Halted while an image is being installed on the computer.
+	Installing = "install"
 
 	// UnitPower is the key of the whole unit's power region, the one a machine's AC state is held in.
 	UnitPower Key = Unit + "." + PowerRegion

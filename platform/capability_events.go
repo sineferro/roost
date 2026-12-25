@@ -106,6 +106,7 @@ type LogEvent struct {
 // or going where Gone is set; or an Event of the controller's own.
 type LogTrigger struct {
 	// Key is the machine key whose change appends the entry, such as `host.power`, or `f:board.absent` for a fault.
+	// What the machine starts with is no change: a state, a fault or a signal's reading that it starts at appends nothing.
 	Key string `yaml:"key,omitempty"`
 	// To is the value Key takes that appends it; any value where not given.
 	To string `yaml:"to,omitempty"`

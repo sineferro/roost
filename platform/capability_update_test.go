@@ -4,6 +4,7 @@ package platform_test
 
 import (
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -45,11 +46,16 @@ func TestFirmwareUpdateParameters(t *testing.T) {
 			{"a fetch of both protocols", "{fetch: {protocols: [HTTP, HTTPS]}}", true},
 			{"a fetch of one protocol and a limit", "{fetch: {protocols: [HTTPS], limit: 30m}}", true},
 			{"a fetch with its failure form", "{" + refusals + ", fetch: {protocols: [HTTP]}, fetchFailed: bad}", true},
+			{"a fetch in the background", "{fetch: {protocols: [HTTP], background: true}}", true},
+			{"a fetch in a background that is no boolean", "{fetch: {protocols: [HTTP], background: soon}}", false},
 			{"a fetch of no protocols", "{fetch: {protocols: []}}", false},
 			{"a fetch that names none", "{fetch: {}}", false},
 			{"a fetch of a protocol it cannot read", "{fetch: {protocols: [HTTPS, FTP]}}", false},
 			{"a fetch of a protocol twice", "{fetch: {protocols: [HTTP, HTTP]}}", false},
 			{"a fetch whose protocol is in the wrong case", "{fetch: {protocols: [https]}}", false},
+			{"a fetch's own bound, over that of a push", "{maxImage: 1, fetch: {protocols: [HTTP], maxImage: 4294967296}}", true},
+			{"a fetch's bound past the most", "{fetch: {protocols: [HTTP], maxImage: 4294967297}}", false},
+			{"a fetch's bound below none", "{fetch: {protocols: [HTTP], maxImage: -1}}", false},
 			{"a fetch limit past the most", "{fetch: {protocols: [HTTP], limit: 30m1s}}", false},
 			{"a fetch limit below none", "{fetch: {protocols: [HTTP], limit: -1s}}", false},
 			{"a fetch limit that is no duration", "{fetch: {protocols: [HTTP], limit: soon}}", false},
@@ -118,6 +124,88 @@ func TestFirmwareUpdateTargets(t *testing.T) {
 			})
 		}
 	})
+}
+
+// What a target stands for is firmware that the controller flashes: one kind of one part, or a list of several.
+func TestFirmwareUpdateTargetFirmware(t *testing.T) {
+	const at = "/capabilities/firmware-update/targetFirmware"
+	const member = at + "/~1redfish~1v1~1A"
+	numbered := func(n int, form string) string {
+		var out []string
+		for i := range n {
+			out = append(out, fmt.Sprintf(form, i))
+		}
+		return strings.Join(out, ", ")
+	}
+	const each = "/redfish/v1/%d: bios.fw"
+	for _, c := range []struct {
+		name, stated string
+		want         []string // of /redfish/v1/A
+		kind         error
+		refused      string
+	}{
+		{"one", "/redfish/v1/A: bios.fw", []string{"bios.fw"}, nil, ""},
+		{"several", "/redfish/v1/A: [bios.fw, psu1.fw], /redfish/v1/B: bios.fw", []string{"bios.fw", "psu1.fw"}, nil, ""},
+		{"at the bound", numbered(64, each), nil, nil, ""},
+		{"past the bound", numbered(65, each), nil, platform.ErrMalformed, at + ": empty, or more than 64 entries"},
+		{"no target", "", nil, platform.ErrMalformed, at + ": empty, or more than 64 entries"},
+		{"an empty list", "/redfish/v1/A: []", nil, platform.ErrMalformed, member + ": no firmware, or more than 64"},
+		{"a list past the bound", "/redfish/v1/A: [" + numbered(65, "bios.f%d") + "]", nil, platform.ErrMalformed,
+			member + ": no firmware, or more than 64"},
+		{"a list of one", "/redfish/v1/A: [bios.fw]", nil, platform.ErrMalformed, "no word and no list of several"},
+		{"what is no text", "/redfish/v1/A: {bios: fw}", nil, platform.ErrMalformed, "no word and no list of several"},
+		{"one twice", "/redfish/v1/A: [bios.fw, psu1.fw, bios.fw]", nil, platform.ErrMalformed, member + "/2: given twice"},
+		{"a target that is no path", "A: bios.fw", nil, platform.ErrMalformed, at + "/A: "},
+		{"a part that the hardware lacks", "/redfish/v1/A: [bios.fw, disk.fw]", nil, platform.ErrReference,
+			member + "/1: no firmware that the controller flashes"},
+		{"a firmware that the part lacks", "/redfish/v1/A: bios.os", nil, platform.ErrReference,
+			member + "/0: no firmware that the controller flashes"},
+		{"a part that the controller does not flash", "/redfish/v1/A: gpu1.fw", nil, platform.ErrReference,
+			member + "/0: no firmware that the controller flashes"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p, err := platform.Load(tree(map[string]string{bmcSet: bmcWith("{firmware-update: {refusals: {bad: {now: " +
+				"{status: 400, form: empty}}}, targets: bad, targetFirmware: {" + c.stated + "}}}")}), b1)
+			if !errors.Is(err, c.kind) || err != nil && !strings.Contains(err.Error(), c.refused) {
+				t.Fatalf("Load = %v, want %v at %q", err, c.kind, c.refused)
+			}
+			if c.want == nil || err != nil {
+				return
+			}
+			if got := p.Sets["bmc"].Capabilities.FirmwareUpdate.TargetFirmware["/redfish/v1/A"]; !slices.Equal(got, c.want) {
+				t.Errorf("read %v, want %v", got, c.want)
+			}
+		})
+	}
+	t.Run("with targets that are not honoured", func(t *testing.T) {
+		_, err := platform.Load(tree(map[string]string{
+			bmcSet: bmcWith("{firmware-update: {targetFirmware: {/redfish/v1/A: bios.fw}}}")}), b1)
+		if !errors.Is(err, platform.ErrMalformed) || !strings.HasSuffix(err.Error(), at+": given with no targets") {
+			t.Errorf("Load = %v, want it refused", err)
+		}
+	})
+}
+
+// The arguments of an answer's message are texts within their bound, of an answer that has a message.
+func TestFirmwareUpdateAnswerArgs(t *testing.T) {
+	const at = "/capabilities/firmware-update/refusals/bad/now"
+	for _, c := range []struct{ name, now, refused string }{
+		{"one for each place", "form: redfish, messageId: ResourceNotFound, messageArgs: [Image, x]", ""},
+		{"none, of a message with places", "form: redfish, messageId: ResourceNotFound", ""},
+		{"more than the bound", "form: redfish, messageId: Unheard, messageArgs: [a, b, c, d, e, f, g, h, i]",
+			at + "/messageArgs: more than 8 items"},
+		{"an empty one", "form: redfish, messageId: ResourceNotFound, messageArgs: [Image, '']", at + "/messageArgs/1: "},
+		{"of an answer with no body", "form: empty, messageArgs: [x]", at + "/messageArgs: given with no message to fill"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			_, err := platform.Load(tree(map[string]string{bmcSet: bmcWith("{firmware-update: {refusals: {bad: {now: " +
+				"{status: 400, " + c.now + "}}}}}")}), b1)
+			if (c.refused == "") != (err == nil) || err != nil && (!errors.Is(err, platform.ErrMalformed) ||
+				!strings.Contains(err.Error(), c.refused)) {
+				t.Errorf("Load = %v, want it refused at %q", err, c.refused)
+			}
+		})
+	}
 }
 
 func TestFirmwareUpdatePhases(t *testing.T) {
@@ -219,7 +307,9 @@ func TestFirmwareUpdateActivate(t *testing.T) {
 		{"a state of a task that is done", "{state: Completed}", "", nil, platform.ActivatePhase{}, "/state: "},
 		{"a state in another case", "{state: pending}", "", nil, platform.ActivatePhase{}, "/state: "},
 		{"a state of a task that completes as the image is applied", "{state: Pending}", "applied", nil,
-			platform.ActivatePhase{}, "/state: given, where the task is done"},
+			platform.ActivatePhase{}, "/state: given, where the task is done before its image waits"},
+		{"a state of a task that completes as the image has arrived", "{state: Pending}", "transferred", nil,
+			platform.ActivatePhase{}, "/state: given, where the task is done before its image waits"},
 		{"a reset that realises nothing it flashes", "{resets: [controller-reset]}", "", nil, platform.ActivatePhase{},
 			"/resets/0: a reset that it would do for no firmware"},
 		{"a reset that realises only what it does not flash", "{resets: [controller-reset]}", "", others,
@@ -328,13 +418,72 @@ func TestFirmwareUpdateLock(t *testing.T) {
 
 func TestFirmwareUpdateFetch(t *testing.T) {
 	p, err := platform.Load(tree(map[string]string{bmcSet: bmcWith("{firmware-update: {refusals: {bad: {now: {status: 400, " +
-		"form: empty}}}, fetch: {protocols: [HTTPS, HTTP], limit: 90s}, fetchFailed: bad}}")}), b1)
+		"form: empty}}}, fetch: {protocols: [HTTPS, HTTP], limit: 90s, background: true}, fetchFailed: bad}}")}), b1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	f := p.Sets["bmc"].Capabilities.FirmwareUpdate
 	if f.Fetch == nil || !slices.Equal(f.Fetch.Protocols, []string{"HTTPS", "HTTP"}) || f.Fetch.Limit != 90*time.Second ||
-		f.FetchFailed != "bad" {
+		!f.Fetch.Background || f.FetchFailed != "bad" {
 		t.Errorf("read %+v, want the fetch as written", f)
+	}
+}
+
+// A task that is done once the image has arrived ends in no phase after that, as one that is done later may.
+func TestTaskRefusalPhase(t *testing.T) {
+	const late = "/capabilities/firmware-update/refusals/bad/task/phase: after the image has arrived, where the task is done"
+	for _, c := range []struct {
+		completes, phase string
+		ok               bool
+	}{
+		{"transferred", "transfer", true}, {"transferred", "verify", true}, {"transferred", "apply", false},
+		{"transferred", "activate", false}, {"applied", "apply", true}, {"activated", "activate", true},
+	} {
+		_, err := platform.Load(tree(map[string]string{bmcSet: bmcWith("{firmware-update: {task: {completes: " + c.completes +
+			"}, phases: {verify: {for: 1s}}, refusals: {bad: {task: {phase: " + c.phase + "}}}}}")}), b1)
+		if c.ok && err != nil || !c.ok && (!errors.Is(err, platform.ErrMalformed) || !strings.HasSuffix(err.Error(), late)) {
+			t.Errorf("a task %s, refused in %s: Load = %v, want taken %v", c.completes, c.phase, err, c.ok)
+		}
+	}
+}
+
+func TestFirmwareUpdateRequires(t *testing.T) {
+	const good = "{that: 'mirror(bios.mode.active) == Plain', refusal: off}"
+	many := func(n int) string { return strings.TrimSuffix(strings.Repeat(good+", ", n), ", ") }
+	for _, c := range []struct {
+		name, requires, at string
+		kind               error
+	}{
+		{"one of a choice", good, "", nil},
+		{"at the bound", many(64), "", nil},
+		{"past the bound", many(65), ": empty, or more than 64 entries", platform.ErrMalformed},
+		{"none", "", ": empty, or more than 64 entries", platform.ErrMalformed},
+		{"a refusal that is not stated", good + ", {that: 'mirror(bios.mode.active) == Plain', refusal: other}",
+			"/1/refusal: no refusal that refusals states", platform.ErrMalformed},
+		{"no refusal", "{that: 'mirror(bios.mode.active) == Plain'}", "/0/refusal: no refusal that refusals states",
+			platform.ErrMalformed},
+		{"no condition", "{refusal: off}", "/0/that: a guard of another form than mirror, of a key, equal or not to a word",
+			platform.ErrMalformed},
+		{"a key that the machine lacks", good + ", {that: 'mirror(bios.other.active) == Plain', refusal: off}",
+			"/1/that: a key at which the machine holds nothing", platform.ErrReference},
+		{"a value that the choice lacks", "{that: 'mirror(bios.mode.active) == Other', refusal: off}",
+			"/0/that: a value that the choice does not have", platform.ErrMalformed},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p, err := platform.Load(tree(map[string]string{"hardware.yaml": choosing(aMode, ""),
+				bmcSet: bmcWith("{firmware-update: {refusals: {off: {now: {status: 409, form: empty}}}, requires: [" +
+					c.requires + "]}}")}), b1)
+			if !errors.Is(err, c.kind) ||
+				err != nil && !strings.HasSuffix(err.Error(), ": /capabilities/firmware-update/requires"+c.at) {
+				t.Fatalf("Load = %v, want %v at %q", err, c.kind, c.at)
+			}
+			want := platform.UpdateRequirement{That: "mirror(bios.mode.active) == Plain", Refusal: "off"}
+			if err == nil {
+				if got := p.Sets["bmc"].Capabilities.FirmwareUpdate.Requires; len(got) != strings.Count(c.requires, "that:") ||
+					got[0] != want {
+					t.Errorf("read %+v, want each as written", got)
+				}
+			}
+		})
 	}
 }

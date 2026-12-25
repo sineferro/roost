@@ -31,14 +31,20 @@ var errResetSteps = errors.New("resets that are no class and no list of 2 to 4 o
 
 // UnmarshalYAML reads one class, or a list of several.
 func (r *ResetSteps) UnmarshalYAML(n *yaml.Node) error {
-	var one string
-	switch {
-	case n.Kind == yaml.ScalarNode && n.Decode(&one) == nil:
-		*r = ResetSteps{one}
-	case n.Decode((*[]string)(r)) != nil || len(*r) == 1:
+	if !oneOrSeveral(n, (*[]string)(r)) {
 		return errResetSteps
 	}
 	return nil
+}
+
+// oneOrSeveral reads one text, or a list of any number but one, and says whether n is either.
+func oneOrSeveral(n *yaml.Node, into *[]string) bool {
+	var one string
+	if n.Kind == yaml.ScalarNode && n.Decode(&one) == nil {
+		*into = []string{one}
+		return true
+	}
+	return n.Decode(into) == nil && len(*into) != 1
 }
 
 const none = "none"

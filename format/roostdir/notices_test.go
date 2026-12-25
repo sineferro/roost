@@ -15,7 +15,8 @@ func TestNotices(t *testing.T) {
 	const sets, set = "platforms/relay/controllers/bmc/", "apiVersion: roost/v1\nkind: ControllerSet\n"
 	const counted, unnamed = "platforms/counted/controllers/bmc/L1.yaml", ": names nothing that the hardware has"
 	const unread = ": no message of the Base registry, so no error is made of it"
-	const boot = "scenarios/boot-override.yaml"
+	const boot, update = "scenarios/boot-override.yaml", "platforms/update/controllers/bmc/L1.yaml"
+	const refusals = update + ": /capabilities/firmware-update/refusals/"
 	for name, c := range map[string]struct {
 		changes []machines.Change
 		want    []string
@@ -72,6 +73,17 @@ func TestNotices(t *testing.T) {
 				"machines/boot.yaml: /failures/0/error/messageId" + unread,
 				"machines/relay.yaml: /answers/top/error/messageId" + unread,
 				"machines/relay.yaml: /answers/unauthorized/error/messageId" + unread}},
+		"an update's refusals with other arguments than their messages have places for": {
+			[]machines.Change{machines.Replace(update, "messageId: PropertyValueNotInList}}\n",
+				"messageId: PropertyValueNotInList, messageArgs: [a, b]}}\n"+
+					"      bare: {now: {status: 409, form: redfish, messageId: ResourceInUse, messageArgs: [a]}}\n"+
+					"      few: {now: {status: 404, form: redfish, messageId: ResourceNotFound, messageArgs: [a]}}\n"+
+					"      many: {now: {status: 404, form: redfish, messageId: ResourceNotFound, messageArgs: [a, b, c]}}\n"+
+					"      none: {now: {status: 404, form: redfish, messageId: ResourceNotFound}}\n"+
+					"      unheard: {now: {status: 404, form: redfish, messageId: Unheard, messageArgs: [a]}}\n")}, []string{
+				refusals + "bare/now/messageArgs: are 1, where the message has places for 0",
+				refusals + "few/now/messageArgs: are 1, where the message has places for 2",
+				refusals + "many/now/messageArgs: are 3, where the message has places for 2"}},
 		"a collection's member that is no resource of the machine": {
 			[]machines.Change{machines.Replace("machines/boot.yaml", "members: [/redfish/v1/Systems/1]",
 				"members: [/redfish/v1/Systems/1, /redfish/v1/Gone]")},

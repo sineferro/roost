@@ -41,7 +41,8 @@ type Hardware struct {
 // host with no no-boot state cannot be left with nothing to boot. StartsWhile is the condition, a guard's, under which
 // the computer runs as it is powered on or reset: while it does not hold, it has power and starts nothing. ResetWhenOff
 // is ResetStarts where a host reset or a DC cycle of the computer turns it on when it is off, but for a power cycle over
-// IPMI, which is refused then.
+// IPMI, which is refused then. Install is what an image that installs the computer does, whatever StartsWhile says, and
+// nothing where none can.
 type Host struct {
 	Post         []PostStep     `yaml:"post"`
 	Complete     string         `yaml:"complete"`
@@ -52,6 +53,7 @@ type Host struct {
 	PowerTime    *time.Duration `yaml:"powerTime"`
 	StartsWhile  string         `yaml:"startsWhile,omitempty"`
 	ResetWhenOff string         `yaml:"resetWhenOff,omitempty"`
+	Install      *HostInstall   `yaml:"install,omitempty"`
 }
 
 // ResetStarts is a computer that a reset turns on when it is off, which it otherwise leaves so.
@@ -548,6 +550,9 @@ func checkHosts(h *Hardware) error {
 		}
 		if s := host.Settings; s != nil && !slices.Contains(h.Components[s.Part].Firmware, s.Firmware) {
 			return refusal(hardwareFile, ErrReference, at+"/settings: settings held by no firmware of a part")
+		}
+		if err := h.checkInstall(c); err != nil {
+			return refusedBy(hardwareFile, fault.Below(err, at+"/install"))
 		}
 	}
 	return refusedBy(hardwareFile, fault.Values("wiring", h.Wiring, func(_ string, w Wiring) error {

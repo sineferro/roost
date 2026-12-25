@@ -5,6 +5,7 @@ package roostdir
 import (
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -33,6 +34,9 @@ func treeNotices(table profile.Table, names []string, trees map[string]*loaded) 
 			for _, d := range p.Doubts() {
 				tell(d)
 			}
+			for _, d := range misfilled(p) {
+				tell(d)
+			}
 			c, set := p.Exposing()
 			family := p.Topology.Controllers[c].Family
 			if set == nil || set.Key == nil || !rows[family] {
@@ -55,6 +59,36 @@ func treeNotices(table profile.Table, names []string, trees map[string]*loaded) 
 		}
 	}
 	return notices
+}
+
+var argument = regexp.MustCompile(`%[1-9][0-9]*`)
+
+// misfilled are the answers of p's sets that refuse an update by a message of the Base registry and give it more or fewer
+// arguments than it has places.
+func misfilled(p *platform.Platform) (doubts []string) {
+	for _, c := range slices.Sorted(maps.Keys(p.Sets)) {
+		set := p.Sets[c]
+		u := set.Capabilities.FirmwareUpdate
+		if u == nil {
+			continue
+		}
+		for _, name := range slices.Sorted(maps.Keys(u.Refusals)) {
+			now := u.Refusals[name].Now
+			if now == nil || now.MessageArgs == nil {
+				continue
+			}
+			places := map[string]bool{}
+			m, known := registry.Lookup(now.Message)
+			for _, at := range argument.FindAllString(m.Text, -1) {
+				places[at] = true
+			}
+			if known && len(now.MessageArgs) != len(places) {
+				doubts = append(doubts, fmt.Sprintf("controllers/%s.yaml: /capabilities/firmware-update/refusals/%s/now/"+
+					"messageArgs: are %d, where the message has places for %d", set.ID, name, len(now.MessageArgs), len(places)))
+			}
+		}
+	}
+	return doubts
 }
 
 // places finds, as the machines are read one after another, the resources that a collection of one lists and it does not
