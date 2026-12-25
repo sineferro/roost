@@ -73,7 +73,7 @@ type Proposals struct {
 // unauthorised answer's member names, and the state names and unit label the capture is tagged with, as the docs list
 // them; every other text is a form or blank, so that what the sanitizer missed has few ways through.
 func Propose(req Request) ([]Proposals, error) {
-	rs := &reads{verified: map[string]bool{}, others: map[string]other{}}
+	rs := &reads{verified: map[string]bool{}, others: map[string]other{}, shows: &shows{}}
 	defer func() {
 		if rs.roost != nil {
 			rs.roost.Close()
@@ -85,6 +85,7 @@ func Propose(req Request) ([]Proposals, error) {
 			return Proposals{}, err
 		}
 		defer o.close()
+		o.shows = rs.shows
 		// Its relays' texts are read from the store open, which reading them for another capture would open again. Opened
 		// with the run's waivers, it is not read as the others are, each with its own, which what is read over its family
 		// reads it as.
@@ -220,6 +221,8 @@ func (p *proposer) propose(g Gap) {
 		p.errorForm(g)
 	case Quantity:
 		p.quantity(g)
+	case Identity:
+		p.identity(g)
 	case State:
 		p.states(g)
 	case Level:

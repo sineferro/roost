@@ -80,10 +80,48 @@ func (b bound) faults() map[string]redfish.Fault {
 type binding struct {
 	named held
 	rows  []platform.StatedRow // the rows of the sets of the tree
+	hw    platform.Hardware    // none where the tree's does not read, which roost check says
 }
 
 // places are the places the rows of b bind over rs, as a binding reads them.
 func (b binding) places(rs []quantity.Resource) map[string]bool { return quantity.Bound(rs, b.rows) }
+
+// shows is what sanitized captures of the roost show of identities, by name, each read once, and the bytes of what it was asked
+// for so far, past maxServed of which it keeps no more.
+type shows struct {
+	by   map[string]quantity.Shown
+	held int
+}
+
+// of is what the capture name shows, whose answers are rs.
+func (s *shows) of(name string, rs []quantity.Resource) quantity.Shown {
+	if v, ok := s.by[name]; ok {
+		return v
+	}
+	v := identitiesIn(rs)
+	if s.held += v.Bytes(); s.held <= maxServed {
+		if s.by == nil {
+			s.by = map[string]quantity.Shown{}
+		}
+		s.by[name] = v
+	}
+	return v
+}
+
+// identities are the places of rs, whose table is t, that show an identity of a part of b's hardware and that no row of b binds,
+// by place as a gap shows it, each with the row that would; show is what rs show. A signal that has an identity's name keeps it.
+func (b binding) identities(rs []quantity.Resource, show func() quantity.Shown, t quantity.Table) map[string]platform.StatedRow {
+	out := map[string]platform.StatedRow{}
+	for at, k := range quantity.Identities(rs, show, t, b.rows, func(part string) bool {
+		_, ok := b.hw.Components[part]
+		return ok
+	}) {
+		if _, signal := b.hw.Signals[k.Name()]; !signal {
+			out[shown(at)] = platform.StatedRow{At: at, Source: k.String()}
+		}
+	}
+	return out
+}
 
 // measureSet is the set of named's tree that binds a measure controller owner answers, named being the entry that lists
 // the capture in the BMC's set: that set for the BMC's, else the set of the relay's level, as the entry or else the
@@ -155,7 +193,11 @@ func (b *bound) readTree(root *os.Root, y *yamlfile.Reader, tree, capture string
 	if !found {
 		rows = stated
 	}
-	b.trees = append(b.trees, binding{named: named[0], rows: rows})
+	hw, err := decoded[platform.Hardware](root, y, "platforms/"+tree+"/hardware.yaml")
+	if err != nil {
+		hw = platform.Hardware{}
+	}
+	b.trees = append(b.trees, binding{named: named[0], rows: rows, hw: hw})
 	return nil
 }
 

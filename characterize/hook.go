@@ -4,7 +4,11 @@
 
 package characterize
 
-import "context"
+import (
+	"context"
+
+	"github.com/sineferro/roost/characterize/quantity"
+)
 
 // stepHook is called once each step of a scaffold's read and plan is done, before the scaffold asks whether ctx has
 // ended.
@@ -15,3 +19,6 @@ func signalBound() int { return maxSignals }
 
 // decodeBody is object, whose calls a test counts.
 func decodeBody(body []byte) (Map, bool) { return object(body) }
+
+// identitiesIn is quantity.ShownIn, whose calls a test counts.
+func identitiesIn(rs []quantity.Resource) quantity.Shown { return quantity.ShownIn(rs) }

@@ -284,8 +284,9 @@ Past any of these, the start is refused, and what `roost gaps` would propose is 
   proposes, nor past the tries and places the bundle's rows of a pattern leave its rows of one place each; what would
   pass them is counted in one judged fragment of the set. Nor does it propose a signal past the 32768 entries of a
   hardware file's `signals`, or the key work of its tree past what the loader reads. What it reads of the captures the
-  set's bundles start, to tell whether each shows a row's place, is at most 64 MiB a run (`characterize.maxServed`), the
-  captures read within twice an import's bytes; past it, the measure is judged.
+  set's bundles start, to tell whether each shows a row's place, is at most 64 MiB a run (`characterize.maxServed`), with what
+  the captures of the run show of parts' identities, the captures read within twice an import's bytes; past it, the measure or
+  the identity is judged.
 
 ## The roost's top
 

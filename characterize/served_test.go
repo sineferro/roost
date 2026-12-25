@@ -99,7 +99,7 @@ func TestServedBound(t *testing.T) {
 func TestServedFull(t *testing.T) {
 	t.Run("T-ROOST-119", func(t *testing.T) {
 		p := &proposer{reads: &reads{full: true}}
-		if s, err := p.served(platform.Capture{Sanitized: "cap"}); s != nil || !errors.Is(err, ErrBounds) {
+		if s, err := p.served(platform.Capture{Sanitized: "cap"}, false); s != nil || !errors.Is(err, ErrBounds) {
 			t.Errorf("served = %v, %v, want none read and the bound", s, err)
 		}
 	})

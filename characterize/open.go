@@ -15,6 +15,7 @@ import (
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/format/roostdir"
+	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/platform/profile"
 	"github.com/sineferro/roost/program/config"
 	"github.com/sineferro/roost/program/exit"
@@ -93,6 +94,9 @@ type opened struct {
 	sets    bound  // the sets of the roost's trees that name the capture
 	misses  []miss // what the family's key cannot read of the capture, once keyRead
 	keyRead bool
+	shows   *shows // what the capture shows of identities, once a row names a part
+	// identified are the rows that would bind the identities it shows, by tree and by place as a gap shows it, once listed.
+	identified map[string]map[string]platform.StatedRow
 }
 
 func (o *opened) close() { o.roost.Close() }
@@ -119,7 +123,7 @@ func open(req Request, strict bool, verified map[string]bool) (o *opened, err er
 	if err != nil {
 		return nil, err
 	}
-	o = &opened{req: req, roost: r}
+	o = &opened{req: req, roost: r, shows: &shows{}, identified: map[string]map[string]platform.StatedRow{}}
 	defer func() {
 		if err != nil {
 			r.Close()
