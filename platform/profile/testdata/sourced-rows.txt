@@ -137,6 +137,7 @@ value of another type | 1 s | manual
 value too long | 1 s | manual
 write applied | 1 s | manual
 write in lockdown | 1 s | manual
+write refused in a transition | 1 s | manual
 write the machine refused | 1 s | manual
 write under a stale tag | 1 s | manual
 write while not ready | 1 s | manual

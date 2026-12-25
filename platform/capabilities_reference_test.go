@@ -94,6 +94,8 @@ func capabilityWords() map[string][]string {
 		"Reset.Acts":                   stringsOf(ResetActs),
 		"BootOverride.TargetAfterOnce": onceTargets,
 		"UpdateTask.Completes":         taskCompletes,
+		"ActivatePhase.Resets":         activateResets,
+		"ActivatePhase.State":          activateStates,
 		"StagedSettings.LivePatch":     livePatches,
 		"StagedSettings.Copy":          copies,
 		"StagedSettings.ApplyOn":       applyOns,

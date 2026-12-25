@@ -174,8 +174,8 @@ func TestWritesForms(t *testing.T) {
 	var w Writes
 	fill(reflect.ValueOf(&w).Elem(), Manual)
 	forms := w.Forms()
-	if len(forms) != 14 {
-		t.Fatalf("%d forms, want the 14 refusals", len(forms))
+	if len(forms) != 15 {
+		t.Fatalf("%d forms, want the 15 refusals", len(forms))
 	}
 	var optional []Refusal
 	for _, f := range forms {
@@ -186,8 +186,8 @@ func TestWritesForms(t *testing.T) {
 			optional = append(optional, f.Refusal)
 		}
 	}
-	if len(optional) != 1 {
-		t.Errorf("%d optional forms, want the precondition's alone", len(optional))
+	if len(optional) != 2 {
+		t.Errorf("%d optional forms, want the transition's and the precondition's", len(optional))
 	}
 	w.Done.V = Refusal{Status: 204}
 	w.Precondition.V = Refusal{Status: 412}

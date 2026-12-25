@@ -5,6 +5,7 @@ package platform
 import (
 	"cmp"
 	"fmt"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -66,7 +67,8 @@ type FirmwareUpdate struct {
 	// their bounds and ignored.
 	Targets string `yaml:"targets,omitempty"`
 	// Phases, where given, has an accepted update run in phases on the node clock, each showing its messages in the
-	// Task, in place of completing at once. Phases that state no message and no time are refused.
+	// Task, in place of completing at once. Phases that state no message, no time, and no state or resets of the activate
+	// are refused.
 	Phases *PhaseSet `yaml:"phases,omitempty"`
 	// Lock is what the controller refuses, in the `busy` form, while an update verifies or applies: `manager-reset`,
 	// its own Manager's reset action, and `writes`, every other write but the update's own. Nothing is locked where it
@@ -105,9 +107,69 @@ type ApplyPhase struct {
 	Messages []string      `yaml:"messages,omitempty"`
 }
 
-// ActivatePhase holds the messages, by id, the Task shows once the image waits for the reset that realises it.
+// ActivatePhase holds the messages, by id, the Task shows once the image waits for the reset that realises it, the state it
+// is in while it waits, and the resets that the controller does by itself in place of leaving them to a client.
 type ActivatePhase struct {
 	Messages []string `yaml:"messages,omitempty"`
+	// State is the `TaskState` of the task while its image waits, a word of the DMTF's for a task that is not finished. It
+	// is not stated of a task that `completes` as the image is `applied`, which is then done.
+	State string `yaml:"state,omitempty"`
+	// Resets are the resets that the controller does by itself as soon as an image that waits for one is applied: its own
+	// `controller-reset`, and a `host-reset` or a `dc-cycle` of the computer it powers. It does none where it is not given,
+	// and the image waits until a client, or the operator, makes the reset. A computer's reset is the weakest stated one that
+	// realises every image of the update that one of them does, and is made before the controller's own. One is made as a
+	// client's is, once: it waits for a power request or a reset under way to end, and where the machine refuses it for
+	// another reason, or the computer is off, the image waits as where none is stated. Until then the controller refuses
+	// another update in the `busy` form. A controller that is reset first, or restored from a snapshot, makes none. The
+	// list is never empty, and one that the controller would make for no firmware that it flashes is refused.
+	Resets []string `yaml:"resets,omitempty"`
+}
+
+// The resets that a controller may do by itself to realise an image, and the states of a task whose image waits.
+var (
+	activateResets = []string{controllerReset, hostReset, dcCycle}
+	activateStates = []string{"", "Running", "Starting", "Pending", "Suspended", "Interrupted", "Service"}
+)
+
+const controllerReset, hostReset, dcCycle = "controller-reset", "host-reset", "dc-cycle"
+
+// Reset is the one of Resets that the controller does for an image of a firmware that realisedBy makes active: the weakest
+// that does, "" for none.
+func (a ActivatePhase) Reset(realisedBy string) string {
+	switch {
+	case slices.Contains(a.Resets, realisedBy):
+		return realisedBy
+	case realisedBy == hostReset && slices.Contains(a.Resets, dcCycle):
+		return dcCycle
+	}
+	return ""
+}
+
+func (a ActivatePhase) check() error {
+	return cmp.Or(refuse(a.Resets != nil && len(a.Resets) == 0, "/resets", "empty"),
+		fault.Each("resets", a.Resets, func(r string) error { return word("", r, activateResets) }), once("resets", a.Resets),
+		word("/state", a.State, activateStates))
+}
+
+// checkResets holds the resets that the set of controller has it do by itself to those that would be done: each of a computer
+// it powers or its own, and for some firmware that it flashes.
+func (h *Hardware) checkResets(controller string, a ActivatePhase) error {
+	w := h.Wiring[controller]
+	done := map[string]bool{}
+	for id, c := range h.Components {
+		if !slices.ContainsFunc(w.Flash, func(p string) bool { ok, _ := path.Match(p, id); return ok }) {
+			continue
+		}
+		for _, fw := range c.Firmware {
+			r, _ := h.FirmwareRule(id, fw)
+			done[a.Reset(r.RealisedBy)] = true
+		}
+	}
+	return fault.Each("resets", a.Resets, func(r string) error {
+		return cmp.Or(refuse(r != controllerReset && w.Power == "", "",
+			"a reset of a computer that the controller does not power"),
+			refuse(!done[r], "", "a reset that it would do for no firmware that it flashes"))
+	})
 }
 
 func (p *PhaseSet) check() error {
@@ -117,12 +179,14 @@ func (p *PhaseSet) check() error {
 	all := slices.Concat(p.Transfer.Messages, p.Verify.Messages, p.Apply.Messages, p.Activate.Messages)
 	const time = "outside 0s to an hour"
 	// Phases that state nothing would switch phases on to no visible end.
-	return cmp.Or(refuse(len(all) == 0 && p.Verify.For == 0 && p.Apply.For == 0, "", "phases of no message and no time"),
+	says := len(all) > 0 || p.Verify.For != 0 || p.Apply.For != 0 || p.Activate.State != "" || p.Activate.Resets != nil
+	return cmp.Or(refuse(!says, "", "phases of no message, no time, and no state or resets"),
 		refuse(p.Verify.For < 0 || p.Verify.For > MaxApply, "/verify/for", time),
 		refuse(p.Apply.For < 0 || p.Apply.For > MaxApply, "/apply/for", time),
 		refuse(len(all) > maxTaskMessages, "", tooManyMessages),
 		messages("transfer/messages", p.Transfer.Messages), messages("verify/messages", p.Verify.Messages),
-		messages("apply/messages", p.Apply.Messages), messages("activate/messages", p.Activate.Messages))
+		messages("apply/messages", p.Apply.Messages), messages("activate/messages", p.Activate.Messages),
+		fault.Under(p.Activate.check(), "activate"))
 }
 
 // tooManyMessages is why phases that show more messages than a task holds are refused.
@@ -237,6 +301,8 @@ func (f *FirmwareUpdate) check() error {
 		fault.Under(f.Fetch.check(), "fetch"),
 		fault.Under(f.Phases.check(), "phases"), word("/task/completes", t.Completes, taskCompletes),
 		refuse(t.Completes != "" && f.Phases == nil, "/task/completes", "given with no phases"),
+		refuse(t.Completes == CompletesApplied && f.Phases != nil && f.Phases.Activate.State != "", "/phases/activate/state",
+			"given, where the task is done as the image is applied"),
 		fault.Values("task/messages", t.Messages, func(id string, m TaskMessage) error {
 			return cmp.Or(refuse(!slices.Contains(shown, id), "", "a message that no update shows"), m.check())
 		}), f.checkLock())

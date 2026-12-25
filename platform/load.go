@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/sineferro/roost/format/naming"
+	"github.com/sineferro/roost/internal/fault"
 )
 
 // Load reads the platform tree at the root of fsys for sel, and refuses it unless every file it reads is known
@@ -379,6 +380,11 @@ func (l *loader) set(sid string) (*setFile, error) {
 			if _, stated := u.Refusals[im.Refuse]; im.Refuse != "" && !stated {
 				return nil, refusal(file, ErrReference,
 					"/capabilities/firmware-update/refusals: an image refused by a refusal the set does not state")
+			}
+		}
+		if u.Phases != nil {
+			if err := l.p.Hardware.checkResets(controller, u.Phases.Activate); err != nil {
+				return nil, refusedBy(file, fault.Below(err, "/capabilities/firmware-update/phases/activate"))
 			}
 		}
 	}

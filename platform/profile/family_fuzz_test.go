@@ -25,6 +25,9 @@ func FuzzFamilyForms(f *testing.F) {
 		f.Add("defaults: {bodies: {etag: {value: " + rule + ", from: manual}}}\n")
 		f.Add("defaults: {relays: {rly: {bodies: {etag: {value: " + rule + ", from: manual}}}}}\n")
 	}
+	f.Add("defaults: {writes: {machine: {value: {status: 503, form: empty}, from: manual}}}\n")
+	f.Add("defaults: {writes: {transition: {value: {status: 409, form: redfish, messageId: ResourceInUse}, from: manual}}}\n")
+	f.Add("defaults: {writes: {transition: null}}\n")
 	f.Add(strings.TrimPrefix(withIPMI(ipmiWhole), head))
 	f.Add(strings.TrimPrefix(withIPMI(oemRows(oemWhole)), head))
 	for _, c := range oemRefusals {

@@ -412,7 +412,8 @@ where its image sets none of them; an empty target names nothing.
   firmware its targets name, all its image sets where they name none. Where it is not given, the request's targets are
   read under their bounds and ignored.
 - `phases` (object): `phases`, where given, has an accepted update run in phases on the node clock, each showing its
-  messages in the `task`, in place of completing at once. `phases` that state no message and no time are refused.
+  messages in the `task`, in place of completing at once. `phases` that state no message, no time, and no state or
+  resets of the activate are refused.
 - `lock` (list of text): `lock` is what the controller refuses, in the `busy` form, while an update verifies or applies:
   `manager-reset`, its own Manager's reset action, and `writes`, every other write but the update's own. Nothing is
   locked where it is not given, as the standard has it; it is stated only with phases and a `busy` form that answers
@@ -496,6 +497,18 @@ The members of `activate`:
 <!-- keys platform.ActivatePhase -->
 
 - `messages` (list of text).
+- `state` (text): `state` is the `TaskState` of the task while its image waits, a word of the DMTF's for a task that is
+  not finished. It is not stated of a task that `completes` as the image is `applied`, which is then done; one of
+  `Running`, `Starting`, `Pending`, `Suspended`, `Interrupted`, `Service`; `Running` where not given.
+- `resets` (list of text): `resets` are the resets that the controller does by itself as soon as an image that waits for
+  one is applied: its own `controller-reset`, and a `host-reset` or a `dc-cycle` of the computer it powers. It does none
+  where it is not given, and the image waits until a client, or the operator, makes the reset. A computer's reset is the
+  weakest stated one that realises every image of the update that one of them does, and is made before the controller's
+  own. One is made as a client's is, once: it waits for a power request or a reset under way to end, and where the
+  machine refuses it for another reason, or the computer is off, the image waits as where none is stated. Until then the
+  controller refuses another update in the `busy` form. A controller that is reset first, or restored from a snapshot,
+  makes none. The list is never empty, and one that the controller would make for no firmware that it flashes is
+  refused; each one of `controller-reset`, `host-reset`, `dc-cycle`.
 
 ## `attestation`
 

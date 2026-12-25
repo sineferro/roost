@@ -244,7 +244,8 @@ A roost that declares nothing gets these, each `provisional`, and a run's status
   sessions of type `#Session.v1_9_0.Session` named `User Session`, with tokens of 32 lower-case hex digits.
 - Bodies: a fresh ETag of 20 hex digits for a body a write changes. A family whose fingerprint tells controllers by
   their ETag digits gives each controller the form it fingerprints, or a fresh tag is told as no controller's.
-- Writes: every write form but `precondition` and `annotated` (below).
+- Writes: every write form but `precondition` and `annotated` (below), `transition` only where the family gives no
+  `machine` form.
 - IPMI: every value of a profile's `ipmi` but `commandLevels`, each with the default given [below](#ipmi). The role
   `Administrator` up to `administrator`, `Operator` up to `operator`, `ReadOnly` up to `user`, and any other role without
   access.
@@ -412,6 +413,7 @@ action for `unsupported`; the others have none. `ServiceTemporarilyUnavailable` 
 | `malformed` | a body that is not one JSON object, a PATCH of `{}` or of annotations alone, or an action body naming none of its parameters |
 | `unsupported` | an action the controller does not carry out |
 | `machine` | a write the machine did not carry out |
+| `transition` | a power request or a reset that the machine did not carry out because another is under way; without it `machine` answers, as it does where a family gives `machine` and not this |
 | `exists` | a create naming what the controller already holds |
 | `missing` | a create lacking a property it must set |
 | `limit` | a create past the most the controller holds |
@@ -1201,6 +1203,11 @@ It may also state, with `phases`, when the task of an update is `Completed`, as 
 where nothing is stated, once the reset that realises the image has come, or `applied`, as soon as the image is applied.
 `applied` is there for the update clients that wait for the task before they reset anything; it says what they expect, and
 not what every BMC does.
+
+With `phases.activate.resets` the controller makes the reset by itself, as many BMCs restart after an update of their own:
+`controller-reset` for an image that its own reset realises, `host-reset` or `dc-cycle` for one of the computer it powers.
+Without it an applied image waits for a client or the operator. `phases.activate.state` is the `TaskState` that the task
+shows while it waits, `Running` where nothing is stated.
 
 What a message of a task says, its `Message` and `MessageArgs`, comes from the message registry the capture holds, for a
 `Base` message else from the DMTF's own, and from `task.messages`, which gives by the message's id a `message`, a

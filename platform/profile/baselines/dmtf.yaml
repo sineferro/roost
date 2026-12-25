@@ -47,6 +47,7 @@ defaults:
     malformed: {value: {status: 400, form: redfish, messageId: MalformedJSON}, from: provisional}
     unsupported: {value: {status: 400, form: redfish, messageId: ActionNotSupported}, from: provisional}
     machine: {value: {status: 500, form: redfish, messageId: GeneralError}, from: provisional}
+    transition: {value: {status: 409, form: redfish, messageId: ResourceInUse}, from: provisional}
     exists: {value: {status: 400, form: redfish, messageId: ResourceAlreadyExists}, from: provisional}
     missing: {value: {status: 400, form: redfish, messageId: PropertyMissing}, from: provisional}
     limit: {value: {status: 400, form: redfish, messageId: CreateLimitReachedForResource}, from: provisional}

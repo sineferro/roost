@@ -20,6 +20,8 @@ type pci.Link
 
 type platform.ActivatePhase
   messages []string omitempty
+  resets []string omitempty
+  state string omitempty
 
 type platform.ApplyFailure
   messages []string
@@ -948,6 +950,8 @@ words ControllerSet capabilities.desync.effects[].effect: boot-order boot-overri
 words ControllerSet capabilities.desync.effects[].outcome: deferred dropped
 words ControllerSet capabilities.desync.effects[].reports: asked truth
 words ControllerSet capabilities.desync.effects[].until: ac-cycle controller-reset dc-cycle host-reset power-on
+words ControllerSet capabilities.firmware-update.phases.activate.resets[]: controller-reset dc-cycle host-reset
+words ControllerSet capabilities.firmware-update.phases.activate.state: "" Interrupted Pending Running Service Starting Suspended
 words ControllerSet capabilities.firmware-update.refusals.*.task.phase: activate apply transfer verify
 words ControllerSet capabilities.firmware-update.task.completes: "" activated applied
 words ControllerSet capabilities.load.clears[]: ac-cycle controller-reset manager-reset

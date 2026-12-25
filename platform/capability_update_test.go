@@ -4,7 +4,9 @@ package platform_test
 
 import (
 	"errors"
+	"maps"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -173,6 +175,112 @@ func TestFirmwareUpdatePhases(t *testing.T) {
 			t.Errorf("read %+v", ph)
 		}
 	})
+}
+
+// What the activate phase states of the resets a controller does by itself, over a bmc that powers the host and flashes a bios
+// that a host reset realises and power supplies that only an AC cycle does.
+func TestFirmwareUpdateActivate(t *testing.T) {
+	image := edit("hardware.yaml", "  bios.fw: {realisedBy: host-reset}\n",
+		"  bios.fw: {realisedBy: host-reset}\n  bmc.image: {realisedBy: controller-reset}\n")
+	own := func(rule string) map[string]string {
+		hw := strings.Replace(image["hardware.yaml"], "  bios: {kind: bios, firmware: [fw]}\n",
+			"  bios: {kind: bios, firmware: [fw]}\n  bmc: {kind: bmc, firmware: [image]}\n", 1)
+		hw = strings.Replace(hw, "flash: [bios, ", "flash: [bios, bmc, ", 1)
+		return map[string]string{"hardware.yaml": strings.Replace(hw, "bios.fw: {realisedBy: host-reset}", "bios.fw: "+rule, 1)}
+	}
+	const host, dc = "{realisedBy: host-reset}", "{realisedBy: dc-cycle}"
+	others := own(host)
+	others["hardware.yaml"] = strings.Replace(others["hardware.yaml"], "flash: [bios, bmc, ", "flash: [bios, ", 1)
+	unpowered := own(host)
+	unpowered["hardware.yaml"] = strings.Replace(unpowered["hardware.yaml"], "power: host, ", "", 1)
+	for _, c := range []struct {
+		name, activate, task string
+		tree                 map[string]string
+		want                 platform.ActivatePhase
+		refused              string
+	}{
+		{"the controller's own reset", "{resets: [controller-reset]}", "", own(host),
+			platform.ActivatePhase{Resets: []string{"controller-reset"}}, ""},
+		{"its computer's and its own, each with its firmware", "{resets: [host-reset, controller-reset]}", "", own(host),
+			platform.ActivatePhase{Resets: []string{"host-reset", "controller-reset"}}, ""},
+		{"a stronger reset for what a weaker one realises", "{resets: [dc-cycle]}", "", own(host),
+			platform.ActivatePhase{Resets: []string{"dc-cycle"}}, ""},
+		{"a state", "{state: Pending}", "", nil, platform.ActivatePhase{State: "Pending"}, ""},
+		{"the state it has where none is given", "{state: Running}", "", nil, platform.ActivatePhase{State: "Running"}, ""},
+		{"resets of a task that completes as the image is applied", "{resets: [host-reset]}", "applied", nil,
+			platform.ActivatePhase{Resets: []string{"host-reset"}}, ""},
+		{"nothing, in phases that state nothing else", "{}", "", nil, platform.ActivatePhase{},
+			"phases of no message, no time, and no state or resets"},
+		{"no reset", "{resets: []}", "", nil, platform.ActivatePhase{}, "/resets: empty"},
+		{"one twice", "{resets: [host-reset, host-reset]}", "", nil, platform.ActivatePhase{}, "/resets/1: given twice"},
+		{"one that takes the controller's own power", "{resets: [ac-cycle]}", "", nil, platform.ActivatePhase{},
+			"/resets/0: "},
+		{"a class that is no reset", "{resets: [none]}", "", nil, platform.ActivatePhase{}, "/resets/0: "},
+		{"a state of a task that is done", "{state: Completed}", "", nil, platform.ActivatePhase{}, "/state: "},
+		{"a state in another case", "{state: pending}", "", nil, platform.ActivatePhase{}, "/state: "},
+		{"a state of a task that completes as the image is applied", "{state: Pending}", "applied", nil,
+			platform.ActivatePhase{}, "/state: given, where the task is done"},
+		{"a reset that realises nothing it flashes", "{resets: [controller-reset]}", "", nil, platform.ActivatePhase{},
+			"/resets/0: a reset that it would do for no firmware"},
+		{"a reset that realises only what it does not flash", "{resets: [controller-reset]}", "", others,
+			platform.ActivatePhase{}, "/resets/0: a reset that it would do for no firmware"},
+		{"a stronger reset beside the weaker one that is enough", "{resets: [host-reset, dc-cycle]}", "", own(host),
+			platform.ActivatePhase{}, "/resets/1: a reset that it would do for no firmware"},
+		{"a weaker reset than its firmware needs", "{resets: [host-reset]}", "", own(dc), platform.ActivatePhase{},
+			"/resets/0: a reset that it would do for no firmware"},
+		{"a reset of a computer that it does not power", "{resets: [host-reset]}", "", unpowered, platform.ActivatePhase{},
+			"/resets/0: a reset of a computer that the controller does not power"},
+		{"its own reset where it powers no computer", "{resets: [controller-reset]}", "", unpowered,
+			platform.ActivatePhase{Resets: []string{"controller-reset"}}, ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			files := maps.Clone(c.tree)
+			if files == nil {
+				files = map[string]string{}
+			}
+			task := ""
+			if c.task != "" {
+				task = "task: {completes: " + c.task + "}, "
+			}
+			files[bmcSet] = bmcWith("{firmware-update: {" + task + "phases: {activate: " + c.activate + "}}}")
+			p, err := platform.Load(tree(files), b1)
+			if c.refused != "" {
+				if !errors.Is(err, platform.ErrMalformed) || !strings.Contains(err.Error(), c.refused) {
+					t.Errorf("Load = %v, want it malformed at %s", err, c.refused)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := p.Sets["bmc"].Capabilities.FirmwareUpdate.Phases.Activate; got.State != c.want.State ||
+				!slices.Equal(got.Resets, c.want.Resets) {
+				t.Errorf("read %+v, want %+v", got, c.want)
+			}
+		})
+	}
+}
+
+// The reset that a controller does for an image is the weakest of those stated that realises it.
+func TestActivateReset(t *testing.T) {
+	for _, c := range []struct {
+		stated         []string
+		realisedBy, of string
+	}{
+		{[]string{"dc-cycle", "host-reset"}, "host-reset", "host-reset"},
+		{[]string{"dc-cycle", "host-reset"}, "dc-cycle", "dc-cycle"},
+		{[]string{"controller-reset", "dc-cycle"}, "host-reset", "dc-cycle"},
+		{[]string{"host-reset"}, "dc-cycle", ""},
+		{[]string{"host-reset", "dc-cycle"}, "controller-reset", ""},
+		{[]string{"controller-reset"}, "controller-reset", "controller-reset"},
+		{[]string{"controller-reset", "host-reset", "dc-cycle"}, "ac-cycle", ""},
+		{[]string{"controller-reset", "host-reset", "dc-cycle"}, "none", ""},
+		{nil, "controller-reset", ""},
+	} {
+		if got := (platform.ActivatePhase{Resets: c.stated}).Reset(c.realisedBy); got != c.of {
+			t.Errorf("of %v, that for an image a %s realises is %q, want %q", c.stated, c.realisedBy, got, c.of)
+		}
+	}
 }
 
 func TestFirmwareUpdateLock(t *testing.T) {

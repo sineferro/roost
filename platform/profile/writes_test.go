@@ -93,6 +93,42 @@ func TestWrites(t *testing.T) {
 			}
 		}
 	})
+	t.Run("a transition under way is answered by the family's form of it, or else by its machine form", func(t *testing.T) {
+		const machine = "machine: {value: {status: 503, form: empty}, from: capture}"
+		const transition = "transition: {value: {status: 423, form: empty}, from: manual}"
+		inUse := profile.Value[profile.Refusal]{V: profile.Refusal{Status: 409, Form: profile.Redfish, Message: "ResourceInUse"},
+			From: profile.Provisional}
+		own := profile.Value[profile.Refusal]{V: profile.Refusal{Status: 423, Form: profile.Empty}, From: profile.Manual}
+		unset := profile.Value[profile.Refusal]{}
+		for _, c := range []struct {
+			name, defaults, image string
+			family, level         profile.Value[profile.Refusal]
+		}{
+			{"neither is stated", "", "", inUse, inUse},
+			{"another form alone", "done: {value: {status: 200, form: empty}, from: manual}", "", inUse, inUse},
+			{"the machine form alone", machine, "", unset, unset},
+			{"both", machine + ", " + transition, "", own, own},
+			{"the transition's alone", transition, "", own, own},
+			{"an image's machine form over none", "", machine, inUse, unset},
+			{"an image's machine form over the family's transition", transition, machine, own, own},
+			{"an image's transition over the family's machine form", machine, transition, unset, own},
+			{"none, removed by the family", "transition: null", "", unset, unset},
+		} {
+			table := loads(t, keyedFam+"defaults: {writes: {"+c.defaults+"}}\nimages: [{line: g, channel: c, version: l, "+
+				"profile: {writes: {"+c.image+"}}}]\n")
+			if got := table.Defaults["fam"].Writes.Transition; got != c.family {
+				t.Errorf("%s: the family answers %+v, want %+v", c.name, got, c.family)
+			}
+			for _, p := range table.Images {
+				if got := p.Writes.Transition; got != c.level {
+					t.Errorf("%s: the image answers %+v, want %+v", c.name, got, c.level)
+				}
+			}
+			if len(table.Images) != 1 {
+				t.Errorf("%s: %d images, want 1", c.name, len(table.Images))
+			}
+		}
+	})
 	t.Run("a form a family gives replaces the baseline's whole, and the others stay", func(t *testing.T) {
 		w := loads(t, head+"defaults: {writes: {done: {value: {status: 200, form: empty}, from: manual}}}\n").
 			Defaults["fam"].Writes

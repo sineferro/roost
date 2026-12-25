@@ -365,9 +365,11 @@ func (f *family) into(t Table, name string, base *yaml.Node, budget *yamlfile.Re
 	if err != nil {
 		return nil, fault.Below(err, atDefaults)
 	}
-	if t.Defaults[name], err = decoded(defaults, atDefaults); err != nil {
+	p, err := decoded(defaults, atDefaults)
+	if err != nil {
 		return nil, err
 	}
+	t.Defaults[name] = withTransition(p, &f.Defaults)
 	if err := f.check(); err != nil {
 		return nil, err
 	}
@@ -384,11 +386,24 @@ func (f *family) into(t Table, name string, base *yaml.Node, budget *yamlfile.Re
 		if err != nil {
 			return nil, fault.Below(err, atImage(i))
 		}
-		if t.Images[k], err = decoded(n, atImage(i)); err != nil {
+		if p, err = decoded(n, atImage(i)); err != nil {
 			return nil, err
 		}
+		t.Images[k] = withTransition(p, &f.Defaults, &l.Profile)
 	}
 	return defaults, nil
+}
+
+// withTransition is p, which overlays has laid over a baseline, with the baseline's form for a transition under way gone where
+// they give the machine's refusals a form and that none: Writes.Transition says why.
+func withTransition(p Profile, overlays ...*yaml.Node) Profile {
+	gives := func(form string) bool {
+		return slices.ContainsFunc(overlays, func(n *yaml.Node) bool { return yamlfile.Below(n, "writes", form) != nil })
+	}
+	if gives("machine") && !gives("transition") {
+		p.Writes.Transition = Value[Refusal]{}
+	}
+	return p
 }
 
 // overlaid is patch merged over target, counted against budget; an absent patch leaves target as it is.

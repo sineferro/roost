@@ -50,6 +50,8 @@ func FuzzCapabilities(f *testing.F) {
 		"{firmware-update: {maxImage: 9999999999}}",
 		"{firmware-update: {phases: {verify: {for: 10s, messages: [A.1]}, apply: {for: 1m}}}}",
 		"{firmware-update: {phases: {verify: {for: 2h}}}}", "{firmware-update: {phases: {apply: {for: -1s}}}}",
+		"{firmware-update: {phases: {activate: {resets: [host-reset, dc-cycle], state: Pending}}}}",
+		"{firmware-update: {phases: {activate: {resets: [ac-cycle]}}}}", "{firmware-update: {phases: {activate: {resets: []}}}}",
 		"{firmware-update: {phases: {transfer: {messages: ['a b']}}}}", "{firmware-update: {phases: {}}}",
 		"{firmware-update: {phases: {verify: {for: 1s}}, busy: b, refusals: {b: {now: {status: 409, form: redfish, " +
 			"messageId: ResourceInUse}}}, lock: [manager-reset, writes]}}",
