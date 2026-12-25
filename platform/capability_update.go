@@ -285,9 +285,11 @@ type UpdateTask struct {
 	// image's address never are. It needs a `type` of v1_3_0 or later.
 	Payload string `yaml:"payload,omitempty"`
 	// Monitors is the path that the task monitors are below, each by the id of its task and shown as the task's `TaskMonitor`.
-	// A GET of one answers 202 with the task while it runs; then the family's answer to a write done, or the general error where
-	// the task ended in an exception. None is shown or served where not given. It needs a `type` of v1_2_0 or later, and is
-	// neither above nor below the tasks.
+	// Where a monitor's path does not end in that id, it is the path of one, with `{id}` as the segment that is the id: so
+	// `/redfish/v1/TaskService/Tasks/{id}/Monitor` is a monitor below its own task. A GET of one answers 202 with the task
+	// while it runs; then the family's answer to a write done, or the general error where the task ended in an exception.
+	// None is shown or served where not given. It needs a `type` of v1_2_0 or later, and but for a monitor below its own
+	// task is neither above nor below the tasks.
 	Monitors string `yaml:"monitors,omitempty"`
 }
 
@@ -310,15 +312,28 @@ func (t UpdateTask) before(minor int) bool {
 	return major < 2 && n < minor
 }
 
+// Monitor is what the path of a monitor has before the id of its task and after it, both empty where there is none.
+func (t UpdateTask) Monitor() (before, after string) {
+	before, after, one := strings.Cut(t.Monitors, "{id}")
+	if !one && before != "" {
+		before += "/"
+	}
+	return before, after
+}
+
 // checkRequest holds what the tasks say of their requests and monitors to the properties that their type has.
 func (t UpdateTask) checkRequest() error {
-	m, tasks := t.Monitors+"/", cmp.Or(t.Collection, "/redfish/v1/TaskService/Tasks")+"/"
+	before, after := t.Monitor()
+	tasks := cmp.Or(t.Collection, "/redfish/v1/TaskService/Tasks") + "/"
+	apart := !strings.HasPrefix(before, tasks) && !strings.HasPrefix(tasks, before)
 	return cmp.Or(word("/task/payload", cmp.Or(t.Payload, PayloadShown), taskPayloads),
 		refuse(t.Payload != "" && t.before(3), "/task/payload", "given of a type before v1_3_0"),
-		pathAt("/task/monitors", t.Monitors, false),
-		refuse(t.Monitors != "" && !strings.HasPrefix(m, "/redfish/v1/"), "/task/monitors", "no path below /redfish/v1/"),
-		refuse(t.Monitors != "" && (strings.HasPrefix(m, tasks) || strings.HasPrefix(tasks, m)), "/task/monitors",
-			"the path of the tasks, or one above or below it"),
+		refuse(t.Monitors != "" && !strings.HasSuffix(before, "/") || after != "" && after[0] != '/', "/task/monitors",
+			"an {id} that is no whole segment"),
+		pathAt("/task/monitors", strings.TrimSuffix(before, "/")+after, false),
+		refuse(t.Monitors != "" && !strings.HasPrefix(before, "/redfish/v1/"), "/task/monitors", "no path below /redfish/v1/"),
+		refuse(t.Monitors != "" && !apart && (before != tasks || after == ""), "/task/monitors",
+			"the path of the tasks, or one above or below it that is of no task"),
 		refuse(t.Monitors != "" && t.before(2), "/task/monitors", "given of a type before v1_2_0"))
 }
 

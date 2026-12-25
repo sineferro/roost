@@ -335,6 +335,11 @@ The `from` words say who stands behind a value, and the status lists the values 
 | `refusal` | the answer to an expand it does not serve |
 | `checked` | true: serve the expand only where every expand of the type in the capture rebuilds from its bodies |
 
+These rules answer every query of a GET, whoever holds the resource: the capture, or the controller itself, as it does its
+accounts, its sessions, the tasks of its updates, its subscriptions and a log that it grows. A family that pages a
+collection by `perPage` pages it there too, and an answer that the capture holds to that very query is no answer to one of
+those. Nothing switches this on: it holds in a roost of any age.
+
 A refusal is a fixed answer. Its status is 200 to 599.
 
 <!-- keys profile.Refusal -->

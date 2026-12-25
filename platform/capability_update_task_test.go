@@ -101,6 +101,19 @@ func TestFirmwareUpdateTaskProperties(t *testing.T) {
 		{"monitors below the tasks", "monitors: /redfish/v1/T/A, collection: /redfish/v1/T", false},
 		{"monitors above the tasks", "monitors: /redfish/v1/T, collection: /redfish/v1/T/A", false},
 		{"monitors beside tasks of a name that theirs begins with", "monitors: /redfish/v1/TA, collection: /redfish/v1/T", true},
+		{"monitors each below its task", "monitors: '/redfish/v1/TaskService/Tasks/{id}/Monitor'", true},
+		{"monitors each below its task, elsewhere", "monitors: '/redfish/v1/T/{id}/a/b', collection: /redfish/v1/T", true},
+		{"monitors apart, with a name after the id", "monitors: '/redfish/v1/TaskService/TaskMonitors/{id}/Monitor'", true},
+		{"monitors apart, with nothing after the id", "monitors: '/redfish/v1/TaskService/TaskMonitors/{id}'", true},
+		{"monitors that are each the task", "monitors: '/redfish/v1/TaskService/Tasks/{id}'", false},
+		{"monitors below what is no task", "monitors: '/redfish/v1/TaskService/Tasks/of/{id}'", false},
+		{"monitors with an id above the tasks", "monitors: '/redfish/v1/TaskService/{id}/Monitor'", false},
+		{"monitors with the id twice", "monitors: '/redfish/v1/M/{id}/{id}'", false},
+		{"monitors with the id in a name", "monitors: '/redfish/v1/M/task{id}'", false},
+		{"monitors with an id that is more than a name", "monitors: '/redfish/v1/M/{id}x'", false},
+		{"monitors with a place for another thing", "monitors: '/redfish/v1/M/{task}'", false},
+		{"monitors with an id and a slash too many", "monitors: '/redfish/v1/M/{id}/'", false},
+		{"monitors with an id, of the version before", "monitors: '/redfish/v1/M/{id}', type: '#Task.v1_1_9.Task'", false},
 	} {
 		t.Run(c.name, func(t *testing.T) { loadUpdate(t, "{task: {"+c.task+"}}", c.loads) })
 	}

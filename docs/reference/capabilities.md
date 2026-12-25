@@ -493,9 +493,11 @@ The members of `task`:
   and, of a `SimpleUpdate`, what the controller read of its body. A login, a password, a token, a cookie and the query
   of the image's address never are. It needs a `type` of v1_3_0 or later; one of `shown`, `hidden`.
 - `monitors` (text): `monitors` is the path that the task monitors are below, each by the id of its task and shown as
-  the task's `TaskMonitor`. A GET of one answers 202 with the task while it runs; then the family's answer to a write
-  done, or the general error where the task ended in an exception. None is shown or served where not given. It needs a
-  `type` of v1_2_0 or later, and is neither above nor below the tasks.
+  the task's `TaskMonitor`. Where a monitor's path does not end in that id, it is the path of one, with `{id}` as the
+  segment that is the id: so `/redfish/v1/TaskService/Tasks/{id}/Monitor` is a monitor below its own task. A GET of one
+  answers 202 with the task while it runs; then the family's answer to a write done, or the general error where the task
+  ended in an exception. None is shown or served where not given. It needs a `type` of v1_2_0 or later, and but for a
+  monitor below its own task is neither above nor below the tasks.
 
 Each entry of `messages`:
 
