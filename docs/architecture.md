@@ -48,7 +48,8 @@ From the top down.
   `format/machinefile`, `format/scenariofile` and `format/toolfile` are the other hand-written files.
 - **What the tools write.** `format/capdir` is a capture directory, `internal/trace` a trace, and `format/marker` the marker of
   raw output.
-- **PCI.** `pci` is the functions of a server and the tree they form, which a platform tree holds.
+- **PCI.** `pci` is the functions of a server and the tree they form, which a platform tree holds, and how two such trees
+  differ.
 - **Protocols.** `wire` is HTTP/1.1 kept byte for byte, `redfish` a body as bytes, `redfish/rfbody` what is done with
   one, and `ipmi` the numbers of IPMI.
 - **Underneath.** `yamlfile` and `internal/strictjson` are the bounded readers, and `internal/rules` the sanitizer's rule files.

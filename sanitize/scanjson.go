@@ -31,8 +31,7 @@ type jsonScan struct {
 	only     *standIn
 }
 
-// ruledMatcher is the matcher of a finding of verify's: a name or an account under a member that names one, which is no
-// pseudonym.
+// ruledMatcher is the matcher of a finding of a name or an account under a member that names one, which is no pseudonym.
 const ruledMatcher = "ruled"
 
 // replaced says whether v holds what the sanitizer writes for a name or an account.
@@ -64,9 +63,10 @@ func (j *jsonScan) run(data []byte) error {
 			}
 			j.s.review = append(j.s.review, reviewEntry{j.file, pointerOf(j.s.show(j.file, names, index))})
 		case rules.Identify:
-			// A run knows what it replaced; verify has only the forms of the pseudonyms, and a serial's has none of its own.
-			o, verify := h.Original, j.s.opts.originals == nil
-			if verify && h.Offset >= 0 && facts.Named(o.Class) && !o.Image && !replaced(o.Value) {
+			// A run judges by the forms of the pseudonyms alone, as verify has to, so that the two agree; a serial's has no
+			// form of its own. In a verbatim document no rule has replaced it.
+			o := h.Original
+			if h.Offset >= 0 && facts.Named(o.Class) && !o.Image && !replaced(o.Value) {
 				ruledAt = h.Offset
 			}
 		}
@@ -79,6 +79,7 @@ func (j *jsonScan) run(data []byte) error {
 	if j.cred != nil {
 		beside = j.s.told(data, j.raw, j.request)
 	}
+	schema := j.verbatim && schemaRoot(data)
 	var values map[int]givenValue
 	if j.body && j.only == nil {
 		values = givenValues(data)
@@ -116,7 +117,7 @@ func (j *jsonScan) run(data []byte) error {
 		}
 		v := rules.Unquote(data[js.Start:js.End])
 		o := textOpts{shapes: true, path: j.verbatim || strings.HasPrefix(v, "/") || strings.HasPrefix(v, "./"),
-			registry: j.registry, raw: j.raw}
+			registry: j.registry, unruled: j.raw}
 		o.static = j.registry && staticText(js.Names, js.Index)
 		if js.Name {
 			// A body's member names are never rewritten; capture.json's host state keys are.
@@ -135,7 +136,7 @@ func (j *jsonScan) run(data []byte) error {
 		if len(js.Names) > 0 {
 			last = js.Names[len(js.Names)-1]
 		}
-		if js.Start == ruledAt {
+		if js.Start == ruledAt && (!schema || !defines(js.Names, js.Index)) {
 			if err := j.s.add(w.file, w.path, w.index, 0, len(v), ruledMatcher, kindScan, hidden); err != nil {
 				return err
 			}

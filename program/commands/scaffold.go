@@ -81,8 +81,10 @@ a capture that lacks it. What is written, as new files under platforms/<platform
 
 With --machine, machines/<machine>.yaml too: one style for each controller that answered, drawn from the head of its first
 answer, and each answered resource as plain data under its style. Its set lists the capture first, which compare holds
-the tree to, and the machine beside it, which scenarios start. The
-file holds what the capture shows and no more: the answers to what is missing, and the failures, are for the
+the tree to, and the machine beside it, which scenarios start. A collection that came in pages is written whole, with no
+link to a next page, since the family says how it is paged. One the capture does not hold all of, for a page it lacks, is
+written with the members it has, and is said on standard error, as is one whose count is higher than what its pages
+give. The file holds what the capture shows and no more: the answers to what is missing, and the failures, are for the
 characteriser. A capture too large for a machine file, or one the roost's machines have no room left for, is refused.
 
 Each relayed controller written is said on standard error, "relay <id> at <level>:", and whether its level is the one
@@ -135,6 +137,15 @@ func Scaffold() cli.Tool {
 			for _, d := range res.Declared {
 				fmt.Fprintf(env.Stderr, env.Program.Words("{roost} scaffold: declared a body strict JSON refuses: %s %s\n"),
 					d.At, d.Breaks)
+			}
+			for _, c := range res.Cuts {
+				if c.Counted {
+					fmt.Fprintf(env.Stderr, env.Program.Words("{roost} scaffold: the count of %s is higher than the %d "+
+						"members that its pages give\n"), c.At, c.Members)
+					continue
+				}
+				fmt.Fprintf(env.Stderr, env.Program.Words("{roost} scaffold: the capture does not hold all of %s: the "+
+					"machine has %d of its members\n"), c.At, c.Members)
 			}
 			err = out.Or(nil)
 			if err != nil {

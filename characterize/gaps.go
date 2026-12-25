@@ -509,11 +509,11 @@ func imageMembers(s *importer.Store) ([]string, bool) {
 // pagedType is the type of a collection the capture shows the first page of, a page with a link to the next, or "" for
 // any other answer.
 func pagedType(r importer.Resource) string {
-	if r.Defect != "" || !bytes.Contains(r.Body, []byte("Members@odata.nextLink")) {
+	if r.Defect != "" || !bytes.Contains(r.Body, []byte(nextLink)) {
 		return ""
 	}
 	m, ok := object(r.Body)
-	if _, next := memberOf(m, "Members@odata.nextLink").(string); !ok || !next {
+	if _, next := memberOf(m, nextLink).(string); !ok || !next {
 		return ""
 	}
 	if _, list := memberOf(m, "Members").(List); !list {

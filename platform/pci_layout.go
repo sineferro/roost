@@ -25,8 +25,8 @@ var (
 	errPCIPart    = errors.New("a part of a function that no listing has")
 )
 
-// maxPCIListings is the most listings one layout is made of.
-const maxPCIListings = 16
+// MaxPCIListings is the most listings one layout is made of.
+const MaxPCIListings = 16
 
 // PCILayout is the PCI functions that the operating system of one computer sees, at the firmware it was listed under.
 type PCILayout struct {
@@ -141,7 +141,7 @@ func (l *PCILayout) check(h *Hardware) error {
 	switch {
 	case !value(l.Source.From):
 		return bad("/source/from", "no words, or too many")
-	case len(l.Source.Listings) == 0 || len(l.Source.Listings) > maxPCIListings:
+	case len(l.Source.Listings) == 0 || len(l.Source.Listings) > MaxPCIListings:
 		return bad("/source/listings", "no listing, or too many")
 	case l.Firmware != nil && len(l.Firmware) == 0:
 		return bad("/firmware", "firmware written empty")
@@ -265,11 +265,31 @@ func pciAt(ls []pciLayout, components map[string]string) map[string]*PCILayout {
 // CheckPCILayout holds data, as the layout name of computer, to its rules and to the hardware and the other layouts of the tree
 // at the root of fsys, as a load of the tree with that file would.
 func CheckPCILayout(fsys fs.FS, computer, name string, data []byte) error {
+	_, err := pciTree(fsys, map[string][]byte{PCIPath(computer, name): data})
+	return err
+}
+
+// ReadPCILayout is the layout name of computer in the tree at the root of fsys, held to the rules that CheckPCILayout holds one
+// to.
+func ReadPCILayout(fsys fs.FS, computer, name string) (*PCILayout, error) {
+	ls, err := pciTree(fsys, nil)
+	if err != nil {
+		return nil, err
+	}
+	file := PCIPath(computer, name)
+	i := slices.IndexFunc(ls, func(l pciLayout) bool { return l.file == file })
+	if i < 0 {
+		return nil, refusal(file, ErrMissing, "")
+	}
+	return ls[i].PCILayout, nil
+}
+
+// pciTree is every layout of the tree at the root of fsys, with those in instead as pciLayouts takes them.
+func pciTree(fsys fs.FS, instead map[string][]byte) ([]pciLayout, error) {
 	r := reader{fsys: fsys}
 	var h Hardware
 	if err := r.decode("hardware.yaml", "Hardware", &h, false); err != nil {
-		return err
+		return nil, err
 	}
-	_, err := r.pciLayouts(&h, map[string][]byte{PCIPath(computer, name): data})
-	return err
+	return r.pciLayouts(&h, instead)
 }

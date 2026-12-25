@@ -50,7 +50,8 @@ a HEAD, a session's create or its logout that was answered 2xx in a trace declar
 stamped output of a trace, a clean scan removes the marker; the directory must hold only what the trace names, as
 its stamp hashed it. Of a trace with no stamp verify says that it cannot vouch for it and what it checked, and the marker
 stays; the exit code is the scan's. A MAC address in the form of a pseudonym is then a finding, unless the report beside the
-trace, <trace directory>.sanitize-report.json, lists it among those the run wrote.`
+trace, <trace directory>.sanitize-report.json, lists it among those the run wrote. In a registry or a JSON
+schema it is so of a trace with a stamp too.`
 
 const recordSummarizeLong = `Report what a trace shows of its client and its BMC, as JSON on standard output: per method and
 path template the count, status counts and ttfb and duration percentiles; polling cadence; actions and the property

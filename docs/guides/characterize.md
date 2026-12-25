@@ -83,16 +83,22 @@ What a server's operating system sees of its PCI functions goes into the platfor
 
 ```
 cd /sys/bus/pci/devices
-for d in *; do echo "$d vendor=$(cat $d/vendor) device=$(cat $d/device) class=$(cat $d/class) numa=$(cat $d/numa_node)"; done > ~/functions
+for d in *; do
+  printf %s "$d"
+  for f in vendor device class subsystem_vendor subsystem_device revision numa_node secondary_bus_number \
+    current_link_speed current_link_width max_link_speed max_link_width; do
+    printf ' %s=%s' "$f" "$(cat "$d/$f" 2>/dev/null)"
+  done
+  echo
+done > ~/functions
 readlink -f * > ~/paths
-sudo lspci -nn -vv > ~/details
 ```
 
-Copy the three files to the machine that holds the roost, and make the layout of the tree's computer, which a scaffold calls
+Copy the two files to the machine that holds the roost, and make the layout of the tree's computer, which a scaffold calls
 `host`:
 
 ```
-roost pci --roost ~/roosts/lab --platform p1 --computer host --name L1 --from "a server of the first batch" ~/functions ~/paths ~/details
+roost pci --roost ~/roosts/lab --platform p1 --computer host --name L1 --from "a server of the first batch" ~/functions ~/paths
 ```
 
 This layout is for every bundle. Where the functions differ by a firmware level, make one for each, naming the firmware that the
@@ -115,11 +121,53 @@ to its `firmwareRules`
 
 and to the `components` of the bundle, `platforms/p1/bundles/b1.yaml`, the version `bios.fw: "1.2"`.
 
-A kernel with no `numa_node` leaves `numa=` empty, which `roost pci` reads as unsaid.
-
-`paths` proves every parent, and `details` adds the links, subsystems and revisions. Listings may hold serial numbers, so they are
-raw data; the layout holds none. [The reference](../reference/roost.md#pcicomputernameyaml) gives each key, and how what no
+A file that the kernel does not have for a function, as the links of one that is not PCI Express, leaves its value empty, which
+`roost pci` reads as unsaid. `paths` proves every parent. What `sudo lspci -nn -vv` prints can stand in place of `functions` or
+beside it, and says the same but for the odd fact that only one of the two has. List both at one time: a link that is idle
+may be slower than when it is in use, and listings that disagree are refused. Listings may hold serial numbers, so they are raw
+data; the layout holds none. [The reference](../reference/roost.md#pcicomputernameyaml) gives each key, and how what no
 listing says is marked.
+
+Once the layout is in the roost, `--against` compares other listings with it, in place of writing one, and exits 10 where
+anything differs. It goes by where each function is below its root bus, not by addresses.
+[The help](../reference/cli.md#roost-pci) says how root buses are matched, and what each class of difference is.
+
+After a repair or an update of the server, take the same two listings there again:
+
+```
+roost pci --roost ~/roosts/lab --platform p1 --computer host --against L1 ~/functions ~/paths
+```
+
+A server that came back without its second network card, and with another revision of a switch, is told so:
+
+```
+platforms/p1/pci/host/L1.yaml
+24 functions, 23 found: missing 1, revision 1
+missing 0000:61:00.0
+revision 0000:40:01.0 at 0000:40:01.0: 01 is 02
+```
+
+In a guest that tyto shows the layout, take them too, and add `--guest`:
+
+```
+roost pci --roost ~/roosts/lab --platform p1 --computer host --against L1 --guest ~/functions ~/paths
+```
+
+A guest has devices of its own on bus `0000:00`, its bridges are the hypervisor's, and root buses have other numbers. That is
+told, and is no difference:
+
+```
+platforms/p1/pci/host/L1.yaml
+24 functions, 22 found: missing 2
+missing 0000:00:00.0
+missing 0000:01:00.0
+own 0000:00:00.0
+own 0000:00:1f.0
+otherwise in any guest: root 3, id 9, revision 9
+```
+
+What tyto cannot show, as storage, is `missing` like anything else, and so is the server's host bridge, whose place the guest's
+own has. The `divergences` of the run say how many functions were left out, and why.
 
 What `find /sys/devices` prints is a listing of paths too. So a machine's [sanitized in-band
 output](capture.md#sanitize-what-tools-print-on-the-server-itself) makes a layout: give `roost pci` its `sys-devices` and its

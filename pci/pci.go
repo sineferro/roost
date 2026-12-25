@@ -45,6 +45,24 @@ type Link struct {
 // maxWidth is the most lanes that a link's registers can tell of.
 const maxWidth = 63
 
+// linkOf is the link that a source shows by its speed, unknown where that is empty, and its lanes, and whether that is one.
+// It is nil where nothing is known of it: both were read as all ones.
+func linkOf(speed string, width int) (*Link, bool) {
+	switch {
+	case speed == "" && width == maxWidth:
+		return nil, true
+	case width > maxWidth:
+		return nil, false
+	case speed == "" || width == 0:
+		return &Link{Width: width}, true // a link that is down has no speed, whatever its register holds
+	}
+	s := text[Speed](speed)
+	if s == nil {
+		return nil, false
+	}
+	return &Link{*s, width}, true
+}
+
 // Address is where a function is: 0000:00:00.0 in hexadecimal, the domain of four digits or more.
 type Address struct {
 	Domain                uint32
@@ -167,12 +185,18 @@ func (n *Node) UnmarshalText(text []byte) error {
 		*n = NoNode
 		return nil
 	}
-	v, err := strconv.ParseUint(string(text), 10, 16)
-	if err != nil || v > maxNode || strconv.FormatUint(v, 10) != string(text) {
+	v, ok := decimal(string(text), maxNode)
+	if !ok {
 		return ErrText
 	}
-	*n = Node(v) //nolint:gosec // at most maxNode
+	*n = Node(v)
 	return nil
+}
+
+// decimal is a number from 0 to most, written with no sign and no zero before it.
+func decimal(s string, most int) (int, bool) {
+	v, err := strconv.Atoi(s)
+	return v, err == nil && v >= 0 && v <= most && strconv.Itoa(v) == s
 }
 
 const noNode = "none"

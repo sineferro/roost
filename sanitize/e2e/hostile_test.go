@@ -508,7 +508,7 @@ func scanShapes(t *testing.T) {
 			}
 		}
 		// A padded quad in a schema is a version; twelve digits with no letter are no MAC. A MAC in a pseudonym's
-		// form is reported: none is written into a verbatim document.
+		// form is reported where the run did not write it.
 		for _, ptr := range []string{"/MessageArgs/2", "/MessageArgs/6"} {
 			if _, ok := findingAt(report, file, ptr); ok {
 				t.Errorf("%s is reported", ptr)

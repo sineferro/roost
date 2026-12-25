@@ -15,7 +15,7 @@ import (
 	"github.com/sineferro/roost/platform"
 )
 
-// The refusals of a file that is written into a roost.
+// The refusals of a file that is written into a roost, or read by its name.
 var (
 	ErrExists = errors.New("is there already")
 	ErrWrite  = errors.New("cannot be written")
@@ -28,17 +28,10 @@ const pciHeader = "# Made from the listings that source names. Make it again fro
 // writes nothing that a check of the roost would refuse for this file, and in place of a file that is there only on replace.
 // A write that fails leaves what was there.
 func (r *Roost) WritePCILayout(tree, computer, name string, l *platform.PCILayout, replace bool) (string, error) {
-	dir := platforms + "/" + tree
-	if !naming.Valid(tree) {
-		return "", refused(platforms, ErrNoTree)
-	}
-	in := platform.PCIPath(computer, name)
-	if !naming.Valid(computer) || !naming.Valid(name) {
-		return "", refused(dir+"/pci", ErrName)
-	}
-	root, err := r.root.OpenRoot(dir)
+	dir, in := platforms+"/"+tree, platform.PCIPath(computer, name)
+	root, err := r.pciTree(tree, computer, name)
 	if err != nil {
-		return "", refused(platforms, ErrNoTree)
+		return "", err
 	}
 	defer root.Close()
 	file := dir + "/" + in
@@ -60,6 +53,37 @@ func (r *Roost) WritePCILayout(tree, computer, name string, l *platform.PCILayou
 		return "", refused(file, ErrWrite)
 	}
 	return file, nil
+}
+
+// PCILayout is the layout name of computer in the platform tree, and its file's path in the roost.
+func (r *Roost) PCILayout(tree, computer, name string) (*platform.PCILayout, string, error) {
+	root, err := r.pciTree(tree, computer, name)
+	if err != nil {
+		return nil, "", err
+	}
+	defer root.Close()
+	dir := platforms + "/" + tree
+	l, err := platform.ReadPCILayout(root.FS(), computer, name)
+	if err != nil {
+		return nil, "", fmt.Errorf("roost: %s: %w", dir, err)
+	}
+	return l, dir + "/" + platform.PCIPath(computer, name), nil
+}
+
+// pciTree is the directory of the platform tree, for a layout name of computer, which are ids.
+func (r *Roost) pciTree(tree, computer, name string) (*os.Root, error) {
+	dir := platforms + "/" + tree
+	if !naming.Valid(tree) {
+		return nil, refused(platforms, ErrNoTree)
+	}
+	if !naming.Valid(computer) || !naming.Valid(name) {
+		return nil, refused(dir+"/pci", ErrName)
+	}
+	root, err := r.root.OpenRoot(dir)
+	if err != nil {
+		return nil, refused(platforms, ErrNoTree)
+	}
+	return root, nil
 }
 
 // put writes body as name whole or not at all, by way of a dotfile beside it, which no check reads.

@@ -177,6 +177,8 @@ const (
 	// kindUnproved is an address in the form of a pseudonym that a scan with no list of them cannot tell from an original. No
 	// report holds one, as a run knows its own.
 	kindUnproved = "unproved"
+	// kindUnlisted is one in a verbatim document, which counts as a finding: no rule reads it, so an original there is likely.
+	kindUnlisted = "unlisted"
 	keptPrefix   = "kept-"
 )
 
@@ -552,10 +554,10 @@ type where struct {
 }
 
 // textOpts say how one string is read: whether shapes are looked for, whether it is a Redfish path, whether it is
-// a registry or schema's text, and of its prose, and whether it is text no pseudonym is written into, a member name
-// or a verbatim document's, where a shape in a pseudonym's form is an original.
-// textOpts say how a string is scanned. Bare has a finding tell nothing of what stands beside it.
-type textOpts struct{ shapes, path, registry, static, raw, bare bool }
+// a registry or schema's text, and of its prose, and whether it is a member name of a body, which no pseudonym is written
+// into, so that a shape in the form of one is an original. Unruled is a text of a verbatim document. Bare has a finding tell
+// nothing of what stands beside it.
+type textOpts struct{ shapes, path, registry, static, raw, unruled, bare bool }
 
 // text scans one string for shapes and denylist words.
 func (s *scanner) text(w where, str string, o textOpts) error {
@@ -615,6 +617,9 @@ func (s *scanner) text(w where, str string, o textOpts) error {
 			kind := kindScan
 			if !o.raw && s.unproved(m) {
 				kind = kindUnproved
+				if o.unruled {
+					kind = kindUnlisted
+				}
 			}
 			if err := s.add(w.file, w.path, w.index, v.at(m.At), len(m.Text), m.Matcher, kind, context); err != nil {
 				return err

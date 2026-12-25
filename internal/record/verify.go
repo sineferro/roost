@@ -60,7 +60,7 @@ func Verify(ctx context.Context, env Env, set map[string]string, args []string) 
 		}
 	}
 	for _, f := range found {
-		fmt.Fprintf(env.Stderr, "%s record verify: %s finding in %q at %q\n", env.Program.Name, f.Matcher, f.File, f.Pointer)
+		fmt.Fprintf(env.Stderr, "%s record verify: %s %s\n", env.Program.Name, f.Matcher, f)
 	}
 	var writes []int
 	if ts.Header.Intent == string(IntentReadOnly) {

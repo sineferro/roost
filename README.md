@@ -39,7 +39,7 @@ roost init DIR                         make a directory a roost
 roost check [DIR]                      check a roost's data
 roost scaffold                         write a platform tree's repetitive files from a sanitized capture
 roost gaps                             list what a capture shows that the roost does not say, and propose it
-roost pci                              write a computer's PCI layout from what lspci or sysfs lists
+roost pci                              write a computer's PCI layout from what lspci or sysfs lists, or compare the two
 ```
 
 A tyto binary has them too, as `tyto capture`, `tyto record` and `tyto roost`. What starts a node needs tyto: its

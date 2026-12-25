@@ -127,8 +127,10 @@ entries is `[]`, never `null`.
   an ordinal: `<match>#2`. In `metrics.prom` it is the line, from 1, as `/3`.
 - `findings[].offset`: where the match starts in the value, in bytes; in `metrics.prom`, in the line.
 - `findings[].matcher`: what found it. For a scan finding, a shape (such as `mac`, `ipv4`, `ipv6`, `uuid`, `hex`, `host`,
-  `base64` or `email`), `denylist`, `credential`, or `ruled`, which `capture verify` alone gives: a name or an account
-  under a member that names one, which is no pseudonym. Two shapes are credentials whatever they stand under: `crypt`, a
+  `base64` or `email`), `denylist`, `credential`, or `ruled`: a name or an account under a member
+  that names one, which is no pseudonym. The run replaces each in a resource, so `capture verify` gives it of an output
+  that was changed since, and both give it in a schema or registry, whose values stay: there what a JSON Schema says of
+  the property itself, such as its `description`, is none. Two shapes are credentials whatever they stand under: `crypt`, a
   password hash as crypt(5) writes one (its method `1`, `2`, `2a`, `2b`, `2x`, `2y`, `5`, `6`, `7`, `y` or `gy`
   between dollar signs, one or two fields, and a digest of 22 characters or more), and `jwt`, a JSON web token of
   three parts. A long part of either may be a `base64` finding too. A `credential` finding is a value in a capture's
@@ -350,7 +352,8 @@ On macOS use `shasum -a 256` for `sha256sum`.
   members name, and the denylist's words, and not a serial number or any other word that has no shape of its own. Such an
   output may be a good one whose report lies elsewhere, so this alone does not change the exit code.
 - With no `macs`, for want of a report or in one of an older build, verify says how many addresses have the form of a
-  pseudonym, that it cannot tell whether they are, and where the first is. They are no findings.
+  pseudonym, that it cannot tell whether they are, and where the first is. They are no findings, but for each in a schema or a
+  registry: no rule reads those, so it may well be an original. Its line says that the report would tell.
 
 ```console
 $ roost capture verify --in san4 --roost r --rules site
@@ -413,4 +416,5 @@ A trace with no stamp is a raw one, the output of a run with findings, or one th
 cannot vouch for it, and what it checked: identifiers by their shape, credentials by their place and shape, and the denylist's
 words. A serial number, a host, a user or any other word that has no shape of its own is not told. It exits 0 when that finds
 nothing, and the marker stays. A MAC address with the fourth octet of a pseudonym is a finding unless the report beside the
-trace lists it in `macs`: with no report, each is one, as a raw trace holds no pseudonym.
+trace lists it in `macs`: with no report, each is one, as a raw trace holds no pseudonym. In a registry or a JSON schema it is one
+of a stamped trace too.

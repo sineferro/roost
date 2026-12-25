@@ -185,9 +185,11 @@ func (s *scanner) scanBody(file, url string, status int, headers [][2]string, ob
 		if page {
 			s.opts.passed.tell(file, "body", string(data))
 		}
-		return s.text(where{file: file}, string(data), textOpts{shapes: true, path: verb, raw: verb})
+		return s.text(where{file: file}, string(data), textOpts{shapes: true, path: verb, unruled: verb})
 	}
-	verbatim := set != nil && resp && verbatimBody(url, data)
+	// No rule reads a verbatim JSON document, a trace's too: only the originals found elsewhere are replaced in it.
+	raw := resp && verbatimBody(url, data)
+	verbatim := set != nil && raw
 	if verbatim && pinned(data) {
 		return nil
 	}
@@ -203,8 +205,6 @@ func (s *scanner) scanBody(file, url string, status int, headers [][2]string, ob
 			return err
 		}
 	}
-	// A verbatim JSON document is written as read, a trace's too, so a shape in a pseudonym's form there is an original.
-	raw := resp && verbatimBody(url, data)
 	j := &jsonScan{s: s, file: file, body: true, verbatim: verbatim, registry: verb, raw: raw, request: !resp}
 	switch {
 	case set != nil:

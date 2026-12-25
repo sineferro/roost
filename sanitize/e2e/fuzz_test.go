@@ -108,7 +108,9 @@ func fuzzRun(t *testing.T, originals []string, rs ...served) (string, ran) {
 		}
 	}
 	for _, e := range report.Review {
-		shown = append(shown, e.Pointer)
+		if strings.HasPrefix(e.File, "bodies/") { // the members of a capture's records are the format's
+			shown = append(shown, e.Pointer)
+		}
 	}
 	for _, x := range report.Findings {
 		if x.SHA256 != wantPlaceSum(x.File, x.Pointer, x.Offset, x.Matcher, x.Kind) {
@@ -140,7 +142,7 @@ func FuzzSchemaBodies(f *testing.F) {
 		`{"Password": {"type": "plain", "Value": "rvpw31secret"}}`, `{"type": "x", "Password": "p", "SerialNumber": "s"}`,
 		`{"Oem": {"E": {"Password": {"` + `\` + `u0074ype": "RvEscapedText"}}}}`,
 		`{"RvAccessToken": "Automatic", "enum": ["Automatic"], "enumDescriptions": {"Automatic": "Automatic."}}`,
-		`{"RvAccessToken": "AUTOMATIC", "ControlMode": "Automatic"}`} {
+		`{"RvAccessToken": "AUTOMATIC", "ControlMode": "Automatic"}`, `{"Password": "redfish"}`} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, body string) {

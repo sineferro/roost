@@ -33,7 +33,20 @@ type Output struct {
 
 // Finding is one unwaived finding of a residual scan: the file, relative to the output's directory, the place in it as
 // a report shows one, and what found it.
-type Finding struct{ File, Pointer, Matcher string }
+type Finding struct {
+	File, Pointer, Matcher string
+	// Unlisted says that it is a MAC address in the form of a pseudonym in a schema or a registry, where no report lists those
+	// written.
+	Unlisted bool
+}
+
+func (f Finding) String() string {
+	s := fmt.Sprintf("finding in %q at %q", f.File, f.Pointer)
+	if f.Unlisted {
+		s += ": an address in a pseudonym's form, which the report would tell from an original"
+	}
+	return s
+}
 
 // Verdict is what a verify found, as far as it came.
 type Verdict struct {
@@ -42,7 +55,8 @@ type Verdict struct {
 	Unreported bool
 	Findings   []Finding
 	// Unproved are the MAC addresses in the form of a pseudonym that nothing beside the output says are ones, as no report lists
-	// those the run wrote. They are no findings, and an original with the same fourth octet is among them if one is left.
+	// those the run wrote. They are no findings, and an original with the same fourth octet is among them if one is left. One in
+	// a schema or a registry is a finding.
 	Unproved []Finding
 	// Unstamped says that the output is a capture with neither the marker nor the sanitizer's stamp.
 	Unstamped bool
@@ -164,7 +178,7 @@ func holdsMarker(dir string) bool {
 // open are the findings that no waiver waives, and apart from them the addresses that may be pseudonyms.
 func (r *scanResult) open() (found, unproved []Finding) {
 	for _, f := range r.findings {
-		out := Finding{File: f.File, Pointer: f.Pointer, Matcher: f.Matcher}
+		out := Finding{File: f.File, Pointer: f.Pointer, Matcher: f.Matcher, Unlisted: f.Kind == kindUnlisted}
 		switch {
 		case f.Waived:
 		case f.Kind == kindUnproved:

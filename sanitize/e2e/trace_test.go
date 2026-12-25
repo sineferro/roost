@@ -2844,7 +2844,7 @@ func TestTraceRequestBytes(t *testing.T) {
 	}
 }
 
-// A trace's registry, kept verbatim, has a MAC in a pseudonym's form reported, for none is written there; its text
+// A trace's registry, kept verbatim, has a MAC in a pseudonym's form reported that the run did not write; its text
 // at a schema's URL is swept, so one is replaced. An entity tag a request carries is no MAC, and stays. A metrics
 // label in no pseudonym's form stays a finding.
 func TestTraceMarkedShapes(t *testing.T) {
