@@ -629,6 +629,9 @@ Each entry of `logs`:
 - `firmwareClears` (true or false): `firmwareClears` empties it, its ids starting again, when the controller's own
   firmware changes.
 - `type` (text): `type` is the OData type of the entries it appends, `#LogEntry.v1_15_0.LogEntry` where not given.
+- `members` (text): `members` is what the collection of its entries holds of each unasked: `links`, or the `whole`
+  entry. Where not given it is what the captured collection holds, and links where that holds none. With `$expand` each
+  entry is whole, once; one of `links`, `whole`.
 - `entries` (map of text to object): `entries` are the entries it appends, by a name of their own, at most 64; where
   several match one event, they append in the order of their names.
 

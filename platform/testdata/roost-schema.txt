@@ -462,6 +462,7 @@ type platform.LogModel
   entries map[string]platform.LogEntry
   firmwareClears bool omitempty
   full string
+  members string omitempty
   service string
   type string omitempty
 

@@ -98,6 +98,7 @@ func capabilityWords() map[string][]string {
 		"UpdateTask.Completes":         taskCompletes,
 		"ActivatePhase.Resets":         activateResets,
 		"ActivatePhase.State":          activateStates,
+		"LogModel.Members":             logMembers,
 		"StagedSettings.LivePatch":     livePatches,
 		"StagedSettings.Copy":          copies,
 		"StagedSettings.ApplyOn":       applyOns,
