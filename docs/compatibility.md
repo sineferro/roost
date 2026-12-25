@@ -30,8 +30,9 @@ where one cannot be kept, the release notes say so.
   flags do.
 - **`roost gaps --json`**: its members keep their names and meanings. It has no version, and gains members and classes of gap.
 - **`roost record summarize`**: `summary` 1, which gains members as a report does.
-- **`--version`**: the first line is the build's version and nothing else. The lines after it are a name, a space and a version
-  each, as `format roost/v1`, and more of them may come, so look for a line by its name.
+- **`--version` and `roost version`**, which print the same: the first line is the build's version and nothing else. The lines
+  after it are a name, a space and a version each, as `format roost/v1`, and more of them may come, so look for a line by its
+  name.
 - **The command line.** The commands, their flags and settings, and the `ROOST_` variables keep their names and meanings.
 - **Exit codes.** A [code](reference/exit-codes.md) keeps its meaning.
 

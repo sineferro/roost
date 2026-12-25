@@ -9,7 +9,7 @@ and its exit codes in [exit-codes.md](exit-codes.md).
 ## `roost`
 
 ```text
-usage: roost capture [flags], roost capture sanitize|verify|tag [flags], roost record [flags], roost record sanitize|verify|summarize|ipmi [flags], roost init DIR, roost check [DIR], roost scaffold [flags], roost gaps [flags], roost pci [flags] LISTING..., or roost --version
+usage: roost capture [flags], roost capture sanitize|verify|tag [flags], roost record [flags], roost record sanitize|verify|summarize|ipmi [flags], roost init DIR, roost check [DIR], roost scaffold [flags], roost gaps [flags], roost pci [flags] LISTING..., roost version, or roost --version
 
 Usage:
   roost [flags]
@@ -25,6 +25,7 @@ Available Commands:
   pci         Write a platform's PCI layout from listings, or compare them with it
   record      Record a Redfish client's traffic to a BMC
   scaffold    Write a platform tree from a sanitized capture
+  version     Print the version of this build
 
 Flags:
   -h, --help[=true|false]      help for roost
@@ -794,4 +795,16 @@ Flags:
       --platform string     the name of the platform tree to write, which must not be there; required
       --roost string        the roost; the working directory by default (default ".")
       --waivers string      a file of waivers for residual findings, as capture verify takes it
+```
+
+## `roost version`
+
+```text
+Print the version of this build, then the format it reads, as --version does.
+
+Usage:
+  roost version [flags]
+
+Flags:
+  -h, --help[=true|false]   help for version
 ```
