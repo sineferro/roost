@@ -58,8 +58,58 @@ func verbatimBody(url string, body []byte) bool {
 // misplacedSchema says whether a JSON body's root names its JSON Schema and no resource, though it is served
 // outside the schemas, so it is sanitized as any body and noted.
 func misplacedSchema(url string, body []byte) bool {
+	return schemaRoot(body) && !verbatimURL(url)
+}
+
+// schemaRoot says whether a JSON body's root names its JSON Schema and makes it no resource.
+func schemaRoot(body []byte) bool {
 	schema, resource, _ := rootOf(body)
-	return schema && !resource && !verbatimURL(url)
+	return schema && !resource
+}
+
+// The words of a JSON Schema, those that the Redfish schemas add among them, by what they hold. Those that give a value of the
+// property defined, enum, default, const and examples, are none, and nor is a word that is not known.
+var (
+	// schemaTexts hold a text or a list of texts that tells of the property.
+	schemaTexts = wordSet("$comment $id $ref $schema copyright deprecated description excerpt excerptCopy format " +
+		"longDescription owningEntity pattern release required requiredOnCreate title type units uris versionAdded " +
+		"versionDeprecated")
+	// schemaNotes hold such a text by each name of an enum.
+	schemaNotes = wordSet("enumDeprecated enumDescriptions enumLongDescriptions enumVersionAdded enumVersionDeprecated")
+	// schemaMaps hold a schema by each name, and schemaLists a list of them; schemaParts hold one.
+	schemaMaps  = wordSet("$defs definitions parameters patternProperties properties")
+	schemaLists = wordSet("allOf anyOf oneOf")
+	schemaParts = wordSet("actionResponse additionalProperties items not")
+)
+
+func wordSet(words string) map[string]bool {
+	out := map[string]bool{}
+	for w := range strings.FieldsSeq(words) {
+		out[w] = true
+	}
+	return out
+}
+
+// defines says whether the string at path in a JSON Schema is a word of the schema's own on what it defines, and so no value of
+// a unit's. A string where the schema language has none is no such word.
+func defines(path []string, index []bool) bool {
+	named := func(i int) bool { return i < len(path) && !index[i] }
+	listed := func(i int) bool { return i < len(path) && index[i] }
+	for i := 0; named(i); {
+		switch k, last := path[i], len(path)-1; {
+		case schemaTexts[k]:
+			return i == last || i+1 == last && listed(last)
+		case schemaNotes[k]:
+			return i+1 == last && named(last)
+		case schemaMaps[k] && named(i+1), schemaLists[k] && listed(i+1):
+			i += 2
+		case schemaParts[k]:
+			i++
+		default:
+			return false
+		}
+	}
+	return false
 }
 
 // rootOf reads a JSON object's root members: whether one names its JSON Schema, whether one makes it a resource, and

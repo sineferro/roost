@@ -127,8 +127,10 @@ entries is `[]`, never `null`.
   an ordinal: `<match>#2`. In `metrics.prom` it is the line, from 1, as `/3`.
 - `findings[].offset`: where the match starts in the value, in bytes; in `metrics.prom`, in the line.
 - `findings[].matcher`: what found it. For a scan finding, a shape (such as `mac`, `ipv4`, `ipv6`, `uuid`, `hex`, `host`,
-  `base64` or `email`), `denylist`, `credential`, or `ruled`, which `capture verify` alone gives: a name or an account
-  under a member that names one, which is no pseudonym. Two shapes are credentials whatever they stand under: `crypt`, a
+  `base64` or `email`), `denylist`, `credential`, or `ruled`: a name or an account under a member
+  that names one, which is no pseudonym. The run replaces each in a resource, so `capture verify` gives it of an output
+  that was changed since, and both give it in a schema or registry, whose values stay: there what a JSON Schema says of
+  the property itself, such as its `description`, is none. Two shapes are credentials whatever they stand under: `crypt`, a
   password hash as crypt(5) writes one (its method `1`, `2`, `2a`, `2b`, `2x`, `2y`, `5`, `6`, `7`, `y` or `gy`
   between dollar signs, one or two fields, and a digest of 22 characters or more), and `jwt`, a JSON web token of
   three parts. A long part of either may be a `base64` finding too. A `credential` finding is a value in a capture's

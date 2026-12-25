@@ -141,3 +141,78 @@ func TestMemberNamesInAPseudonymsForm(t *testing.T) {
 		})
 	}
 }
+
+// A name under a member that a rule reads as a machine's or an account's is a finding of both tools in a document served where
+// schemas and registries are, but for the words by which a schema tells of the property that they define.
+func TestNamesInVerbatimDocuments(t *testing.T) {
+	t.Parallel()
+	const (
+		file     = "/redfish/v1/JsonSchemas/RvThing.v1_0_0.json"
+		registry = "/redfish/v1/Registries/RvNet.json"
+		host     = "/<match>/<match>/<match>/HostName" // where defined has its members
+	)
+	schema := func(members string) string { return `{"$schema": "https://schemas.example/v1.json", ` + members + `}` }
+	defined := func(members string) string {
+		return schema(`"definitions": {"RvThing": {"properties": {"HostName": ` + members + `}}}`)
+	}
+	for _, c := range []struct {
+		name, url, body, at string // at is where the one finding is, empty for none
+	}{
+		{"what a schema says of a property", file, defined(`{"description": "The host name of rvthing.", "longDescription":` +
+			` "Rvthing shall hold it.", "type": ["string", "null"], "$ref": "#/definitions/RvName", "versionAdded": "v1_2_0",` +
+			` "enumDescriptions": {"RvBare": "A machine alone."}}`), ""},
+		{"what a schema says deeper of a property", file, defined(`{"anyOf": [{"$ref": "#/definitions/RvName"}], "items":` +
+			` {"pattern": "^rv.*$"}, "patternProperties": {"^x": {"description": "Rvthing."}}}`), ""},
+		{"what a schema says of an action's parameter", file, schema(`"definitions": {"RvSet": {"parameters": {"UserName":` +
+			` {"description": "The rv account."}}}}`), ""},
+		{"a value an enum gives", file, defined(`{"enum": ["rvhost77"]}`), host + "/<match>/0"},
+		{"a default a schema gives", file, defined(`{"default": "rvhost77"}`), host + "/<match>"},
+		{"a text in place of a property's schema", file, defined(`"rvhost77"`), host},
+		{"a text's word holding an object", file, defined(`{"title": {"x": "rvhost77"}}`), host + "/title/<match>"},
+		{"an enum's notes holding objects", file, defined(`{"enumDescriptions": {"RvBare": {"x": "rvhost77"}}}`),
+			host + "/enumDescriptions/<match>/<match>"},
+		{"an enum's notes as a list", file, defined(`{"enumDescriptions": ["rvhost77"]}`), host + "/enumDescriptions/0"},
+		{"schemas by name as a list", file, defined(`{"properties": [{"description": "rvhost77"}]}`),
+			host + "/<match>/0/<match>"},
+		{"a list of schemas by name", file, defined(`{"anyOf": {"x": {"description": "rvhost77"}}}`),
+			host + "/<match>/<match>/<match>"},
+		{"a list in place of a property's schema", file, defined(`[{"description": "rvhost77"}]`), host + "/0/<match>"},
+		{"a name beside a schema's words", file, schema(`"title": "RvThing", "HostName": "rvhost77"`), "/HostName"},
+		{"what describes a name beside a schema's words", file, schema(`"HostName": {"description": "rvhost77"}`),
+			"/HostName/<match>"},
+		{"a schema's words in a resource", file, `{"$schema": "x", "@odata.id": "` + file + `", "properties": {"HostName":` +
+			` {"description": "rvhost77"}}}`, "/<match>/HostName/<match>"},
+		{"a schema's words in a document that names no schema", file, `{"properties": {"HostName": {"description": "rvhost77"}}}`,
+			"/<match>/HostName/<match>"},
+		{"a resource where schemas are", file, `{"@odata.id": "/redfish/v1/Managers/1", "HostName": "rvhost77"}`, "/HostName"},
+		{"a name beside a registry's messages", registry, `{"@odata.type": "#MessageRegistry.v1_6_0.MessageRegistry",` +
+			` "HostName": "rvhost77"}`, "/HostName"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			out, report, r, v := checked(t, small(t, nil, jsonAt(c.url, c.body)))
+			if string(bodyFor(t, out, c.url)) != c.body {
+				t.Fatal("the document changed")
+			}
+			if c.at == "" {
+				if len(report.Findings) > 0 || r.code != 0 || v.code != 0 {
+					t.Errorf("sanitize %d with %+v, verify %d (%s); want both clean", r.code, report.Findings, v.code, v.stderr)
+				}
+				return
+			}
+			got := scanned(report, fileOf(t, out, c.url), "ruled")
+			if len(got) != 1 || got[0].Pointer != c.at || got[0].Context != "<match>" || r.code != 1 || v.code != 1 ||
+				strings.Count(v.stderr, "finding in") != 1 || !strings.Contains(v.stderr, `"`+c.at+`"`) {
+				t.Errorf("sanitize %d with %+v, verify %d (%s); want the one finding at %s of both", r.code, report.Findings,
+					v.code, v.stderr, c.at)
+			}
+		})
+	}
+	t.Run("a schema served elsewhere is a resource, whose names verify finds", func(t *testing.T) {
+		t.Parallel()
+		if v := runVerify(t, "--in", small(t, nil, jsonAt(sys, defined(`{"description": "rvhost77"}`)))); v.code != 1 ||
+			!strings.Contains(v.stderr, host+"/<match>") {
+			t.Errorf("exit %d (%s); want the name under HostName", v.code, v.stderr)
+		}
+	})
+}
