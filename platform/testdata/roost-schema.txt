@@ -189,6 +189,14 @@ type platform.Emulation
   kind string inline
   recipes []platform.Recipe
 
+type platform.Enclosure
+  delivers map[string]string omitempty
+  flows []string omitempty
+  leaks []string omitempty
+  load string omitempty
+  powered map[string]string omitempty
+  share string omitempty
+
 type platform.EventLog
   logs map[string]platform.LogModel
 
@@ -229,6 +237,7 @@ type platform.Hardware
   components map[string]platform.Component
   computers map[string]platform.Computer
   counters map[string]platform.CounterRow
+  enclosure *platform.Enclosure omitempty
   faults platform.Faults
   firmwareRules map[string]platform.FirmwareRule
   hosts map[string]platform.Host

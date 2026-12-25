@@ -211,13 +211,16 @@ func stated(name, kind string, doc *yaml.Node) error {
 		if at := emptied(doc); at != "" {
 			return refusal(name, ErrMalformed, at+": a value written empty where leaving it out is the default")
 		}
+		if err := yamlfile.NoNull(yamlfile.Below(doc, "enclosure"), "/enclosure"); err != nil {
+			return said(name, err)
+		}
 	}
 	return nil
 }
 
 // emptied is the place at which a hardware document writes an empty string for a host's complete, noBoot, consolePort,
-// startsWhile or resetWhenOff, a statechart's parent or a constraint's when, each of which reads as leaving it out; ""
-// for none. The decoder cannot tell the two apart.
+// startsWhile or resetWhenOff, a statechart's parent, a constraint's when or the enclosure's load or share, each of which reads
+// as leaving it out; "" for none. The decoder cannot tell the two apart.
 func emptied(doc *yaml.Node) string {
 	for _, group := range []struct {
 		at   []string
@@ -231,13 +234,23 @@ func emptied(doc *yaml.Node) string {
 		}
 		for name, item := range yamlfile.Pairs(held) {
 			for _, key := range group.keys {
-				if v := yamlfile.Below(item, key); v != nil && v.Kind == yaml.ScalarNode && v.Tag == "!!str" && v.Value == "" {
+				if blank(yamlfile.Below(item, key)) {
 					return "/" + strings.Join(group.at, "/") + "/" + fault.Key(name.Value) + "/" + key
 				}
 			}
 		}
 	}
+	for _, key := range []string{"load", "share"} {
+		if blank(yamlfile.Below(doc, "enclosure", key)) {
+			return "/enclosure/" + key
+		}
+	}
 	return ""
+}
+
+// blank says whether v is there and is an empty string.
+func blank(v *yaml.Node) bool {
+	return v != nil && v.Kind == yaml.ScalarNode && v.Tag == "!!str" && v.Value == ""
 }
 
 // nulled refuses a capability named with a null value, which would read as not named, and a null in a surface's life or for a

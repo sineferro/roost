@@ -270,6 +270,14 @@ What is not certain is not listed:
 
 Bind such a place by hand once you know.
 
+### What feeds and cools the machine
+
+A capture does not say which of its values stand for the machine's own plugs and pipes, so no gap is listed for it. If the
+machine is to share power or coolant with others, add [`enclosure`](../reference/roost.md#the-enclosure) to `hardware.yaml` by
+hand: what says that the machine has power at its ports, the signal of all that it draws, its leak detectors and its flow
+sensors, and of a power shelf what says that it delivers and the signal that takes its share of a load. Leave out what you do
+not know.
+
 ### Proposals
 
 `roost gaps --propose` prints, in place of the gaps, the YAML that would close each, and writes nothing:

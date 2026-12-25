@@ -444,10 +444,12 @@ func TestSuiteLimitNotice(t *testing.T) {
 }
 
 // A directory at the roost's top that the format does not have is a notice, since a kind's name misspelled would else hide
-// all that is in it. What the format has, a file and a dotfile are none.
+// all that is in it. What the format has, what other programs keep in a roost, a file and a dotfile are none.
 func TestStrayDirectoryNotice(t *testing.T) {
-	stray := map[string]string{"scenario/s.yaml": "x", "machine/m.yaml": "x", "not a name/x": "x", "HUNTER2 too/x": "x"}
-	for _, held := range []string{"README.md", ".git/HEAD", "captures/raw/x/y", "waivers/lab1.jsonl"} {
+	stray := map[string]string{"scenario/s.yaml": "x", "site/s.yaml": "x", "machine/m.yaml": "x", "not a name/x": "x",
+		"HUNTER2 too/x": "x"}
+	for _, held := range []string{"README.md", ".git/HEAD", "captures/raw/x/y", "waivers/lab1.jsonl",
+		"networks/n.yaml", "sites/s.yaml"} {
 		stray[held] = "x"
 	}
 	ch, err := check(made(t, stray))
@@ -456,14 +458,15 @@ func TestStrayDirectoryNotice(t *testing.T) {
 	}
 	want := []string{"a directory at the roost's top is none that a roost has, so nothing in it was checked",
 		"machine is no directory that a roost has, so nothing in it was checked",
-		"scenario is no directory that a roost has, so nothing in it was checked"}
+		"scenario is no directory that a roost has, so nothing in it was checked",
+		"site is no directory that a roost has, so nothing in it was checked"}
 	if got := ch.Notices(); !slices.Equal(got, want) {
 		t.Errorf("Notices = %q, want %q", got, want)
 	}
 	t.Run("a symbolic link is one, but for one to a file of the roost", func(t *testing.T) {
 		dir := made(t, map[string]string{"README.md": "x", ".kept/s.yaml": "x"})
 		for name, to := range map[string]string{"scenario": ".kept", "machine": "gone", "platform": t.TempDir(),
-			"NOTES.md": "README.md", "waivers": ".kept"} {
+			"NOTES.md": "README.md", "waivers": ".kept", "networks": ".kept"} {
 			testkit.Must(t, os.Symlink(to, filepath.Join(dir, name)))
 		}
 		ch, err := check(dir)

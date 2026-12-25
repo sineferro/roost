@@ -150,14 +150,22 @@ func (h *Hardware) Guard(text string) (Guard, error) {
 		return Guard{}, refuse(true, "", "a guard of another form than mirror, of a key, equal or not to a word")
 	}
 	g := Guard{Key: statekey.Key(m[1]), Equal: m[2] == "==", Word: m[3]}
-	if !h.mirrors(g.Key) {
-		return Guard{}, &fault.Error{Kind: ErrReference, Why: "a key at which the machine holds nothing"}
+	if err := h.holds(g.Key, g.Word); err != nil {
+		return Guard{}, err
 	}
-	if states := statekey.States(g.Key); states != nil {
-		return g, word("", g.Word, states)
+	return g, nil
+}
+
+// holds refuses a k at which the machine holds nothing, and a text that k can never have.
+func (h *Hardware) holds(k statekey.Key, text string) error {
+	if !h.mirrors(k) {
+		return &fault.Error{Kind: ErrReference, Why: "a key at which the machine holds nothing"}
 	}
-	values := h.states(g.Key)
-	return g, refuse(values != nil && !slices.Contains(values, g.Word), "", "a value that the choice does not have")
+	if states := statekey.States(k); states != nil {
+		return word("", text, states)
+	}
+	values := h.states(k)
+	return refuse(values != nil && !slices.Contains(values, text), "", "a value that the choice does not have")
 }
 
 // mirrors says whether a guard can read k: a quantity, a slot of a part's firmware or of its choice, a region a chart, a link or

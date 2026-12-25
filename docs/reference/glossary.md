@@ -67,7 +67,7 @@ from which, and which firmware updates a controller takes. With none, every bund
 update is taken.
 
 **Hardware model.** A platform tree's `hardware.yaml`: the machine's computers and components, its power graph,
-signals, counter table, links, machine faults, wiring, firmware rules, statechart and hosts.
+signals, counter table, links, machine faults, wiring, firmware rules, statechart, hosts and enclosure.
 
 **Host.** A computer's operating side: its POST states, the state that completes its boot, how its OS answers a
 graceful request, and how long it takes to power on or off.

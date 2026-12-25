@@ -32,8 +32,8 @@ func TestRefusedByPlace(t *testing.T) {
 				"etag, invalid, numbers, report, unreadNull; a later release may read more"},
 		"a misspelt key of a hardware": {machines.Replace(hardware, "computers:", "computer:"),
 			hw + "line 6: /computer: has an unknown field: the keys here are apiVersion, components, computers, counters, " +
-				"faults, firmwareRules, hosts, kind, links, power, signals, sku, statechart, wiring; a later release " +
-				"may read more"},
+				"enclosure, faults, firmwareRules, hosts, kind, links, power, signals, sku, statechart, wiring; a later " +
+				"release may read more"},
 		"a misspelt key of a scenario's step": {machines.Replace(scenario, "BootOptions\", expect", "BootOptions\", expct"),
 			"roost: scenarios/boot-override.yaml has an unknown field: line 15: /steps/0/session/requests/0/expct: the keys " +
 				"here are body, each, expect, match, method, path, save; a later release may read more"},
