@@ -69,6 +69,20 @@ go install github.com/sineferro/roost/cmd/roost@latest   # installed on the Go b
 go test -tags testhooks ./...                         # the tests
 ```
 
+## Container image
+
+`ghcr.io/sineferro/roost:<release>`, such as `v0.4.1`, for amd64 and arm64, runs a release's own binary. Work on the directory
+you are in, as yourself, so that the files are yours and git takes the work tree for its owner's:
+
+```
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" ghcr.io/sineferro/roost:<release> check my-roost
+```
+
+Under a rootless engine leave `--user` out, as root there is you. Mount the top of the git work tree that a roost is in, or
+roost cannot tell that a capture's raw data would be committed. Give a file that holds a password or a key by a mount too.
+There is no `latest` tag: name a release, or better its digest. The image has git and no `ipmitool`. `make container` builds
+one from a checkout, as `roost:local`.
+
 ## License
 
 Licensed under BSD-3-Clause (`LICENSE`). Vendored DMTF mockups under `testing/testdata/dmtf/` keep their own BSD-3-Clause

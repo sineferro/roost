@@ -1,0 +1,5 @@
+# The image needs the release's Linux binaries and the licenses, and nothing else.
+*
+!dist/roost-linux-amd64
+!dist/roost-linux-arm64
+!dist/LICENSES.txt
