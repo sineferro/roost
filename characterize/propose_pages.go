@@ -11,6 +11,7 @@ import (
 
 	"github.com/sineferro/roost/characterize/importer"
 	"github.com/sineferro/roost/platform/profile"
+	"github.com/sineferro/roost/redfish"
 	"github.com/sineferro/roost/redfish/rfbody"
 )
 
@@ -66,7 +67,7 @@ func pageShapeOf(r importer.Resource) (pageShape, bool) {
 	}
 	m, _ := object(r.Body)
 	l, _ := memberOf(m, "Members").(List)
-	next, _ := memberOf(m, "Members@odata.nextLink").(string)
+	next, _ := memberOf(m, nextLink).(string)
 	own, _ := memberOf(m, "@odata.id").(string)
 	x := pageShape{owner: ownerOf(r), typ: typ, members: len(l)}
 	x.step, x.odd = skipOf(next, start, r.Path, own)
@@ -80,17 +81,11 @@ func skipOf(link string, start int, paths ...string) (int, string) {
 	if len(link) > maxLink {
 		return 0, oddLink
 	}
-	if scheme, rest, ok := strings.Cut(link, "://"); ok && (scheme == "http" || scheme == "https") {
-		link = strings.TrimLeftFunc(rest, func(r rune) bool { return r != '/' && r != '?' })
-	}
-	bare := func(s string) string {
-		s, _, _ = strings.Cut(s, "?")
-		return strings.TrimSuffix(s, "/")
-	}
+	link = redfish.Local(link)
 	_, raw, _ := strings.Cut(link, "?")
 	q, err := rfbody.ParseQuery(raw)
 	if err != nil || q.Skip == nil || q.Unknown ||
-		!slices.ContainsFunc(paths, func(p string) bool { return bare(p) == bare(link) }) {
+		!slices.ContainsFunc(paths, func(p string) bool { return redfish.SamePath(p, link) }) {
 		return 0, oddLink
 	}
 	switch n := *q.Skip - start; {

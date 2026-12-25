@@ -20,19 +20,26 @@ const maxDepth = 56
 // object is the JSON object of body as a Map that keeps its members in the order written, and whether it is one. It reads
 // the body as strict JSON, as every body is read, so a name given twice or text that is not UTF-8 is no object.
 func object(body []byte) (Map, bool) {
-	var o ordered
-	if redfish.Strict(body, maxMachineBytes, &o) != nil {
-		return nil, false
-	}
-	m, ok := o.v.(Map)
+	v, _ := valueIn(body, 0)
+	m, ok := v.(Map)
 	return m, ok
 }
 
+// valueIn is the JSON value of text, read as object reads one, that stands below depth levels of a body, and whether it is one.
+func valueIn(text []byte, depth int) (any, bool) {
+	o := ordered{depth: depth}
+	err := redfish.Strict(text, maxMachineBytes, &o)
+	return o.v, err == nil
+}
+
 // ordered is a JSON value as the emitter writes it: an object as a Map in the order written, and a number as written.
-type ordered struct{ v any }
+type ordered struct {
+	v     any
+	depth int
+}
 
 func (o *ordered) UnmarshalJSONFrom(d *jsontext.Decoder) (err error) {
-	o.v, err = read(d, 0)
+	o.v, err = read(d, o.depth)
 	return err
 }
 

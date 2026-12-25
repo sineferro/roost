@@ -52,6 +52,31 @@ func TestScaffoldOutputCut(t *testing.T) {
 	}
 }
 
+// A collection that the machine may hold short is told, with the members the machine holds of it, and whether a page is missing
+// or only the count is higher.
+func TestScaffoldTellsACutCollection(t *testing.T) {
+	const chassis = "/redfish/v1/Chassis"
+	for name, c := range map[string]struct{ more, want string }{
+		"a next page that the capture lacks": {`"Members@odata.nextLink": "` + chassis + `?$skip=1"`,
+			"the capture does not hold all of " + chassis + ": the machine has 1 of its members"},
+		"a count over what the pages give": {`"Members@odata.nextLink": "` + chassis + `", "Members@odata.count": 2`,
+			"the count of " + chassis + " is higher than the 1 members that its pages give"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := authortest.Empty(t)
+			authortest.CaptureOf(t, dir, machines.Crafted(t, machines.Replace("machines/plain.yaml",
+				"collection: {type: ChassisCollection, name: Chassis, members: [/redfish/v1/Chassis/1]}",
+				`body: {"@odata.type": "#ChassisCollection.ChassisCollection", Name: Chassis, `+
+					`Members: [{"@odata.id": /redfish/v1/Chassis/1}], `+c.more+`}`)), "plain", "cap")
+			code, _, stderr := run([]string{"roost", "scaffold", "--roost", dir, "--capture", "cap", "--platform", "scaf",
+				"--machine", "mach"})
+			if want := "tyto roost scaffold: " + c.want + "\n"; code != int(exit.OK) || stderr != want {
+				t.Errorf("scaffold exited %d, saying %q, want %q", code, stderr, want)
+			}
+		})
+	}
+}
+
 func TestRoostAuthoringAids(t *testing.T) {
 	t.Run("T-ROOST-009", func(t *testing.T) {
 		dir := authortest.Roost(t, "relay", "cap")

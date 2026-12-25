@@ -31,14 +31,20 @@ func holds(s string) bool {
 }
 
 // machineFile is the machine file of the capture: one style for each controller that answered, drawn from the head of its
-// first answer, and each resource as a plain body under its style. The bodies are the capture's as sanitized, which is
-// the machine's oracle made of it; what the file does not say, as the answers to what is missing, is left for its
-// characteriser.
-func machineFile(ctx context.Context, o *opened, req Request) ([]byte, error) {
+// first answer, and each resource as a plain body under its style, a collection that came in pages as one, whose pages the
+// family's rules make; cuts are those that may be short. The bodies are the capture's as sanitized, which is the machine's
+// oracle made of it; what the file does not say, as the answers to what is missing, is left for its characteriser.
+func machineFile(ctx context.Context, o *opened, req Request) (data []byte, cuts []Cut, err error) {
 	styles := Map{}
 	var resources List
 	have, paths := map[string]bool{}, map[string]bool{}
 	raw := 0
+	spend := func(n int) error {
+		if raw += n; raw > maxMachineBytes {
+			return ErrBounds
+		}
+		return interrupted(ctx)
+	}
 	for _, r := range o.store.Resources() {
 		c := ownerOf(r)
 		at := r.Path
@@ -48,15 +54,20 @@ func machineFile(ctx context.Context, o *opened, req Request) ([]byte, error) {
 		if r.Defect != "" || !resourcePath.MatchString(at) || paths[c+at] {
 			continue
 		}
-		if raw += len(r.Body); raw > maxMachineBytes {
-			return nil, ErrBounds
-		}
-		if err := interrupted(ctx); err != nil {
-			return nil, err
+		if err := spend(len(r.Body)); err != nil {
+			return nil, nil, err
 		}
 		body, ok := decodeBody(r.Body)
 		if !ok {
 			continue
+		}
+		body, cut, err := whole(o.store, r, body, spend)
+		if err != nil {
+			return nil, nil, err
+		}
+		if cut != nil {
+			cut.At = shown(at)
+			cuts = append(cuts, *cut)
 		}
 		paths[c+at] = true
 		if !have[c] {
@@ -70,15 +81,15 @@ func machineFile(ctx context.Context, o *opened, req Request) ([]byte, error) {
 		resources = append(resources, append(res, Member{"body", body}))
 	}
 	if len(resources) == 0 {
-		return nil, ErrBounds
+		return nil, nil, ErrBounds
 	}
 	slices.SortStableFunc(styles, func(a, b Member) int { return strings.Compare(a.Key, b.Key) })
-	data := Emit(document("Machine", Member{"family", o.store.Family()}, Member{"platform", req.Platform},
+	data = Emit(document("Machine", Member{"family", o.store.Family()}, Member{"platform", req.Platform},
 		Member{"styles", styles}, Member{"resources", resources}))
 	if err := o.roost.FitMachine(req.Machine, data); err != nil {
-		return nil, machineRefusal(err)
+		return nil, nil, machineRefusal(err)
 	}
-	return data, nil
+	return data, cuts, nil
 }
 
 // machineRefusal is err, a refusal of the machine file with the roost's machines, as a scaffold's: a file past its own

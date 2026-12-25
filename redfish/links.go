@@ -317,6 +317,23 @@ func ParseRef(raw string) Ref {
 	return ref
 }
 
+// Local is a link as the service that gave it reads it: an absolute one by its path, as a client follows it to that service.
+func Local(link string) string {
+	if scheme, rest, ok := strings.Cut(link, "://"); ok && (scheme == "http" || scheme == "https") {
+		return strings.TrimLeftFunc(rest, func(r rune) bool { return r != '/' && r != '?' })
+	}
+	return link
+}
+
+// SamePath says whether two links have one path, whatever their queries and with a slash at the end or without.
+func SamePath(a, b string) bool {
+	bare := func(s string) string {
+		s, _, _ = strings.Cut(s, "?")
+		return strings.TrimSuffix(s, "/")
+	}
+	return bare(a) == bare(b)
+}
+
 // hasScheme is true when raw starts with an RFC 3986 scheme and a colon.
 func hasScheme(raw string) bool {
 	for i, c := range raw {
