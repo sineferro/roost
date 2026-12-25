@@ -299,13 +299,13 @@ entries is `[]`, never `null`.
   The values that an annotation of a property gives (`HostName@Redfish.AllowableValues`) are here under the annotation's name,
   and an `ETag`, a member's or a header's, where it is not made of a digest, a date, a number or base64.
   A number that a `MetricValue` or a `Reading` gives as a string is not here: it changes from one pass to the next.
-  A string that a keep rule names stays, and is here unless it is plainly what its member promises. A version, a part number
-  or a model is that if it is made of numbers, codes of capitals and digits, words of up to three letters and the words of
-  the vocabulary and of releases (`dirty`, `beta`), and holds no shape that the scan finds, no sign but those a version
-  has, no eight digits in a row but a date's, no address where a part number
-  goes, and, of a version, no code that a serial number may be. A hash or a signature is that if it is hex digits or base64.
-  A serial number written alone where a part number goes, and an address
-  where a version goes, cannot be told from one.
+  A string that a keep rule names stays, but for a MAC address or a GUID written with colons in it, as
+  [the capture guide](../guides/capture.md) says, and is here unless it is plainly what its member promises. A
+  version, a part number or a model is that if it is made of numbers, codes of capitals and digits, words of up to three
+  letters and the words of the vocabulary and of releases (`dirty`, `beta`), and holds no shape that the scan finds, no sign
+  but those a version has, no eight digits in a row but a date's, no address where a part number goes, and, of a version, no
+  code that a serial number may be. A hash or a signature is that if it is hex digits or base64. A serial number written
+  alone where a part number goes, and an address where a version goes, cannot be told from one.
 - `kept[].file` and `kept[].field`: the output's file, `bodies` standing for all of a capture's, and the label, member or
   header that the text stands under; `body` for an error page. An entry with no field counts the rest, past the first 1000 of a
   file (`inband.maxKept`, `sanitize.maxPassed`) or 1 MiB of texts (`inband.maxKeptBytes`, `sanitize.maxPassedBytes`), and one with a
@@ -342,8 +342,9 @@ On macOS use `shasum -a 256` for `sha256sum`.
 - With `--rules`, the list must equal the report's, in order. A file left out, added or moved exits 2, naming it.
 - Each named file's SHA-256 must equal the one the report lists. A file that differs exits 2, naming it.
 - Base is never held to its digest. It is the binary's own and cannot be named, and verify scans with the current base. An
-  output made by an older build still verifies after an upgrade, but verify says on standard error where the report's `version`
-  of base is older than this build's, as newer rules have then not been applied, or newer.
+  output made by an older build still verifies after an upgrade, unless this build's scan finds what the older one's did not,
+  as a GUID written as a version. Verify says on standard error where the report's `version` of base is older than this
+  build's, as newer rules have then not been applied, or newer.
 - A `report` other than `2` exits 2, and so does a `pseudonyms.scheme` above this build's, in the report or in the capture's own
   stamp. `roost record verify` holds a trace's stamp to the same.
 - A MAC address whose fourth octet is `5a` and that `macs` does not list is a finding: the run did not write it.

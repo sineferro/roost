@@ -47,6 +47,20 @@ func promiseOf(path []string, index []bool) promise {
 	return promiseText
 }
 
+// unitIn says which shapes are one unit's in a member that a keep rule names and that promises p. A version may be written as
+// an address or a digest is, but never with a colon between pairs, as a MAC address is, or groups, as a GUID is. A PCI device's
+// four IDs, which tell a product, have a GUID's groups, so one in groups is looked for in a version alone.
+func unitIn(p promise) func(scan.Found) bool {
+	const inPairs, inGroups = 23, 19
+	return func(m scan.Found) bool {
+		if p == promiseDigest || !strings.Contains(m.Text, ":") {
+			return false
+		}
+		return m.Matcher == scan.MAC || m.Matcher == scan.Hex &&
+			(len(m.Text) == inPairs || len(m.Text) == inGroups && p == promiseVersion)
+	}
+}
+
 var (
 	digest  = regexp.MustCompile(`^(?:(?i:sha|md)-?[0-9]{1,3}[:=-])?(?:[0-9A-Fa-f][ :-]?){16,}$`)
 	encoded = regexp.MustCompile(`^[A-Za-z0-9+/_-]{24,}={0,2}$`)

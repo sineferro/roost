@@ -556,8 +556,11 @@ type where struct {
 // textOpts say how one string is read: whether shapes are looked for, whether it is a Redfish path, whether it is
 // a registry or schema's text, and of its prose, and whether it is a member name of a body, which no pseudonym is written
 // into, so that a shape in the form of one is an original. Unruled is a text of a verbatim document. Bare has a finding tell
-// nothing of what stands beside it.
-type textOpts struct{ shapes, path, registry, static, raw, unruled, bare bool }
+// nothing of what stands beside it. Of says which shapes are looked for, nil for all.
+type textOpts struct {
+	shapes, path, registry, static, raw, unruled, bare bool
+	of                                                 func(scan.Found) bool
+}
 
 // text scans one string for shapes and denylist words.
 func (s *scanner) text(w where, str string, o textOpts) error {
@@ -582,6 +585,7 @@ func (s *scanner) text(w where, str string, o textOpts) error {
 			}
 			for _, m := range scan.Except(v.text, o.path, drawn) {
 				switch {
+				case o.of != nil && !o.of(m):
 				case s.guards.skip(v.text, m), o.registry && versionQuad(v.text, m):
 				// An example in a registry's prose is no identifier unless the output holds it elsewhere.
 				case o.static && !s.live[shapeKey(m)]:
