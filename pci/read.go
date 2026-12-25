@@ -255,7 +255,7 @@ func (s sysfs) more(f *Function) bool {
 		if !ok {
 			return false
 		}
-		if bus != 0xff { // all ones, as of a bridge that is asleep; a path says it where that is the bus
+		if bus < 0xff { // ff is all ones, as of a bridge that is asleep; a path says it where that is the bus
 			far := Byte(bus) //nolint:gosec // at most ff
 			f.Secondary = &far
 		}
