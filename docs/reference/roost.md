@@ -2475,7 +2475,8 @@ recipes:
 
 `kind: PCILayout`. Optional. The PCI functions that the operating system of a computer of `hardware.yaml` sees, and how they
 hang together, at one level of the firmware they depend on. [`roost pci`](cli.md#roost-pci) makes it from listings taken on
-the machine; it is made again rather than edited. tyto does not read it yet.
+the machine; it is made again rather than edited. tyto shows it to a guest that it runs as the computer's host, where the
+run's settings ask for it.
 
 ```yaml
 apiVersion: roost/v1
