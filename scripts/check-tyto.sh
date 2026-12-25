@@ -4,7 +4,8 @@
 # Builds and vets the tyto checked out at DIR on the roost this script lies in, by a workspace outside both, and runs the
 # tests of its packages that import roost, so that a change here that breaks tyto shows here. A tyto from before it was built
 # on roost has nothing to check, which passes. Left out are the tests that build without the workspace, as a release is
-# built: they would try the roost that tyto requires, not this one.
+# built: they would try the roost that tyto requires, not this one. So is the one that holds tyto's reference to the help
+# of its commands: it quotes roost's, which a release may reword without breaking anything.
 set -euo pipefail
 if [ $# -ne 1 ]; then
 	echo "usage: check-tyto.sh DIR" >&2
@@ -37,4 +38,4 @@ packages=$(go list -tags testhooks \
 	-f '{{.ImportPath}} {{join .Imports " "}} {{join .TestImports " "}} {{join .XTestImports " "}}' ./... |
 	awk '/ github\.com\/sineferro\/roost\// { print $1 }')
 # shellcheck disable=SC2086 # one word for each package
-go test -tags testhooks -timeout 10m -skip '^(TestRelease|TestGoIPMI)' $packages
+go test -tags testhooks -timeout 10m -skip '^(TestRelease|TestGoIPMI|TestReferences$)' $packages
