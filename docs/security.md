@@ -87,7 +87,11 @@ A machine file that `roost scaffold --machine` writes holds bodies copied from a
 its report and of `capture verify`. Review it as you review the capture before you commit or share it.
 
 A sanitized capture still shows, by design, what a tool under test needs and what identifies only a product: the
-manufacturer, model, part numbers, firmware and software versions, and each MAC address's OUI, the vendor's prefix.
+manufacturer, model, part numbers, firmware and software versions, and each MAC address's OUI, the vendor's prefix. A
+`ServiceLabel` stays where it is made of the words of the schemas, or is one of a closed list of words for a place in a
+machine (`plainPlace` in `internal/rules/words.go`) by itself or with an index of up to two digits, as `SXM1`, `PCIe Slot 3`
+and `DIMM A1` are, or is up to four of these with commas between, as `NIC 1, Slot 2` is; any other is replaced as a name, and so
+is each text that holds it.
 What stands in such a member and does not read as one, such as the host a firmware was built on, stays too, and is in the
 report's `kept`.
 

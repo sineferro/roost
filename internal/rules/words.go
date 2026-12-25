@@ -274,5 +274,31 @@ func (e *entry) leaves(v string, number bool) bool {
 	case e.kind.class == identity.Secret:
 		return !digitsOnly(v)
 	}
-	return e.kind.guess == Placed && (strings.Contains(v, "/") || Phrase(v))
+	return e.kind.guess == Placed && (strings.Contains(v, "/") || Phrase(v) ||
+		e.name == "ServiceLabel" && plainPlaces(v))
 }
+
+// maxPlaces is the most places one service label names.
+const maxPlaces = 4
+
+// plainPlaces says whether a service label is a plain place, or a few with commas between.
+func plainPlaces(v string) bool {
+	places := strings.Split(v, ",")
+	for i, p := range places {
+		if i > 0 {
+			p = strings.TrimPrefix(p, " ")
+		}
+		if !plainPlace.MatchString(p) {
+			return false
+		}
+	}
+	return len(places) <= maxPlaces
+}
+
+// plainPlace is a service label that says no more than which part of a machine it is on: one of a closed list of words for one,
+// by itself or with an index, which is a number of up to two digits, or a letter and such a number set apart from the word. A
+// longer number may be a serial's or an asset's.
+var plainPlace = regexp.MustCompile(`(?i)^(?:backplane|bay|board|connector|cpld|cpu|dimm|disk|drive|drive bay|drive slot|` +
+	`fan|gpu|hdd|m\.2|m\.2 drive slot|m\.2 nvme drive slot|m\.2 slot|memory|mezzanine|midplane|module|nic|nvme|nvme bay|` +
+	`nvme drive bay|nvme drive slot|nvme slot|ocp|ocp slot|osfp|pcie|pcie riser|pcie slot|port|power supply|psu|qsfp|riser|` +
+	`riser slot|sfp|slot|socket|ssd|sxm|usb)(?:[ _-]?[0-9]{1,2}|[ _-][a-z][0-9]{1,2})?$`)
