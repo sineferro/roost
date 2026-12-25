@@ -343,3 +343,42 @@ func TestHostOff(t *testing.T) {
 		t.Error("where both forms were captured, the one without the slash is not the one read")
 	}
 }
+
+// A row with words of its own says off in its own word, at its own place, and in no other.
+func TestHostOffByWords(t *testing.T) {
+	const system = "/redfish/v1/Systems/1"
+	table := admitted.Own(t)
+	paused, swapped := map[string]string{"off": "Paused"}, map[string]string{"on": "Off", "off": "On"}
+	for _, c := range []struct {
+		name, path, body, pointer string
+		words                     map[string]string
+		want                      bool
+	}{
+		{"the row's word for off", system, `{"PowerState":"Paused"}`, "/PowerState", paused, true},
+		{"the word that the row's stands in place of", system, `{"PowerState":"Off"}`, "/PowerState", paused, false},
+		{"on, that the row has no word for", system, `{"PowerState":"On"}`, "/PowerState", paused, false},
+		{"off, that the row has no word for", system, `{"PowerState":"Off"}`, "/PowerState", map[string]string{"on": "Up"}, true},
+		{"off by two words exchanged", system, `{"PowerState":"On"}`, "/PowerState", swapped, true},
+		{"on by two words exchanged", system, `{"PowerState":"Off"}`, "/PowerState", swapped, false},
+		{"a word that is no PowerState of the schema", system, `{"PowerState":"Idle"}`, "/PowerState",
+			map[string]string{"off": "Idle"}, true},
+		{"a place beside PowerState", system, `{"PowerState":"On","Oem":{"Host":"Paused"}}`, "/Oem/Host", paused, true},
+		{"a captured path with a closing slash", system + "/", `{"PowerState":"Paused"}`, "/PowerState", paused, true},
+		{"no text at the place", system, `{"PowerState":null}`, "/PowerState", paused, false},
+		{"no resource at the path", system + "0", `{"PowerState":"Paused"}`, "/PowerState", paused, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			s, _, err := importer.ImportRecords([]answerer.Record{
+				{Path: "/redfish/v1", Status: 200, Body: []byte(`{"@odata.id":"/redfish/v1"}`)},
+				{Path: c.path, Status: 200, Body: []byte(c.body)}}, importer.Options{Family: "plain", Families: table})
+			if err != nil {
+				t.Fatal(err)
+			}
+			set := &platform.Set{ControllerSet: platform.ControllerSet{Stated: []platform.StatedRow{
+				{At: system + "#" + c.pointer, Source: "host.power", Words: c.words}}}}
+			if got := admission.HostOff(&platform.Platform{Sets: map[string]*platform.Set{"bmc": set}}, s); got != c.want {
+				t.Errorf("HostOff = %v, want %v", got, c.want)
+			}
+		})
+	}
+}

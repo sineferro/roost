@@ -4,6 +4,7 @@ package admission
 
 import (
 	"cmp"
+	"encoding/json"
 	"maps"
 	"slices"
 	"strings"
@@ -13,6 +14,8 @@ import (
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/platform/answerer"
 	"github.com/sineferro/roost/platform/profile"
+	"github.com/sineferro/roost/platform/statekey"
+	"github.com/sineferro/roost/redfish/rfbody"
 )
 
 // admit holds the capture to the tree it is modelled on: it is the capture the set of the exposing controller is keyed by,
@@ -128,7 +131,7 @@ func HostOff(pl *platform.Platform, s *importer.Store) bool {
 	state, off := s.HostState(), false
 	for _, set := range pl.Sets {
 		for _, row := range set.Stated {
-			path, _, _ := strings.Cut(row.At, "#")
+			path, pointer, _ := strings.Cut(row.At, "#")
 			if row.Source != hostPowerSource {
 				continue
 			}
@@ -138,12 +141,33 @@ func HostOff(pl *platform.Platform, s *importer.Store) bool {
 			if !ok {
 				held = state[path+"/"]
 			}
-			if off = held == "Off"; !off {
+			if row.Words != nil {
+				// The row's own word need be none of the schema's, which are all that the host's state holds.
+				held = textAt(s, path, pointer)
+			}
+			if off = held == row.Text(statekey.PowerOff); !off {
 				return false
 			}
 		}
 	}
 	return off
+}
+
+// textAt is the text that the capture s shows at pointer of the resource at path, in either slash form; "" for none.
+func textAt(s *importer.Store, path, pointer string) string {
+	r, ok := s.Resource(path)
+	if !ok {
+		r, _ = s.Resource(path + "/")
+	}
+	at, err := rfbody.Locate(r.Body, pointer)
+	if err != nil {
+		return ""
+	}
+	var text string
+	if json.Unmarshal(r.Body[at.Start:at.End], &text) != nil {
+		return ""
+	}
+	return text
 }
 
 // answered holds that every controller the tree exposes, whose set the tree selects, answered in the capture.

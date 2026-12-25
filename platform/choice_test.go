@@ -370,10 +370,8 @@ func FuzzChoices(f *testing.F) {
 	f.Add("m", "Plain", "dc-cycle,", "mirror(host.halted) == bios.m.active")
 	f.Add("fw", "Smart", "none,reseat", "mirror(bios.fw.passed) == 1")
 	f.Add("a.b", "b", "", "")
+	f.Add("a: b\n\nc", "b", "none", "mirror(host.power) == on")
 	f.Fuzz(func(t *testing.T, name, second, by, runs string) {
-		if strings.Contains(name, ": ") || strings.Contains(name, "\n") {
-			t.Skip("a name with which a place is not told apart from the cause")
-		}
 		text := func(v any) string {
 			b, err := json.Marshal(v)
 			if err != nil {

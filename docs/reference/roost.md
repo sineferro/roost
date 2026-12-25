@@ -1435,7 +1435,7 @@ the primary's levels. A `capture.json` that records states must record exactly t
 unit and an entry that names one must agree on it.
 
 A sanitized capture shows the host off where every stated row of the platform whose source is `host.power` reads `Off` in
-it, and tags hold both ways: one that shows the host off, the primary included, carries `hostPower: off`, and one that
+it, or the row's own word for `off` where its `words` give one, and tags hold both ways: one that shows the host off, the primary included, carries `hostPower: off`, and one that
 does not, carries no `hostPower`; serve and `tyto roost check` refuse either kind of mismatch. A tree that binds no `host.power`
 shows nothing of its host's power, so none of its captures may be tagged off. A machine's power is what its file says:
 `hostPower` is refused on a `machine`, and a machine's capture is not held to its power.

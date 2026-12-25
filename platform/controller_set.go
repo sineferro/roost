@@ -144,17 +144,16 @@ func (r StatedRow) checkWhile(h *Hardware) error {
 		return refuse(r.Else != "", "/while", "left out beside else")
 	}
 	_, err := h.Guard(r.While)
-	k := statekey.Key(r.Source)
-	shows := slices.ContainsFunc(h.states(k), func(s string) bool { return r.text(k, s) == r.Else })
+	shows := slices.ContainsFunc(h.states(statekey.Key(r.Source)), func(s string) bool { return r.Text(s) == r.Else })
 	return cmp.Or(fault.Under(err, "while"), refuse(!shows, "/else", "a text that the row shows of no word of its source"))
 }
 
-// text is what the row shows for the word w at k.
-func (r StatedRow) text(k statekey.Key, w string) string {
+// Text is what the row shows for w, a word that the machine holds at its source.
+func (r StatedRow) Text(w string) string {
 	if text, ok := r.Words[w]; ok {
 		return text
 	}
-	return statekey.Rendered(k, w)
+	return statekey.Rendered(statekey.Key(r.Source), w)
 }
 
 // checkWords holds the words of a row to those that its source's key may hold, and what the key is shown as to one text for
@@ -163,10 +162,9 @@ func (r StatedRow) checkWords(h *Hardware) error {
 	if r.Words == nil {
 		return nil
 	}
-	k := statekey.Key(r.Source)
-	states, shown := h.states(k), map[string]bool{}
+	states, shown := h.states(statekey.Key(r.Source)), map[string]bool{}
 	for _, s := range states {
-		text := r.text(k, s)
+		text := r.Text(s)
 		if shown[text] {
 			return refuse(true, "/words", "one text for two words of the source")
 		}
