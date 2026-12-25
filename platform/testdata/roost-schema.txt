@@ -796,6 +796,8 @@ type platform.UpdateTask
   collection string omitempty
   completes string omitempty
   messages map[string]platform.TaskMessage omitempty
+  monitors string omitempty
+  payload string omitempty
   type string omitempty
 
 type platform.VerifyPhase

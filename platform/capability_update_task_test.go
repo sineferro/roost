@@ -76,3 +76,32 @@ func TestFirmwareUpdateTaskMessages(t *testing.T) {
 		t.Errorf("read %+v, want the text and its argument as written", m)
 	}
 }
+
+// What a task shows of its request, and its monitor, are stated only of a type whose version has the properties.
+func TestFirmwareUpdateTaskProperties(t *testing.T) {
+	const at = "monitors: /redfish/v1/TaskService/TaskMonitors"
+	for _, c := range []struct {
+		name, task string
+		loads      bool
+	}{
+		{"the request shown, of the type where none is given", "payload: shown", true},
+		{"the request hidden", "payload: hidden", true},
+		{"the request in another word", "payload: omitted", false},
+		{"the request, of the first version that has it", "payload: hidden, type: '#Task.v1_3_0.Task'", true},
+		{"the request, of the version before", "payload: hidden, type: '#Task.v1_2_9.Task'", false},
+		{"the request, of a version of two digits", "payload: shown, type: '#Task.v1_10_0.Task'", true},
+		{"the request, of a later major version", "payload: shown, type: '#Task.v2_0_0.Task'", true},
+		{"monitors, of the type where none is given", at, true},
+		{"monitors, of the first version that has one", at + ", type: '#Task.v1_2_0.Task'", true},
+		{"monitors, of the version before", at + ", type: '#Task.v1_1_9.Task'", false},
+		{"monitors at no path", "monitors: TaskMonitors", false},
+		{"monitors at a path of a slash too many", at + "/", false},
+		{"monitors below the manager", "monitors: '{manager}/TaskMonitors'", false},
+		{"monitors that are the tasks", "monitors: /redfish/v1/TaskService/Tasks", false},
+		{"monitors below the tasks", "monitors: /redfish/v1/T/A, collection: /redfish/v1/T", false},
+		{"monitors above the tasks", "monitors: /redfish/v1/T, collection: /redfish/v1/T/A", false},
+		{"monitors beside tasks of a name that theirs begins with", "monitors: /redfish/v1/TA, collection: /redfish/v1/T", true},
+	} {
+		t.Run(c.name, func(t *testing.T) { loadUpdate(t, "{task: {"+c.task+"}}", c.loads) })
+	}
+}

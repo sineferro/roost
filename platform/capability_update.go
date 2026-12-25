@@ -278,6 +278,48 @@ type UpdateTask struct {
 	// `Message` where the text is known and an argument is given for each place in it, and its `MessageArgs` where they are
 	// given or a known text has no place; what is not known is left out.
 	Messages map[string]TaskMessage `yaml:"messages,omitempty"`
+	// Payload is what the tasks say of the request that made them, in the property of that name: `shown` gives it, beside a
+	// `HidePayload` of false; `hidden` gives a `HidePayload` of true alone; and neither property is there where it is not
+	// given. Shown are the method, the path without its query, the headers that say nothing of who asked, and, of a
+	// `SimpleUpdate`, what the controller read of its body. A login, a password, a token, a cookie and the query of the
+	// image's address never are. It needs a `type` of v1_3_0 or later.
+	Payload string `yaml:"payload,omitempty"`
+	// Monitors is the path that the task monitors are below, each by the id of its task and shown as the task's `TaskMonitor`.
+	// A GET of one answers 202 with the task while it runs; then the family's answer to a write done, or the general error where
+	// the task ended in an exception. None is shown or served where not given. It needs a `type` of v1_2_0 or later, and is
+	// neither above nor below the tasks.
+	Monitors string `yaml:"monitors,omitempty"`
+}
+
+// The words of Payload; one not given shows nothing of the request.
+const (
+	PayloadShown  = "shown"
+	PayloadHidden = "hidden"
+)
+
+var taskPayloads = []string{PayloadShown, PayloadHidden}
+
+// before says whether the version that t's type names, v1_4_3 where it names none, is before major 1's minor.
+func (t UpdateTask) before(minor int) bool {
+	v := taskVersion.FindStringSubmatch(t.Type)
+	if v == nil {
+		return false
+	}
+	major, _ := strconv.Atoi(v[1]) // the largest int where it is past one
+	n, _ := strconv.Atoi(v[2])
+	return major < 2 && n < minor
+}
+
+// checkRequest holds what the tasks say of their requests and monitors to the properties that their type has.
+func (t UpdateTask) checkRequest() error {
+	m, tasks := t.Monitors+"/", cmp.Or(t.Collection, "/redfish/v1/TaskService/Tasks")+"/"
+	return cmp.Or(word("/task/payload", cmp.Or(t.Payload, PayloadShown), taskPayloads),
+		refuse(t.Payload != "" && t.before(3), "/task/payload", "given of a type before v1_3_0"),
+		pathAt("/task/monitors", t.Monitors, false),
+		refuse(t.Monitors != "" && !strings.HasPrefix(m, "/redfish/v1/"), "/task/monitors", "no path below /redfish/v1/"),
+		refuse(t.Monitors != "" && (strings.HasPrefix(m, tasks) || strings.HasPrefix(tasks, m)), "/task/monitors",
+			"the path of the tasks, or one above or below it"),
+		refuse(t.Monitors != "" && t.before(2), "/task/monitors", "given of a type before v1_2_0"))
 }
 
 // TaskMessage is what one message of a task says.
@@ -376,6 +418,7 @@ func (f *FirmwareUpdate) check() error {
 		pathAt("/task/collection", c, false),
 		refuse(c != "" && !strings.HasPrefix(c, "/redfish/v1/"), "/task/collection", "no path below /redfish/v1/"),
 		refuse(t.Type != "" && !taskType.MatchString(t.Type), "/task/type", "no type as #Task.v1_7_4.Task"),
+		t.checkRequest(),
 		refuse(len(f.Refusals) > maxCapEntries, "/refusals", "more than 64 entries"),
 		fault.Values("refusals", f.Refusals, func(n string, r UpdateRefusal) error {
 			return cmp.Or(refuse(!IsName(n) || len(n) > maxCapValue, "", noID), r.check(),

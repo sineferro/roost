@@ -231,6 +231,7 @@ func (*ResetKeepsSessions) check() error { return nil }
 
 var (
 	taskType    = regexp.MustCompile(`^#[A-Za-z]+\.v[0-9]+_[0-9]+_[0-9]+\.[A-Za-z]+$`)
+	taskVersion = regexp.MustCompile(`\.v([0-9]+)_([0-9]+)_`)
 	messageName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9._]{0,127}$`)
 )
 

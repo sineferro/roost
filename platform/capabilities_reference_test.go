@@ -96,6 +96,7 @@ func capabilityWords() map[string][]string {
 		"BootOverride.LivePatch":       bootPatches,
 		"BootOrder.LivePatch":          bootPatches,
 		"UpdateTask.Completes":         taskCompletes,
+		"UpdateTask.Payload":           taskPayloads,
 		"ActivatePhase.Resets":         activateResets,
 		"ActivatePhase.State":          activateStates,
 		"LogModel.Members":             logMembers,

@@ -487,6 +487,15 @@ The members of `task`:
   from the message registry of that name and version in the capture, or for a `Base` message from the DMTF's own. A
   task's message has its `Message` where the text is known and an argument is given for each place in it, and its
   `MessageArgs` where they are given or a known text has no place; what is not known is left out.
+- `payload` (text): `payload` is what the tasks say of the request that made them, in the property of that name: `shown`
+  gives it, beside a `HidePayload` of false; `hidden` gives a `HidePayload` of true alone; and neither property is there
+  where it is not given. Shown are the method, the path without its query, the headers that say nothing of who asked,
+  and, of a `SimpleUpdate`, what the controller read of its body. A login, a password, a token, a cookie and the query
+  of the image's address never are. It needs a `type` of v1_3_0 or later; one of `shown`, `hidden`.
+- `monitors` (text): `monitors` is the path that the task monitors are below, each by the id of its task and shown as
+  the task's `TaskMonitor`. A GET of one answers 202 with the task while it runs; then the family's answer to a write
+  done, or the general error where the task ended in an exception. None is shown or served where not given. It needs a
+  `type` of v1_2_0 or later, and is neither above nor below the tasks.
 
 Each entry of `messages`:
 
