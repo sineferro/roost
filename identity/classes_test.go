@@ -90,6 +90,7 @@ func TestClassKeys(t *testing.T) {
 			"5f1a6c3e9b2d4e7f8a01c2d3e4f5a6b7", "5f1a6c3e9b2d4e7f8a01c2d3e4f5a6b7"},
 		{identity.Name, "Host.Example.", "host.example", "host.example.", "host.example."},
 		{identity.Serial, "AbC.", "AbC.", "abc.", "abc."},
+		{identity.Serial, "0x0200:5E03:00A1:B2C3", "0x0200:5E03:00A1:B2C3", "0x0200:5e03:00a1:b2c3", "02005e0300a1b2c3"},
 		{identity.IP, "2001:DB8:0:0:0:0:0:1", "2001:DB8:0:0:0:0:0:1", "2001:DB8:0:0:0:0:0:1", "2001:db8::1"},
 		{identity.IP, "not an address", "not an address", "not an address", "not an address"},
 		{identity.Account, "Root", "Root", "root", "root"},

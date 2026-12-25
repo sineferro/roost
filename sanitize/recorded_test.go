@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/rules"
 )
 
@@ -32,6 +33,8 @@ func FuzzReportRules(f *testing.F) {
 		`{"report":2,"macs":["0e11225a4455"],"rules":[` + file("base") + `]}`,
 		`{"rules":[` + file("base") + `],"macs":[],"report":2}`,
 		`{"report":2,"macs":["0e1122a34455"],"rules":[` + file("base") + `]}`,
+		`{"report":3,"guids":["02005e0300a1b2c3"],"rules":[` + file("base") + `]}`,
+		`{"report":2,"guids":["0200:5e03:00a1:b2c3"],"rules":[` + file("base") + `]}`,
 	} {
 		f.Add([]byte(s))
 	}
@@ -50,9 +53,12 @@ func FuzzReportRules(f *testing.F) {
 				t.Fatalf("read %+v, which no run lists", got)
 			}
 		}
+		if slices.ContainsFunc(rec.guids, func(g string) bool { return len(g) != 16 || identity.WriteAs(g, g) != g }) {
+			t.Fatalf("read the GUIDs %q, which no run lists", rec.guids)
+		}
 		var doc map[string]json.RawMessage
 		var want []rules.Info
-		var macs []string
+		var macs, guids []string
 		if json.Valid(data) {
 			if err := json.Unmarshal(data, &doc); err != nil || json.Unmarshal(doc["rules"], &want) != nil ||
 				!slices.Equal(want, got) {
@@ -60,6 +66,9 @@ func FuzzReportRules(f *testing.F) {
 			}
 			if doc["macs"] != nil && json.Unmarshal(doc["macs"], &macs) != nil || !slices.Equal(macs, rec.macs) {
 				t.Fatalf("read the addresses %q, a decoder finds %q", rec.macs, macs)
+			}
+			if doc["guids"] != nil && json.Unmarshal(doc["guids"], &guids) != nil || !slices.Equal(guids, rec.guids) {
+				t.Fatalf("read the GUIDs %q, a decoder finds %q", rec.guids, guids)
 			}
 		}
 	})
@@ -70,7 +79,7 @@ func FuzzReportRules(f *testing.F) {
 func TestRecordedPastFindings(t *testing.T) {
 	sum := strings.Repeat("ab", 32)
 	doc := reportDoc{Report: 2, Rules: []rules.Info{{Name: "base", Version: 1, SHA256: sum}},
-		MACs: []string{"0e11225a4455"}}
+		MACs: []string{"0e11225a4455"}, GUIDs: []string{"02005e0300a1b2c3"}}
 	for i := range 1 << 14 {
 		doc.Findings = append(doc.Findings, finding{File: "bodies/" + strconv.Itoa(i) + ".json",
 			Pointer: "/" + strings.Repeat("Member/", 40), Matcher: "hex", Kind: "shape", SHA256: sum})
@@ -84,23 +93,25 @@ func TestRecordedPastFindings(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, found, err := recordedBeside(in)
-	if err != nil || !found || !slices.Equal(got.rules, doc.Rules) || !slices.Equal(got.macs, doc.MACs) {
+	if err != nil || !found || !slices.Equal(got.rules, doc.Rules) || !slices.Equal(got.macs, doc.MACs) ||
+		!slices.Equal(got.guids, doc.GUIDs) {
 		t.Errorf("a report of %d bytes: %+v, %v, %v; want its rule files and its addresses", len(data), got, found, err)
 	}
 }
 
-// Only a report of the version a run writes is read. A later one is told from one that is no report, wherever its version stands
-// and whatever its other members have become.
+// Only a report of a version that a run writes is read. A later one is told from one that is no report, wherever its version
+// stands and whatever its other members have become.
 func TestReportVersion(t *testing.T) {
 	files := `"rules":[{"name":"base","version":1,"sha256":"` + strings.Repeat("ab", 32) + `"}]`
 	for name, c := range map[string]struct {
 		doc  string
 		want error
 	}{
-		"this one":                         {`{"report":2,` + files + `}`, nil},
-		"this one, its version last":       {`{` + files + `,"report":2}`, nil},
-		"a later one":                      {`{"report":3,"rules":"none"}`, ErrReportVersion},
-		"a later one, its version last":    {`{` + files + `,"report":3}`, ErrReportVersion},
+		"this one":                         {`{"report":3,` + files + `}`, nil},
+		"this one, its version last":       {`{` + files + `,"report":3}`, nil},
+		"the one before":                   {`{"report":2,` + files + `}`, nil},
+		"a later one":                      {`{"report":4,"rules":"none"}`, ErrReportVersion},
+		"a later one, its version last":    {`{` + files + `,"report":4}`, ErrReportVersion},
 		"a later scheme":                   {`{"report":2,` + files + `,"pseudonyms":{"scheme":2,"keyId":"ab"}}`, ErrScheme},
 		"this scheme":                      {`{"report":2,` + files + `,"pseudonyms":{"scheme":1,"keyId":"ab"}}`, nil},
 		"an earlier one, which none wrote": {`{"report":1,` + files + `}`, errReport},

@@ -38,13 +38,14 @@ type Options struct {
 	// Reported says whether the residual scan would report a text; a serial or session pseudonym it would
 	// report is drawn again.
 	Reported func(string) bool
-	// Taken says whether a pseudonym of class c, in lower case, is held elsewhere, as another replica's; one that
-	// is is drawn again.
+	// Taken says whether a pseudonym of class c is held elsewhere, as another replica's; one that is is drawn again. It is asked
+	// in lower case, and of a GUID, whose class is Serial, by its 16 digits in a row, with no 0x and no separators, however the
+	// original is spelled: the form that Class.Held gives.
 	Taken func(c Class, p string) bool
 	// WholeMAC draws a MAC's 24 bits after its OUI, with no marker byte, so draws under different keys rarely meet.
 	WholeMAC bool
-	// Held are the pseudonyms an earlier run gave, by their originals. A serial of hex digits that is drawn in hex keeps one
-	// that was drawn under this key from the whole alphabet, as each was before such a serial stayed hex.
+	// Held are the pseudonyms an earlier run gave, by their originals. A serial of hex digits keeps one that was drawn under this
+	// key as such a serial was before: from the whole alphabet, or a GUID from its text as it is spelled.
 	Held map[string]string
 }
 
@@ -70,7 +71,7 @@ const (
 type ck struct {
 	class Class
 	canon string
-	flag  bool // the original's Domain, or its Number
+	flag  bool // the original's Domain or its Number, or that it is a GUID, which no scan is asked of
 }
 
 type drawer struct {
@@ -97,6 +98,8 @@ func Pseudonyms(key []byte, values []Original, o Options) ([]string, error) {
 	for _, v := range values {
 		d.originals[strings.ToLower(v.Value)] = true
 		switch v.Class {
+		case Serial:
+			d.originals[heldSerial(v.Value)] = true
 		case MAC, UUID:
 			d.originals[Hex(v.Value)] = true
 			if v.Class == MAC {
@@ -154,7 +157,7 @@ func (d *drawer) unique(c Class, k ck, gen func(n int) string) (string, error) {
 	if d.taken[c] == nil {
 		d.taken[c] = map[string]bool{}
 	}
-	// A number cannot take the scan-proof form, which has no digits.
+	// A number cannot take the scan-proof form, which has no digits, nor a GUID, which is all hex.
 	shaped := (c == Serial || c == Session) && d.o.Reported != nil && !k.flag
 	for n := range maxRedraws {
 		p := gen(n)
@@ -196,9 +199,7 @@ func hexRun(v string) bool {
 // hexID is an identifier of 64 bits in hex, 16 hex digits, and the 0x or 0X before them, if any. Without one a letter must be
 // among the digits: digits alone are told from a decimal number by nothing, and any draw of them is hex already.
 func hexID(v string) (mark, digits string, ok bool) {
-	if strings.HasPrefix(v, "0x") || strings.HasPrefix(v, "0X") {
-		mark, v = v[:2], v[2:]
-	}
+	mark, v = cutMark(v)
 	ok = len(v) == 16 && strings.Trim(v, "0123456789abcdefABCDEF") == "" && (mark != "" || strings.ContainsAny(v, "abcdefABCDEF"))
 	return mark, v, ok
 }
@@ -278,9 +279,9 @@ func isHexPairs(v string) bool {
 
 // serial renders a serial or session value: each letter by an ASCII letter of its case, each digit by an ASCII
 // digit, the first nonzero digit by a nonzero one, each other rune beyond ASCII and each byte that is not UTF-8
-// by a lower-case ASCII letter, all else kept. From the plainDraws-th redraw on, but for a number, digits too
-// become letters, and letters are drawn from g to z, so no hex, address, run or mail shape is left for the scan.
-// Until then they are drawn from the first letters of the alphabet, as many as letters says.
+// by a lower-case ASCII letter, all else kept. Letters are drawn from the first of the alphabet, as many as letters
+// says. Of all of them, from the plainDraws-th redraw on, but for a number, digits too become letters, and letters are drawn
+// from g to z, so no hex, address, run or mail shape is left for the scan.
 func serial(key []byte, v Original, n int, letters byte) string {
 	s := newStream(key, n, string(v.Class), v.Prefix, v.Value)
 	if isHexPairRun(v.Value) {
@@ -301,7 +302,7 @@ func serial(key []byte, v Original, n int, letters byte) string {
 	if v.Prefix != "" && strings.HasPrefix(v.Value, v.Prefix) {
 		start = len(v.Prefix)
 	}
-	hard := n >= plainDraws && !v.Number
+	hard := n >= plainDraws && !v.Number && letters == allLetters
 	letter := func(base byte) byte {
 		if hard {
 			return base + 6 + s.intn(20)
@@ -350,7 +351,8 @@ func writeHex(v, digits string) string {
 	if upperStyle(v) {
 		digits = strings.ToUpper(digits)
 	}
-	b := []byte(v)
+	mark, bare := cutMark(v)
+	b := []byte(bare)
 	k := 0
 	for i, c := range b {
 		if isHexByte(c) {
@@ -358,7 +360,7 @@ func writeHex(v, digits string) string {
 			k++
 		}
 	}
-	return string(b)
+	return mark + string(b)
 }
 
 func (d *drawer) hex(v Original) (string, error) {

@@ -195,6 +195,7 @@ type scanResult struct {
 	findings []finding
 	used     []bool
 	review   []reviewEntry
+	listed   bool // as the scanner's
 }
 
 // unused are the waivers no scan of the run used, a credential waiver's member name left out, as a report shows
@@ -241,6 +242,8 @@ type scanOptions struct {
 	stamping []rules.Info
 	// macs are the digits of the MAC pseudonyms written, as their form is one an original may have; nil when they are not known.
 	macs map[string]bool
+	// guids are those of the GUID pseudonyms, which have no form at all.
+	guids map[string]bool
 	// passed gathers what no rule knows for a run's report, nil in verify.
 	passed *passing
 	// creds are the rules a trace's bodies are read by for credentials alone: what they rule is no finding of a
@@ -278,7 +281,8 @@ type scanner struct {
 	raw        []rawFinding
 	seen       map[rawKey]bool
 	review     []reviewEntry
-	*attrIndex // of the capture, or of the trace
+	listed     bool // whether the output holds a pseudonym that only the list of those of GUIDs tells from an original
+	*attrIndex      // of the capture, or of the trace
 }
 
 // visible is a member name as a displayed pointer shows it: only a name the shipped vocabulary lists whole, actions
@@ -532,18 +536,25 @@ func masked(t string, spans [][2]int, from, to int, show func(string) string) st
 	return b.String()
 }
 
-// pseudonym says whether a text is a pseudonym of the class: of a MAC's digits, one that the run is known to have written, or
-// one that begins as only a pseudonym of hex digits does.
+// pseudonym says whether a text is a pseudonym of the class: of the digits of a MAC or a GUID, one that the run is known to have
+// written, or one that begins as only a pseudonym of hex digits does.
 func (s *scanner) pseudonym(c identity.Class, text string) bool {
-	if c == identity.MAC {
+	switch c {
+	case identity.MAC:
 		return s.opts.macs[text] || identity.Serial.Drawn(text)
+	case identity.Serial:
+		if !c.Drawn(text) && s.opts.guids[text] {
+			s.listed = true
+			return true
+		}
 	}
 	return c.Drawn(text)
 }
 
-// unproved says whether a match is an address that may be a pseudonym, where those written are not known.
+// unproved says whether a match is an address or a GUID that may be a pseudonym, where those written are not known.
 func (s *scanner) unproved(m scan.Found) bool {
-	return s.opts.macs == nil && m.Matcher == scan.MAC && identity.MAC.Drawn(m.Text)
+	return s.opts.macs == nil && m.Matcher == scan.MAC && identity.MAC.Drawn(m.Text) ||
+		s.opts.guids == nil && m.Matcher == scan.Hex && len(identity.Digits(m.Text)) == identity.GUIDDigits
 }
 
 // where is the place of a string: its file, the path in it, and which of the path's segments are indexes.

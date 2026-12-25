@@ -135,6 +135,8 @@ func TestIdentities(t *testing.T) {
 				device: typed("PCIeDevice", `"SerialNumber":"0x00000000",`+accelUUID)}, nil},
 		"a UUID that is none": {[]string{accelSerial}, map[string]string{accel: typed("Processor",
 			`"SerialNumber":"SYN-ACC-0001","UUID":"accelerator-0001"`)}, nil},
+		"a GUID in place of a UUID": {[]string{accelSerial}, map[string]string{accel: typed("Processor",
+			`"SerialNumber":"SYN-ACC-0001","UUID":"0200:5e03:0000:2001"`)}, nil},
 		"a number in place of a text": {[]string{accelSerial}, map[string]string{accel: typed("Processor",
 			`"SerialNumber":"SYN-ACC-0001","PartNumber":12345,`+accelUUID)}, []string{accel + "#/UUID q:accel1.uuid"}},
 		"a UUID that two of no serial number show": {[]string{accel + "#/PartNumber q:accel1.part-number"}, map[string]string{
@@ -317,9 +319,9 @@ func TestIdentities(t *testing.T) {
 		"a group's address": {[]string{cardSerial}, map[string]string{
 			function:   netFunction(`"MACAddress":"03:00:5e:00:20:01"`, ""),
 			eth + "P1": typed("EthernetInterface", `"MACAddress":"03:00:5e:00:20:01"`)}, []string{cardPart}},
-		"a GUID of zeros, and one that is none": {[]string{cardSerial}, map[string]string{
+		"a GUID of zeros, and an address in place of one": {[]string{cardSerial}, map[string]string{
 			function: netFunction(`"MACAddress":"02:00:5e:00:20:01"`,
-				`"PortGUID":"0x0000000000000000","PermanentPortGUID":"none"`)},
+				`"PortGUID":"0x0000000000000000","PermanentPortGUID":"02:00:5e:00:20:01"`)},
 			[]string{cardPart, macs[0], macs[1]}},
 		"one name for the ports of two systems": {[]string{cardSerial}, map[string]string{
 			card + "/NetworkDeviceFunctions/F2":           netFunction(`"MACAddress":"02:00:5e:00:20:02"`, ""),

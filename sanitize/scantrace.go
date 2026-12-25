@@ -32,8 +32,9 @@ import (
 type TraceScan struct {
 	Header   trace.Header
 	Findings []Finding
-	// Unproved are the MAC addresses in the form of a pseudonym, when no report beside the trace lists those written. Of a trace
-	// that is as its stamp hashed it, whose sanitizer knew its own, they are pseudonyms; of any other they may be originals.
+	// Unproved are the MAC addresses in the form of a pseudonym and the GUIDs, when no report beside the trace lists those
+	// written. Of a trace that is as its stamp hashed it, whose sanitizer knew its own, they are pseudonyms; of any other they
+	// may be originals.
 	Unproved []Finding
 	// Sum is the hash of the files the trace names, each as read once for the scan, as a stamp names an output's.
 	Sum string
@@ -107,8 +108,13 @@ func (ts *TraceScan) scan(ctx context.Context, deny []string, waivers []Waiver, 
 		return err
 	}
 	// A report that is not usable lists nothing: the trace may be raw, and what lies beside it no report of its own.
-	rec, _, _ := recordedBeside(ts.dir)
-	sc, err := newScanner(scanOptions{deny: deny, waivers: waivers, pages: pages, creds: base, macs: listedMACs(rec.macs)})
+	rec, found, _ := recordedBeside(ts.dir)
+	guids := listedPseudonyms(rec.guids)
+	if guids == nil && found {
+		guids = map[string]bool{} // a run of before they were listed wrote none that the scan would report
+	}
+	sc, err := newScanner(scanOptions{deny: deny, waivers: waivers, pages: pages, creds: base,
+		macs: listedPseudonyms(rec.macs), guids: guids})
 	if err != nil {
 		return err
 	}

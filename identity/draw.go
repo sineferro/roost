@@ -20,8 +20,8 @@ type Draw struct {
 func (d Draw) Named() bool { return d.Scheme >= 1 }
 
 // KeyedDraw is a draw and the id of its key, of which the id tells nothing. Two outputs of one scheme and one key have the same
-// pseudonym for the same original, but where a run was told to replace OUIs or to shift the time, or drew one again. It is for
-// the report: in an output, the id would tell anyone who has two that one key made both.
+// pseudonym for the same original, but for the exceptions that docs/data-path.md lists. It is for the report: in an output,
+// the id would tell anyone who has two that one key made both.
 type KeyedDraw struct {
 	Scheme int    `json:"scheme"`
 	KeyID  string `json:"keyId"`

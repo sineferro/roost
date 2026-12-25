@@ -21,10 +21,18 @@ var hexPairRun = regexp.MustCompile(`^[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){7,}$`
 // colonPairs is a number in hex as a certificate's is written, which a pseudonym of any digits must still be.
 var colonPairs = regexp.MustCompile(`^[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2})+$`)
 
+// guidForm is a GUID in any of its spellings.
+var guidForm = regexp.MustCompile(`^(?i:0x)?(?i:[0-9a-f]{16}|[0-9a-f]{4}(?:(?::[0-9a-f]{4}){3}|(?:-[0-9a-f]{4}){3})|` +
+	`[0-9a-f]{2}(?:(?::[0-9a-f]{2}){7}|(?:-[0-9a-f]{2}){7}))$`)
+
+// saysItsKind is a disk's or a namespace's name, whose pseudonym is hex in the marked form.
+var saysItsKind = regexp.MustCompile(`^(?i:naa\.|eui\.|wwn-0x)(?:[0-9A-Fa-f]{16}){1,2}$`)
+
 func FuzzPseudonyms(f *testing.F) {
 	for _, v := range []string{"S-PLANTED-0001", "PLANTEDSESSION01", "00:01:00:01:2C:3D:4E:5F:02:00:00:A1:B2:C4",
 		"Ab3-x9Z_q.7", "0000", "00:00:00:00:00:00", "00:00", "plantedhost",
-		"UExBTlRFRC1MSUNFTlNFLVNJR05BVFVSRQ==", strings.Repeat("A", 96)} {
+		"UExBTlRFRC1MSUNFTlNFLVNJR05BVFVSRQ==", strings.Repeat("A", 96), "0x0200:5e03:00A1:b2c3", "02-00-5E-03-00-A1-B2-C3",
+		"00:00:00:00:00:00:00:00", "nAA.0000000000000000"} {
 		f.Add(v)
 	}
 	f.Fuzz(func(t *testing.T, value string) {
@@ -62,6 +70,13 @@ func FuzzPseudonyms(f *testing.F) {
 			t.Fatalf("two draws differ: %q and %q", got, again)
 		}
 		switch p := got[0]; {
+		case guidForm.MatchString(value): // a placeholder too
+			digits := strings.ToLower(hexDigits(value[strings.IndexAny(value, "xX")+1:]))
+			alone, err := identity.Pseudonyms(drawKey, []identity.Original{{Class: identity.Serial, Value: digits}},
+				identity.Options{})
+			if err != nil || !strings.EqualFold(p, identity.WriteAs(value, alone[0])) || !serialShape(value, p) || p == value {
+				t.Errorf("the GUID %q became %q, and its digits %q", value, p, alone)
+			}
 		case hexPairRun.MatchString(value):
 			if len(p) != len(value) || !regexp.MustCompile(`(?i)^5a([:-])5a[:-]5a[:-]5a(?:[:-][0-9a-f]{2})+$`).MatchString(p) {
 				t.Errorf("hex pairs %q became %q", value, p)
@@ -69,6 +84,12 @@ func FuzzPseudonyms(f *testing.F) {
 		case colonPairs.MatchString(value):
 			if len(p) != len(value) || !colonPairs.MatchString(p) || p == value {
 				t.Errorf("hex pairs %q became %q", value, p)
+			}
+		case saysItsKind.MatchString(value):
+			at := strings.IndexAny(value, ".xX") + 1
+			if len(p) != len(value) || !saysItsKind.MatchString(p) || !strings.HasPrefix(p, value[:at]) ||
+				!strings.EqualFold(p[at:at+8], "5a5a5a5a") {
+				t.Errorf("%q became %q", value, p)
 			}
 		case !serialShape(value, p):
 			t.Errorf("serial %q became %q, of another shape", value, p)

@@ -27,10 +27,14 @@ const maxReport = maxFindings << 10
 // maxRecorded is base and the most files a run may name.
 const maxRecorded = 17
 
-// reportVersion is the version of the report a run writes, and the one a verify reads.
-const reportVersion = 2
+// The versions of the report that a run writes and a verify reads. They differ in no member: the later one has a build of before
+// GUIDs were listed say that a later release wrote the report, where it would take a listed pseudonym for an original.
+const (
+	plainReport   = 2
+	reportVersion = 3
+)
 
-// ErrReportVersion is the refusal of a report of a version past the one this build reads.
+// ErrReportVersion is the refusal of a report of a version past those this build reads.
 var ErrReportVersion = errors.New("the report beside --in is of a version that this build does not read; a later release may")
 
 // ErrScheme is the refusal of a report, a stamp or an identity map whose pseudonyms were drawn by a scheme past this build's.
@@ -44,12 +48,14 @@ var (
 	hexSum    = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
-// recorded is what the report beside an output tells a verify of it: the rule files, base first, the digits of the MAC
-// pseudonyms written, nil in a report of before they were listed, and how the pseudonyms were drawn.
+// recorded is what the report beside an output tells a verify of it: the rule files, base first, the digits of the
+// pseudonyms written for MAC addresses and for GUIDs, each nil in a report of before they were listed, and how the pseudonyms
+// were drawn.
 type recorded struct {
 	version int
 	rules   []rules.Info
 	macs    []string
+	guids   []string
 	draw    identity.Draw
 }
 
@@ -84,11 +90,16 @@ func readRecorded(r io.Reader) (recorded, error) {
 	if err == nil && rec.draw.Scheme > identity.Scheme {
 		return recorded{}, laterScheme("report")
 	}
-	if err != nil || rec.version != reportVersion || !plausible(rec.rules) || len(rec.macs) > maxValues ||
-		slices.ContainsFunc(rec.macs, func(m string) bool { return !drawnMAC.MatchString(m) }) {
+	if err != nil || rec.version < plainReport || !plausible(rec.rules) ||
+		!drawnBy(drawnMAC, rec.macs) || !drawnBy(drawnGUID, rec.guids) {
 		return recorded{}, errReport
 	}
 	return rec, nil
+}
+
+// drawnBy says whether a report's list of pseudonyms is one that a run writes, each of a form.
+func drawnBy(form *regexp.Regexp, list []string) bool {
+	return len(list) <= maxValues && !slices.ContainsFunc(list, func(p string) bool { return !form.MatchString(p) })
 }
 
 // listed is the values of the report's members that a verify reads, found without holding the members around them.
@@ -113,6 +124,8 @@ func listed(dec *json.Decoder) (recorded, error) {
 		case "macs":
 			rec.macs = nil
 			err = dec.Decode(&rec.macs)
+		case "guids":
+			err = dec.Decode(&rec.guids)
 		case "pseudonyms":
 			err = dec.Decode(&rec.draw)
 		default:

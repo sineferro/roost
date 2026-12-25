@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/scan"
 )
 
@@ -148,6 +149,21 @@ func TestGluedIdentifiers(t *testing.T) {
 		}
 		if got := scan.Matched(c.text, false); !slices.Equal(got, want) {
 			t.Errorf("%q: %+v, want %+v", c.text, got, want)
+		}
+	}
+}
+
+// A GUID that a run wrote is one in every spelling, and says nothing of another.
+func TestExceptAGUID(t *testing.T) {
+	drawn := func(c identity.Class, d string) bool { return c == identity.Serial && d == "9c63c0fe014fab2b" }
+	for _, v := range []string{"9C63:C0FE:014F:AB2B", "9c:63:c0:fe:01:4f:ab:2b", "9C-63-C0-FE-01-4F-AB-2B",
+		"eui.9C63C0FE014FAB2B"} {
+		if got := scan.Except("port "+v, false, drawn); len(got) != 0 {
+			t.Errorf("%s, which the run wrote, is a finding: %+v", v, got)
+		}
+		other := strings.NewReplacer("2B", "2C", "2b", "2c").Replace(v)
+		if got := scan.Except("port "+other, false, drawn); len(got) != 1 || got[0].Matcher != scan.Hex {
+			t.Errorf("%s: findings %+v, want one", other, got)
 		}
 	}
 }

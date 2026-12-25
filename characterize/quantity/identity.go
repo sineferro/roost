@@ -170,29 +170,22 @@ func (f fact) value(s string) string {
 			return s
 		}
 	case uuidFact:
-		if identity.UUID.Admits(s) && !even(s) {
-			return identity.Hex(s)
+		if d := identity.Digits(s); len(d) == identity.UUIDDigits {
+			return d
 		}
 	case macFact: // a group's address is no port's own
-		if identity.MAC.Admits(s) && !even(s) && strings.IndexByte("13579bdfBDF", s[1]) < 0 {
-			return identity.Hex(s)
+		if d := identity.Digits(s); len(d) == identity.MACDigits && strings.IndexByte("13579bdf", d[1]) < 0 {
+			return d
 		}
 	case portFact, nodeFact, otherFact:
-		if guidForm.MatchString(s) && !even(s) {
-			return identity.Hex(unprefixed(s))
+		if d := identity.Digits(s); len(d) == identity.GUIDDigits {
+			return d
 		}
 	case idFact:
 		return s
 	}
 	return ""
 }
-
-// guidForm is a GUID of 64 bits, as InfiniBand's are.
-var guidForm = regexp.MustCompile(`^(?:(?:0[xX])?[0-9a-fA-F]{16}|[0-9a-fA-F]{4}(?:[:-][0-9a-fA-F]{4}){3}|` +
-	`[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){7}|[0-9a-fA-F]{2}(?:-[0-9a-fA-F]{2}){7})$`)
-
-// unprefixed is s in lower case without the prefix of a hexadecimal number.
-func unprefixed(s string) string { return strings.TrimPrefix(strings.ToLower(s), "0x") }
 
 // bare is the letters and digits of s in lower case.
 func bare(s string) string {
@@ -206,7 +199,7 @@ func bare(s string) string {
 
 // even says whether the letters and digits of s are one repeated, as a placeholder's zeros are.
 func even(s string) bool {
-	b := bare(unprefixed(s))
+	b := bare(strings.TrimPrefix(strings.ToLower(s), "0x"))
 	return b == "" || strings.Trim(b, b[:1]) == ""
 }
 
@@ -509,7 +502,8 @@ func (x *identities) portsOf(cards map[string][]shown) (ports [2][]port) {
 		if p.part == "" || slices.ContainsFunc(p.of, func(s shown) bool { return seen[s.value] }) {
 			continue
 		}
-		// The sanitizer gives two spellings of a GUID two pseudonyms, so a port and a function that differ may still be one.
+		// A capture sanitized before a GUID had one pseudonym shows another in each spelling, so a port and a function that
+		// differ may still be one.
 		naming := of
 		if functioned[p.part] {
 			naming = slices.DeleteFunc(slices.Clone(of), func(at string) bool { return !cardFunction.MatchString(at) })

@@ -124,6 +124,7 @@ func (j *job) writePaired(pr *paired, s *settings) error {
 	}
 	j.scanned.findings = append(j.scanned.findings, res.findings...)
 	j.scanned.review = append(j.scanned.review, res.review...)
+	j.scanned.listed = j.scanned.listed || res.listed
 	for i, u := range res.used {
 		j.scanned.used[i] = j.scanned.used[i] || u
 	}

@@ -55,7 +55,8 @@ func Verify(ctx context.Context, env Env, set map[string]string, args []string) 
 	if !stamped {
 		say(unstamped)
 		if len(ts.Unproved) > 0 {
-			say("no report beside the trace lists the MAC pseudonyms written, so each address in the form of one is a finding")
+			say("no report beside the trace lists the pseudonyms written, so each GUID and each MAC address in the form " +
+				"of one is a finding")
 			found = append(found, ts.Unproved...)
 		}
 	}

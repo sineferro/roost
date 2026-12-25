@@ -2,7 +2,13 @@
 
 package e2e_test
 
-import "testing"
+import (
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/sineferro/roost/identity"
+)
 
 // A member that a keep rule names holds a product's text, and some controllers write a card's GUID or address there as a version.
 // That is replaced as elsewhere, and what a version, a part or a digest is written as stays.
@@ -64,14 +70,42 @@ func TestUnitsUnderKeptMembers(t *testing.T) {
 		})
 	}
 
-	t.Run("has the pseudonym that the card's own GUID has", func(t *testing.T) {
+	// Without colons nothing but the card's own member tells that the text is a GUID, and in a text nothing at all.
+	for name, c := range map[string]struct{ version, own string }{
+		"in the spelling of the card's own GUID": {groups, groups},
+		"with colons, and that in a row":         {groups, "02005E0300002002"},
+		"by dashes, and that in pairs":           {"0200-5e03-0000-2002", pairs},
+		"in a row, and that in groups":           {"02005e0300002002", groups},
+	} {
+		t.Run("one number "+name, func(t *testing.T) {
+			t.Parallel()
+			const card, text = "/redfish/v1/Chassis/1/NetworkAdapters/Nic1", "0x02005e0300002002"
+			in := small(t, nil, jsonAt(item, body("Version", c.version)),
+				jsonAt(card, `{"NodeGUID": "`+c.own+`", "Description": "port `+text+` up"}`))
+			out, r := sanitized(t, in, testKey)
+			shown := decoded(t, bodyFor(t, out, card))
+			own := identity.Digits(stringAt(t, shown, "/NodeGUID"))
+			version, described := stringAt(t, bodyFor0(t, out, item), "/Version"), stringAt(t, shown, "/Description")
+			if r.code != 0 || own == identity.Digits(groups) || version != identity.WriteAs(c.version, own) ||
+				described != "port 0x"+own+" up" {
+				t.Errorf("exit %d, version %q, text %q, card's %s; want one number", r.code, version, described, own)
+			}
+			if v := runVerify(t, "--in", out); v.code != 0 {
+				t.Errorf("verify exits %d (%s); want 0", v.code, v.stderr)
+			}
+		})
+	}
+
+	t.Run("an original put back among the pseudonyms is found", func(t *testing.T) {
 		t.Parallel()
-		const card = "/redfish/v1/Chassis/1/NetworkAdapters/Nic1"
-		in := small(t, nil, jsonAt(item, body("Version", groups)), jsonAt(card, `{"NodeGUID": "`+groups+`"}`))
-		out, r := sanitized(t, in, testKey)
-		version, own := stringAt(t, bodyFor0(t, out, item), "/Version"), stringAt(t, bodyFor0(t, out, card), "/NodeGUID")
-		if r.code != 0 || version != own || own == groups {
-			t.Errorf("exit %d, version %q, card's %q; want one pseudonym", r.code, version, own)
+		original := body("Version", groups)
+		out, _ := sanitized(t, small(t, nil, jsonWith(item, original, "Content-Length", strconv.Itoa(len(original)))), testKey)
+		written := stringAt(t, bodyFor0(t, out, item), "/Version")
+		editBody(t, out, lineOf(t, openCapture(t, out), item), func(b []byte) []byte {
+			return []byte(replaceOnce(t, string(b), written, groups))
+		})
+		if v := runVerify(t, "--in", out); v.code != 1 || strings.Count(v.stderr, "finding in") != 1 {
+			t.Errorf("verify exits %d (%s); want 1 and one finding", v.code, v.stderr)
 		}
 	})
 }

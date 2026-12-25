@@ -106,6 +106,15 @@ func alike(a, b string) int {
 	return n
 }
 
+// pairedWith is each of in with what stands at its place in out.
+func pairedWith(in, out []string) map[string]string {
+	m := map[string]string{}
+	for i, v := range in {
+		m[v] = out[i]
+	}
+	return m
+}
+
 func hexDigits(s string) string {
 	return strings.Map(func(r rune) rune {
 		if strings.ContainsRune("0123456789abcdefABCDEF", r) {
@@ -180,9 +189,87 @@ func TestPseudonyms(t *testing.T) {
 		t.Run("one written with 0x that is drawn again keeps it too", func(t *testing.T) {
 			v := of(identity.Serial, "0x0123456789abcdef")
 			first := plain(t, v...)[0]
-			o := identity.Options{Taken: func(_ identity.Class, p string) bool { return p == first }}
+			o := identity.Options{Taken: func(_ identity.Class, p string) bool { return "0x"+p == first }}
 			if p := drawn(t, drawKey, o, v...)[0]; p == first || !regexp.MustCompile(`^0x[0-9]{10}[a-f]{6}$`).MatchString(p) {
 				t.Errorf("drawn again after %q, became %q, want 0x and 16 hex digits of its shape", first, p)
+			}
+		})
+		t.Run("a GUID has one pseudonym in every spelling, that of its digits in a row and in lower case", func(t *testing.T) {
+			// Drawn so before a GUID had one pseudonym: a capture sanitized then agrees with one sanitized now.
+			const want = "73812b1082c9f1e3"
+			for _, v := range guidSpellings {
+				if p := plain(t, of(identity.Serial, v)...)[0]; p != identity.WriteAs(v, want) {
+					t.Errorf("%s became %q, want %s in its notation", v, p, want)
+				}
+			}
+			for v, p := range pairedWith(guidSpellings, plain(t, of(identity.Serial, guidSpellings...)...)) {
+				if p != identity.WriteAs(v, want) {
+					t.Errorf("beside the others, %s became %q, want %s in its notation", v, p, want)
+				}
+			}
+		})
+		t.Run("one of digits alone is the serial number of them, as a text and as a number", func(t *testing.T) {
+			got := plain(t, append(of(identity.Serial, "1234:5678:9012:3456", "1234567890123456"),
+				identity.Original{Class: identity.Serial, Value: "1234567890123456", Number: true})...)
+			if want := []string{"6390:1092:5101:8844", "6390109251018844", "6390109251018844"}; !slices.Equal(got, want) {
+				t.Errorf("became %q, want %q", got, want)
+			}
+		})
+		t.Run("a number with an exponent is no GUID", func(t *testing.T) {
+			v := identity.Original{Class: identity.Serial, Value: "1234567890123e45", Number: true}
+			if p := plain(t, v)[0]; !regexp.MustCompile(`^[0-9]{13}e45$`).MatchString(p) || p == v.Value {
+				t.Errorf("%s became %q, want another number of its exponent", v.Value, p)
+			}
+		})
+		t.Run("a GUID drawn again stays one in every spelling, and hex", func(t *testing.T) {
+			var asked []string
+			o := identity.Options{Reported: func(string) bool { return true },
+				Taken: func(_ identity.Class, p string) bool { asked = append(asked, p); return len(asked) < 12 }}
+			got := drawn(t, drawKey, o, of(identity.Serial, guidSpellings...)...)
+			d := identity.Digits(got[0])
+			if first := plain(t, of(identity.Serial, guidDigits)...)[0]; d == "" || d == first || asked[0] != first {
+				t.Fatalf("became %q after %q was taken, want other digits, asked for as digits", got[0], asked)
+			}
+			for v, p := range pairedWith(guidSpellings, got) {
+				if p != identity.WriteAs(v, d) {
+					t.Errorf("%s became %q, want %s in its notation", v, p, d)
+				}
+			}
+		})
+		t.Run("whether one is held elsewhere is asked of its digits, whatever its spelling", func(t *testing.T) {
+			for _, v := range guidSpellings {
+				var asked []string
+				drawn(t, drawKey, identity.Options{Taken: func(c identity.Class, p string) bool {
+					asked = append(asked, string(c)+" "+p)
+					return false
+				}}, of(identity.Serial, v)...)
+				if !slices.Equal(asked, []string{"serial 73812b1082c9f1e3"}) {
+					t.Errorf("of %s, asked %q, want its 16 digits once", v, asked)
+				}
+			}
+		})
+		t.Run("no GUID becomes another of the run, whatever the spelling of either", func(t *testing.T) {
+			in := of(identity.Serial, guidDigits, "0x7381:2b10:82c9:f1e3")
+			if p := plain(t, in...)[0]; p == "73812b1082c9f1e3" || identity.Digits(p) == "" {
+				t.Errorf("a GUID became %q, want one that is no original", p)
+			}
+		})
+		t.Run("a prefix that a GUID lacks is drawn from as it is written", func(t *testing.T) {
+			p := plain(t, identity.Original{Class: identity.Serial, Value: guidDigits, Prefix: "SN-ab"})[0]
+			if want := "78843d4757f0d1a3"; p != want { // as before a GUID had one pseudonym
+				t.Errorf("became %q, want %q", p, want)
+			}
+		})
+		t.Run("a rule's prefix is kept in every spelling, and only with a rule", func(t *testing.T) {
+			got := plain(t, identity.Original{Class: identity.Serial, Value: guidDigits},
+				identity.Original{Class: identity.Serial, Value: guidDigits, Prefix: "02005e"},
+				identity.Original{Class: identity.Serial, Value: "0x0200:5E03:00A1:B2C3", Prefix: "0x0200:5E"})
+			bare, p := got[1], got[2]
+			if strings.HasPrefix(got[0], "02005e") {
+				t.Errorf("without a rule, became %q", got[0])
+			}
+			if !strings.HasPrefix(bare, "02005e") || bare == guidDigits || p != identity.WriteAs("0x0200:5E03:00A1:B2C3", bare) {
+				t.Errorf("became %q and %q, want one that starts 02005e", bare, p)
 			}
 		})
 		t.Run("no other value is drawn as one of 16 hex digits is", func(t *testing.T) {
@@ -215,6 +302,10 @@ func TestPseudonyms(t *testing.T) {
 				{"0x0123456789abcdef", "6z2035911761kbkzvo", "6z2035911761kbkzvx"},
 				{"naa.5000c500a1b2c3d4", "nzx.5228l862q4n6f8d1", "nzx.5228l862q4n6f8dx"},
 				{"4f:01:9b:5a:02:c4:5b:6c", "o3:h7:i2:o1:uf:ma:t9:yb", "o3:h7:i2:o1:uf:ma:t9:yx"},
+				// Hex, and another in each spelling, as each was before a GUID had one.
+				{"02:00:5e:03:00:a1:b2:c3", "5a:5a:5a:5a:87:47:9c:53", "5a:5a:5a:5a:87:47:9c:54"},
+				{"02005E0300A1B2C3", "17014F3721C9F7C5", "17014F3721C9F7C6"},
+				{"0200:5e03:00a1:b2c3", "5044:7f97:04f5:d6l4", "5044:7f97:04f5:d6l5"},
 			} {
 				v := of(identity.Serial, c.value)
 				held := func(p string) identity.Options { return identity.Options{Held: map[string]string{c.value: p}} }

@@ -346,6 +346,14 @@ func drawInputs(t *testing.T) {
 		if a, b := guidsOf(carried); a != before || b != prefixedBefore {
 			t.Errorf("with a map from before, the GUID became %q and %q, want the map's %q and %q", a, b, before, prefixedBefore)
 		}
+		// Of a GUID that the map has in one spelling, another has the pseudonym that every run gives its digits.
+		more, r := sanitized(t, small(t, nil, jsonAt("/redfish/v1/Chassis/x", `{"IBGUID": "9c63:c003:004f:1a2b"}`)), testKey,
+			"--map-in", old)
+		got := stringAt(t, decoded(t, bodyFor(t, more, "/redfish/v1/Chassis/x")), "/IBGUID")
+		if r.code != 0 || got != identity.WriteAs("9c63:c003:004f:1a2b", now) {
+			t.Errorf("exit %d (%s), and beside the map's the GUID in groups became %q, want the digits %s", r.code, r.stderr,
+				got, now)
+		}
 	})
 
 	t.Run("a word-like original is flagged, swept by the map only at its classed places", func(t *testing.T) {

@@ -139,7 +139,8 @@ Past any of these, the run exits 2: "the input passes a limit".
 
 The sanitizer then bounds its own work:
 
-- Identifiers collected: 1048576 values (`sanitize.maxValues`) and 16 MiB of them (`sanitize.maxValueBytes`).
+- Identifiers collected: 1048576 values (`sanitize.maxValues`) and 16 MiB of them (`sanitize.maxValueBytes`), the parent domains
+  of names and the other spellings of GUIDs included.
 - Distinct member names: 1048576 (`sanitize.maxMembers`).
 
   Past either, exit 2: "the input holds too many identifiers".

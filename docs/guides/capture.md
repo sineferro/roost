@@ -202,8 +202,9 @@ With the report beside the output, as a roost run leaves it, verify applies the 
 `--rules` you give must name the same files in the same order, and a rule file whose name or SHA-256 differs from
 the report's exits 2, naming the file. `base` is not held to its digest, since a new release may change it. Without a
 report beside the output, verify says so on standard error and holds no file to a digest, and says what it checked and that it
-cannot vouch for the rest: exit 0 then says less. Keep the report beside the output. When the rule files are a
-roost's, give `--roost`, or verify exits 2 with the file unknown.
+cannot vouch for the rest: exit 0 then says less. It also exits 1 if the output holds a GUID in groups or in pairs, whose
+pseudonym only the report tells from an original. Keep the report beside the output. When the rule files are a roost's, give
+`--roost`, or verify exits 2 with the file unknown.
 
 `--denylist FILE` adds words the scan reports, one per line. `--waivers FILE` waives findings you have checked: a
 first line `{"waivers":2}`, then one JSON object per finding with its `file`, `pointer`, `offset` and `matcher`, as
@@ -400,9 +401,10 @@ a version, one in four groups, a label such as `GUID:` before it or not. In a re
 finding instead, unless a resource of the capture shows it too. Members that hold a digest, as `Thumbprint`, are left whole.
 Four groups that start with a common PCI vendor's number are taken for a device's IDs, unless they are plainly made from a
 MAC address. Without colons a GUID or an address cannot be told from a version or a digest: it stays, and nothing says so,
-unless another member, as `NodeGUID`, shows the same text. roost v0.4.0 and earlier left those with colons as well, and told
-of them in the report's `kept` alone: verify such an output with this release, and where that finds one, sanitize the raw
-capture again.
+unless a member that a rule names, as `NodeGUID`, shows the same number. Then each is replaced, in whatever spelling either is
+written, and [the two still agree](../data-path.md); but a GUID of decimal digits alone, which may be a serial number, only in
+the spellings that were found. roost v0.4.0 and earlier left those with colons as well, and told of them in the report's `kept`
+alone: verify such an output with this release, and where that finds one, sanitize the raw capture again.
 
 A value a rule classes as a secret is redacted where it stands and swept from the rest of the capture. When the value
 is an ordinary word, a member name or enum value of the DMTF schemas, or a string a vocabulary rule's member such as

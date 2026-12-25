@@ -55,7 +55,7 @@ type info struct {
 
 // table is the classes, in the order a rule file's vocabulary lists them.
 var table = []info{
-	{class: Serial, draw: drawSerial, drawn: markedPrefix},
+	{class: Serial, draw: drawSerial, held: heldSerial, drawn: markedPrefix},
 	{class: UUID, notations: hexForms(UUID, uuidForms), draw: drawHex,
 		admits: hexAdmits(UUID, uuidForms), canon: Hex, spelling: Hex, held: Hex, drawn: uuidDrawn},
 	{class: MAC, notations: hexForms(MAC, macForms), draw: drawHex,
@@ -170,6 +170,14 @@ func heldAddress(p string) string {
 	return strings.ToLower(p)
 }
 
+// heldSerial is the digits of a GUID, which is one identifier in all its spellings.
+func heldSerial(p string) string {
+	if digits, ok := guidDigits(p); ok {
+		return digits
+	}
+	return strings.ToLower(p)
+}
+
 func nameCanon(v string) string { return strings.TrimSuffix(strings.ToLower(v), ".") }
 
 // markedPrefix says a text starts with the digits a marked hex pseudonym starts with.
@@ -208,22 +216,62 @@ const (
 )
 
 func drawSerial(d *drawer, v Original) (string, error) {
+	digits, ok := guidDigits(v.Value)
+	// Of a number written with an exponent only the part before it is drawn.
+	if !ok || v.Class != Serial || v.Number && strings.Contains(digits, "e") {
+		return d.spelled(v)
+	}
+	p, err := d.guid(v, digits)
+	if held, ok := d.o.Held[v.Value]; err != nil || !ok || held == p {
+		return p, err
+	}
+	if before, err := d.spelled(v); err != nil || before == d.o.Held[v.Value] {
+		return before, err
+	}
+	return p, nil
+}
+
+// guid draws a GUID from its digits alone, so that it has one pseudonym however it is spelled. The scan would report many a
+// spelling of any, so it is not asked: it knows those of a run by their list.
+func (d *drawer) guid(v Original, digits string) (string, error) {
+	bare := Original{Class: Serial, Value: digits, Prefix: v.Prefix}
+	if v.Prefix != "" && strings.HasPrefix(v.Value, v.Prefix) {
+		_, prefix := cutMark(v.Prefix)
+		bare.Prefix = Hex(prefix)
+	}
+	p, err := d.unique(Serial, ck{Serial, bare.Prefix + "\x00" + digits, true}, func(n int) string {
+		return serial(d.key, bare, n, hexLetters)
+	})
+	if err != nil {
+		return "", err
+	}
+	// A letter stands for a letter at each place, so each takes the case of the one it stands for.
+	b := []byte(writeHex(v.Value, p))
+	for i, c := range []byte(v.Value) {
+		if c >= 'A' && c <= 'F' {
+			b[i] &^= 0x20
+		}
+	}
+	return string(b), nil
+}
+
+// spelled draws a serial or a session from its text as it is written, as a GUID was too before it was drawn from its digits.
+func (d *drawer) spelled(v Original) (string, error) {
 	return d.unique(v.Class, ck{v.Class, v.Prefix + "\x00" + v.Value, v.Number}, func(n int) string {
 		if v.Shaped && (v.Class == Session || hexRun(v.Value)) {
 			return markedHex(d.key, v, n)
 		}
 		p := serial(d.key, v, n, allLetters)
-		mark, digits, ok := hexID(v.Value)
 		if v.Class != Serial || d.o.Held[v.Value] == p {
 			return p
 		}
 		if r, ok := wrappedHex(d.key, v, n); ok {
 			return r
 		}
+		mark, digits, ok := hexID(v.Value)
 		if !ok {
 			return p
 		}
-		// Drawn from the digits alone, so the forms with 0x and without it stay one identifier.
 		bare := v
 		bare.Value, bare.Prefix = digits, strings.TrimPrefix(v.Prefix, mark)
 		return mark + serial(d.key, bare, n, hexLetters)

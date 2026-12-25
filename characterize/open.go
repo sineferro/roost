@@ -42,7 +42,7 @@ var (
 	// ErrFinding is ErrReport where the verify finds a value in the capture: a leak, which refuses a run over every
 	// capture as the marker does.
 	ErrFinding = fmt.Errorf("%w: its verify finds a value the sanitizer should have taken out", ErrReport)
-	// ErrReportVersion is ErrReport where the report is of a version past the one this build reads.
+	// ErrReportVersion is ErrReport where the report is of a version past those this build reads.
 	ErrReportVersion = fmt.Errorf("%w: it is of a version that this build does not read; a later release may", ErrReport)
 	// ErrReportScheme is ErrReport where the report, or the capture's stamp, is of a scheme of pseudonyms past this build's.
 	ErrReportScheme = fmt.Errorf("%w: its %w", ErrReport, sanitize.ErrScheme)
