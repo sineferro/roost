@@ -40,6 +40,7 @@ IPMI unknown users hidden | true | manual
 IPMI users | joined | manual
 IPMI version form | s | manual
 IPMI warm reset | controller-reset | manual
+accounts by name | true | manual
 action not supported | 1 s | manual
 combination of parameters | 1 s | manual
 count out of range | 1 s | manual

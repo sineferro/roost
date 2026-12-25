@@ -358,6 +358,7 @@ A refusal is a fixed answer. Its status is 200 to 599.
 | `malformed` | the answer to a body that is not what the request needs |
 | `forbidden` | the answer to a request the credentials' role may not make |
 | `deleteOwnAccount` | true: a DELETE of an account that its own request is logged in as is carried out, and the account's sessions end as for any deleted account, that one's among them; by default not set, and it is refused with the `forbidden` answer. A configured account is never deleted |
+| `accountsByName` | true: an account's `Id` and the last segment of its path are its user name, as `Accounts/root`, so a rename moves the path; by default not set, and accounts are numbered in the order they are made. A user name that makes no such segment is refused as one of the wrong form where a client gives it, and at the start where an account the controller is configured with has it: one of anything but ASCII letters, digits and `-._~!$&'()*+,;=@`, or `.` or `..` |
 | `notFound` | the answer to a session that is not live; none answers it as any path not found |
 | `logout` | the answer to a logout; a 2xx |
 | `session` | the session resource's type and name |
