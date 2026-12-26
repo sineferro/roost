@@ -114,8 +114,8 @@ func (x *again) split() []piece {
 		if i > text {
 			out = append(out, piece{text, i, -1})
 		}
-		v, _ := strconv.ParseInt(string(x.in[i+len(markerPrefix):i+n-1]), 10, 64)
-		out = append(out, piece{i, i + n, max(v, 1)})
+		v, _ := strconv.Atoi(string(x.in[i+len(markerPrefix) : i+n-1]))
+		out = append(out, piece{i, i + n, int64(max(v, 1))})
 		text, i = i+n, i+n-1
 	}
 	if end := max(text, safe); end > text {

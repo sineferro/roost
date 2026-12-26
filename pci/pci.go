@@ -107,18 +107,29 @@ var (
 	speedText   = regexp.MustCompile(`^[1-9][0-9]{0,3}(\.[1-9])?GT/s$`)
 )
 
-// fields are the hexadecimal numbers that re finds in text, nil where text is not in its form.
-func fields(re *regexp.Regexp, text []byte) []uint32 {
-	m := re.FindSubmatch(text)
+// fields are the numbers that re finds in text, in digits, nil where text is not in its form.
+func fields(re *regexp.Regexp, text []byte) []string {
+	m := re.FindStringSubmatch(string(text))
 	if m == nil {
 		return nil
 	}
-	out := make([]uint32, len(m)-1)
-	for i, digits := range m[1:] {
-		n, _ := strconv.ParseUint(string(digits), 16, 32) // at most eight digits, by every form
-		out[i] = uint32(n)
-	}
-	return out
+	return m[1:]
+}
+
+// hex8, hex16 and hex32 are the number of hexadecimal digits that the forms above let through, which it always holds.
+func hex8(digits string) uint8 {
+	n, _ := strconv.ParseUint(digits, 16, 8)
+	return uint8(n)
+}
+
+func hex16(digits string) uint16 {
+	n, _ := strconv.ParseUint(digits, 16, 16)
+	return uint16(n)
+}
+
+func hex32(digits string) uint32 {
+	n, _ := strconv.ParseUint(digits, 16, 32)
+	return uint32(n)
 }
 
 func (a *Address) UnmarshalText(text []byte) error {
@@ -126,7 +137,7 @@ func (a *Address) UnmarshalText(text []byte) error {
 	if n == nil {
 		return ErrText
 	}
-	*a = Address{n[0], uint8(n[1]), uint8(n[2]), uint8(n[3])} //nolint:gosec // two digits at most
+	*a = Address{hex32(n[0]), hex8(n[1]), hex8(n[2]), hex8(n[3])}
 	if a.String() != string(text) {
 		return ErrText // a domain with zeros before its four digits
 	}
@@ -138,7 +149,7 @@ func (b *Bus) UnmarshalText(text []byte) error {
 	if n == nil {
 		return ErrText
 	}
-	*b = Bus{n[0], uint8(n[1])} //nolint:gosec // two digits
+	*b = Bus{hex32(n[0]), hex8(n[1])}
 	if b.String() != string(text) {
 		return ErrText
 	}
@@ -150,7 +161,7 @@ func (i *ID) UnmarshalText(text []byte) error {
 	if n == nil {
 		return ErrText
 	}
-	*i = ID{uint16(n[0]), uint16(n[1])} //nolint:gosec // four digits
+	*i = ID{hex16(n[0]), hex16(n[1])}
 	return nil
 }
 
@@ -159,7 +170,7 @@ func (c *Class) UnmarshalText(text []byte) error {
 	if n == nil {
 		return ErrText
 	}
-	*c = Class(n[0])
+	*c = Class(hex32(n[0]))
 	return nil
 }
 
@@ -168,7 +179,7 @@ func (b *Byte) UnmarshalText(text []byte) error {
 	if n == nil {
 		return ErrText
 	}
-	*b = Byte(n[0]) //nolint:gosec // two digits
+	*b = Byte(hex8(n[0]))
 	return nil
 }
 

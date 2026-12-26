@@ -52,7 +52,7 @@ func unescapedIn(t string, query bool) (dec string, off []int32) {
 		return t, nil
 	}
 	b := []byte(t[:i])
-	off = make([]int32, 0, len(t)+1)
+	off = slices.Grow(off, len(t)+1)
 	for k := range i {
 		off = append(off, i32(k))
 	}

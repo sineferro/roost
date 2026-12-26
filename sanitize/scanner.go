@@ -60,7 +60,7 @@ func fold(s string) (out string, off []int32) {
 			b = utf8.AppendRune(b, f)
 		}
 		if off == nil && (utf8.RuneLen(f) != size || len(b) != i+size) {
-			off = make([]int32, 0, len(s)+1)
+			off = slices.Grow(off, len(s)+1)
 			for k := range n {
 				off = append(off, i32(k))
 			}
