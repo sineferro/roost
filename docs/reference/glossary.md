@@ -76,7 +76,7 @@ signals, counter table, links, machine faults, wiring, firmware rules, statechar
 graceful request, and how long it takes to power on or off.
 
 **Identity of a part.** What tells one part from another of its kind, its serial number, UUID, MAC addresses and GUIDs, and
-the part number of its model: each a quantity [with a name kept for it](roost.md#the-identity-of-a-part), such as
+the part number of its model: each a quantity [with a name kept for it](keys.md#the-numbers-of-a-part), such as
 `q:nic1.serial`. Stated rows bind it to where the BMC shows it.
 
 **Identity class.** The class of an identifying value, such as `serial`, `mac` or `secret`. The sanitizer replaces a
@@ -92,6 +92,8 @@ the joined one, which answers once the host has booted or always, as its readine
 
 **Machine.** A roost's `machines/<name>.yaml`: the resources a BMC serves and how it answers, as plain data. A test
 builds its fixture from it, and a set's captures name it as a capture its tree models.
+
+**Machine key.** The name of one piece of a machine's state, such as `host.power`. See [keys.md](keys.md).
 
 **Marker.** The `UNSANITIZED` file in a directory of raw output. Serve refuses a marked directory, and only a clean
 sanitize removes the marker.

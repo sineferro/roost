@@ -1145,7 +1145,7 @@ ignores.
 | `parent` | the computer or component above it; the node where left out, and always the node for a computer. An empty string is refused |
 | `regions` | its regions, each named once: `power`, `boot-progress`, `firmware-activation` |
 | `parentEvents` | what it does with each parent event: `propagate` it, or turn it into the event named; a part holding a controller's own image is on standby power, so no event of a computer may reach it, through the parts above it, as `ac-loss`, `ac-cycle`, `power-off`, `standby` or `dc-cycle` |
-| `guards` | a guard on each event: `mirror(<key>) == <value>` or `!=`, of a key the machine of this file may hold, and a value of the key's own words where it has a list of them |
+| `guards` | a guard on each event: `mirror(<key>) == <value>` or `!=`, of [a key](keys.md) that the machine of this file may hold, and a value of the key's own words where it has a list of them |
 
 <!-- keys platform.Host -->
 
@@ -1257,7 +1257,7 @@ Each key is optional, and what is left out is not known: no program should take 
 detectors. So a key with nothing in it, a null and an empty block are refused. What a site chooses, such as a machine's
 name, its place or its networks, is no part of the block.
 
-`powered` and `delivers` hold machine keys as a guard's `mirror` writes them, and say so only while every one of them has its
+`powered` and `delivers` hold [machine keys](keys.md) as a guard's `mirror` writes them, and say so only while every one of them has its
 text. A key is taken where the texts it can have are
 listed: a `power` region, that of the node, `node.power`, among them, a `health`, a computer's `boot-enabled`, and the
 `active` value of a choice, whose text may be any of its `values`. The text is one of those, in the machine's words: `on`, not
@@ -1546,7 +1546,7 @@ rows name, answered as another controller's, the rows are not skipped and the st
 | Key | Holds |
 |---|---|
 | `at` | the place: `<path>#<pointer>`; each row at a place no other row takes |
-| `source` | what it shows: a region or setting `<owner>.<name>` (`host.power`), a quantity `q:<signal>`, [the identity of a part](#the-identity-of-a-part) such as `q:<part>.serial`, a presence `c:<part>` |
+| `source` | what it shows: [a key of the machine](keys.md), such as `host.power`, `q:<signal>` or [the identity of a part](#the-identity-of-a-part), `q:<part>.serial`; or a part's presence, `c:<part>`, which is no key |
 | `transform` | `floor`, or nothing |
 | `form` | how it writes the value: `as-captured`, `shortest` or `int-string`; none follows the surface's number form |
 | `shared` | true: its name may stand at the places of several quantities, which then share it |
@@ -1556,17 +1556,9 @@ rows name, answered as another controller's, the rows are not skipped and the st
 
 #### The identity of a part
 
-These names are kept for what a part is known by. `<part>` is a component of `hardware.yaml`, and none of them is a signal
-there:
-
-| Source | Names |
-|---|---|
-| `q:<part>.serial` | its serial number |
-| `q:<part>.part-number` | its part number |
-| `q:<part>.uuid` | its UUID |
-| `q:<part>.guid` | the GUID of the part itself: the node GUID of a network card, or the one by which a fabric knows a GPU |
-| `q:<part>.mac.<port>` | the MAC address in use of one of its network ports |
-| `q:<part>.guid.<port>` | the GUID of one of its network ports, as InfiniBand has it |
+What a part is known by has [names that are kept for it](keys.md#the-numbers-of-a-part): `q:<part>.serial`, `.part-number`,
+`.uuid`, `.guid`, `.mac.<port>` and `.guid.<port>`. `<part>` is a component of `hardware.yaml`, and none of them is a signal
+there.
 
 ```yaml
 stated:

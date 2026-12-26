@@ -52,7 +52,8 @@ puts into a tree.
   [how roost is put together](docs/architecture.md), [security](docs/security.md), [bounds](docs/bounds.md),
   [design decisions](docs/design-decisions.md), [compatibility](docs/compatibility.md),
   [how it works, and why this way](docs/implementation-notes.md).
-- Formats: [the roost](docs/reference/roost.md) and its [capabilities](docs/reference/capabilities.md),
+- Formats: [the roost](docs/reference/roost.md), its [capabilities](docs/reference/capabilities.md) and
+  [the keys of a machine](docs/reference/keys.md),
   [the capture directory](docs/reference/capture-format.md), [the trace](docs/reference/trace-format.md),
   [the sanitize report](docs/reference/sanitize-report.md).
 - References: [commands](docs/reference/cli.md), [settings](docs/reference/config.md),

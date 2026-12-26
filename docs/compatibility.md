@@ -21,6 +21,9 @@ where one cannot be kept, the release notes say so.
   - a waiver file, whose first line is `{"waivers": 2}`. Its form holds. Whether a waiver still finds its place does not: a
     later release may find the value at another offset or by another matcher, and the finding is then open again;
   - an identity map, `identityMap` 1, whose header gives the scheme of its pseudonyms.
+- **The keys of a machine**, such as `host.power`: within `roost/v1` a key that [their page](reference/keys.md) documents keeps
+  its form and its meaning, all but the inner ones that it lists. More keys may come, and more words that a key's value may be,
+  so a reader passes over those that it does not know.
 - **The key file**: 32 bytes and nothing else, readable by its owner alone.
 - **The pseudonyms**: one key and one [scheme](data-path.md#keys-and-pseudonyms) give one original the same pseudonym in
   every release, with the exceptions stated there, of which one is a change: the release after v0.4.1 draws GUIDs of 64
