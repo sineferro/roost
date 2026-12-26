@@ -41,7 +41,8 @@ jobs:
         id: push
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker buildx create --use
+          docker buildx create --use --driver-opt \
+            image=moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
           docker buildx build --platform linux/amd64,linux/arm64 --provenance=false --build-arg VERSION="$RELEASE" \
             -t "$IMAGE:$RELEASE" --metadata-file meta.json --push .
           echo "digest=$(jq -er '."containerimage.digest"' meta.json)" >>"$GITHUB_OUTPUT"
