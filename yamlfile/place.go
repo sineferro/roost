@@ -394,6 +394,39 @@ func Numbers(t reflect.Type, n *yaml.Node, at string) error {
 	return err
 }
 
+// cut refuses a number that is written as a fraction, 4.0 too, where a t that is read from n holds a whole one: the decoder
+// drops what is after the point. n may be a document, whose one value is read.
+func cut(t reflect.Type, n *yaml.Node) error {
+	// Most trees hold no fraction, and the place of every node costs more than a look.
+	if !fraction(n) {
+		return nil
+	}
+	if n.Kind == yaml.DocumentNode && len(n.Content) == 1 {
+		n = n.Content[0]
+	}
+	var err error
+	var look func(t reflect.Type, n *yaml.Node, at string) bool
+	look = func(t reflect.Type, n *yaml.Node, at string) bool {
+		if t = pointed(t); readsItself(t) {
+			return true
+		}
+		if t.Kind() >= reflect.Int && t.Kind() <= reflect.Uint64 && n.Kind == yaml.ScalarNode && fraction(n) {
+			err = &fault.Error{Kind: ErrType, Line: n.Line, At: at, Why: expected(t, n)}
+		}
+		Parts(t, n, at, look)
+		return err == nil
+	}
+	look(t, n, "")
+	return err
+}
+
+// fraction says whether a number at or below n is written as one: with a point or an exponent. A whole number too large for an
+// integer is of the same tag.
+func fraction(n *yaml.Node) bool {
+	return n.Kind == yaml.ScalarNode && n.ShortTag() == "!!float" && strings.ContainsAny(n.Value, ".eE") ||
+		slices.ContainsFunc(n.Content, fraction)
+}
+
 // Parts gives f each node right below n, which a t is to be read from, with the type it is read as and its place under at,
 // until f says false: a list's items, a map's values, and what a struct has a field for, the fields inline in it as n itself.
 // It says whether n is what holds such parts of a t.
