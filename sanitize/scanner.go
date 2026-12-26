@@ -244,6 +244,8 @@ type scanOptions struct {
 	macs map[string]bool
 	// guids are those of the GUID pseudonyms, which have no form at all.
 	guids map[string]bool
+	// products are the texts of the SKUs that a run kept, as productText gives them.
+	products map[string]bool
 	// passed gathers what no rule knows for a run's report, nil in verify.
 	passed *passing
 	// creds are the rules a trace's bodies are read by for credentials alone: what they rule is no finding of a

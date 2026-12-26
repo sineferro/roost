@@ -111,6 +111,9 @@ func (j *job) read() error {
 
 func (j *job) draw() error {
 	c := j.c
+	if err := c.addSKUs(); err != nil {
+		return exit.Usagef("the input holds too many identifiers")
+	}
 	draw := func() (*plan, error) {
 		members := names{all: c.names.all, word: c.isWord, vendor: c.isVendor}
 		return buildPlan(draft{key: j.key, opts: j.opts, leaf: j.leaf, set: j.set, list: c.list, aliases: c.aliases,
@@ -199,7 +202,7 @@ func (j *job) scanOptions(w *written) scanOptions {
 	return scanOptions{deny: j.deny, waivers: j.waivers, originals: j.plan.sw.spans, regenerated: j.plan.regenerated,
 		kept: w.kept, words: w.words, passed: j.texts, opaque: w.opaque, pages: w.pages, live: j.c.liveSet(),
 		stamping: j.set.Files(), macs: listedPseudonyms(j.plan.macs(j.c.list)),
-		guids: listedPseudonyms(j.plan.guids)}
+		guids: listedPseudonyms(j.plan.guids), products: j.c.products}
 }
 
 type reportDoc struct {

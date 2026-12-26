@@ -71,6 +71,9 @@ func TestKeptMembersTell(t *testing.T) {
 	if got := keptBy(t, `{"PartNumber": ["RV900-A1", "Rvtown hall"]}`); !slices.Equal(got, []string{"Rvtown hall"}) {
 		t.Errorf("in an array %q is told", got)
 	}
+	if got := keptBy(t, `{"SKU": "123-45678-9012-345", "PartNumber": "123-45678-9012-345"}`); len(got) > 0 {
+		t.Errorf("a SKU that is plainly a part number is told as %q", got)
+	}
 	const inside = `{"@odata.type": "#SoftwareInventory.v1_9_0.SoftwareInventory", "AdditionalVersions": ` +
 		`{"Kernel": "5.15.0 (rvbuilder@rvhost)", "Microcode": "0x2b000461"}, ` +
 		`"Oem": {"Rv": {"Doc": "{\"PartNumber\": \"Rvtown hall\", \"BiosVersion\": \"2.0\"}"}}}`

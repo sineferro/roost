@@ -129,6 +129,10 @@ type walker struct {
 	pending  bool
 	leafFail error
 	last     []byte // the string last read, quotes included
+	body     []byte
+	object   int // where the object being read begins
+	// products are the part numbers and the models of that object, nil until a SKU of it asks.
+	products map[string]bool
 }
 
 // Leaf is a member name, string or number of a body, with the path to it: the member names and array indexes as
@@ -170,7 +174,7 @@ func (s *Set) ScanAs(body []byte, typ string, plain bool, f func(Hit), leaf func
 	if f == nil {
 		f = func(Hit) {}
 	}
-	w := &walker{s: s, typ: typ, f: f, plain: plain, leaf: leaf,
+	w := &walker{s: s, typ: typ, f: f, plain: plain, leaf: leaf, body: body,
 		d: jsontext.NewDecoder(bytes.NewReader(body), jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true))}
 	err := w.run()
 	if w.leafFail != nil {
@@ -228,6 +232,9 @@ func (w *walker) value(r *entry, direct bool) (int, error) {
 		if r != nil && r.kind.guess != Ruled {
 			r = nil // what a name's words say is of its own value
 		}
+		outer, products := w.object, w.products
+		w.object, w.products = int(w.d.InputOffset())-1, nil
+		defer func() { w.object, w.products = outer, products }()
 		for w.d.PeekKind() != '}' {
 			raw, err := w.d.ReadValue()
 			if err != nil {
@@ -340,6 +347,9 @@ func (w *walker) value(r *entry, direct bool) (int, error) {
 			return at, nil
 		}
 		h.Offset, h.Names = at, w.names
+		if h.SKU = direct && r.name == "SKU"; h.SKU && w.product(v) {
+			h.Kind, h.Value, w.pend.Kept = Keep, v, true
+		}
 		w.f(h)
 		if h.Original.Class != identity.Name || h.Short || !strings.Contains(v, "://") {
 			return at, nil
@@ -384,6 +394,34 @@ func (w *walker) value(r *entry, direct bool) (int, error) {
 	}
 	_, err := w.d.ReadToken()
 	return -1, err
+}
+
+// product says whether v, a SKU of the object being read, is the text of its part number or its model too, blanks at the ends
+// aside: some makers write a unit's tag there, and others what the product is sold as.
+func (w *walker) product(v string) bool {
+	if w.products == nil {
+		w.products = productsOf(w.body[w.object:])
+	}
+	return w.products[strings.TrimSpace(v)]
+}
+
+// productsOf are the part numbers and the models of the object that body starts with, without the blanks at their ends.
+func productsOf(body []byte) map[string]bool {
+	out := map[string]bool{}
+	d := jsontext.NewDecoder(bytes.NewReader(body), jsontext.AllowDuplicateNames(true), jsontext.AllowInvalidUTF8(true))
+	_, err := d.ReadToken()
+	for err == nil && d.PeekKind() != '}' {
+		var name, value jsontext.Value
+		if name, err = d.ReadValue(); err != nil {
+			break
+		}
+		if n := Unquote(name); n != "PartNumber" && n != "Model" || d.PeekKind() != '"' {
+			err = d.SkipValue()
+		} else if value, err = d.ReadValue(); err == nil {
+			out[strings.TrimSpace(Unquote(value))] = true
+		}
+	}
+	return out
 }
 
 func isName(v string) bool {

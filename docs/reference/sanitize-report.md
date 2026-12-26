@@ -305,13 +305,14 @@ entries is `[]`, never `null`.
   The values that an annotation of a property gives (`HostName@Redfish.AllowableValues`) are here under the annotation's name,
   and an `ETag`, a member's or a header's, where it is not made of a digest, a date, a number or base64.
   A number that a `MetricValue` or a `Reading` gives as a string is not here: it changes from one pass to the next.
-  A string that a keep rule names stays, but for a MAC address or a GUID written with colons in it, as
-  [the capture guide](../guides/capture.md) says, and is here unless it is plainly what its member promises. A
-  version, a part number or a model is that if it is made of numbers, codes of capitals and digits, words of up to three
-  letters and the words of the vocabulary and of releases (`dirty`, `beta`), and holds no shape that the scan finds, no sign
-  but those a version has, no eight digits in a row but a date's, no address where a part number goes, and, of a version, no
-  code that a serial number may be. A hash or a signature is that if it is hex digits or base64. A serial number written
-  alone where a part number goes, and an address where a version goes, cannot be told from one.
+  A string that a keep rule names, or a `SKU` with the text of the part number or the model beside one, stays, but for a MAC
+  address or a GUID written with colons in it, as [the capture guide](../guides/capture.md) says, and is here unless it is
+  plainly what its member promises, a `SKU` a part number. A version, a part number or a model is that if it is made of numbers,
+  codes of capitals and digits, words of up to three letters and the words of the vocabulary and of releases (`dirty`, `beta`),
+  and holds no shape that the scan finds, no sign but those a version has, no eight digits in a row but a date's, no address
+  where a part number goes, and, of a version, no code that a serial number may be. A hash or a signature is that if it is hex
+  digits or base64. A serial number written alone where a part number goes, and an address where a version goes, cannot be told
+  from one.
 - `kept[].file` and `kept[].field`: the output's file, `bodies` standing for all of a capture's, and the label, member or
   header that the text stands under; `body` for an error page. An entry with no field counts the rest, past the first 1000 of a
   file (`inband.maxKept`, `sanitize.maxPassed`) or 1 MiB of texts (`inband.maxKeptBytes`, `sanitize.maxPassedBytes`), and one with a

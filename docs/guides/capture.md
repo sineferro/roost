@@ -400,10 +400,17 @@ a name, and is not looked for elsewhere, where it would be found inside other wo
 member's name says is an identifier, and that the capture has as an `Id`, a model, a part number or a version too. Each such place
 is listed for review. A number too short to draw another for becomes 0.
 
-What tells a product stays: a version, a model, a part's number, a menu's path. Some controllers write a card's GUID or MAC
-address there, as the version of a firmware. One written with colons is replaced: a MAC address, a GUID in eight pairs and, in
-a version, one in four groups, a label such as `GUID:` before it or not. In a registry or a schema, which no rule reads, it is a
-finding instead, unless a resource of the capture shows it too. Members that hold a digest, as `Thumbprint`, are left whole.
+What tells a product stays: a version, a model, a part's number, a menu's path. A `SKU` does too where the `PartNumber` or the
+`Model` beside it, in the same JSON object, has the same text, blanks at the ends aside, and so does any other `SKU` with that
+text, as a system's with its chassis's. The rest are replaced, as some makers write the unit's tag there. All with that text
+are too, and the part number with them, where it holds a shape that the scan finds, as an address or a digest, where the
+capture has it, in any case, as anything else that is replaced, such as a `SerialNumber` or an `AssetTag`, or where `--map-in`
+has it.
+
+Some controllers write a card's GUID or MAC address in such a member, as the version of a firmware. One written with colons is
+replaced: a MAC address, a GUID in eight pairs and, in a version, one in four groups, a label such as `GUID:` before it or not.
+In a registry or a schema, which no rule reads, it is a finding instead, unless a resource of the capture shows it too. Members
+that hold a digest, as `Thumbprint`, are left whole.
 Four groups that start with a common PCI vendor's number are taken for a device's IDs, unless they are plainly made from a
 MAC address. Without colons a GUID or an address cannot be told from a version or a digest: it stays, and nothing says so,
 unless a member that a rule names, as `NodeGUID`, shows the same number. Then each is replaced, in whatever spelling either is

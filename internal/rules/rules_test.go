@@ -540,3 +540,67 @@ func TestClassVocabulary(t *testing.T) {
 		}
 	})
 }
+
+// A SKU is a unit's tag, but where the part number or the model beside it in the same object has its text.
+func TestSKUOfAProduct(t *testing.T) {
+	t.Parallel()
+	for body, kept := range map[string]bool{
+		`{"SKU": "RVPN-100", "PartNumber": "RVPN-100"}`:                               true,
+		`{"PartNumber": "RVPN-100  ", "Status": {"State": "On"}, "SKU": " RVPN-100"}`: true,
+		`{"SKU": "RVPN-100", "PartNumber": null, "Model": "RVPN-100"}`:                true,
+		`{"SKU": "RVPN-100", "PartNumber": "RVPN-1000", "Model": "RVMODEL"}`:          false,
+		`{"SKU": "RVPN-100", "PartNumber": "rvpn-100"}`:                               false,
+		`{"SKU": "RVPN-100", "SparePartNumber": "RVPN-100"}`:                          false,
+		`{"SKU": "RVPN-100", "Assembly": {"PartNumber": "RVPN-100"}}`:                 false,
+		`{"PartNumber": "RVPN-100", "Oem": {"SKU": "RVPN-100"}}`:                      false,
+		`{"SKU": ["RVPN-100"], "PartNumber": "RVPN-100"}`:                             false,
+		`{"ServiceTag": "RVPN-100", "PartNumber": "RVPN-100"}`:                        false,
+	} {
+		var got []rules.Hit
+		if _, err := loaded(t, false).Walk([]byte(body), func(h rules.Hit) {
+			if h.Original.Value != "" {
+				got = append(got, h)
+			}
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != 1 || strings.TrimSpace(got[0].Original.Value) != "RVPN-100" || got[0].Offset < 0 ||
+			got[0].Original.Class != identity.Serial || (got[0].Kind == rules.Keep) != kept {
+			t.Errorf("%s: %+v; want it kept: %v", body, got, kept)
+		}
+	}
+}
+
+// Each SKU is judged by the object that it is in, also after an object inside that one.
+func TestSKUOfItsObject(t *testing.T) {
+	t.Parallel()
+	const body = `{"SKU": "RVPN-100", "Oem": {"SKU": "RVPN-100", "PartNumber": "RVPN-200"}, ` +
+		`"SKU": "RVPN-100", "Model": "RVPN-100"}`
+	var kept []bool
+	if _, err := loaded(t, false).Walk([]byte(body), func(h rules.Hit) {
+		if h.SKU {
+			kept = append(kept, h.Kind == rules.Keep)
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(kept, []bool{true, false, true}) {
+		t.Errorf("kept %v; want the first and the last", kept)
+	}
+}
+
+// A broken controller may write one member over and over: the work grows with the body, not with its square.
+func TestSKUOverAndOver(t *testing.T) {
+	set := loaded(t, false)
+	work := func(n int) float64 {
+		body := []byte(`{` + strings.Repeat(`"SKU": "RVTAG-7", `, n) + `"Model": "RVMODEL"}`)
+		return testing.AllocsPerRun(1, func() {
+			if _, err := set.Walk(body, func(rules.Hit) {}); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+	if one, four := work(200), work(800); four > 5*one {
+		t.Errorf("%v allocations for 200 members and %v for 800; want about four times as many", one, four)
+	}
+}
