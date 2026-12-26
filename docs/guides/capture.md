@@ -390,6 +390,11 @@ with a metric's label. The number that a proxy or server gave a request is redac
 written as a host or an address, with a digit, a dot, a hyphen or a colon; a plain word is left, and the report's `kept` shows
 the header.
 
+A `ServiceLabel` is replaced too, but for one that says only which part of the machine it is on: a word for a part or a slot with
+a short number, as `SXM1` or `PCIe Slot 3`, up to four of these with commas between, a memory slot with its processor, as
+`P1-DIMMA1`, and a slot of a riser, as `RISER 1 slot 2 (12)`. A label with any other word, a maker's or a product's too, is
+replaced, since nothing tells it from a site's own.
+
 A value of fewer than four letters and digits, as the user `bob` or the rack `B12`, is replaced where it stands alone under such
 a name, and is not looked for elsewhere, where it would be found inside other words. The same goes for a value that only its
 member's name says is an identifier, and that the capture has as an `Id`, a model, a part number or a version too. Each such place
