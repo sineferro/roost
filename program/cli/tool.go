@@ -51,6 +51,12 @@ func malformed(cmd *cobra.Command, err error) error {
 	return exit.Usagef("a flag or an argument is unknown or malformed: see %s --help", cmd.CommandPath())
 }
 
+// report prints err, if any, on standard error as cmd's, and returns it.
+func report(cmd *cobra.Command, err error) error {
+	exit.Report(cmd.ErrOrStderr(), cmd.CommandPath(), err)
+	return err
+}
+
 // command is the tool as a Cobra command of program, run with the environment environ lists.
 func (t Tool) command(program config.Program, environ []string) *cobra.Command {
 	long, flags := t.Long, program.Flags(t.Flags)
@@ -63,10 +69,6 @@ func (t Tool) command(program config.Program, environ []string) *cobra.Command {
 	}
 	cmd := &cobra.Command{Use: t.Use, Short: program.Words(t.Short), Long: program.Words(long), Args: cobra.ArbitraryArgs,
 		Annotations: map[string]string{envAnnotation: strings.Join(env, " ")}}
-	report := func(cmd *cobra.Command, err error) error {
-		exit.Report(cmd.ErrOrStderr(), cmd.CommandPath(), err)
-		return err
-	}
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		if t.Args != AnyArgs && len(args) > t.Args {
 			return report(cmd, malformed(cmd, nil))
@@ -83,7 +85,6 @@ func (t Tool) command(program config.Program, environ []string) *cobra.Command {
 			Getenv: lookup(environ)}
 		return report(cmd, t.Run(cmd.Context(), env, given(cmd.Flags()), args))
 	}
-	cmd.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error { return report(cmd, malformed(cmd, err)) })
 	bind(cmd.Flags(), flags)
 	for _, s := range t.Sub {
 		cmd.AddCommand(s.command(program, environ))

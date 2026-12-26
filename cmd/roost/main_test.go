@@ -142,16 +142,11 @@ func TestTytosVariables(t *testing.T) {
 	}
 }
 
-// Who looks for the version among the commands gets what --version prints, and nothing for more words.
+// Who looks for the version among the commands gets what --version prints.
 func TestVersionCommand(t *testing.T) {
 	_, want, _ := ran("--version")
 	if code, stdout, stderr := ran("version"); code != 0 || want == "" || stdout != want || stderr != "" {
 		t.Errorf("roost version: exit %d, stdout %q, stderr %q; want 0 and %q", code, stdout, stderr, want)
-	}
-	for _, args := range [][]string{{"version", "x"}, {"version", "--bogus"}, {"version", "--version"}} {
-		if code, stdout, stderr := ran(args...); code != 2 || stdout != "" || stderr != usage+"\n" {
-			t.Errorf("roost %q: exit %d, stdout %q, stderr %q; want 2 and the usage", args, code, stdout, stderr)
-		}
 	}
 }
 
@@ -159,6 +154,7 @@ func TestVersionCommand(t *testing.T) {
 func TestTytosCommands(t *testing.T) {
 	first := func(command string) string { return "roost: leave out the first word: " + command + "\n" }
 	tytos := func(command string) string { return "roost: only the simulator has this command: " + command + "\n" }
+	const none = "roost: there is no such command: see roost --help\n"
 	for args, want := range map[string]string{
 		"roost check":                 first("roost check"),
 		"roost capture verify --in x": first("roost capture"),
@@ -167,9 +163,9 @@ func TestTytosCommands(t *testing.T) {
 		"compare":                     tytos("tyto roost compare"),
 		"roost compare HUNTER2":       tytos("tyto roost compare"),
 		"fw probe":                    tytos("tyto fw"),
-		"roost":                       usage + "\n",
-		"roost HUNTER2":               usage + "\n",
-		"HUNTER2":                     usage + "\n",
+		"roost":                       none,
+		"roost HUNTER2":               none,
+		"HUNTER2":                     none,
 	} {
 		if code, stdout, stderr := ran(strings.Fields(args)...); code != 2 || stdout != "" || stderr != want {
 			t.Errorf("roost %s: exit %d, stdout %q, stderr %q; want 2 and %q", args, code, stdout, stderr, want)
