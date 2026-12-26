@@ -47,6 +47,9 @@ hardware model's counter table resets on the events it names.
 **Divergence.** A stated difference between what the platform serves and the hardware, listed in the tree's
 `divergences.yaml`. A tree with one offers the need `divergences`.
 
+**Enclosure.** The block [`enclosure`](roost.md#the-enclosure) of a hardware file: by which of the file's names a program
+that joins several machines finds what they share, their power, their coolant or the bus of a power shelf.
+
 **Exposed controller.** A controller reachable on a network, such as the BMC. A controller exposed on none is reached
 only through a join.
 
@@ -175,9 +178,8 @@ them.
 
 **Trace.** What `roost record` writes: one line for each exchange between a client and a BMC, and the bodies it kept.
 
-**Unit.** An opaque lower-case label on a capture a set lists, naming the chassis it was taken from, so that captures of
-one chassis can be told as such. A capture records its own with `--unit`, and a roost entry that names another is
-refused. It is never a serial, an asset tag, a host name or an address.
+**Unit.** One physical machine of its model, which a capture and a set's entry for it may name by an opaque label, `unit`,
+that is never a serial number, an asset tag, a host name or an address.
 
 **Waiver.** A line of a waiver file that says a finding was read and is no leak, with the reason.
 
