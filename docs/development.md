@@ -96,13 +96,18 @@ Nothing else pushes an image, and the registry holds the releases' tags and `lat
 of a release's two architectures. `build.yml` builds the same image from every change's binary, for both, and runs it by
 `scripts/check-container.sh`; a release runs that before its draft.
 
-## tyto on this roost
+## The projects that are built on this roost
 
-`scripts/check-tyto.sh DIR` builds and vets the tyto checked out at DIR on this checkout, by a workspace of its own, and runs
-the tests of its packages that import roost. The workflow `tyto.yml` runs it on tyto's latest release, for every pull request
-and every push to main. A change may break tyto on purpose, so the job stands alone: branch protection need not require it,
-and a release does not wait on it. Where it is red, say in the pull request what tyto must change. A released tyto that does
-not use roost passes, and the job says so.
+What roost changes can break the projects that use it, so each is tried on the change at hand. A script takes the directory
+with the project's source, and a workflow runs it for every pull request and every push to main:
+
+| Project | Script and workflow | What runs |
+|---|---|---|
+| tyto, its latest release | `scripts/check-tyto.sh DIR`, `tyto.yml` | It is built and vetted on this checkout, by a workspace of its own, and the tests of its packages that import roost |
+| parliament, its latest release | `scripts/check-parliament.sh DIR`, `parliament.yml` | The same. No real node runs |
+
+A change may break one on purpose, so these jobs stand alone: branch protection need not require them, and a release does not
+wait on them. Where one is red, say in the pull request what the next release of that project must change.
 
 ## The testhooks tag and the release build
 
