@@ -394,6 +394,16 @@ a name, and is not looked for elsewhere, where it would be found inside other wo
 member's name says is an identifier, and that the capture has as an `Id`, a model, a part number or a version too. Each such place
 is listed for review. A number too short to draw another for becomes 0.
 
+What tells a product stays: a version, a model, a part's number, a menu's path. Some controllers write a card's GUID or MAC
+address there, as the version of a firmware. One written with colons is replaced: a MAC address, a GUID in eight pairs and, in
+a version, one in four groups, a label such as `GUID:` before it or not. In a registry or a schema, which no rule reads, it is a
+finding instead, unless a resource of the capture shows it too. Members that hold a digest, as `Thumbprint`, are left whole.
+Four groups that start with a common PCI vendor's number are taken for a device's IDs, unless they are plainly made from a
+MAC address. Without colons a GUID or an address cannot be told from a version or a digest: it stays, and nothing says so,
+unless another member, as `NodeGUID`, shows the same text. roost v0.4.0 and earlier left those with colons as well, and told
+of them in the report's `kept` alone: verify such an output with this release, and where that finds one, sanitize the raw
+capture again.
+
 A value a rule classes as a secret is redacted where it stands and swept from the rest of the capture. When the value
 is an ordinary word, a member name or enum value of the DMTF schemas, or a string a vocabulary rule's member such as
 `Manufacturer` holds alone that no rule also gives as a name, it is redacted where the rule classed it and replaced

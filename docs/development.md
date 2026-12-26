@@ -85,6 +85,10 @@ that failed can be run again: it replaces the draft it left. A tag such as `vX.Y
 marked as a pre-release. Push the tag once `main` has passed: Go's module proxy keeps a version from the first time it is
 asked for.
 
+When the release is published, `container.yml` puts its Linux binaries into an image and pushes it to `ghcr.io/sineferro/roost`
+under the release's tag, with a build provenance attestation. Run it by hand to publish the image of an earlier release.
+`build.yml` builds the same image from every change's binary, and `scripts/check-container.sh` runs both.
+
 ## tyto on this roost
 
 `scripts/check-tyto.sh DIR` builds and vets the tyto checked out at DIR on this checkout, by a workspace of its own, and runs

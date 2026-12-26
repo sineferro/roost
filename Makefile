@@ -6,6 +6,8 @@ GO          ?= go
 GOLANGCI    ?= github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
 GATES       := testing/gates.txt
 FUZZTIME    ?= 30s
+# The container engine: docker or nerdctl.
+ENGINE      ?= docker
 SHA256SUM   ?= sha256sum
 PUBDOCS     := internal/rules/files/public-documents.txt
 # The packages race leaves out, since the concurrency they exercise does not matter. testing/fixtures: its goroutines are
@@ -39,7 +41,7 @@ KEPT         = $(if $(JSONDIR),| tee '$(JSONDIR)/$(1).json' | $(GO) run ./intern
 CROSS_OS    ?= linux darwin freebsd netbsd openbsd
 CROSSVET    ?= both
 
-.PHONY: all build check test test-release race fuzz fmt lint cross spdx gate public-documents clean help
+.PHONY: all build check test test-release race fuzz fmt lint cross spdx gate public-documents container clean help
 
 all: build
 
@@ -128,9 +130,17 @@ public-documents:
 	set -o pipefail; { grep '^#' $(PUBDOCS); $(SHA256SUM) '$(DSP8010)'/json-schema/*.json '$(DSP8010)'/registries/*.json | \
 		cut -d' ' -f1 | LC_ALL=C sort -u; } > $(PUBDOCS).new && mv $(PUBDOCS).new $(PUBDOCS)
 
+## container: an image of this work tree for this machine's architecture, as roost:local. ENGINE=nerdctl replaces docker
+container:
+	GOOS=linux CGO_ENABLED=0 $(GO) build -trimpath -ldflags '-X main.stamped=$(VERSION)' \
+		-o dist/roost-linux-$$($(GO) env GOARCH) ./cmd/roost
+	scripts/licenses.sh > dist/LICENSES.txt
+	$(ENGINE) build --build-arg VERSION='$(VERSION)' -t roost:local .
+
 ## clean: remove the built binary and the test cache
 clean:
 	rm -f roost
+	rm -rf dist
 	$(GO) clean -testcache
 
 ## help: list targets

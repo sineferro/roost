@@ -229,6 +229,11 @@ func (c *collector) each(set *rules.Set, typ string, body []byte, depth int, s r
 			return err
 		}
 	}
+	if depth == 0 && s.Kept {
+		if err := c.shapesOf(v, false, true, unitIn(promiseOf(s.Names, s.Index))); err != nil {
+			return err
+		}
+	}
 	if member == "Id" {
 		if err := c.protect(v); err != nil {
 			return err
@@ -263,6 +268,11 @@ func (c *collector) echoes(v string) error {
 // input holds no pseudonyms, so each is an original, which the scan of the output would take for a pseudonym and
 // leave unreported.
 func (c *collector) shapes(v string, path, all bool) error {
+	return c.shapesOf(v, path, all, func(scan.Found) bool { return true })
+}
+
+// shapesOf is shapes for those that of takes.
+func (c *collector) shapesOf(v string, path, all bool, of func(scan.Found) bool) error {
 	raw := scan.Raw(v, path)
 	if len(raw) == 0 {
 		return nil
@@ -278,7 +288,7 @@ func (c *collector) shapes(v string, path, all bool) error {
 		// A bare MAC is read only in a boot order, where it is collected as one, and in the kernel's name of an interface;
 		// elsewhere twelve hex digits are as often a part number, so it stays a finding.
 		bare := m.Matcher == scan.MAC && len(m.Text) == 12 && !scan.AfterKernelName(v, m.At)
-		if !ok || !marked && (!all || bare) || c.guards.skip(v, m) || within(redacted, m.At, m.At+len(m.Text)) {
+		if !ok || !of(m) || !marked && (!all || bare) || c.guards.skip(v, m) || within(redacted, m.At, m.At+len(m.Text)) {
 			continue
 		}
 		o := identity.Original{Class: cl, Value: m.Text, Shaped: cl == identity.Serial}

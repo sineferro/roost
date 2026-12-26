@@ -251,17 +251,42 @@ var pciVendors = map[string]bool{"1000": true, "1002": true, "1014": true, "1022
 	"1a03": true, "1af4": true, "1b36": true, "1b4b": true, "1bd4": true, "1c5c": true, "1d0f": true, "1e0f": true, "1f24": true,
 	"8086": true, "9005": true}
 
+// fromMAC says whether the 16 digits of a GUID have in their middle what one made from a MAC address has there. Some makers'
+// addresses start as a PCI vendor's number does.
+func fromMAC(d string) bool { return d[6:10] == "fffe" || d[6:10] == "0300" }
+
+// grouped says whether a colon joins the groups at [i, j) of v to more of an address: another colon, a further group, or
+// nothing before it. A label, as in GUID:, is none of these.
+func grouped(v string, i, j int) bool {
+	if i > 0 && v[i-1] == ':' {
+		w := wordStart(v, i-1)
+		if hexGroup(v[w:i-1]) || w == i-1 && (w == 0 || v[w-1] == ':') {
+			return true
+		}
+	}
+	if j+1 >= len(v) || v[j] != ':' {
+		return false
+	}
+	e := j + 1
+	for e < len(v) && alnum(v[e]) {
+		e++
+	}
+	return v[j+1] == ':' || hexGroup(v[j+1:e])
+}
+
 // quads finds an identifier of 64 bits in four groups of four hex digits, as InfiniBand's tools write a GUID.
 func quads(v string, add func(int, string, string)) {
 	const size = 19
 	for i := 0; i+size <= len(v); i++ {
 		g := v[i : i+size]
-		if g[4] != ':' || g[9] != ':' || g[14] != ':' || i > 0 && (alnum(v[i-1]) || v[i-1] == ':') ||
-			i+size < len(v) && (alnum(v[i+size]) || v[i+size] == ':') {
+		if g[4] != ':' || g[9] != ':' || g[14] != ':' || glued(v, i, i+size, "") || grouped(v, i, i+size) {
 			continue
 		}
 		d := identity.Hex(g)
-		if len(d) == 16 && !uniform(d) && !identity.Serial.Drawn(d) && !pciVendors[d[:4]] && !pciVendors[d[8:12]] {
+		if len(d) != 16 || uniform(d) || identity.Serial.Drawn(d) {
+			continue
+		}
+		if fromMAC(d) || !pciVendors[d[:4]] && !pciVendors[d[8:12]] {
 			add(i, g, Hex)
 		}
 	}

@@ -37,8 +37,8 @@ func TestKeptMembersTell(t *testing.T) {
 			"node12-2.0", "rack 7", "2.0-build-m3x8r4",
 			"AST448000123", "1.02.03 (build gpu-build7.dom-0a1b2c3d.invalid)", "1.02 USER-0a1b2c3d", "host-0a1b2c3d GPU 1"},
 		"SparePartNumber": {"10.77.3.11", "at 10.77.3.11"},
-		"PartNumber":      {"0e:11:22:a3:44:55", "PN-AST00448213", "3f2a9c1e-7b4d-4e6f-9a10-2b3c4d5e6f70", "Rv4!x#2", "RVPERSON"},
-		"Model":           {"RV-900 node gpu-t5k8m2", "Rvtown 10"}, "MenuPath": {"at 0E:11:22:33:44:97"},
+		"PartNumber":      {"PN-AST00448213", "3f2a9c1e-7b4d-4e6f-9a10-2b3c4d5e6f70", "Rv4!x#2", "RVPERSON"},
+		"Model":           {"RV-900 node gpu-t5k8m2", "Rvtown 10"}, "MenuPath": {"at rvtown"},
 		"SoftwareId": {"site-rvtown-77"},
 		"Hash":       {"user rvperson", "RV9K3QX7M2PLL"}, "Thumbprint": {"0e:11:22:a3:44:55"},
 	} {

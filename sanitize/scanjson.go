@@ -175,7 +175,9 @@ func (j *jsonScan) run(data []byte) error {
 			}
 		}
 		switch {
-		case js.Start == keepAt, js.Start == reviewedAt:
+		case js.Start == keepAt:
+			o.of = unitIn(promiseOf(js.Names, js.Index))
+		case js.Start == reviewedAt:
 			o.shapes = false
 		case last == "ETag" || last == "@odata.etag" || full == "/tls/leafSha256" && j.file == "capture.json" ||
 			j.file == "requests.jsonl" && slices.Equal(field, []string{"body", "sha256"}):
