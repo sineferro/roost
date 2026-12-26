@@ -1092,6 +1092,7 @@ leaves it as `poweredReseat` says. A board taken out takes out every part it car
 brings back those that went out with it, not one taken out on its own; a reseat or a replace of a board is a reseat of
 each part it carries. A part put back, reseated or replaced on a board that is out goes back on it, without power, and
 stays out until the board comes back with it. A part out takes no width and no misseat. A board's carrying may not loop.
+What is behind a broken bridge is another matter, which a [layout of PCI functions](#pcicomputernameyaml) tells.
 
 <!-- keys platform.Link -->
 
@@ -2642,6 +2643,10 @@ So is that `bus`: the bridge says it, or it is the lowest of what the paths show
 as virtual functions can go past the bus of their card. `roost pci` refuses listings that show a function behind a bridge on a
 bus below the one that the bridge says.
 The order of bus numbers proves nothing, nor does it that only one bridge is left, since a listing may leave functions out.
+
+**A bridge that names a `part` can break.** While that part is broken, it takes from the host every function that is behind it,
+at any depth, in a simulator that goes by the layout. A component's `board` says what carries it and whose seating it follows,
+which is another matter: a part behind a bridge need not be on its board.
 
 **What is one unit's has no key** in a layout: serial numbers, vital product data and network addresses. A controller's set binds
 [those of a part](#the-identity-of-a-part) where the BMC shows them. Nor has what the running system
