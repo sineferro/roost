@@ -43,7 +43,7 @@ func (c *collector) walk(set *rules.Set, typ string, body []byte, top bool, leaf
 			}
 		}
 		if h.Kind == rules.Keep && len(h.Value) <= maxKeptValue {
-			addErr = c.note(c.keptValues, h.Value)
+			addErr = c.note(c.keptValues, strings.Trim(h.Value, " "))
 			return
 		}
 		if h.Kind != rules.Identify {

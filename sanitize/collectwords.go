@@ -61,7 +61,8 @@ func (c *collector) isWord(o identity.Original) bool {
 	}
 	low := strings.ToLower(o.Value)
 	switch {
-	case c.short(o), c.guessed[o] && (c.protected[low] || c.vendors[low] || c.values[low] || c.keptValues[low]):
+	case c.short(o), c.guessed[o] && (c.protected[low] || c.vendors[low] || c.values[low] ||
+		c.keptValues[strings.Trim(low, " ")]):
 		return true
 	case o.Class == identity.Serial:
 		return !o.Number && !o.Shaped && c.vocab.HasFold(o.Value)

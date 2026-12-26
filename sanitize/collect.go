@@ -46,7 +46,7 @@ type collector struct {
 	oem       map[string]bool // the input's OEM namespace names
 	named     map[string]bool // lower-case name and account originals a rule, a target or a URL gave
 	// guessed says of each original of a body whether only the words of members' names say that it is one, and keptValues are
-	// the short values of the members a rule keeps, lower case.
+	// the short values of the members a rule keeps, lower case and without the blanks at their ends.
 	guessed    map[identity.Original]bool
 	keptValues map[string]bool
 	// skus are the SKUs held back, each once, and products the texts of those that name a product.

@@ -514,6 +514,11 @@ func (s *Set) classify(r Rule, v string) (o identity.Original, fallback, collect
 	if len(v) > MaxValue {
 		o.Class, fallback = identity.Secret, false
 	}
+	if o.Class == identity.Serial {
+		// Some places pad a number to a width and others do not. It is one number, so the blanks are no part of it.
+		v = strings.Trim(v, " ")
+		o.Value = v
+	}
 	if s.Skip(o.Class, v) {
 		return o, false, false
 	}

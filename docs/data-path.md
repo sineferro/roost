@@ -94,16 +94,19 @@ identity map says which original became which pseudonym and holds originals: it 
 The report, a sanitized capture and a sanitized trace each say under `pseudonyms` by which `scheme` theirs were drawn. The
 report alone says by which key, as `keyId`: the id tells nothing of the key, but it is the same in every report of that key, so
 whoever gets two of them learns that one key made both. Outputs that agree on both have the same pseudonym for the same
-original, in every release that has the scheme, with six exceptions. A serial number has another form in the sanitized
+original, in every release that has the scheme, with seven exceptions. A serial number has another form in the sanitized
 output of the tools that a server runs on itself. `replace-oui` gives a MAC address another, and `time-shift` a time. A
 pseudonym that a run cannot take, since it is an original of that run or another original's already, is drawn again, and so
 is that of a serial number where the scan would report the first; `--map-in` with the earlier run's map refuses such a run
 rather than let the two differ. An IPv4 address has one of 508 numbers, so it is drawn again often. No two pseudonyms
-prove one original: a short one may fall to two. And a GUID has another in an output of a release up to v0.4.1, as below, unless
+prove one original: a short one may fall to two. A serial number that is written with blanks at its ends has another in an output
+of a release up to v0.4.1, as below. And a GUID has another in an output of a release up to v0.4.1, as below, unless
 no MAC address is in it and it is written in a row and in lower case.
 
 A serial number keeps its shape, a letter for each letter and a digit for each digit, but for a GUID made from a MAC address, as
-below. A value that a client reads as hex stays hex:
+below. One that is padded with blanks to a width, as some places write it, is drawn without them, so it has one pseudonym in
+every place. The blanks stay as they are around it, and the width with them, but where a letter beyond ASCII takes one of fewer
+bytes. A value that a client reads as hex stays hex:
 
 - a GUID of 64 bits, as InfiniBand's are: 16 hex digits in a row, in four groups or in eight pairs, joined by colons or by
   dashes, in either case and with or without `0x` or `0X` before them. The number has one pseudonym, whatever its spelling, and
@@ -138,11 +141,12 @@ A GUID in the output of the tools that a server runs on itself agrees with a cap
 address that the output shows is found in a GUID by its digits too, so one given locally keeps its relation there alone. Any other
 GUID is drawn apart in that output.
 
-A capture sanitized before a form stayed hex shows other letters there, and for the `0x` another digit and letter, and
-nothing in it says what they were: sanitize the raw capture again to have them hex. One sanitized before a GUID had one
-pseudonym in every spelling shows another for each: that of the digits in a row and in lower case, with `0x` or without, is as it
-was where no MAC address is in it, and all others are new. Sanitize it again to have them agree. With `--map-in`, a map from
-then keeps the pseudonyms it gave, each for the spelling it has; a spelling that it lacks gets the new one.
+A capture sanitized before a form stayed hex shows other letters there, and for the `0x` another digit and letter, and nothing
+in it says what they were: sanitize the raw capture again to have them hex. One sanitized before a GUID had one pseudonym in
+every spelling shows another for each: that of the digits in a row and in lower case, with `0x` or without, is as it was where
+no MAC address is in it, and all others are new. So does one from before blanks were no part of a serial number, for one that
+has some. Sanitize it again to have them agree. With `--map-in`, a map from then keeps the pseudonyms it gave, each for the
+spelling it has, the blanks included; a spelling that it lacks gets the new one.
 
 A clean report is necessary to share and not sufficient: read it.
 

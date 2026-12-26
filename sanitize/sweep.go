@@ -22,6 +22,8 @@ type pattern struct {
 	// must still resolve.
 	whole bool
 	by    []rules.Origin // the rules that classed a secret
+	// core is the text of a padded number that an older identity map holds, in lower case and without its blanks.
+	core string
 }
 
 // sweeper replaces collected originals in a string, case aside, only where no letter or digit touches the match,
@@ -77,6 +79,9 @@ func (s *sweeper) add(text string, p pattern) {
 	}
 	if _, ok := s.secrets[low]; !ok && p.class == string(identity.Secret) {
 		s.secrets[low] = len(s.pats)
+	}
+	if t := strings.Trim(low, " "); t != low {
+		p.core = t
 	}
 	s.texts = append(s.texts, text)
 	s.pats = append(s.pats, p)
@@ -307,8 +312,9 @@ func (s *sweeper) str(in string) string { return s.sweep(in, false).text }
 // replaced says whether a sweep replaced text, by the pattern the text takes; a text no pattern takes is none
 // the sweep replaces.
 func (s *sweeper) replaced(r swept, text string) bool {
-	k, ok := s.first[strings.ToLower(text)]
-	return !ok || slices.Contains(r.fired, k)
+	low := strings.ToLower(text)
+	k, ok := s.first[low]
+	return !ok || slices.ContainsFunc(r.fired, func(f int) bool { return f == k || s.pats[f].core == low })
 }
 
 // kept is what a text the output keeps as it is holds: each original but a word, and each URL credential and query
