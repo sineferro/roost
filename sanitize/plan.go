@@ -43,7 +43,7 @@ type plan struct {
 	set             *rules.Set
 	// drawn is the pseudonym of each collected original, in collection order.
 	drawn []string
-	// guids are the digits of the pseudonyms drawn for GUIDs, for the report.
+	// guids are the digits of the pseudonyms drawn for GUIDs but those of the sweep's own, which written adds.
 	guids []string
 	// vendor says whether a lower-case Model value is a name original left as the Model holds it.
 	vendor func(string) bool
@@ -268,13 +268,17 @@ func buildPlan(d draft) (*plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	drawn, err := identity.Pseudonyms(d.key, drawnFor(values), d.opts)
+	// Last, so that no other pseudonym moves for them.
+	made := madeGUIDs(d.list)
+	drawn, err := identity.Pseudonyms(d.key, append(drawnFor(values), made...), d.opts)
 	if err != nil {
 		return nil, err
 	}
+	drawn, own := drawn[:len(values)], drawn[len(values):]
 	p := d.plan(drawn[:len(d.list)])
 	p.guids = guidsOf(drawn)
 	p.register(d, values, drawn)
+	p.sw.addMade(made, own)
 	p.sw.build()
 	return p, nil
 }

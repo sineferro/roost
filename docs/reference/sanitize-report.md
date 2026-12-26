@@ -264,8 +264,9 @@ entries is `[]`, never `null`.
   fourth, as a machine's own address may, so a verify tells the two apart by this list.
 - `guids` (report): the pseudonyms that the run drew for GUIDs of 64 bits, and for serial numbers of 16 digits, their 16
   digits in lower case, each once and in order. One that the run drew and wrote nowhere is among them, as is a serial number's
-  that came to look like a GUID. Such a pseudonym has no form that tells it: one made from a MAC address has `5a` after its middle,
-  as an original may. So a verify tells it from an original by this list.
+  that came to look like a GUID. That of a GUID which only a MAC address of the capture tells of is there where it was written
+  alone. Such a pseudonym has no form that tells it: one made from a MAC address has `5a` after its middle, as an original may.
+  So a verify tells it from an original by this list.
 - `kept` (sweep, scan): left out when there is none or when a finding is unwaived: each distinct text that the output holds
   as it came, but for what was replaced in it, so that a person can read one page and not all of the output. It holds text of
   the output, no more: a name in it that should not be there is in the output too. Not in it are the registries and schemas,

@@ -413,9 +413,9 @@ In a registry or a schema, which no rule reads, it is a finding instead, unless 
 that hold a digest, as `Thumbprint`, are left whole.
 Four groups that start with a common PCI vendor's number are taken for a device's IDs, unless they are plainly made from a
 MAC address. Without colons a GUID or an address cannot be told from a version or a digest: it stays, and nothing says so,
-unless a member that a rule names, as `NodeGUID`, shows the same number. Then each is replaced, in whatever spelling either is
-written, and [the two still agree](../data-path.md); but a GUID of decimal digits alone, which may be a serial number, only in
-the spellings that were found. roost v0.4.0 and earlier left those with colons as well, and told of them in the report's `kept`
+unless a member that a rule names, as `NodeGUID`, shows the same number, or one shows the MAC address that the GUID is
+made from. Then each is replaced, in whatever spelling either is written, and [the two still agree](../data-path.md); but a GUID
+of decimal digits alone, which may be a serial number, only in the spellings that were found, unless the address tells it. roost v0.4.0 and earlier left those with colons as well, and told of them in the report's `kept`
 alone: verify such an output with this release, and where that finds one, sanitize the raw capture again.
 
 A value a rule classes as a secret is redacted where it stands and swept from the rest of the capture. When the value

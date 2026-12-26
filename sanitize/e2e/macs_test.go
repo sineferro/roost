@@ -314,3 +314,69 @@ func TestMapOfAGUIDAlone(t *testing.T) {
 		t.Errorf("the GUID became %s and the address %s; want %s, and an address that is not in it", got, mac, want)
 	}
 }
+
+// A MAC address that a member tells is gone from the GUIDs made from it too, wherever they stand and though none tells them: each
+// is made from the address's pseudonym, and a link still finds its resource.
+func TestGUIDsOfAToldMAC(t *testing.T) {
+	t.Parallel()
+	const turned, row, upper = "02005efffea1b2c3", "0x00005efffea1b2c3", "00005E0300A1B2C3"
+	port := sys + "/Ports/" + turned
+	const told = `{"AssociatedMACAddresses": ["00:00:5E:A1:B2:C3"], "Oem": {"Rv": {"Word": "` + row + `", "Other": "` + upper +
+		`"}}, "Port": {"@odata.id": "` + sys + "/Ports/" + turned + `"}}`
+	located := [][2]string{{"Content-Type", "application/json"}, {"Location", port}}
+	in := small(t, nil, jsonAt(sys, told), served{port, `{"@odata.id": "` + port + `", "Id": "` + turned + `"}`, located})
+	mapped := filepath.Join(t.TempDir(), "map")
+	out, r := sanitized(t, in, testKey, "--emit-map", mapped)
+	if v := runVerify(t, "--in", out); r.code != 0 || v.code != 0 || v.stderr != "" {
+		t.Fatalf("sanitize exited %d (%s), verify %d (%s); want both clean", r.code, r.stderr, v.code, v.stderr)
+	}
+	if left := remaining(t, out, r, "a1b2c3", "a1:b2:c3"); len(left) != 0 {
+		t.Errorf("the output holds %q", left)
+	}
+	d := openCapture(t, out)
+	body := decoded(t, bodyFor(t, out, sys))
+	mac := identity.Digits(stringAt(t, body, "/AssociatedMACAddresses/0"))
+	want := "0200" + mac[4:6] + "fffe" + mac[6:]
+	at := sys + "/Ports/" + want
+	other := decoded(t, bodyOf(t, d, lineOf(t, d, at)))
+	for what, got := range map[string][2]string{
+		"in a member":      {stringAt(t, body, "/Oem/Rv/Word"), "0x" + mac[:6] + "fffe" + mac[6:]},
+		"in upper case":    {stringAt(t, body, "/Oem/Rv/Other"), strings.ToUpper(mac[:6] + "0300" + mac[6:])},
+		"in a link":        {stringAt(t, body, "/Port/@odata.id"), at},
+		"in its @odata.id": {stringAt(t, other, "/@odata.id"), at}, "as an Id": {stringAt(t, other, "/Id"), want},
+		"in a header": {d.Requests[lineOf(t, d, at)].RespHeaders[1][1], at},
+	} {
+		if got[0] != got[1] {
+			t.Errorf("%s the GUID became %q, want %q", what, got[0], got[1])
+		}
+	}
+	if got := reportOf(t, out); got.Report != 2 {
+		t.Errorf("the report is of version %d, want 2, as no GUID is in groups", got.Report)
+	}
+	again, a := sanitized(t, in, testKey, "--map-in", mapped)
+	if a.code != 0 || !bytes.Equal(bodyFor(t, again, sys), bodyFor(t, out, sys)) {
+		t.Errorf("with the map of the first run: exit %d (%s), or another output", a.code, a.stderr)
+	}
+
+	tr, traced, _ := handled(t, []handLine{get(port, 200, jsonType, told, "Location", port)})
+	if tr.code != 0 {
+		t.Fatalf("a trace: exit %d (%s)", tr.code, tr.stderr)
+	}
+	nowhere(t, traced, []string{"a1b2c3", "A1B2C3", "A1:B2:C3"})
+}
+
+// A GUID made from a told address in groups is written so, and only the report tells it from an original: verify passes it by its
+// list. One where no sweep may write, as in a member's name, is a finding.
+func TestGUIDsOfAToldMACInTheReport(t *testing.T) {
+	t.Parallel()
+	const mac = `"MACAddress": "00:00:5e:a1:b2:c3", `
+	out, r := sanitized(t, small(t, nil, jsonAt(sys, `{`+mac+`"Description": "port 0200:5eff:fea1:b2c3 up"}`)), testKey)
+	v := runVerify(t, "--in", out)
+	if got := reportOf(t, out).Report; r.code != 0 || v.code != 0 || v.stderr != "" || got != 3 {
+		t.Errorf("sanitize exited %d (%s), verify %d (%s), and the report is of version %d; want both clean, and 3", r.code,
+			r.stderr, v.code, v.stderr, got)
+	}
+	if _, r := sanitized(t, small(t, nil, jsonAt(sys, `{`+mac+`"Oem": {"02005efffea1b2c3": 1}}`)), testKey); r.code != 1 {
+		t.Errorf("the GUID as a member's name: exit %d (%s), want 1", r.code, r.stderr)
+	}
+}

@@ -3,6 +3,7 @@
 package sanitize
 
 import (
+	"cmp"
 	"errors"
 	"slices"
 	"strings"
@@ -116,4 +117,123 @@ func TestGUIDSpelledElsewhere(t *testing.T) {
 			t.Errorf("%s became %q, by one that is replaced only where it was collected", s, got)
 		}
 	}
+}
+
+// The GUIDs that may be made from a MAC address that the capture tells are swept in every spelling, each to the pseudonym that it
+// has where it is told, and the report lists those that were met alone.
+func TestGUIDsOfAToldMAC(t *testing.T) {
+	key := []byte("0123456789abcdef0123456789abcdef")
+	planOf := func(list ...identity.Original) *plan {
+		t.Helper()
+		p, err := buildPlan(draft{key: key, list: list, room: maxValueBytes})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	mac := func(v string) identity.Original { return identity.Original{Class: identity.MAC, Value: v} }
+	guid := func(v, prefix string) identity.Original {
+		return identity.Original{Class: identity.Serial, Value: v, Prefix: prefix}
+	}
+	own := func(v string) string {
+		p, err := identity.Pseudonyms(key, []identity.Original{guid(v, "")}, identity.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p[0]
+	}
+	for name, c := range map[string]struct{ mac, swept, left string }{
+		"of a card": {"00:00:5E:A1:B2:C3", "00005efffea1b2c3 02005efffea1b2c3 00005e0300a1b2c3",
+			"02005e0300a1b2c3 00005effffa1b2c3 00005efffea1b2c4"},
+		"of one given locally": {"02005ea1b2c3", "00005efffea1b2c3 02005efffea1b2c3 02005e0300a1b2c3", "00005e0300a1b2c3"},
+		"of decimal digits":    {"00-00-50-12-34-56", "000050fffe123456 0000500300123456", "0200500300123456"},
+		"of a placeholder":     {"00:00:00:00:00:00", "", "000000fffe000000 020000fffe000000"},
+	} {
+		p := planOf(mac(c.mac))
+		if got := p.written(); len(got) != 0 {
+			t.Errorf("%s: the report lists %q of GUIDs that nothing has", name, got)
+		}
+		var listed []string
+		for _, digits := range strings.Fields(c.swept) {
+			want := own(digits)
+			listed = append(listed, want)
+			for _, s := range append(slices.Clone(guidSpellings), "0X0000:0000:0000:0000", strings.ToUpper(digits)) {
+				s = cmp.Or(identity.WriteAs(s, digits), s)
+				if got, want := p.sw.str("port "+s+" up"), "port "+identity.WriteAs(s, want)+" up"; got != want {
+					t.Errorf("%s: %s became %q, want %q", name, s, got, want)
+				}
+				if left := p.sw.found("x"+s, nil); p.sw.str("x"+s) != "x"+s || len(left) != 1 || left[0].text != s {
+					t.Errorf("%s: where a letter touches %s, found %+v, want it left and told", name, s, left)
+				}
+				if got := p.sw.spans("x"+s, false); len(got) == 0 || got[0] != [2]int{1, 1 + len(s)} {
+					t.Errorf("%s: %s stands at %v, want 1", name, s, got)
+				}
+			}
+		}
+		slices.Sort(listed)
+		if got := p.written(); !slices.Equal(got, listed) {
+			t.Errorf("%s: the report lists %q, want %q", name, got, listed)
+		}
+		for _, digits := range strings.Fields(c.left) {
+			for _, s := range []string{digits, digits[:12] + ":" + digits[12:], identity.WriteAs("0000:0000:0000:0000", digits)} {
+				if got := p.sw.str(s); got != s {
+					t.Errorf("%s: %s became %q, though it is another's", name, s, got)
+				}
+			}
+		}
+	}
+
+	const digits = "00005e0300a1b2c3"
+	near := []string{digits + "d", digits[:15], "0000:5e03:00a1", "0000:5e03-00a1:b2c3", "00:00:5e03:00a1:b2c3",
+		"0000.5e03.00a1.b2c3", "\u00e9" + digits}
+	p := planOf(mac("00005ea1b2c3"))
+	for _, s := range near {
+		if got := p.sw.str(s); got != s {
+			t.Errorf("%s became %q, though it is no spelling of the GUID", s, got)
+		}
+	}
+
+	// What a member tells goes first, wherever its rule keeps more of the GUID than of the address.
+	for name, list := range map[string][]identity.Original{
+		"after the address":  {mac("00005ea1b2c3"), guid("0000:5e03:00a1:b2c3", "0000:5e03:00a1")},
+		"before the address": {guid("0000:5e03:00a1:b2c3", "0000:5e03:00a1"), mac("00005ea1b2c3")},
+	} {
+		p := planOf(list...)
+		for _, like := range guidSpellings {
+			if got := identity.Digits(p.sw.str(identity.WriteAs(like, digits))); !strings.HasPrefix(got, "00005e0300a1") ||
+				got == digits {
+				t.Errorf("told %s, the GUID became %s, want one that keeps the rule's prefix", name, got)
+			}
+		}
+	}
+	// Of the GUID and another original in one place the longer is replaced.
+	p = planOf(mac("00005ea1b2c3"), guid("QX-"+digits+"-77", ""), guid(digits+"-QX", ""), guid("0000-5e03", ""))
+	for text, want := range map[string]string{"QX-" + digits + "-77": p.drawn[1], digits + "-QX": p.drawn[2],
+		"0000-5e03": p.drawn[3], "0000-5e03-00a1-b2c3": identity.WriteAs("0000-0000-0000-0000", own(digits))} {
+		if got := p.sw.str(text); got != want {
+			t.Errorf("%s became %q, want %q", text, got, want)
+		}
+	}
+}
+
+// The sweep reads as a GUID what package identity does, and no more.
+func FuzzReadGUID(f *testing.F) {
+	for _, like := range guidSpellings {
+		f.Add(identity.WriteAs(like, "00005efffea1b2c3"))
+	}
+	for _, s := range []string{"0X00005E0300A1B2C3 up", "0000:5e03-00a1:b2c3", "00-00-5e-03-00-a1-b2", "0x", "00005e0300a1b2c",
+		""} {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, text string) {
+		var digits [identity.GUIDDigits]byte
+		n := readGUID(text, &digits)
+		whole := guidIn(text)
+		if whole != "" && n != len(text) {
+			t.Errorf("of the GUID %q %d bytes are read", text, n)
+		}
+		if got := string(digits[:]); n > 0 && strings.Trim(got, got[:1]) != "" && guidIn(text[:n]) != got {
+			t.Errorf("%q starts with a GUID of the digits %s, which %q has not", text, got, text[:n])
+		}
+	})
 }

@@ -108,7 +108,8 @@ below. A value that a client reads as hex stays hex:
 - a GUID of 64 bits, as InfiniBand's are: 16 hex digits in a row, in four groups or in eight pairs, joined by colons or by
   dashes, in either case and with or without `0x` or `0X` before them. The number has one pseudonym, whatever its spelling, and
   each place keeps its own. Once a member tells a GUID that has a letter among its digits, it is replaced wherever else the
-  capture has it, in any of these spellings;
+  capture has it, in any of these spellings. A MAC address that the capture tells has the GUIDs that may be made from it, as
+  below, replaced so too, though no member tells them;
 - a name of a disk or namespace that says its kind: `naa.`, `eui.` or `wwn-0x` before 16 or 32 hex digits;
 - pairs of hex digits joined by colons, as a certificate's number is written, or eight pairs or more joined by dashes. Eight are
   drawn as a GUID is, since nothing tells a certificate's number of 64 bits from one.

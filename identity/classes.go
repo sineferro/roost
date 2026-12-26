@@ -286,6 +286,17 @@ func addressIn(v Original) string {
 	return Digits(mac) // none for a placeholder
 }
 
+// GUIDsOf are the digits of the GUIDs that may be made from a MAC address, in any spelling of it: with fffe in its middle, the
+// bit 0x02 of the first octet as it is and turned, and with 0300. A placeholder gives none.
+func GUIDsOf(mac string) []string {
+	d := Digits(mac)
+	if len(d) != MACDigits {
+		return nil
+	}
+	turned := d[:1] + string(hexDigit[hexVal(d[1])^2]) + d[2:6]
+	return []string{d[:6] + "fffe" + d[6:], turned + "fffe" + d[6:], d[:6] + "0300" + d[6:]}
+}
+
 // madeFrom is the pseudonym of the GUID of digits made from the one of mac, the address in it, as the GUID was from that; empty
 // where there is none.
 func (d *drawer) madeFrom(mac, digits string) string {

@@ -43,6 +43,11 @@ type sweeper struct {
 	// secrets are the first secret pattern of each lower-case text collected as a secret, by which a glued text is
 	// judged whatever class collected it first.
 	secrets map[string]int
+	// made are the pseudonyms of the GUIDs that may be made from the MAC addresses, by their digits: a pattern for each spelling
+	// of each would take many times the memory of all others. madePat is the pattern of them all, and met those replaced.
+	made    map[string]string
+	madePat int
+	met     map[string]bool
 }
 
 // names are the capture's member names, lower case.
@@ -125,6 +130,7 @@ func (s *sweeper) runs(t string, keep func(i, j, pat int) bool, prose bool) []ru
 		all = append(all, hit{at: at, end: at + n, pat: pat})
 		return false
 	})
+	all = s.withMade(all, t, true)
 	var out []run
 	for _, h := range slices.Backward(all) {
 		k := len(out) - 1
@@ -356,6 +362,7 @@ func (s *sweeper) glued(t string) []hit {
 		all = append(all, h)
 		return false
 	})
+	all = s.withMade(all, t, false)
 	var out []hit
 	reach := 0
 	for _, h := range slices.Backward(all) {
@@ -426,5 +433,8 @@ func (s *sweeper) spans(t string, bounded bool) [][2]int {
 		out = append(out, [2]int{at, at + n})
 		return true
 	})
+	for _, h := range s.madeIn(t, bounded) {
+		out = append(out, [2]int{h.at, h.end})
+	}
 	return out
 }

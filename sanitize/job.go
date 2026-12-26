@@ -203,7 +203,7 @@ func (j *job) scanOptions(w *written) scanOptions {
 	return scanOptions{deny: j.deny, waivers: j.waivers, originals: j.plan.sw.spans, regenerated: j.plan.regenerated,
 		kept: w.kept, words: w.words, passed: j.texts, opaque: w.opaque, pages: w.pages, live: j.c.liveSet(),
 		stamping: j.set.Files(), macs: listedPseudonyms(j.plan.macs(j.c.list)),
-		guids: listedPseudonyms(j.plan.guids), products: j.c.products}
+		guids: listedPseudonyms(j.plan.written()), products: j.c.products}
 }
 
 type reportDoc struct {
@@ -291,7 +291,7 @@ func (j *job) report(out, reportPath string) (int, error) {
 		UnusedWaivers: append([]Waiver{}, unused(j.waivers, j.scanned.used)...), Rules: j.set.Files(),
 		Pseudonyms: identity.DrawOf(j.key), OutputSHA256: sum,
 		Review: append([]reviewEntry{}, j.scanned.review...), Ignored: j.ignored, Drops: masked(w.drops),
-		DroppedETags: masked(w.etags), Unread: j.unread, MACs: p.macs(c.list), GUIDs: p.guids}
+		DroppedETags: masked(w.etags), Unread: j.unread, MACs: p.macs(c.list), GUIDs: p.written()}
 	if j.scanned.listed {
 		doc.Report = reportVersion
 	}
