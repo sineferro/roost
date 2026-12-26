@@ -96,6 +96,13 @@ where the part number or the model beside it has the same text, so a unit's own 
 too. What stands in such a member and does not read as one, such as the host a firmware was built on, stays too, and is in the
 report's `kept`.
 
+By default a sanitized capture shows when it was taken: in the `Date` of each answer, in the start and end of the run, and in
+the times that the machine's clock wrote in bodies. [`time-shift`](guides/capture.md#sanitize-a-capture-alone) adds one
+duration to all of these and to their copies, so their order and distances stay. It hides the date as well as it can and is no
+guarantee: other times stay, as those of IPMI event logs, in-band output and metrics do, and the report's `review`, to be read
+before sharing, lists where. The default name of the output is not in it. Anyone who knows the true time of one event can work
+out the shift.
+
 The certificates and signatures in a system's Secure Boot databases stay as they were, since they are nearly always a vendor's
 public ones. Each is listed for review: check that none is of a key of your own. `ETag` headers stay unless `drop-etags` is set.
 A BMC may make a tag from the body, and such a tag lets somebody test a guess at the values that were replaced.

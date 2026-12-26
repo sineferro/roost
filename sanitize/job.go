@@ -118,7 +118,7 @@ func (j *job) draw() error {
 	draw := func() (*plan, error) {
 		members := names{all: c.names.all, word: c.isWord, vendor: c.isVendor}
 		return buildPlan(draft{key: j.key, opts: j.opts, leaf: j.leaf, set: j.set, list: c.list, aliases: c.aliases,
-			classedBy: c.classedBy, members: members, room: maxValueBytes - c.bytes})
+			classedBy: c.classedBy, members: members, times: c.times, room: maxValueBytes - c.bytes})
 	}
 	p, err := draw()
 	if errors.Is(err, identity.ErrIPv4Full) && c.dropShapedIPv4() {
@@ -201,7 +201,7 @@ func (j *job) scanFailed(err error) error {
 
 func (j *job) scanOptions(w *written) scanOptions {
 	return scanOptions{deny: j.deny, waivers: j.waivers, originals: j.plan.sw.spans, regenerated: j.plan.regenerated,
-		kept: w.kept, words: w.words, passed: j.texts, opaque: w.opaque, pages: w.pages, live: j.c.liveSet(),
+		kept: w.kept, words: w.words, times: w.times, passed: j.texts, opaque: w.opaque, pages: w.pages, live: j.c.liveSet(),
 		stamping: j.set.Files(), macs: listedPseudonyms(j.plan.macs(j.c.list)),
 		guids: listedPseudonyms(j.plan.written()), products: j.c.products}
 }
@@ -279,10 +279,10 @@ func (j *job) report(out, reportPath string) (int, error) {
 		return 0, refusal(exit.Internal, "the output could not be hashed")
 	}
 	p, w, c := j.plan, j.written, j.c
-	masked := func(urls []string) []map[string]string {
+	masked := func(urls []string, masks func(string) [][2]int) []map[string]string {
 		out := []map[string]string{}
 		for _, u := range urls {
-			out = append(out, map[string]string{"url": maskWith(p.sw.masks, u)})
+			out = append(out, map[string]string{"url": maskWith(masks, u)})
 		}
 		return out
 	}
@@ -290,8 +290,8 @@ func (j *job) report(out, reportPath string) (int, error) {
 	doc := reportDoc{Report: plainReport, Sanitizer: version.Build(), Findings: append([]finding{}, j.scanned.findings...),
 		UnusedWaivers: append([]Waiver{}, unused(j.waivers, j.scanned.used)...), Rules: j.set.Files(),
 		Pseudonyms: identity.DrawOf(j.key), OutputSHA256: sum,
-		Review: append([]reviewEntry{}, j.scanned.review...), Ignored: j.ignored, Drops: masked(w.drops),
-		DroppedETags: masked(w.etags), Unread: j.unread, MACs: p.macs(c.list), GUIDs: p.written()}
+		Review: append([]reviewEntry{}, j.scanned.review...), Ignored: j.ignored, Drops: masked(w.drops, p.dropMasks),
+		DroppedETags: masked(w.etags, p.sw.masks), Unread: j.unread, MACs: p.macs(c.list), GUIDs: p.written()}
 	if j.scanned.listed {
 		doc.Report = reportVersion
 	}

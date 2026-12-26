@@ -719,13 +719,17 @@ func TestPseudonyms(t *testing.T) {
 					{identity.Original{Class: identity.Timestamp, Value: "2021-03-04"}, "2021-04-14"},
 					{identity.Original{Class: identity.Timestamp, Value: "1614834367", Number: true}, "1618434367"},
 					{identity.Original{Class: identity.Timestamp, Value: "1614834367123", Number: true}, "1618434367123"},
-					{identity.Original{Class: identity.Timestamp, Value: "1614834367.5", Number: true}, "1614834367.5"},
+					{identity.Original{Class: identity.Timestamp, Value: "1614834367.5", Number: true}, "1618434367.5"},
 					{identity.Original{Class: identity.Timestamp, Value: "-5", Number: true}, "-5"},
-					{identity.Original{Class: identity.Timestamp, Value: "2021-03-04T05:06:07"}, "2021-03-04T05:06:07"},
+					{identity.Original{Class: identity.Timestamp, Value: "2021-03-04T05:06:07"}, "2021-04-14T21:06:07"},
 					{identity.Original{Class: identity.Timestamp, Value: "20210304"}, "20210304"},
 					{identity.Original{Class: identity.Timestamp, Value: "2021-02-30"}, "2021-02-30"},
 					{identity.Original{Class: identity.Timestamp, Value: "9999-12-31T23:59:59Z"}, "9999-12-31T23:59:59Z"},
 					{identity.Original{Class: identity.Timestamp, Value: "9999-12-31"}, "9999-12-31"},
+					{identity.Original{Class: identity.Timestamp, Value: "1970-01-01T01:00:00+01:00"},
+						"1970-01-01T01:00:00+01:00"},
+					{identity.Original{Class: identity.Timestamp, Value: "0001-01-01T00:00:00Z"}, "0001-01-01T00:00:00Z"},
+					{identity.Original{Class: identity.Timestamp, Value: "1970-01-01T00:12:00Z"}, "1970-01-01T00:12:00Z"},
 				} {
 					if got := drawn(t, drawKey, shift, c.o); got[0] != c.want {
 						t.Errorf("%q shifted 1000h became %q, want %q", c.o.Value, got[0], c.want)

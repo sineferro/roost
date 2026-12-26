@@ -153,10 +153,10 @@ func readGUID(t string, digits *[identity.GUIDDigits]byte) int {
 	return i
 }
 
-// withMade is all, the matches in t from the last to the first, with those of madeIn. Of two at one offset the longer comes
-// last, and of two as long the one in all.
+// withMade is all, the matches in t from the last to the first, with those of madeIn and timesIn. Of two at one offset the
+// longer comes last, and of two as long the one in all.
 func (s *sweeper) withMade(all []hit, t string, bounded bool) []hit {
-	made := s.madeIn(t, bounded)
+	made := append(s.madeIn(t, bounded), s.timesIn(t)...)
 	if len(made) == 0 {
 		return all
 	}

@@ -113,7 +113,8 @@ One JSON object. The run writes it when it starts, then whole again when it ends
 - `probes`: `catalogue`, the probe catalogue's version (`1`), and `enabled`, whether the run could send probes.
 - `pass2`: what the second pass fetched again: `default`, `all` or `none`.
 - `skew`: the first parseable `Date` of the run less the local clock when its head was read, in `ms`, and the `seq` of
-  that answer. Left out when no answer had one.
+  that answer. Left out when no answer had one, and by the sanitizer under a `time-shift`, as with a BMC whose clock was never
+  set it tells the time of the run.
 - `runs`: every run, once the capture has been resumed: `start`, `gap_ms` (time since the run before it last wrote its
   journal), `clockBack` (when the clock went backwards), `stop`, and `staleLogout`, how each DELETE of an earlier
   run's session went: `ok`, `failed`, `timeout` or `gone`.

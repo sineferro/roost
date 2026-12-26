@@ -20,6 +20,7 @@ import (
 
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/internal/credential"
+	"github.com/sineferro/roost/internal/httpdate"
 	"github.com/sineferro/roost/internal/journal"
 	"github.com/sineferro/roost/program/exit"
 	"github.com/sineferro/roost/wire"
@@ -275,36 +276,11 @@ func (s *state) line(x *exchange) {
 // as the head is read.
 func (s *state) skewOf(resp *wire.Response, seq int) *capdir.Skew {
 	v, _ := wire.Get(resp.Headers, "Date")
-	rest := strings.TrimLeft(v, letters)
-	name := v[:len(v)-len(rest)]
-	for _, f := range dateForms {
-		// Parse also takes a fraction of a second and a day name in any case, which no form writes, so the date
-		// must be as the form writes it; its day name need not be the date's.
-		if date, err := time.Parse(f.layout, v); err == nil && strings.TrimLeft(date.Format(f.layout), letters) == rest &&
-			dayName(name, f.long) {
-			return &capdir.Skew{MS: date.Sub(s.r.Clock.Now()).Milliseconds(), Seq: seq}
-		}
+	date, _, ok := httpdate.Parse(v)
+	if !ok {
+		return nil
 	}
-	return nil
-}
-
-const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
-
-// dateForms are RFC 9110's three forms of an HTTP date, and whether each writes the day's whole name. GMT
-// is written as text: a zone parsed as one would be written back in the local zone's name.
-var dateForms = []struct {
-	layout string
-	long   bool
-}{{http.TimeFormat, false}, {"Monday, 02-Jan-06 15:04:05 GMT", true}, {time.ANSIC, false}}
-
-// dayName says whether name is a day's name as a form writes it: whole, or its first three letters.
-func dayName(name string, long bool) bool {
-	for d := range time.Weekday(7) {
-		if n := d.String(); long && name == n || !long && name == n[:3] {
-			return true
-		}
-	}
-	return false
+	return &capdir.Skew{MS: date.Sub(s.r.Clock.Now()).Milliseconds(), Seq: seq}
 }
 
 func (s *state) headers(c call) []wire.Header {

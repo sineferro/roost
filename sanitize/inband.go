@@ -230,6 +230,11 @@ func (j *job) writeInband(dir string) ([]inbandFile, error) {
 		for _, k := range r.Kept {
 			j.passed = append(j.passed, passedText{string(f.tool), k.Field, k.Text, k.Length, k.Count})
 		}
+		line := 0
+		for text := range strings.Lines(string(r.Data)) {
+			j.plan.dates(j.written, placeRef{file: string(f.tool), path: []string{at(line)}}, "", text, nil, false)
+			line++
+		}
 		out = append(out, inbandFile{f.tool, r.Data})
 	}
 	return out, nil

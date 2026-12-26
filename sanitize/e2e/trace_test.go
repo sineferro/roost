@@ -22,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	dto "github.com/prometheus/client_model/go"
 	"github.com/prometheus/common/expfmt"
@@ -202,7 +203,8 @@ func runTraced(t *testing.T, args ...string) ran {
 		}
 	}
 	if from, to := flagValue(args, "--trace"), flagValue(args, "--trace-out"); to != "" {
-		tracedAtRest(t, from, to, slices.Contains(args, "--keep-logs"))
+		by, _ := time.ParseDuration(flagValue(args, "--time-shift"))
+		tracedAtRest(t, from, to, slices.Contains(args, "--keep-logs"), by)
 		stampHeld(t, to, report, r.code)
 	}
 	return r
@@ -256,9 +258,9 @@ func unstampedSum(t *testing.T, dir string, raw json.RawMessage) string {
 
 // tracedAtRest holds what a trace output is whatever its run's exit: a directory at rest with a marker of the
 // sanitizer's own; every record of its input in its place, each line differing only in what a rule may change, the
-// header only in its upstream, label and proxy; each stored sidecar whole, with its length and hash; and a body not
-// stored, or cut short, with a zero hash.
-func tracedAtRest(t *testing.T, from, to string, keepLogs bool) {
+// header only in its upstream, label and proxy, and its start moved by the shift; each stored sidecar whole, with its
+// length and hash; and a body not stored, or cut short, with a zero hash.
+func tracedAtRest(t *testing.T, from, to string, keepLogs bool, by time.Duration) {
 	t.Helper()
 	var m struct {
 		Unsanitized int    `json:"unsanitized"`
@@ -313,7 +315,7 @@ func tracedAtRest(t *testing.T, from, to string, keepLogs bool) {
 			}
 		}
 	}
-	sameRecords(t, readTraced(t, from), tr, from, to, keepLogs)
+	sameRecords(t, readTraced(t, from), tr, from, to, keepLogs, by)
 }
 
 // ruled is a line with every field a rule may change set to its zero: what is left must come out as it went in.
@@ -408,7 +410,7 @@ func answerType(t *testing.T, dir string, l trace.Line) (typ string, ok bool) {
 // sameRecords requires the output to hold the input's records in their places, lines alike but for what a rule may
 // change, gaps and the stop as they were, and the header alike but for its upstream, label and proxy. Without
 // keepLogs, every log entry is left out, and a line left out is an entry or an untyped answer a collection names.
-func sameRecords(t *testing.T, in, out *trace.Trace, from, to string, keepLogs bool) {
+func sameRecords(t *testing.T, in, out *trace.Trace, from, to string, keepLogs bool, by time.Duration) {
 	t.Helper()
 	kept := map[int]bool{}
 	for _, l := range out.Lines {
@@ -430,6 +432,7 @@ func sameRecords(t *testing.T, in, out *trace.Trace, from, to string, keepLogs b
 	if inKinds, outKinds := recordKinds(t, from, kept), recordKinds(t, to, nil); !slices.Equal(inKinds, outKinds) {
 		t.Errorf("records %v, want %v", outKinds, inKinds)
 	}
+	in.Header.Start = in.Header.Start.Add(by)
 	if hi, ho := headerRest(t, in.Header), headerRest(t, out.Header); hi != ho {
 		t.Errorf("the header became %s, want %s", ho, hi)
 	}
@@ -441,7 +444,16 @@ func sameRecords(t *testing.T, in, out *trace.Trace, from, to string, keepLogs b
 		ins[l.Seq] = l
 	}
 	for _, l := range out.Lines {
-		if a, b := ruled(ins[l.Seq]), ruled(l); a != b {
+		was := ins[l.Seq]
+		if by != 0 { // the tag may go with its answer's Last-Modified
+			for _, x := range []*trace.Line{&was, &l} {
+				x.RespHeaders.ETag = false
+				x.RespHeaderList = slices.DeleteFunc(slices.Clone(x.RespHeaderList), func(f trace.Field) bool {
+					return f.Name == "ETag"
+				})
+			}
+		}
+		if a, b := ruled(was), ruled(l); a != b {
 			t.Errorf("line %d changed beyond its rules:\n%s\nwant\n%s", l.Seq, b, a)
 		}
 	}

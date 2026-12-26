@@ -49,6 +49,11 @@ func (c *collector) field(texts ...string) error {
 
 // header collects what a header's value holds; an entity tag's digits are no identifier, so its shapes are left.
 func (c *collector) header(name, v string) error {
+	if datedHeaders[strings.ToLower(name)] {
+		if err := c.times.note(v); err != nil {
+			return err
+		}
+	}
 	if !etagNames[strings.ToLower(name)] {
 		for _, o := range headerOriginals(c.set, name, v) {
 			if err := c.add(o); err != nil {

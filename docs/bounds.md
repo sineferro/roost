@@ -141,9 +141,10 @@ The sanitizer then bounds its own work:
 
 - Identifiers collected: 1048576 values (`sanitize.maxValues`) and 16 MiB of them (`sanitize.maxValueBytes`), the parent domains
   of names and the other spellings of GUIDs included. Three GUIDs are looked for besides for each MAC address among them.
+- Times that a `time-shift` moves and whose copies it looks for: 1048576 (`sanitize.maxValues`), one with a zone as two.
 - Distinct member names: 1048576 (`sanitize.maxMembers`).
 
-  Past either, exit 2: "the input holds too many identifiers".
+  Past any, exit 2: "the input holds too many identifiers".
 - Coded bodies: each decoded to at most 64 MiB (`sanitize.maxDecoded`), 1 GiB in all per run (`sanitize.maxInput`).
   A body past either stays coded, unswept, and the report gives an `encoded` notice for it. A trace's is redacted whole.
 - Residual findings: 1048576 (`sanitize.maxFindings`). Past it, exit 2: "the input holds too many residual findings".

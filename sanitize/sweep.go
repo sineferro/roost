@@ -50,6 +50,10 @@ type sweeper struct {
 	made    map[string]string
 	madePat int
 	met     map[string]bool
+	// times are those of the input that a shift moves, timePat the pattern of them all, and settled says to leave every one.
+	times   *moments
+	timePat int
+	settled bool
 }
 
 // names are the capture's member names, lower case.
@@ -237,6 +241,9 @@ func (s *sweeper) pass(in string, v view, pseudo [][2]int, pointer, prose bool, 
 			*fired = append(*fired, h.pat)
 		}
 		text := escapedAs(repl.String(), in[oi:oj], v.text[r.at:r.end], q >= 0 && oi > q)
+		if s.times != nil && len(r.hits) == 1 && r.hits[0].pat == s.timePat {
+			text = v.written(in, r.at, repl.String())
+		}
 		carry(oi)
 		spans = append(spans, [2]int{b.Len(), b.Len() + len(text)})
 		b.WriteString(text)

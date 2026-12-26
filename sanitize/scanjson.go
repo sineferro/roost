@@ -64,7 +64,7 @@ func (j *jsonScan) run(data []byte) error {
 			if j.only != nil {
 				names, index = j.only.w.path, j.only.w.index
 			}
-			j.s.review = append(j.s.review, reviewEntry{j.file, pointerOf(j.s.show(j.file, names, index))})
+			j.s.review = append(j.s.review, reviewEntry{File: j.file, Pointer: pointerOf(j.s.show(j.file, names, index))})
 		case rules.Identify:
 			// A run judges by the forms of the pseudonyms alone, as verify has to, so that the two agree; a serial's has no
 			// form of its own. In a verbatim document no rule has replaced it.

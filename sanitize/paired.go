@@ -135,6 +135,9 @@ func (j *job) writePaired(pr *paired, s *settings) error {
 			j.written.drops = append(j.written.drops, u)
 		}
 	}
+	for _, u := range w.etags {
+		j.written.untagged(u, true)
+	}
 	for _, o := range []string{s.TraceOut, s.MetricsOut} {
 		if o != "" {
 			j.also = append(j.also, o)

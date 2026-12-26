@@ -456,6 +456,47 @@ beside it, which comes off only when the run finds nothing. Inside a git work tr
 and `--metrics-out` must be git-ignored, or the run is refused. Keys of the `--config` file tune the sweep: `keep-logs`,
 `drop-etags`, `time-shift`, `replace-oui`, `max-input` and `max-body`.
 
+A sanitized capture shows when it was taken. `time-shift`, as `-1000h`, hides that as well as it can. It adds one duration, of
+whole seconds, to the times that tell it, each in its own form, so their order and distances hold:
+
+- `start`, `end` and each run's `start` in `capture.json`, and the `start` of a trace. `skew` is left out;
+- in the headers of a capture and a trace, `Date`, `Last-Modified`, `Expires`, `If-Modified-Since`, `If-Unmodified-Since` and a
+  `Retry-After` that is a date;
+- in bodies, what the machine's clock wrote under a name of the DMTF schemas, `Oem` included: `DateTime`, `Timestamp`,
+  `Created`, `CreatedTime`, `Modified`, `EventTimestamp`, `LastUpdated`, `ReadingTime`, `StartTime`, `EndTime`, `InstallDate` and
+  the like, with `LastResetTime`, `ManufacturingDate` and `ProductionDate`. One written with no zone moves too;
+- each copy of one of these, to the second, wherever else it stands: in an `Id`, a link, a URL, a message, an `ETag`, without its
+  separators or as a count of seconds. A link still leads to what it led to.
+
+**It is no guarantee.** Read the report's `review` before you share the output: it lists the places of the times that may be real
+and stay, one entry for each member or header of a file, with a `count` where there are more. A `Date` or a `Created` that
+cannot be read, a date alone under a shift of less than a day, a date in a message that is no copy, a member of the
+maker's own such as `BootStamp`, a header such as `Warning` or `Sunset`, and a body that is no JSON all come there. So does all
+that is not moved at all: the `sel` and the other dumps of IPMI, in-band output, and the values and timestamps of a metrics file.
+Change what you find by hand, or do not share the file.
+
+These stay and are not listed:
+
+- a time before 2001, in any form, which tells of a clock that was never set, and one after 2100. So do `0`, `4294967295` and the
+  last second that 32 bits hold, which stand for no time;
+- dates that a person or a maker set, from which a reader who knows them would tell the shift: those of certificates, licenses,
+  passwords, releases, calibrations and maintenance windows, and in `DaylightSavingTime` those of the change to summer time;
+- registries and schemas, which are public.
+
+Where a `Last-Modified` moves, the answer's `ETag` goes and is in `droppedETags`, as a server may make the one of the other. A tag
+that a request's condition or the body's `@odata.etag` names stays, as a replay needs it, and is listed.
+
+Not looked for, so look yourself where it matters:
+
+- a count of seconds in a text, or under a name that has none of `time`, `date`, `stamp` and `clock` in it; a time of day with no
+  date; a year or a month alone; a date in a form of few machines, or coded, as in a tag that is a hexadecimal number;
+- what a body holds that could not be decoded, and a password's expiry that the machine worked out from the day it was set;
+- the name of the output. One made by default is the raw capture's, `<label>-<time>`: name another with `--out`.
+
+Anyone who knows the true time of one event can work out the shift, so do not share it or use it twice. The run's log on
+stderr says the shift, so keep that to yourself too. Releases before v0.6.0 kept the true start of a sanitized capture
+whatever the settings were: one that you shared earlier tells when it was taken.
+
 A capture that says it is complete, and whose bodies or probes were numbered past the last line of its `requests.jsonl`, has lost
 lines, as in a copy that was cut short. It is refused: copy or capture it again.
 

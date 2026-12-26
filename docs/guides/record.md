@@ -109,7 +109,8 @@ echo $?
 `record sanitize` takes the optional sanitizer key of [capture.md](capture.md#before-you-start), and writes a new
 trace at `--trace-out` and its report beside it. `--metrics` with `--metrics-out` sanitizes an exporter's `/metrics`
 file the same way, in the same run, with the same mapping. `--rules`, `--report`, `--emit-map`, `--map-in` and the keys
-of the `--config` file are those of `roost capture sanitize`, but for `drop-etags`. Inside a git work tree each output
+of the `--config` file are those of `roost capture sanitize`, but for `drop-etags`; `time-shift` moves
+[the times that tell when the trace was taken](capture.md#sanitize-a-capture-alone). Inside a git work tree each output
 must be git-ignored, as a capture's output must, or the run is refused; a metrics output is
 a file, so a pattern for directories alone, such as `metrics/`, does not count for it. Ctrl-C stops a run, which takes back
 what it wrote, [as it does there](capture.md#sanitize-a-capture-alone).

@@ -167,6 +167,7 @@ type finding struct {
 type reviewEntry struct {
 	File    string `json:"file"`
 	Pointer string `json:"pointer"`
+	Count   int    `json:"count,omitzero"` // of the places it stands for, where they are of times and more than one
 }
 
 // The kinds of finding, and what a kept finding's matcher starts with before its class.
@@ -229,6 +230,7 @@ type scanOptions struct {
 	regenerated map[string]bool
 	kept        []keptText
 	words       []placeRef
+	times       []dated
 	// most is the most bytes of one body read.
 	most int64
 	// live are the shapes sanitize's input holds outside its registries and schemas, and every notation of each

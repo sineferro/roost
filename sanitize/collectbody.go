@@ -197,10 +197,19 @@ func (c *collector) each(set *rules.Set, typ string, body []byte, depth int, s r
 	if s.Name && len(s.Names) > 1 && s.Names[len(s.Names)-2] == "Oem" {
 		return c.note(c.vendors, rules.Unquote(body[s.Start:s.End]))
 	}
-	if s.Name || s.Number {
+	if s.Name {
 		return nil
 	}
-	v := rules.Unquote(body[s.Start:s.End])
+	v := string(body[s.Start:s.End])
+	if !s.Number {
+		v = rules.Unquote(body[s.Start:s.End])
+	}
+	if err := c.clock(s.Names, s.Index, v); err != nil {
+		return err
+	}
+	if s.Number {
+		return nil
+	}
 	member := memberOf(s.Names, s.Index)
 	if n := len(s.Names); member == "Model" && !s.Index[n-1] {
 		if err := c.note(c.vendors, v); err != nil {
