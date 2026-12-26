@@ -86,8 +86,15 @@ marked as a pre-release. Push the tag once `main` has passed: Go's module proxy 
 asked for.
 
 When the release is published, `container.yml` puts its Linux binaries into an image and pushes it to `ghcr.io/sineferro/roost`
-under the release's tag, with a build provenance attestation. Run it by hand to publish the image of an earlier release.
-`build.yml` builds the same image from every change's binary, and `scripts/check-container.sh` runs both.
+under the release's tag, with a build provenance attestation, which GitHub keeps. Then it puts `latest` on the same digest, if
+GitHub calls that release the latest: so not for a pre-release, nor for a repair of an older line, which is published with "Set
+as the latest release" cleared. A release's image is pushed once. Run the workflow by hand, on `main`, for a release that has
+none, or whose run failed: an image that is there is left as it is, and only what is missing is done. `scripts/image-names.sh`
+decides that, and `scripts/test-image-names.sh` tests it.
+
+Nothing else pushes an image, and the registry holds the releases' tags and `latest` alone, with an entry without a tag for each
+of a release's two architectures. `build.yml` builds the same image from every change's binary, for both, and runs it by
+`scripts/check-container.sh`; a release runs that before its draft.
 
 ## tyto on this roost
 

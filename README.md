@@ -81,8 +81,8 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:$PWD" -w "$PWD" ghcr.io/sine
 
 Under a rootless engine leave `--user` out, as root there is you. Mount the top of the git work tree that a roost is in, or
 roost cannot tell that a capture's raw data would be committed. Give a file that holds a password or a key by a mount too.
-There is no `latest` tag: name a release, or better its digest. The image has git and no `ipmitool`. `make container` builds
-one from a checkout, as `roost:local`.
+To try it, `ghcr.io/sineferro/roost:latest` is the latest release; anything that must not change under you names a release, or
+better its digest. The image has git and no `ipmitool`. `make container` builds one from a checkout, as `roost:local`.
 
 ## License
 
