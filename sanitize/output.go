@@ -160,7 +160,7 @@ func (p *plan) text(w *written, file string, path []string, s string, pointer bo
 	r := p.sw.sweep(s, pointer)
 	if w != nil {
 		w.swept(r, at)
-		if n := len(path); n > 0 && p.versionQuad(path[n-1], s) {
+		if n := len(path); n > 0 && p.versionQuad(path[n-1], s) { //nolint:gosec // n is above 0
 			w.words = append(w.words, at)
 		}
 	}

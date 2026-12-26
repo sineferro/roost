@@ -3,7 +3,7 @@
 
 SHELL       := bash
 GO          ?= go
-GOLANGCI    ?= github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+GOLANGCI    ?= github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 GATES       := testing/gates.txt
 FUZZTIME    ?= 30s
 # The container engine: docker or nerdctl.

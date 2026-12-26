@@ -220,7 +220,7 @@ func (s *server) dialUpstream(ctx context.Context, found *conn) (*upstream, stri
 	}
 	conf := &tls.Config{ServerName: s.host, RootCAs: s.p.RootCAs, MinVersion: tls.VersionTLS12, Time: s.clk.Now}
 	if s.p.InsecureUpstream {
-		conf.InsecureSkipVerify, conf.VerifyConnection = true, s.checkPin
+		conf.InsecureSkipVerify, conf.VerifyConnection = true, s.checkPin //nolint:gosec // the pin is checked instead
 	}
 	tc := tls.Client(nc, conf)
 	if err := tc.HandshakeContext(ctx); err != nil {
