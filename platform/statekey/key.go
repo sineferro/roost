@@ -64,6 +64,8 @@ const (
 	// Supplies is the region holding a count that moves each time a component the machine was told to count gets its own power
 	// back: AC restored or cycled, a reseat, or being put back. There is none before the first.
 	Supplies = "supplies"
+	// Renewed is the region that marks a component as another than the machine started with, held once it was replaced.
+	Renewed = "renewed"
 	// OSResponse is the region holding how a computer's OS answers a graceful request, where the operator set it.
 	OSResponse = "os-response"
 	Active     = "active"
@@ -154,7 +156,7 @@ var (
 	Healths = []string{HealthOK, HealthWarning, HealthCritical}
 	// RegionWords are the words a region of a chart or of a computer's own state may be.
 	RegionWords = []string{PowerRegion, BootProgress, BootProgressSince, OSResponse, Activation, LinkSet, LinkWidth,
-		HealthRegion, KeptHealth, Resets, Supplies, ClockOffset, Halted}
+		HealthRegion, KeptHealth, Resets, Supplies, Renewed, ClockOffset, Halted}
 	// ItemWords are the words of a computer's mailbox.
 	ItemWords = []string{BootTarget, BootMode, BootNext, BootEnabled, BootEntries, BootConsumed, BootConsumedNext,
 		BootIgnored, SettingsEmptied, ApplyFailed}
@@ -355,24 +357,41 @@ func MAC(component, port string) Key { return Quantity(component + "." + macWord
 // GUID is the key of the GUID of one network port of a component, the port named as for its MAC address.
 func GUID(component, port string) Key { return Quantity(component + "." + guidWord + "." + port) }
 
-// Identified is the component that k names a part of the identity of, and whether it names one: by Serial, PartNumber, UUID,
-// NodeGUID, MAC or GUID. A port's name holds only what a hole may write.
-func (k Key) Identified() (component string, ok bool) {
+// NumberKind is which of a part's numbers a key holds.
+type NumberKind uint8
+
+// The kinds, NoNumber for a key of none.
+const (
+	NoNumber NumberKind = iota
+	SerialKind
+	PartNumberKind
+	UUIDKind
+	NodeGUIDKind
+	PortGUIDKind
+	MACKind
+)
+
+// Identity is the component that k holds a number of, which, and of what port: a key that Serial, PartNumber, UUID, NodeGUID,
+// GUID or MAC gives. Component is empty where the kind is NoNumber, and port but for a port's number. A port's name holds only
+// what a hole may write.
+func (k Key) Identity() (component string, kind NumberKind, port string) {
 	if k.Class() != QuantityKey {
-		return "", false
+		return "", NoNumber, ""
 	}
 	component, rest, _ := strings.Cut(k.Name(), ".")
 	word, port, ported := strings.Cut(rest, ".")
-	switch word {
-	case serialWord, partNumberWord, uuidWord:
-		ok = !ported
-	case macWord, guidWord:
-		ok = word == guidWord && !ported || port != "" && IsHoleText(port)
+	switch {
+	case !IsName(component) || ported && !IsHoleText(port):
+	case ported && port != "":
+		kind = map[string]NumberKind{macWord: MACKind, guidWord: PortGUIDKind}[word]
+	case !ported:
+		kind = map[string]NumberKind{serialWord: SerialKind, partNumberWord: PartNumberKind, uuidWord: UUIDKind,
+			guidWord: NodeGUIDKind}[word]
 	}
-	if !ok || !IsName(component) {
-		return "", false
+	if kind == NoNumber {
+		return "", NoNumber, ""
 	}
-	return component, true
+	return component, kind, port
 }
 
 // Faulted is the key of one fault on a target, held while the fault is set.

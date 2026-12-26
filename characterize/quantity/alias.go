@@ -517,9 +517,9 @@ func (b *builder) states(bd *body) {
 		case states[p]:
 			place.Rule = StateRule
 			b.add(place, Enum, lit.Text)
-		case partSerial.MatchString(p) && parts[rfbody.Namespace(bd.typ)] && serial(lit.Text):
+		case partSerial.MatchString(p) && parts[rfbody.Namespace(bd.typ)] && serial(unpadded(lit.Text)):
 			place.Rule = IdentityRule
-			b.serials[lit.Text] = append(b.serials[lit.Text], place)
+			b.serials[unpadded(lit.Text)] = append(b.serials[unpadded(lit.Text)], place)
 		case strings.HasPrefix(bd.typ, "#MetricReportDefinition.") && wildcardValue.MatchString(p):
 			place.Rule = WildcardRule
 			b.add(place, Enum, lit.Text)
@@ -561,6 +561,9 @@ func collectionOf(p Place) (collection, member string) {
 	}
 	return p.Path[:max(strings.LastIndexByte(p.Path, '/'), 0)], p.Path
 }
+
+// unpadded is s without the blanks that some places have at the ends of a number, as to a fixed width.
+func unpadded(s string) string { return strings.Trim(s, " ") }
 
 // serial says whether s can be a part's serial number and not a placeholder: four characters or more, a digit among
 // them, and not one character repeated.

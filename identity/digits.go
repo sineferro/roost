@@ -2,7 +2,10 @@
 
 package identity
 
-import "strings"
+import (
+	"regexp"
+	"strings"
+)
 
 // How many Digits a text has, by which its kind is told.
 const (
@@ -32,6 +35,51 @@ func Digits(text string) string {
 		return ""
 	}
 	return digits
+}
+
+// words are the runs of letters and digits of a text. A number in any spelling is of maxWords of them at most.
+var words = regexp.MustCompile(`[\pL\pN]+`)
+
+const maxWords = 8
+
+// In is the one number of that many digits that Digits reads and that stands apart in text, as it is written there, and what is
+// before and after it, whatever that is: a word, braces, or a number of other digits. All three are empty where text has none, or
+// several. A number that a letter or digit touches is none, nor is one that goes on: that its own separator joins to a group of
+// hex digits as wide as its groups, as six pairs out of seven.
+func In(text string, digits int) (before, number, after string) {
+	at := words.FindAllStringIndex(text, -1)
+	for i := 0; i < len(at); i++ {
+		for n := min(maxWords, len(at)-i); n > 0; n-- {
+			from, to := at[i][0], at[i+n-1][1]
+			d := Digits(text[from:to])
+			if d == "" {
+				continue
+			}
+			if len(d) == digits && (n == 1 || !goesOn(text, at, i, n)) {
+				if number != "" {
+					return "", "", ""
+				}
+				before, number, after = text[:from], text[from:to], text[to:]
+			}
+			i += n - 1
+			break
+		}
+	}
+	return before, number, after
+}
+
+// goesOn says whether the number of the n words of text from the i-th on is part of a longer run.
+func goesOn(text string, at [][]int, i, n int) bool {
+	separator := text[at[i][1]:at[i+1][0]]
+	joined := func(a, b int) bool {
+		if a < 0 || b == len(at) || text[at[a][1]:at[b][0]] != separator {
+			return false
+		}
+		_, one := cutMark(text[at[a][0]:at[a][1]]) // the 0x is no part of a group's width
+		other := text[at[b][0]:at[b][1]]
+		return len(one) == len(other) && len(Hex(one+other)) == len(one+other)
+	}
+	return joined(i-1, i) || joined(i+n-1, i+n)
 }
 
 // WriteAs writes digits, which are hex in either case, as like is written: with its 0x, its separators and its case. Like is a

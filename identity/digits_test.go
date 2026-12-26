@@ -63,6 +63,76 @@ func TestWriteAs(t *testing.T) {
 	}
 }
 
+func TestIn(t *testing.T) {
+	const (
+		mac, guid = "02:00:5E:a1:b2:c3", "0x0200:5e03:00a1:b2c3"
+		uuid      = "2b0c7a51-6d3e-4f82-9a17-c45e08d1f36b"
+	)
+	one := func(digits int, before, number, after string) {
+		t.Helper()
+		if b, n, a := identity.In(before+number+after, digits); b != before || n != number || a != after {
+			t.Errorf("In(%q, %d) = %q, %q, %q; want %q", before+number+after, digits, b, n, a, number)
+		}
+	}
+	for _, s := range guidSpellings {
+		one(16, "", s, "")
+		one(16, "ACC-", s, ".")
+	}
+	for _, around := range [][2]string{{"", ""}, {"ACC-", ""}, {"Slot 3-1 ", ""}, {"{", "}"}, {"urn:uuid:", ""}, {"GPU-", "-1"},
+		{"00000000-0000-0000-0000-000000000000 ", ""}, {mac + " ", " " + guid}} {
+		one(32, around[0], uuid, around[1])
+	}
+	for _, around := range [][2]string{{"Port 10 ", ""}, {"eth0 ", " up"}, {"MAC: ", ""}, {"mac=", ","}, {"ACC-", ""},
+		{"10-", ""}, {"", ":"}, {"up:", ":up"}, {"MAC(", ",0x1)/IPv4"}, {uuid + "/", ""}, {"\xff", "\xff"},
+		{"02:00 ", " 5e:03"}} {
+		one(12, around[0], mac, around[1])
+		one(12, around[0], "02005ea1b2c3", around[1])
+	}
+	one(12, "ACC-", "02-00-5e-a1-b2-c3", "-1")
+	for _, c := range []struct {
+		digits int
+		text   string
+	}{
+		{12, ""}, {12, "N/A"}, {12, "00:00:00:00:00:00"}, {32, mac}, {16, mac}, {0, mac}, {0, ""},
+		{12, mac + " " + mac}, {12, mac + " 02005ea1b2c4"}, {12, "02005ea1b2c3-02005ea1b2c4"},
+		{12, mac + ":03"}, {12, "03:" + mac}, {12, mac + ":" + mac}, {12, "10-02-00-5e-a1-b2-c3"},
+		{12, "02:00:5e:03:00:a1:b2:c3"}, {12, "02005ea1b2c3d"}, {12, "02005e0300a1b2c3"}, {12, uuid},
+		{12, mac + "x"}, {12, "x" + mac}, {12, "x02005ea1b2c3"}, {12, "\u00e9" + mac}, {12, mac + "\u00e9"},
+		{12, "0x02005ea1b2c3"},
+		{16, "0x0000:0000:0000:0000:0001"}, {16, "0X00-00-00-00-00-00-00-00-01"}, {12, "0x00:02:00:5e:a1:b2:c3"},
+		{16, "0200:5e03:00a1:b2c3:0001"}, {16, "fe80:0000:0000:0000:0200:5e03:00a1:b2c3"}, {16, uuid},
+		{32, uuid + "0"}, {32, "0" + uuid},
+	} {
+		if b, n, a := identity.In(c.text, c.digits); b+n+a != "" {
+			t.Errorf("In(%q, %d) = %q, %q, %q; want none", c.text, c.digits, b, n, a)
+		}
+	}
+}
+
+// A number found is one, all that is around it is told, and another in its place is found there too.
+func FuzzIn(f *testing.F) {
+	for _, s := range append(guidSpellings, "Port 10 02:00:5e:a1:b2:c3", "ACC-2b0c7a51-6d3e-4f82-9a17-c45e08d1f36b",
+		"a-0200.5ea1.b2c3.", "02005ea1b2c3 02005ea1b2c4", "02:00:5e:03:00:a1:b2", "\xff02005ea1b2c3",
+		"0X0000:0000:0000:0000:0001") {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, text string) {
+		for _, digits := range []int{identity.MACDigits, identity.GUIDDigits, identity.UUIDDigits} {
+			before, number, after := identity.In(text, digits)
+			if number == "" && before+after == "" {
+				continue
+			}
+			if before+number+after != text || len(identity.Digits(number)) != digits {
+				t.Fatalf("In(%q, %d) = %q, %q, %q", text, digits, before, number, after)
+			}
+			other := identity.WriteAs(number, strings.Repeat("a", digits-1)+"1")
+			if b, n, a := identity.In(before+other+after, digits); b != before || n != other || a != after {
+				t.Fatalf("In(%q, %d) = %q, %q, %q", before+other+after, digits, b, n, a)
+			}
+		}
+	})
+}
+
 // What is written in the notation of a text reads as the number it was, and the text's own number gives the text again but for
 // letters of both cases.
 func FuzzDigits(f *testing.F) {

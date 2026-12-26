@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-// Package identity classifies identifiers and derives HMAC pseudonyms.
+// Package identity classifies identifiers, derives HMAC pseudonyms, and reads and writes a MAC address, a GUID or a UUID in any
+// of its notations: the digits of one (Digits), the one in a text (In), and one as another is written (WriteAs).
 //
 // It owns the vocabulary of classes. The table in classes.go lists each class once, with how a value is written, how its
 // pseudonym is drawn, and what a pseudonym of it looks like. The table of package facts, below this one, holds how short a

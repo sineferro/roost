@@ -126,6 +126,21 @@ func TestIdentities(t *testing.T) {
 			map[string]string{device: typed("PCIeDevice", `"PartNumber":"DEV-100"`)}, []string{accel + "#/UUID q:accel1.uuid"}},
 		"placeholders": {[]string{accelSerial}, map[string]string{accel: typed("Processor",
 			`"SerialNumber":"SYN-ACC-0001","PartNumber":"N/A","UUID":"00000000-0000-0000-0000-000000000000"`)}, nil},
+		"a port of which a row gives a place to another part": {[]string{card + "#/SerialNumber q:nic1.serial",
+			function + "#/Ethernet/PermanentMACAddress q:nic2.mac.P9"}, nil, []string{
+			card + "#/PartNumber q:nic1.part-number", eth + "P1#/MACAddress " + mac, function + "#/Ethernet/MACAddress " + mac,
+			function + "#/InfiniBand/PortGUID " + guid, function + "#/InfiniBand/PermanentPortGUID " + guid}},
+		"numbers with blanks at their ends": {[]string{accelSerial, device + "#/SerialNumber q:accel1.serial"},
+			map[string]string{device: typed("PCIeDevice", `"SerialNumber":"SYN-ACC-0001  ","PartNumber":"ACC-100 ",`+accelUUID)},
+			[]string{ofAccel, accel + "#/UUID q:accel1.uuid", device + "#/PartNumber q:accel1.part-number",
+				device + "#/UUID q:accel1.uuid"}},
+		"a UUID and an address after a word": {[]string{accelSerial, eth + "P1#/MACAddress q:nic1.mac.P1",
+			card + "#/SerialNumber q:nic1.serial"}, map[string]string{
+			accel:      typed("Processor", `"SerialNumber":"SYN-ACC-0001","UUID":"ACC-2b0c7a51-6d3e-4f82-9a17-c45e08d1f36b"`),
+			eth + "P1": typed("EthernetInterface", `"Id":"P1","MACAddress":"eth0 02:00:5e:00:20:01"`),
+			function:   netFunction(`"MACAddress":"MAC: 02005E002001"`, "")},
+			[]string{accel + "#/UUID q:accel1.uuid", card + "#/PartNumber q:nic1.part-number",
+				function + "#/Ethernet/MACAddress " + mac}},
 		"a part number of zeros in groups": {[]string{accelSerial}, map[string]string{accel: typed("Processor",
 			`"SerialNumber":"SYN-ACC-0001","PartNumber":"0000-0000"`)}, nil},
 		"placeholders of another kind": {[]string{accelSerial}, map[string]string{accel: typed("Processor",
@@ -406,7 +421,7 @@ func FuzzIdentities(f *testing.F) {
 			show := func() quantity.Shown { return quantity.ShownIn(rs) }
 			for place, k := range quantity.Identities(rs, show, quantity.Aliases(rs, profile.Aliases{}), rows,
 				func(part string) bool { return part == "nic1" }) {
-				if part, ok := k.Identified(); !ok || part != "nic1" || !slices.Contains(places, place) || place == rows[0].At {
+				if part, _, _ := k.Identity(); part != "nic1" || !slices.Contains(places, place) || place == rows[0].At {
 					t.Errorf("proposed %q at %q", k, place)
 				}
 			}

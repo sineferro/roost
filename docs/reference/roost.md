@@ -1576,6 +1576,10 @@ stated:
 
 They are bound to a place and never given as a value, since the captured bodies hold them, and each node of a fleet has its own
 there. Rows at several places that show the same one have the same source. A place with no row shows what was captured.
+Blanks at the ends of a serial number or a part number are no part of it, as where one place pads it to a fixed width.
+A MAC address, a GUID or a UUID is the one number of its 12, 16 or 32 hex digits that stands apart in the text, in any notation
+and whatever is around it, as in `ACC-2b0c7a51-6d3e-4f82-9a17-c45e08d1f36b` or `eth0 02:00:5E:00:20:01`. A text that has two of
+them, or a longer run, has none.
 
 A port is named by the `Id` of the system's `EthernetInterface` that shows its address, in the same case, and by that name also
 where the part has one port. A port that no such interface shows, as one of InfiniBand alone, is named by the `Id` of the card's
