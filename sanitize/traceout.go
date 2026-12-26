@@ -116,14 +116,15 @@ func (t *traceIn) tell(w *written, at placeRef, s string) {
 	w.note(at.file, at.path, at.index, left)
 }
 
-func sweepFields(p *plan, w *written, t *traceIn, c *collector, file string, fs []trace.Field, own *matcher) []trace.Field {
+// sweepFields sweeps a header list of the record at at.
+func sweepFields(p *plan, w *written, t *traceIn, c *collector, at placeRef, fs []trace.Field, own *matcher) []trace.Field {
 	if fs == nil {
 		return nil
 	}
 	out := make([]trace.Field, len(fs))
 	for i, f := range fs {
 		out[i].Name = f.Name
-		w.note(file, []string{"headers", strconv.Itoa(i), "0"}, nil, p.sw.found(string(f.Name), nil))
+		w.note(at.file, []string{"headers", strconv.Itoa(i), "0"}, nil, p.sw.found(string(f.Name), nil))
 		v := string(f.Value)
 		switch {
 		case credential.Marked(v):
@@ -132,10 +133,19 @@ func sweepFields(p *plan, w *written, t *traceIn, c *collector, file string, fs 
 			out[i].Value = trace.Text(redaction(len(v)))
 			w.redacted++
 		default:
-			v, _ = p.own(v, headerOriginals(c.set, string(f.Name), v))
-			v = blankPairs(t.blank(own, p.field(w, file, nil, v, false)))
+			name := string(f.Name)
+			var stays bool
+			if v, stays = p.headerMoment(name, v); stays {
+				w.time(at, name, 1)
+			}
+			v, _ = p.own(v, headerOriginals(c.set, name, v))
+			settled := p.settledIn(name)
+			r := p.text(w, at.file, nil, v, false)
+			p.dates(w, at, name, r.text, r.pseudo, true)
+			settled()
+			v = blankPairs(t.blank(own, r.text))
 			out[i].Value = trace.Text(v)
-			w.passed.header(file, string(f.Name), v)
+			w.passed.header(at.file, name, v)
 		}
 	}
 	return out
@@ -209,13 +219,19 @@ func sweepSide(p *plan, w *written, c *collector, t *traceIn, k int, l *trace.Li
 		case pc.doc == nil:
 			r := p.sw.sweep(in, false)
 			w.swept(r, at)
+			p.dates(w, at, "", r.text, r.pseudo, true)
 			out = append(out, t.settleText(w, at, r.text, own)...)
 		default:
 			// An answer served where registries and schemas are is one, whose prose is swept as prose.
 			url := string(l.RawPath)
 			told := c.about(pieceKey(t.idx[sd.file], n))
+			unsettle := func() {}
+			if sd.resp && verbatimBody(url, pc.doc) {
+				unsettle = p.sw.settle()
+			}
 			doc, _, err := p.sweepDoc(w, docSweep{set: p.set, file: name, registry: sd.resp && verbatimURL(url),
 				under: at, placed: told.placed, passwords: told.passwords, given: told.given}, pc.doc)
+			unsettle()
 			if err == nil {
 				doc, err = t.settleDoc(w, at, doc, own, sd.resp && verbatimBody(url, pc.doc))
 			}
@@ -245,6 +261,7 @@ func writeTraceOut(p *plan, w *written, c *collector, t *traceIn, out string) er
 	h := t.header
 	// An input's stamp is another run's; this run stamps its own output only once it is clean.
 	h.Sanitized = nil
+	h.Start = p.moment(h.Start)
 	h.Upstream = p.field(w, tf, nil, h.Upstream, false)
 	h.Label = p.field(w, tf, nil, h.Label, false)
 	if !marker.Ours(h.Proxy) {
@@ -263,6 +280,13 @@ func writeTraceOut(p *plan, w *written, c *collector, t *traceIn, out string) er
 		return err
 	}
 	listed := map[string]bool{}
+	said := map[string]bool{}
+	for _, rec := range t.recs {
+		if rec.Line != nil {
+			conditions(said, fieldPairs(rec.Line.ReqHeaderList))
+		}
+	}
+	defer func() { w.line = nil }()
 	n := 1 // the header is the output's first record, as its scan counts them
 	for k, rec := range t.recs {
 		if rec.Line != nil && t.dropped[k] {
@@ -275,6 +299,7 @@ func writeTraceOut(p *plan, w *written, c *collector, t *traceIn, out string) er
 		n++
 		// A common secret is blanked whole and in its own answer; what may be an echo of it in another record is noted.
 		at := placeRef{file: tf, path: []string{strconv.Itoa(n)}}
+		w.line = at.path
 		switch {
 		case rec.Gap != nil:
 			err = tw.Gap(*rec.Gap)
@@ -285,7 +310,7 @@ func writeTraceOut(p *plan, w *written, c *collector, t *traceIn, out string) er
 			w.passed.tell(tf, "role", role)
 			err = tw.Role(role)
 		default:
-			err = writeTraceLine(p, w, c, t, tw, k, *rec.Line, at)
+			err = writeTraceLine(p, w, c, t, tw, k, *rec.Line, at, said)
 		}
 		if errors.Is(err, trace.ErrOver) {
 			return errTraceLimit
@@ -330,7 +355,9 @@ func redfishParam(name string) bool {
 	return trace.RedfishParam(name)
 }
 
-func writeTraceLine(p *plan, w *written, c *collector, t *traceIn, tw *trace.Writer, k int, l trace.Line, at placeRef) error {
+// writeTraceLine writes line k swept, the record at at; said are the tags that the conditions of the trace's requests name.
+func writeTraceLine(p *plan, w *written, c *collector, t *traceIn, tw *trace.Writer, k int, l trace.Line, at placeRef,
+	said map[string]bool) error {
 	const tf = "trace/trace.jsonl"
 	orig := l
 	own := t.ownMatcher(k)
@@ -364,15 +391,40 @@ func writeTraceLine(p *plan, w *written, c *collector, t *traceIn, tw *trace.Wri
 		}
 	}
 	l.Query = q
-	l.ReqHeaderList = sweepFields(p, w, t, c, tf, l.ReqHeaderList, nil)
-	l.RespHeaderList = sweepFields(p, w, t, c, tf, l.RespHeaderList, own)
-	l.Trailers = sweepFields(p, w, t, c, tf, l.Trailers, own)
+	l.ReqHeaderList = sweepFields(p, w, t, c, at, l.ReqHeaderList, nil)
+	l.RespHeaderList = sweepFields(p, w, t, c, at, l.RespHeaderList, own)
+	headers := fieldPairs(orig.RespHeaderList)
+	var plain []byte
+	if b := orig.RespBody; b != nil && b.File != "" {
+		raw, err := t.load(b.File)
+		if err != nil {
+			return err
+		}
+		plain = c.budget.open(t.idx[b.File], headers, raw).plain
+	}
+	drop, stays := p.staleTag(headers, said, plain)
+	if stays {
+		w.time(at, "ETag", 1)
+	}
+	if n := len(l.RespHeaderList); drop {
+		l.RespHeaderList = slices.DeleteFunc(l.RespHeaderList, func(f trace.Field) bool {
+			return strings.EqualFold(string(f.Name), "ETag")
+		})
+		l.RespHeaders.ETag = false
+		w.untagged(pathOf(string(l.RawPath)), len(l.RespHeaderList) < n)
+	}
+	l.Trailers = sweepFields(p, w, t, c, at, l.Trailers, own)
 	l.Interim = slices.Clone(l.Interim)
 	for i, x := range l.Interim {
-		l.Interim[i].Headers = sweepFields(p, w, t, c, tf, x.Headers, own)
+		l.Interim[i].Headers = sweepFields(p, w, t, c, at, x.Headers, own)
 	}
 	l.ReqHeaders.ContentType = sw(l.ReqHeaders.ContentType)
-	l.RespHeaders.Location, l.RespHeaders.RetryAfter = answer(l.RespHeaders.Location), answer(l.RespHeaders.RetryAfter)
+	// The list has it too, and tells of one that stays.
+	retry, _ := p.headerMoment("Retry-After", string(l.RespHeaders.RetryAfter))
+	settled := p.settledIn("Retry-After")
+	l.RespHeaders.RetryAfter = answer(trace.Text(retry))
+	settled()
+	l.RespHeaders.Location = answer(l.RespHeaders.Location)
 	for s, bp := range []**trace.Body{&l.ReqBody, &l.RespBody} {
 		if *bp == nil {
 			continue
@@ -384,7 +436,7 @@ func writeTraceLine(p *plan, w *written, c *collector, t *traceIn, tw *trace.Wri
 		}
 		b.Parts = slices.Clone(b.Parts)
 		for i, pt := range b.Parts {
-			b.Parts[i].Headers = sweepFields(p, w, t, c, tf, pt.Headers, echo)
+			b.Parts[i].Headers = sweepFields(p, w, t, c, at, pt.Headers, echo)
 			b.Parts[i].SHA256 = zeroSum
 		}
 		if b.Reason != "" {

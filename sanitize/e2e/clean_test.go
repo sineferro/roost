@@ -873,7 +873,7 @@ func TestCleanCaptures(t *testing.T) {
 		w := stringAt(t, decoded(t, bodyFor(t, out, word)), "/ImageName")
 		report := reportOf(t, out)
 		if w == "Thermal" || !sameShape("Thermal", w) ||
-			!slices.Contains(report.Review, reviewLine{fileOf(t, out, word), "/ImageName"}) {
+			!slices.Contains(report.Review, reviewLine{File: fileOf(t, out, word), Pointer: "/ImageName"}) {
 			t.Errorf("an image name that is a word became %q, review %+v; want it replaced there and listed", w, report.Review)
 		}
 		sameBodies(t, in, out, sys+"/Rv", empty)
@@ -908,7 +908,7 @@ func TestCleanCaptures(t *testing.T) {
 		out, r := sanitized(t, in, testKey)
 		report := reportOf(t, out)
 		if g := stringAt(t, decoded(t, bodyFor(t, out, sys)), "/HostName"); !hostForm.MatchString(g) ||
-			!slices.Contains(report.Review, reviewLine{fileOf(t, out, sys), "/HostName"}) {
+			!slices.Contains(report.Review, reviewLine{File: fileOf(t, out, sys), Pointer: "/HostName"}) {
 			t.Errorf("a host name equal to an enum value became %q, review %+v; want it replaced there and listed", g,
 				report.Review)
 		}

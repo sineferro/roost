@@ -278,7 +278,7 @@ func TestReport(t *testing.T) {
 		chassis := din.Requests[lineOf(t, din, chassisURL)].Body.File
 		// The OEM names above them and the vendor's own names are no DMTF member names, so both show alike.
 		for _, ptr := range []string{"/Oem/<match>/<match>"} {
-			if !slices.Contains(r.Review, reviewLine{chassis, ptr}) {
+			if !slices.Contains(r.Review, reviewLine{File: chassis, Pointer: ptr}) {
 				t.Errorf("the review list %+v lacks %s %s", r.Review, chassis, ptr)
 			}
 		}

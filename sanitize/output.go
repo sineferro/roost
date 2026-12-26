@@ -32,6 +32,10 @@ type written struct {
 	keptAt map[keptPlace]bool
 	// words are the places of word originals, each replaced where it was classed.
 	words []placeRef
+	// times are the places of times that a shift leaves, by member, and line the record of a trace being written, which stands
+	// for a field's own place.
+	times []dated
+	line  []string
 	// redacted counts the credentials, query values and private keys redacted in place.
 	redacted int
 	// errorPages counts the small error pages swept as text.
@@ -55,6 +59,17 @@ func errorPage(status int, headers [][2]string, n int) bool {
 	}
 	media = strings.ToLower(strings.TrimSpace(media))
 	return status >= 400 && status <= 599 && (!typed || strings.HasPrefix(media, "text/")) && n <= 4096
+}
+
+// untagged lists the URL of an answer whose ETag went, if it did.
+func (w *written) untagged(url string, gone bool) {
+	if gone && !w.tagged[url] {
+		if w.tagged == nil {
+			w.tagged = map[string]bool{}
+		}
+		w.tagged[url] = true
+		w.etags = append(w.etags, url)
+	}
 }
 
 // placeRef is a place in a file: its path, and for a body which segments are array indexes.
@@ -95,6 +110,9 @@ const maxKeptOf = 64
 // note records what a sweep of a field left, each a finding at file and path.
 func (w *written) note(file string, path []string, index []bool, left []leftover) {
 	for _, l := range left {
+		if l.class == string(identity.Timestamp) {
+			continue // dates lists it, with those that are no copy
+		}
 		of := [2]string{l.class, strings.ToLower(l.text)}
 		if w.keptOf == nil {
 			w.keptOf, w.keptAt = map[[2]string]int{}, map[keptPlace]bool{}
@@ -115,15 +133,38 @@ func (w *written) note(file string, path []string, index []bool, left []leftover
 // field is s swept, what the sweep kept or left noted at file and path, and a word in a URL, or a version's quad
 // outside a version member, listed there.
 func (p *plan) field(w *written, file string, path []string, s string, pointer bool) string {
+	r := p.text(w, file, path, s, pointer)
+	if w != nil {
+		at := placeRef{file: file, path: path}
+		if path == nil {
+			at.path = w.line
+		}
+		p.dates(w, at, lastName(path, nil), r.text, r.pseudo, false)
+	}
+	return r.text
+}
+
+// lastName is the last segment of a path that is no index, or empty: the member, or the field of a line.
+func lastName(path []string, index []bool) string {
+	for i := len(path) - 1; i >= 0; i-- {
+		if i < len(index) && !index[i] || i >= len(index) && !digits(path[i]) {
+			return path[i]
+		}
+	}
+	return ""
+}
+
+// text is field, the times aside that the text still holds.
+func (p *plan) text(w *written, file string, path []string, s string, pointer bool) swept {
 	at := placeRef{file, slices.Clone(path), nil}
 	r := p.sw.sweep(s, pointer)
 	if w != nil {
 		w.swept(r, at)
-		if n := len(path); n > 0 && p.versionQuad(path[n-1], s) {
+		if n := len(path); n > 0 && p.versionQuad(path[n-1], s) { //nolint:gosec // n is above 0
 			w.words = append(w.words, at)
 		}
 	}
-	return r.text
+	return r
 }
 
 // swept records what the sweep of the text at a place did and left.
@@ -141,13 +182,18 @@ func (w *written) reviewed(r swept, at placeRef) {
 }
 
 // rawField is a header value or reason swept: one escaped, as a value that is not UTF-8 is written, is swept as
-// its bytes and escaped again. It says whether the result is escaped.
-func (p *plan) rawField(w *written, file string, path []string, s string, escaped bool) (string, bool) {
+// its bytes and escaped again. It says whether the result is escaped. header names the header, and is empty for a reason.
+func (p *plan) rawField(w *written, file string, path []string, header, s string, escaped bool) (string, bool) {
 	raw, ok := capdir.UnescapeNonUTF8(s)
-	if !escaped || !ok {
-		return p.field(w, file, path, s, false), false
+	if escaped = escaped && ok; escaped {
+		s = raw
 	}
-	return capdir.EscapeNonUTF8(p.field(w, file, path, raw, false))
+	r := p.text(w, file, path, s, false)
+	p.dates(w, placeRef{file: file, path: path}, header, r.text, r.pseudo, header != "")
+	if !escaped {
+		return r.text, false
+	}
+	return capdir.EscapeNonUTF8(r.text)
 }
 
 func at(i int) string { return strconv.Itoa(i) }
@@ -229,11 +275,16 @@ func (p *plan) headers(w *written, line int, field string, hs [][2]string, raw [
 			h[1] = v
 		}
 		place := []string{at(line), field, at(i), "1"}
-		var named bool
+		var named, stays bool
+		if h[1], stays = p.headerMoment(name, h[1]); stays {
+			w.time(placeRef{"requests.jsonl", place, nil}, name, 1)
+		}
 		if h[1], named = p.own(h[1], headerOriginals(p.set, name, h[1])); named {
 			w.words = append(w.words, placeRef{"requests.jsonl", place, nil})
 		}
-		v, esc := p.rawField(w, "requests.jsonl", place, h[1], slices.Contains(raw, i))
+		settled := p.settledIn(name)
+		v, esc := p.rawField(w, "requests.jsonl", place, name, h[1], slices.Contains(raw, i))
+		settled()
 		out[i] = [2]string{h[0], v}
 		if esc {
 			still = append(still, i)
@@ -290,6 +341,14 @@ func (p *plan) dn(w *written, name, s string) string {
 // another run, and an output is stamped once its scan finds nothing.
 func (p *plan) capture(c capdir.Capture, w *written) capdir.Capture {
 	c.Sanitized = nil
+	c.Start, c.End = p.moment(c.Start), p.moment(c.End)
+	if p.shift != 0 {
+		c.Skew = nil // of a clock that was never set, it is the time of the run
+	}
+	c.Runs = slices.Clone(c.Runs)
+	for i := range c.Runs {
+		c.Runs[i].Start = p.moment(c.Runs[i].Start)
+	}
 	if host := rules.Host(c.Target); host != "" {
 		if r, ok := p.words[identity.Original{Class: identity.Name, Value: host}]; ok {
 			_, rest, ok := strings.Cut(c.Target, "://")
@@ -375,7 +434,7 @@ func (p *plan) sweepDoc(w *written, d docSweep, body []byte) ([]byte, int, error
 	// A hit comes before the string it is at, so the last one read is the only one a string can have.
 	var hit func(rules.Hit)
 	var read *rules.Set // the rules, when a hit is wanted
-	classedAt, reviewedAt, roughAt := -1, -1, -1
+	classedAt, reviewedAt, unshiftedAt, roughAt := -1, -1, -1, -1
 	var classedTo func(string) string
 	if !d.verbatim {
 		read = d.set
@@ -391,8 +450,10 @@ func (p *plan) sweepDoc(w *written, d docSweep, body []byte) ([]byte, int, error
 				if o.Class == identity.Serial {
 					classedTo = func(v string) string { return strings.Replace(v, o.Value, p.words[o], 1) }
 				}
-			} else if p.wordParts[o] || p.unshifted[o] {
+			} else if p.wordParts[o] {
 				reviewedAt = h.Offset
+			} else if p.unshifted[o] {
+				unshiftedAt = h.Offset
 			}
 		}
 	}
@@ -404,7 +465,11 @@ func (p *plan) sweepDoc(w *written, d docSweep, body []byte) ([]byte, int, error
 		if d.only > 0 && at != d.only {
 			return v
 		}
-		common := !num && !d.verbatim && p.common[strings.ToLower(v)] && credMember(memberOf(path, index))
+		member := memberOf(path, index)
+		if p.shift != 0 && setByPerson(path, index) {
+			defer p.sw.settle()()
+		}
+		common := !num && !d.verbatim && p.common[strings.ToLower(v)] && credMember(member)
 		if d.depth > 0 {
 			path, index = d.outer, d.outerIndex
 		} else if len(d.under.path) > 0 {
@@ -445,6 +510,25 @@ func (p *plan) sweepDoc(w *written, d docSweep, body []byte) ([]byte, int, error
 		if at == reviewedAt {
 			w.words = append(w.words, placeRef{d.file, slices.Clone(path), slices.Clone(index)})
 		}
+		here := placeRef{d.file, path, index}
+		if at == unshiftedAt {
+			w.time(here, member, 1)
+		}
+		if len(d.placed[at]) == 0 {
+			moved, stays := p.memberMoment(member, v)
+			if moved != v {
+				return moved
+			}
+			if stays {
+				w.time(here, member, 1)
+			}
+		}
+		if num {
+			if moved, ok := p.copied(v); ok {
+				return moved
+			}
+			p.dates(w, here, member, v, nil, namesTime(member))
+		}
 		// A classed value is replaced whole, whatever it holds.
 		if d.depth < maxEmbedded && !d.verbatim && !num && len(d.placed[at]) == 0 {
 			if inner, ok := embeddedJSON(v); ok {
@@ -453,9 +537,14 @@ func (p *plan) sweepDoc(w *written, d docSweep, body []byte) ([]byte, int, error
 				in := &written{}
 				if out, _, err := p.sweepDoc(in, docSweep{set: d.set, file: d.file, depth: d.depth + 1, outer: path,
 					outerIndex: index}, inner); err == nil {
+					settled := p.sw.settle()
 					r := p.sw.sweep(string(out), false)
+					settled()
 					w.redacted += in.redacted + r.redacted
 					w.words = append(w.words, in.words...)
+					for _, t := range in.times {
+						w.time(t.placeRef, t.what, t.count)
+					}
 					w.note(d.file, path, index, r.places)
 					if len(in.kept) > 0 {
 						if held, ok := p.held(r.text, d.depth); ok {
@@ -499,6 +588,7 @@ func (p *plan) sweepDoc(w *written, d docSweep, body []byte) ([]byte, int, error
 			}
 		}
 		w.reviewed(r, placeRef{d.file, slices.Clone(path), slices.Clone(index)})
+		p.dates(w, here, member, r.text, r.pseudo, namesTime(member))
 		return r.text
 	}, func(name string, path []string, index []bool) string {
 		if d.only > 0 {
@@ -507,6 +597,7 @@ func (p *plan) sweepDoc(w *written, d docSweep, body []byte) ([]byte, int, error
 		if d.depth == 0 {
 			from, at := len(w.kept), d.under.below(path, index)
 			w.note(d.file, at.path, at.index, p.sw.kept(name))
+			p.dates(w, placeRef{d.file, at.path, at.index}, "a name", name, nil, false)
 			for i := from; i < len(w.kept); i++ {
 				w.kept[i].name = true
 			}
@@ -583,14 +674,19 @@ func (o *offsets) of(n int) int {
 // sweptBody is request i's body, read from data, as the output holds it decoded, ETags aside, and the body as read.
 func (p *plan) sweptBody(res *written, c *collector, i int, r capdir.Request, data []byte) ([]byte, opened, error) {
 	ob := c.budget.open(i, r.RespHeaders, data)
-	body := ob.plain
+	body, told := ob.plain, c.about(i)
+	if told.verbatim {
+		defer p.sw.settle()()
+	}
 	switch {
 	case ob.opaque:
 		return body, ob, nil
 	case !validJSON(body):
-		return []byte(p.field(res, r.Body.File, nil, string(body), false)), ob, nil
+		t := p.text(res, r.Body.File, nil, string(body), false)
+		p.dates(res, placeRef{file: r.Body.File}, "", t.text, t.pseudo, true)
+		return []byte(t.text), ob, nil
 	}
-	b, told := body, c.about(i)
+	b := body
 	if told.cleared {
 		b = emptyMembers(b)
 	}
@@ -613,11 +709,15 @@ func write(ctx context.Context, out string, mark []byte, d *capdir.Dir, c *colle
 	passed *passing) (*written, error) {
 	res := &written{types: map[string]int{}, tagged: map[string]bool{}, opaque: map[string]bool{}, pages: map[string]bool{},
 		passed: passed}
-	w, err := capdir.CreateCarrying(out, mark, p.capture(d.Capture, res))
+	w, err := capdir.CreateCarrying(out, p.marked(mark), p.capture(d.Capture, res))
 	if err != nil {
 		return nil, err
 	}
 	droppedURLs, clearedURLs, listed := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	said := map[string]bool{}
+	for _, r := range d.Requests {
+		conditions(said, r.ReqHeaders)
+	}
 	line := 0
 	for i, r := range d.Requests {
 		if err := ctx.Err(); err != nil {
@@ -638,7 +738,7 @@ func write(ctx context.Context, out string, mark []byte, d *capdir.Dir, c *colle
 		n := r
 		f := func(name, v string) string { return p.field(res, "requests.jsonl", []string{at(line), name}, v, false) }
 		n.URL, n.From, n.Error = f("url", r.URL), f("from", r.From), f("error", r.Error)
-		n.Reason, n.RawReason = p.rawField(res, "requests.jsonl", []string{at(line), "reason"}, r.Reason, r.RawReason)
+		n.Reason, n.RawReason = p.rawField(res, "requests.jsonl", []string{at(line), "reason"}, "", r.Reason, r.RawReason)
 		n.ReqHeaders, _ = p.headers(res, line, "reqHeaders", r.ReqHeaders, nil)
 		n.RespHeaders, n.RawHeaders = p.headers(res, line, "respHeaders", r.RespHeaders, r.RawHeaders)
 		if e.on {
@@ -651,7 +751,7 @@ func write(ctx context.Context, out string, mark []byte, d *capdir.Dir, c *colle
 		}
 		n.Body = nil
 		drops, opaque, page := false, false, false
-		var nb []byte
+		var nb, plain []byte
 		var members []string
 		if r.Body != nil {
 			data, err := d.Body(r)
@@ -665,7 +765,7 @@ func write(ctx context.Context, out string, mark []byte, d *capdir.Dir, c *colle
 			if page = !ob.opaque && !validJSON(ob.plain) && errorPage(r.Status, r.RespHeaders, len(ob.plain)); page {
 				res.errorPages++
 			}
-			opaque = ob.opaque
+			opaque, plain = ob.opaque, ob.plain
 			nb, drops, members = e.body(i, ob.opaque, ob.plain, nb)
 			if nb = ob.out(data, nb); !bytes.Equal(nb, data) {
 				for k, h := range n.RespHeaders {
@@ -684,9 +784,19 @@ func write(ctx context.Context, out string, mark []byte, d *capdir.Dir, c *colle
 			}
 			hs, raw, any := withoutHeaders(n.RespHeaders, n.RawHeaders, isETag)
 			n.RespHeaders, n.RawHeaders = hs, raw
-			if (any || members != nil) && !res.tagged[n.URL] {
-				res.tagged[n.URL] = true
-				res.etags = append(res.etags, n.URL)
+			res.untagged(n.URL, any || members != nil)
+		}
+		drop, stays := p.staleTag(r.RespHeaders, said, plain)
+		if drop {
+			var gone bool
+			n.RespHeaders, n.RawHeaders, gone = withoutHeaders(n.RespHeaders, n.RawHeaders, func(k int) bool {
+				return strings.EqualFold(n.RespHeaders[k][0], "ETag")
+			})
+			res.untagged(n.URL, gone)
+		}
+		for k, h := range n.RespHeaders {
+			if stays && strings.EqualFold(h[0], "ETag") {
+				res.time(placeRef{file: "requests.jsonl", path: []string{at(line), "respHeaders", at(k), "1"}}, h[0], 1)
 			}
 		}
 		if r.Body != nil {

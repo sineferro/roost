@@ -12,6 +12,9 @@ import (
 	"sync"
 )
 
+// The vocabulary is shipped and never gathered from the capture: a BMC that used a serial number as a member name would
+// otherwise make it a name that reports show.
+//
 //go:embed files/dmtf-vocabulary.txt
 var vocabularyFile []byte
 

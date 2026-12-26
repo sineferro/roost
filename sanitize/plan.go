@@ -16,8 +16,10 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/sineferro/roost/identity"
+	"github.com/sineferro/roost/internal/instant"
 	"github.com/sineferro/roost/internal/rules"
 	"github.com/sineferro/roost/internal/scan"
 )
@@ -34,9 +36,10 @@ type plan struct {
 	// word as a part.
 	words     map[identity.Original]string
 	wordParts map[identity.Original]bool
-	// unshifted are the timestamps a shift could not move, which are kept and listed for review where a rule classed
-	// them.
+	// unshifted are the timestamps that a rule classed and a shift could not move, which are kept and listed for review.
 	unshifted map[identity.Original]bool
+	// shift moves the times that no rule classes.
+	shift time.Duration
 	// numbers are the number originals, and tokens the string originals that read as numbers, by value: a number
 	// token is replaced when it is a number original and kept, and listed, when it is only a string's.
 	numbers, tokens map[string]bool
@@ -234,7 +237,7 @@ const (
 	sweepHex               // each notation of its digits
 	sweepAddress           // as written, and an IPv4 address with its padded forms
 	sweepSecret            // each notation, but the percent-encoded, which the sweep's unescaping reads
-	sweepTime              // as written, where a shift changed it
+	sweepTime              // by the times that a shift moves, in whatever form
 	sweepCert              // by the plan's own certificate rules
 	sweepNone              // nowhere: the value stands in other values
 )
@@ -259,7 +262,8 @@ type draft struct {
 	aliases   map[identity.Original][]string
 	classedBy map[identity.Original][]rules.Origin
 	members   names // the capture's member names
-	room      int   // the bytes the collected-bytes cap has left, which the parts of names and the spellings of GUIDs take from
+	times     *moments
+	room      int // the bytes the collected-bytes cap has left, which the parts of names and the spellings of GUIDs take from
 }
 
 // buildPlan draws every pseudonym and builds the sweep.
@@ -277,8 +281,11 @@ func buildPlan(d draft) (*plan, error) {
 	drawn, own := drawn[:len(values)], drawn[len(values):]
 	p := d.plan(drawn[:len(d.list)])
 	p.guids = guidsOf(drawn)
-	p.register(d, values, drawn)
+	if err := p.register(d, values, drawn); err != nil {
+		return nil, err
+	}
 	p.sw.addMade(made, own)
+	p.sw.addTimes(d.times)
 	p.sw.build()
 	return p, nil
 }
@@ -369,7 +376,8 @@ func (d draft) values() ([]identity.Original, error) {
 // plan is the plan of the pseudonyms drawn for the list, its sweep still empty.
 func (d draft) plan(drawn []string) *plan {
 	p := &plan{regenerated: map[string]bool{}, words: map[identity.Original]string{}, wordParts: map[identity.Original]bool{},
-		unshifted: map[identity.Original]bool{}, numbers: map[string]bool{}, tokens: map[string]bool{}, set: d.set, drawn: drawn}
+		unshifted: map[identity.Original]bool{}, numbers: map[string]bool{}, tokens: map[string]bool{}, set: d.set, drawn: drawn,
+		shift: d.opts.TimeShift}
 	p.sw = &sweeper{names: d.members, words: p.words}
 	if d.members.vendor != nil {
 		named := map[string]bool{}
@@ -387,7 +395,7 @@ func (d draft) isWord(v identity.Original) bool { return d.members.word != nil &
 
 // register gives the sweep each value with its pseudonym in drawn. Of two registrations of one text the first stands, so
 // the order is a rule: certificates, numbers, the values as collected, digits, then the parts of names.
-func (p *plan) register(d draft, values []identity.Original, drawn []string) {
+func (p *plan) register(d draft, values []identity.Original, drawn []string) error {
 	for i, v := range values {
 		if sweeps[v.Class] == sweepCert {
 			p.cert(v.Value, drawn[i], d.leaf)
@@ -402,7 +410,7 @@ func (p *plan) register(d draft, values []identity.Original, drawn []string) {
 		if !v.Number && number.MatchString(v.Value) && (i >= len(d.list) || !d.isWord(v)) {
 			p.tokens[v.Value] = true
 		}
-		if v.Number && drawn[i] != v.Value {
+		if v.Number && drawn[i] != v.Value && sweeps[v.Class] != sweepTime {
 			p.numbers[v.Value] = true
 			p.sw.add(v.Value, pattern{repl: constant(drawn[i]), class: string(v.Class)})
 		}
@@ -442,11 +450,11 @@ func (p *plan) register(d draft, values []identity.Original, drawn []string) {
 		case sweepSecret:
 			p.secret(v, r, d.isWord(v), d.classedBy[v])
 		case sweepTime:
-			switch {
-			case d.opts.TimeShift != 0 && r == v.Value:
+			if _, ok := instant.Shift(v.Value, d.opts.TimeShift); !ok {
 				p.unshifted[v] = true
-			case r != v.Value && !v.Number:
-				p.sw.add(v.Value, pattern{repl: constant(r), class: string(v.Class)})
+			}
+			if err := d.times.note(v.Value); err != nil {
+				return err
 			}
 		}
 	}
@@ -463,6 +471,7 @@ func (p *plan) register(d draft, values []identity.Original, drawn []string) {
 				func(s string) bool { return d.isWord(identity.Original{Class: identity.Name, Value: s}) })
 		}
 	}
+	return nil
 }
 
 func (p *plan) address(v identity.Original, r string) {

@@ -80,6 +80,7 @@ type collector struct {
 	// common are the passwords only a registry tells of that read as ordinary words or settings, lower case: each goes
 	// too where a member named as a credential holds it alone, and nowhere else.
 	common map[string]bool
+	times  *moments // those a shift moves, nil for no shift
 	// aliases are the written forms of the classed originals held as read.
 	aliases map[identity.Original][]string
 	// classedBy are the rules that classed each secret, one past what a report lists, so it can say there were more.

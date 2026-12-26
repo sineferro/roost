@@ -40,6 +40,10 @@ reads the same: [an old roost](guides/old-roost.md). What a file says of the too
 format: a marker, a capture and a trace name `roost capture` or `roost record` and the version of roost, whichever program ran
 it, and a reader takes the names that an older tyto wrote for the same tools.
 
+**The form of data on hardware is defined here.** A program whose own file says what a roost's file says too, as a PCI
+function's numbers or a link's speed, writes it as roost does, whether or not it links roost. So a change to such a key reaches
+files that no check of roost's reads. What is for one program alone is that program's to define.
+
 ## Data over code
 
 **Differences between machines are data.** Redfish facts live in code and the built-in `dmtf` baseline; machine facts
@@ -88,6 +92,10 @@ and file content can be real data.
 **Machine files and scenarios are plain data.** They hold no template language and no expressions. Every check over them
 is a fixed function with fixed bounds; expansion and evaluation are where unbounded work and bound holes hide.
 Repetition is the job of tooling that writes the files, not of what reads them.
+
+**Capture and sanitize are tested in Go, not by scenarios.** A scenario sees an exit code, standard output and a node's answers,
+and most of what those tools must prove is in standard error, in files or in what was sent. Scenario keys for it were tried
+and removed, as they cost more code than they saved.
 
 **A machine file is an independent oracle.** It states, as plain data, the resources and answer forms a machine should
 give. Fixture builders, tests and `roost check` read it, so a fixture stays independent of the simulator it checks.

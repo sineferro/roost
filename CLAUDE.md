@@ -33,6 +33,13 @@ A BMC capture, a recorded trace, an identity map and a sanitizer key hold real n
   public vocabulary in `internal/rules/files`, such as attribute names and domains, taken from what vendors publish. A test
   may use a word of that vocabulary, or a registered prefix or id of a WWN, a GUID or a PCI device, where the form is what it
   tests and the rest is invented.
+- That holds for shapes too. An artificial machine is not a real one with its names taken out: never give it the combination of
+  behaviours that one real unit shows, nor an OEM member, a header quirk or a rule copied from a private roost, which can tell
+  its vendor without a name. Invent another that tests the same thing, and spread behaviours over several machines. What a
+  public implementation or client does may be used.
+- Take facts from public sources only, and never cite, quote or paraphrase a document marked confidential. Take facts, and no
+  code, from sources under another licence, nor code generated from their definitions: roost is under BSD-3-Clause alone. A
+  source under the GPL or a similar licence serves a test only as an outside dependency fetched when the test runs.
 - Agents push or change a remote only when the user asks.
 
 ## Verify by exit code

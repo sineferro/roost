@@ -185,8 +185,9 @@ tree, as `tyto roost check` reads them (the host is off where every place the tr
 declares the bodies it breaks, as `roost scaffold` writes one. It is proposed only where the tree takes it, as its
 loader holds a set's captures, where the tree holds every relayed controller the capture shows, and where `tyto roost check`
 would model the capture listed, on the first bundle at the levels it shows whose set it is listed in: where the rows of
-the bundle's sets bind a place the capture does not show, or the capture shows its host booted with the host off, the
-proposal is judged, naming the bundle and the refusal. A set that lists a
+the bundle's sets bind a place the capture does not show, or the capture was taken in the middle of a POST, the proposal is
+judged, naming the bundle and the refusal. A host that is off with a boot progress left at an earlier value is taken as off,
+since BMCs leave it so. A set that lists a
 machine and no capture, the one an `unlinked` gap names, takes the capture as its primary, ahead of the machine, where
 the capture is keyed by an image and each machine the set lists shows the capture's system and chassis model: the
 fragment replaces the set's `captures`, judged `check the machine was made of it`, and once it is in, `gaps`, the

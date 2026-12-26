@@ -141,9 +141,10 @@ The sanitizer then bounds its own work:
 
 - Identifiers collected: 1048576 values (`sanitize.maxValues`) and 16 MiB of them (`sanitize.maxValueBytes`), the parent domains
   of names and the other spellings of GUIDs included. Three GUIDs are looked for besides for each MAC address among them.
+- Times that a `time-shift` moves and whose copies it looks for: 1048576 (`sanitize.maxValues`), one with a zone as two.
 - Distinct member names: 1048576 (`sanitize.maxMembers`).
 
-  Past either, exit 2: "the input holds too many identifiers".
+  Past any, exit 2: "the input holds too many identifiers".
 - Coded bodies: each decoded to at most 64 MiB (`sanitize.maxDecoded`), 1 GiB in all per run (`sanitize.maxInput`).
   A body past either stays coded, unswept, and the report gives an `encoded` notice for it. A trace's is redacted whole.
 - Residual findings: 1048576 (`sanitize.maxFindings`). Past it, exit 2: "the input holds too many residual findings".
@@ -386,6 +387,8 @@ that waits for a request, and cuts one with a request in flight at its drain's e
 
 - The read of the client's role, which no client waits for: 2 minutes in all (`record.RoleReadTime`), 64 accounts
   (`record.MaxRoleMembers`) and 1 MiB of one answer (`record.MaxRoleBody`). Past any, the role is unknown.
+- What `roost record summarize` tells apart: 65536 endpoints (`record.maxEndpoints`) and 1048576 connections
+  (`record.maxConnections`). Past either it exits 2.
 - One body stored: 64 MiB (`record.DefaultLimits`). Bodies stored in all: 4 GiB.
 - A request body stored: 1 MiB (`record.MaxBodyStored`). A longer one is only counted.
 - Body bytes the disk has not yet taken: 8 MiB a body (`trace.maxPending`) and 128 MiB in all (`trace.maxPendingTotal`), as

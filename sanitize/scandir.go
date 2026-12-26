@@ -346,7 +346,14 @@ func (s *scanner) done() (*scanResult, error) {
 		}
 	}
 	for _, p := range s.opts.words {
-		s.review = append(s.review, reviewEntry{p.file, pointerOf(s.show(p.file, p.path, p.index))})
+		s.review = append(s.review, reviewEntry{File: p.file, Pointer: pointerOf(s.show(p.file, p.path, p.index))})
+	}
+	for _, d := range s.opts.times {
+		e := reviewEntry{File: d.file, Pointer: pointerOf(s.show(d.file, d.path, d.index))}
+		if d.count > 1 {
+			e.Count = d.count
+		}
+		s.review = append(s.review, e)
 	}
 	findings, used := s.result(s.opts.waivers)
 	return &scanResult{findings: findings, used: used, review: s.review, listed: s.listed}, nil

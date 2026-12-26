@@ -86,16 +86,31 @@ marked as a pre-release. Push the tag once `main` has passed: Go's module proxy 
 asked for.
 
 When the release is published, `container.yml` puts its Linux binaries into an image and pushes it to `ghcr.io/sineferro/roost`
-under the release's tag, with a build provenance attestation. Run it by hand to publish the image of an earlier release.
-`build.yml` builds the same image from every change's binary, and `scripts/check-container.sh` runs both.
+under the release's tag, with a build provenance attestation, which GitHub keeps. Then it puts `latest` on the same digest, if
+GitHub calls that release the latest: so not for a pre-release, nor for a repair of an older line, which is published with "Set
+as the latest release" cleared. A release's image is pushed once. Run the workflow by hand, on `main`, for a release that has
+none, or whose run failed: an image that is there is left as it is, and only what is missing is done. `scripts/image-names.sh`
+decides that, and `scripts/test-image-names.sh` tests it.
 
-## tyto on this roost
+Nothing else pushes an image, and the registry holds the releases' tags and `latest` alone, with an entry without a tag for each
+of a release's two architectures. `build.yml` builds the same image from every change's binary, for both, and runs it by
+`scripts/check-container.sh`; a release runs that before its draft.
 
-`scripts/check-tyto.sh DIR` builds and vets the tyto checked out at DIR on this checkout, by a workspace of its own, and runs
-the tests of its packages that import roost. The workflow `tyto.yml` runs it on tyto's latest release, for every pull request
-and every push to main. A change may break tyto on purpose, so the job stands alone: branch protection need not require it,
-and a release does not wait on it. Where it is red, say in the pull request what tyto must change. A released tyto that does
-not use roost passes, and the job says so.
+## The projects that are built on this roost
+
+What roost changes can break the projects that use it, so each is tried on the change at hand. A script takes the directory
+with the project's source, and a workflow runs it for every pull request and every push to main:
+
+| Project | Script and workflow | What runs |
+|---|---|---|
+| tyto, its latest release | `scripts/check-tyto.sh DIR`, `tyto.yml` | It is built and vetted on this checkout, by a workspace of its own, and the tests of its packages that import roost |
+| parliament, its latest release | `scripts/check-parliament.sh DIR`, `parliament.yml` | The same. No real node runs |
+
+A change may break one on purpose, so these jobs stand alone: branch protection need not require them, and a release does not
+wait on them. Where one is red, say in the pull request what the next release of that project must change.
+
+roost and tyto each have a test roost and a copy of the DMTF mockups of their own. They began equal and may drift, and nothing
+compares them, on purpose: such a check would tie each new scenario of tyto's to a release of roost.
 
 ## The testhooks tag and the release build
 

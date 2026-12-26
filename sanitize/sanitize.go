@@ -304,6 +304,7 @@ func (r *runner) collect(s *settings, in *input, pr *paired) (*job, error) {
 		return nil, refusal(exit.Internal, "the vocabulary could not be read")
 	}
 	c := newCollector(in.set, vocab)
+	c.times = newMoments(s.TimeShift)
 	if err := c.carry(in.carried); errors.Is(err, errTooMany) {
 		return nil, exit.Usagef("the identity map holds too many identifiers")
 	} else if err != nil {
@@ -379,6 +380,7 @@ func (r *runner) collectPaired(s *settings, o *options, carried []mapLine, pr *p
 		return nil, refusal(exit.Internal, "the vocabulary could not be read")
 	}
 	c := newCollector(o.set, vocab)
+	c.times = newMoments(s.TimeShift)
 	if err := c.carry(carried); err != nil {
 		return nil, exit.Usagef("the identity map holds a line no collection makes")
 	}

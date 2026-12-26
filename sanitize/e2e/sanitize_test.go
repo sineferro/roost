@@ -1290,7 +1290,7 @@ func TestNoteReviewed(t *testing.T) {
 	for note, want := range map[string]bool{"racked by the night shift": true, "": false} {
 		in := small(t, func(c *capdir.Capture) { c.Note = note }, jsonAt(sys, `{"Name": "clean"}`))
 		out, _ := sanitized(t, in, testKey)
-		if got := slices.Contains(reportOf(t, out).Review, reviewLine{"capture.json", "/note"}); got != want {
+		if got := slices.Contains(reportOf(t, out).Review, reviewLine{File: "capture.json", Pointer: "/note"}); got != want {
 			t.Errorf("a note of %q listed for review: %v, want %v", note, got, want)
 		}
 	}
@@ -1425,10 +1425,10 @@ func TestVersionQuadReviewed(t *testing.T) {
 			}
 			review := reportOf(t, out).Review
 			file := fileOf(t, out, sys)
-			if got := slices.Contains(review, reviewLine{file, "/Description"}); got != c.listed {
+			if got := slices.Contains(review, reviewLine{File: file, Pointer: "/Description"}); got != c.listed {
 				t.Errorf("the note listed for review: %v, want %v (%+v)", got, c.listed, review)
 			}
-			if slices.Contains(review, reviewLine{file, "/BiosVersion"}) {
+			if slices.Contains(review, reviewLine{File: file, Pointer: "/BiosVersion"}) {
 				t.Errorf("the version member itself is listed for review")
 			}
 		})

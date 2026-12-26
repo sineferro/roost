@@ -221,6 +221,13 @@ text) is left as it stands and reported as a `kept-<class>` finding, which exits
 that collected it. Past 64 places of one original, one finding counts the rest, and one waiver of it waives them.
 [The sanitize report](../reference/sanitize-report.md) says which are reported.
 
+## How a run spares the BMC
+
+The load contract is what keeps a run from making a struggling BMC worse. A run waits after each request in proportion to the
+time it took (`latency-factor`). After a 503, a 429, a timeout or `error-run` errors in a row it backs off, then asks for the
+service root until that answers. A `Retry-After` is honoured even beyond `backoff-cap`, within `max-unhealthy`, and a request
+that times out twice is not sent again, whatever `retries` says.
+
 ## When a run does not end clean
 
 - **1**: the sanitized output has findings. It stays marked, staged beside the raw capture as
@@ -228,11 +235,11 @@ that collected it. Past 64 places of one original, one finding counts the rest, 
   waive what you have checked, then sanitize the raw capture again: a staging name that exists is refused.
 - **3**: the BMC could not be reached, or answered the login with neither a 2xx nor a 401 or 403 (a 503, a 429, a
   400). The login is sent once. Resume the run once the BMC answers.
-- **10**: a cap, the load contract, a signal or a write error stopped the run. Nothing is sanitized. Resume it, but
-  for a stop of `max-bodies` or `max-line` in `capture.json`: the capture passed a bound no run raises, and it ends.
-  After a write error, such as a full disk, make room first: the log says `the output could not be written`, and
-  `capture.json` may name no stop. The first SIGINT (Ctrl-C) or SIGTERM stops the run, which then logs out. A second
-  gives up on the logout, so a session may be left on the BMC, and a third ends the process at once. A resume deletes
+- **10**: a cap, the [load contract](#how-a-run-spares-the-bmc), a signal or a write error stopped the run. Nothing is
+  sanitized. Resume it, but for a stop of `max-bodies` or `max-line` in `capture.json`: the capture passed a bound no run
+  raises, and it ends. After a write error, such as a full disk, make room first: the log says `the output could not be
+  written`, and `capture.json` may name no stop. The first SIGINT (Ctrl-C) or SIGTERM stops the run, which then logs out. A
+  second gives up on the logout, so a session may be left on the BMC, and a third ends the process at once. A resume deletes
   the sessions left.
 - **11**: the BMC refused the credentials: a login answered 401 or 403, which is never sent again, or a resource the
   run had read before came to answer 401 as well, or, though the login was taken, nothing that needs one could be
@@ -300,6 +307,9 @@ refused, exit 2. A map written by a run with no key can never be read back, sinc
 link from that run's pseudonyms to their originals, so keep it as raw data or delete it.
 
 ### Sanitize what tools print on the server itself
+
+This part was built on invented values, on virtual machines and on listings that are public. Read the whole of your first
+outputs, and not the report's `kept` alone.
 
 What `lspci`, `lshw`, `dmidecode` and a listing of `/sys/devices` print as root on a server's own operating system is as raw
 as a capture: it holds serial numbers, MAC addresses, GUIDs, WWNs and the host's name. Take it so, into a directory that
@@ -434,14 +444,58 @@ resource names, held in the capture, declares that attribute an enumeration and 
 choices, not a secret. With that registry missing, unreadable or too large, the value is reported. One kind is not: where the
 capture has no such registry, `Setup`, `Always`, `Never`, `Enabled` or `Disabled` says when a password is asked for, under a
 name that ends in `PasswordCheck`, `PasswordPrompt`, `PasswordRequired` or `PasswordPolicy`, with `_` and four hex digits after
-it or not. A setting that any attribute registry in the capture declares a password is redacted whatever its name is, and swept
-from the rest of the capture as a value a rule classes is, so take the registries with the capture.
+it or not. A setting that any attribute registry in the capture declares a password is redacted whatever its name is, so take
+the registries with the capture. Its value is swept from the rest of the capture only where it looks like a secret: eight
+characters or more, of two or more kinds, and no ordinary word. A shorter or plainer one, such as `Auto` or `0000`, is redacted
+elsewhere only where a member with a credential's name holds the whole of it, so look for it yourself before you share the
+capture.
 
 `--trace` and `--metrics` sanitize a recorded trace and an exporter's `/metrics` file taken with the capture, with the
 same mapping, into `--trace-out` and `--metrics-out`. The metrics output is marked by `<metrics-out>.UNSANITIZED`
 beside it, which comes off only when the run finds nothing. Inside a git work tree `--out`, `--report`, `--trace-out`
 and `--metrics-out` must be git-ignored, or the run is refused. Keys of the `--config` file tune the sweep: `keep-logs`,
 `drop-etags`, `time-shift`, `replace-oui`, `max-input` and `max-body`.
+
+A sanitized capture shows when it was taken. `time-shift`, as `-1000h`, hides that as well as it can. It adds one duration, of
+whole seconds, to the times that tell it, each in its own form, so their order and distances hold:
+
+- `start`, `end` and each run's `start` in `capture.json`, and the `start` of a trace. `skew` is left out;
+- in the headers of a capture and a trace, `Date`, `Last-Modified`, `Expires`, `If-Modified-Since`, `If-Unmodified-Since` and a
+  `Retry-After` that is a date;
+- in bodies, what the machine's clock wrote under a name of the DMTF schemas, `Oem` included: `DateTime`, `Timestamp`,
+  `Created`, `CreatedTime`, `Modified`, `EventTimestamp`, `LastUpdated`, `ReadingTime`, `StartTime`, `EndTime`, `InstallDate` and
+  the like, with `LastResetTime`, `ManufacturingDate` and `ProductionDate`. One written with no zone moves too;
+- each copy of one of these, to the second, wherever else it stands: in an `Id`, a link, a URL, a message, an `ETag`, without its
+  separators or as a count of seconds. A link still leads to what it led to.
+
+**It is no guarantee.** Read the report's `review` before you share the output: it lists the places of the times that may be real
+and stay, one entry for each member or header of a file, with a `count` where there are more. A `Date` or a `Created` that
+cannot be read, a date alone under a shift of less than a day, a date in a message that is no copy, a member of the
+maker's own such as `BootStamp`, a header such as `Warning` or `Sunset`, and a body that is no JSON all come there. So does all
+that is not moved at all: the `sel` and the other dumps of IPMI, in-band output, and the values and timestamps of a metrics file.
+Change what you find by hand, or do not share the file.
+
+These stay and are not listed:
+
+- a time before 2001, in any form, which tells of a clock that was never set, and one after 2100. So do `0`, `4294967295` and the
+  last second that 32 bits hold, which stand for no time;
+- dates that a person or a maker set, from which a reader who knows them would tell the shift: those of certificates, licenses,
+  passwords, releases, calibrations and maintenance windows, and in `DaylightSavingTime` those of the change to summer time;
+- registries and schemas, which are public.
+
+Where a `Last-Modified` moves, the answer's `ETag` goes and is in `droppedETags`, as a server may make the one of the other. A tag
+that a request's condition or the body's `@odata.etag` names stays, as a replay needs it, and is listed.
+
+Not looked for, so look yourself where it matters:
+
+- a count of seconds in a text, or under a name that has none of `time`, `date`, `stamp` and `clock` in it; a time of day with no
+  date; a year or a month alone; a date in a form of few machines, or coded, as in a tag that is a hexadecimal number;
+- what a body holds that could not be decoded, and a password's expiry that the machine worked out from the day it was set;
+- the name of the output. One made by default is the raw capture's, `<label>-<time>`: name another with `--out`.
+
+Anyone who knows the true time of one event can work out the shift, so do not share it or use it twice. The run's log on
+stderr says the shift, so keep that to yourself too. Releases before v0.6.0 kept the true start of a sanitized capture
+whatever the settings were: one that you shared earlier tells when it was taken.
 
 A capture that says it is complete, and whose bodies or probes were numbered past the last line of its `requests.jsonl`, has lost
 lines, as in a copy that was cut short. It is refused: copy or capture it again.

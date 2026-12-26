@@ -14,7 +14,6 @@ import (
 	"net/netip"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -35,7 +34,7 @@ type Original struct {
 // Options are a run's rendering choices.
 type Options struct {
 	ReplaceOUI bool          // a MAC's OUI becomes 02:5A:5A
-	TimeShift  time.Duration // added to every timestamp
+	TimeShift  time.Duration // added to every timestamp, as instant.Shift does
 	// Reported says whether the residual scan would report a text; a serial or session pseudonym it would
 	// report is drawn again.
 	Reported func(string) bool
@@ -453,55 +452,6 @@ func (d *drawer) name(v Original) (string, error) {
 		return "", err
 	}
 	return p + dot, nil
-}
-
-// shift is a timestamp moved by the shift in its own form: RFC 3339, a date alone, or an epoch number of seconds or
-// milliseconds. Any other form, or a time the shift moves past the years RFC 3339 writes, is kept as it was.
-func (d *drawer) shift(o Original) string {
-	v := o.Value
-	if d.o.TimeShift == 0 {
-		return v
-	}
-	inRange := func(t time.Time) bool { return t.Year() >= 0 && t.Year() <= 9999 }
-	if o.Number {
-		n, err := strconv.ParseInt(v, 10, 64)
-		if err != nil || n < 0 || len(v) != 10 && len(v) != 13 {
-			return v
-		}
-		// Ten digits are seconds and thirteen milliseconds of this era; a shift out of that width keeps the value.
-		m := n + int64(d.o.TimeShift/time.Second)
-		if len(v) == 13 {
-			m = n + d.o.TimeShift.Milliseconds()
-		}
-		if m >= 0 && len(strconv.FormatInt(m, 10)) == len(v) {
-			return strconv.FormatInt(m, 10)
-		}
-		return v
-	}
-	if t, err := time.Parse(time.DateOnly, v); err == nil {
-		if t = t.Add(d.o.TimeShift); inRange(t) {
-			return t.Format(time.DateOnly)
-		}
-		return v
-	}
-	t, err := time.Parse(time.RFC3339Nano, v)
-	if err != nil || !inRange(t.Add(d.o.TimeShift)) {
-		return v
-	}
-	layout := "2006-01-02T15:04:05"
-	if i := strings.IndexByte(v, '.'); i >= 0 {
-		frac := 0
-		for j := i + 1; j < len(v) && v[j] >= '0' && v[j] <= '9'; j++ {
-			frac++
-		}
-		layout += "." + strings.Repeat("0", frac)
-	}
-	if strings.HasSuffix(v, "Z") {
-		layout += "Z07:00"
-	} else {
-		layout += "-07:00"
-	}
-	return t.Add(d.o.TimeShift).Format(layout)
 }
 
 var oidCommonName = asn1.ObjectIdentifier{2, 5, 4, 3}

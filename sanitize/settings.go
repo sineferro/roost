@@ -41,7 +41,8 @@ type Settings struct {
 	ReplaceOUI bool
 	// DropETags drops the ETag of each body the run changed, which hashes the original values.
 	DropETags bool
-	// TimeShift is added to every timestamp.
+	// TimeShift, in whole seconds, is added to the times that tell when the input was taken, and to those that its
+	// rules class as timestamps.
 	TimeShift time.Duration
 	// MaxInput is the most bytes a capture directory's files and bodies may total, and MaxBody the most of one body. Each
 	// may raise its default, which zero is, and not lower it.
@@ -70,6 +71,9 @@ func checked(st Settings) (*settings, error) {
 	}
 	if st.Key == "" && st.MapIn != "" {
 		return nil, exit.Usagef("--map-in requires --key")
+	}
+	if st.TimeShift%time.Second != 0 {
+		return nil, exit.Usagef("time-shift is not in whole seconds")
 	}
 	return &settings{Settings: st, lim: lim}, nil
 }

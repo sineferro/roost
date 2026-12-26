@@ -23,7 +23,7 @@ func TestKeyStoreSet(t *testing.T) {
 				t.Errorf("the key store's CommonName became %q, want it kept byte for byte", got)
 			}
 			d := openCapture(t, out)
-			want := reviewLine{d.Requests[lineOf(t, d, store)].Body.File, "/Subject"}
+			want := reviewLine{File: d.Requests[lineOf(t, d, store)].Body.File, Pointer: "/Subject"}
 			if !slices.Contains(reportOf(t, out).Review, want) {
 				t.Errorf("the kept Subject is not listed for review: %+v", reportOf(t, out).Review)
 			}

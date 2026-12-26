@@ -355,14 +355,14 @@ func TestVendorShapes(t *testing.T) {
 		}
 		for _, want := range []struct{ url, pointer string }{{wordAcct, "/UserName"}, {sys, "/HostName"},
 			{cert, "/Subject/Organization"}} {
-			if !slices.Contains(report.Review, reviewLine{fileOf(t, out, want.url), want.pointer}) {
+			if !slices.Contains(report.Review, reviewLine{File: fileOf(t, out, want.url), Pointer: want.pointer}) {
 				t.Errorf("the word original at %s %s is not listed for review: %+v", want.url, want.pointer, report.Review)
 			}
 		}
 		// A non-word original is swept everywhere, its URLs included, and is not listed.
 		// The output keeps every line in the input's order, so the non-word account's body is at its input line.
 		other := d.Requests[lineOf(t, openCapture(t, in), otherAcc)].Body.File
-		if slices.Contains(report.Review, reviewLine{other, "/UserName"}) {
+		if slices.Contains(report.Review, reviewLine{File: other, Pointer: "/UserName"}) {
 			t.Errorf("the non-word account is listed for review: %+v", report.Review)
 		}
 		if left := remaining(t, out, r, "rvoperator7", "rvsite.example"); len(left) > 0 {
@@ -390,7 +390,7 @@ func TestVendorShapes(t *testing.T) {
 		if !findingIn(report, chassisFile, func(f reportFinding) bool { return f.Pointer == "/<match>/Description" }) {
 			t.Errorf("findings %+v; want the residue under the serial at /<match>/Description", report.Findings)
 		}
-		if !slices.Contains(report.Review, reviewLine{chassisFile, "/<match>/UserName"}) {
+		if !slices.Contains(report.Review, reviewLine{File: chassisFile, Pointer: "/<match>/UserName"}) {
 			t.Errorf("review %+v; want the word under the serial at /<match>/UserName", report.Review)
 		}
 		for _, class := range []string{"serial", "mac"} {

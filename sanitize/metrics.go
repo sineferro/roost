@@ -65,9 +65,11 @@ func sweepMetrics(p *plan, w *written, data []byte) []byte {
 			w.redacted += r.redacted
 			w.note("metrics.prom", path, nil, r.places)
 			w.reviewed(r, placeRef{"metrics.prom", path, nil})
+			p.dates(w, placeRef{"metrics.prom", path, nil}, label, r.text, r.pseudo, namesTime(label))
 		}
 		return r.text
 	})
+	p.samples(w, string(out))
 	return out
 }
 

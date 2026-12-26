@@ -120,7 +120,8 @@ entries is `[]`, never `null`.
   4096 bytes.
 - `drops` (sweep): the log entries the run dropped, each `{"url": ...}` once, with any original in the URL hidden.
   Without `keep-logs`, log entries are dropped.
-- `droppedETags` (sweep): the answers whose `ETag` the run removed, each `{"url": ...}` once, hidden as in `drops`.
+- `droppedETags` (sweep): the answers whose `ETag` the run removed, each `{"url": ...}` once, hidden as in `drops`: under
+  `drop-etags`, and under a `time-shift` where the answer's `Last-Modified` moved.
 - `findings` (scan): what the residual scan found in the output. At most 1048576 (`maxFindings`); past it the run
   exits 2, "the input holds too many residual findings".
 - `findings[].file`: the file, relative to the output: `capture.json`, `requests.jsonl`, `bodies/<seq>.json` and so
@@ -245,8 +246,11 @@ entries is `[]`, never `null`.
   given no key has the id of the one it drew and threw away: what it wrote shares it, and no other output has it.
 - `outputSha256` (report): the hash of the output, defined below.
 - `review` (scan): places for a person to read before sharing: what a `review` rule names, kept as it was; a value replaced
-  there and nowhere else, as it is too short or a word of the capture; and what the sweep left of such a word elsewhere.
+  there and nowhere else, as it is too short or a word of the capture; what the sweep left of such a word elsewhere;
+  and, under a `time-shift`, a time of 2001 to 2100 that stays, a trace's header by its line alone, a metric and a line of a
+  dump by the line. Those under one member, header or metric of a file are one entry, at the first of them.
 - `review[].file` and `review[].pointer`: as for a finding.
+- `review[].count`: how many places the entry stands for, left out for one.
 - `ignored` (report): entries of the input the output does not carry: files outside the format, body files no line
   names, and a capture's `journal`. For an IPMI input, the files that are not dump files, and for in-band output, the entries that hold no
   file that was read.

@@ -211,7 +211,7 @@ func wordPlaces(t *testing.T) {
 			jsonAt(sys, `{"Oem": {"RVSER16401": {"UserName": "Power"}}}`))
 		out, _ := sanitized(t, in, testKey)
 		r, file := reportOf(t, out), fileOf(t, out, sys)
-		if !slices.Contains(r.Review, reviewLine{file, "/Oem/<match>/UserName"}) {
+		if !slices.Contains(r.Review, reviewLine{File: file, Pointer: "/Oem/<match>/UserName"}) {
 			t.Errorf("review %+v; want the word's place with the serial above it hidden", r.Review)
 		}
 	})
@@ -819,7 +819,7 @@ func everySegment(t *testing.T) {
 		if len(d.Links) != len(links) || !strings.HasSuffix(d.Links[4].Raw, "/Thermal") {
 			t.Errorf("links %+v; want the word's segment kept", d.Links)
 		}
-		if !slices.Contains(reportOf(t, out).Review, reviewLine{d.Requests[0].Body.File, "/HostName"}) {
+		if !slices.Contains(reportOf(t, out).Review, reviewLine{File: d.Requests[0].Body.File, Pointer: "/HostName"}) {
 			t.Errorf("review %+v; want the word's classed place listed", reportOf(t, out).Review)
 		}
 	})
@@ -982,7 +982,7 @@ func nonDMTFNames(t *testing.T) {
 				stringAt(t, doc, "/UserName"))
 		}
 		file := fileOf(t, out, "/redfish/v1/AccountService/Accounts/1")
-		if !slices.Contains(reportOf(t, out).Review, reviewLine{file, "/UserName"}) {
+		if !slices.Contains(reportOf(t, out).Review, reviewLine{File: file, Pointer: "/UserName"}) {
 			t.Errorf("review %+v; want the word's classed place", reportOf(t, out).Review)
 		}
 	})
@@ -1535,10 +1535,10 @@ func urlWords(t *testing.T) {
 		}
 		review := reportOf(t, out).Review
 		file := fileOf(t, out, sys)
-		if !slices.Contains(review, reviewLine{file, "/Image"}) {
+		if !slices.Contains(review, reviewLine{File: file, Pointer: "/Image"}) {
 			t.Errorf("review %+v lacks the URL holding the word", review)
 		}
-		if slices.Contains(review, reviewLine{file, "/Location"}) {
+		if slices.Contains(review, reviewLine{File: file, Pointer: "/Location"}) {
 			t.Errorf("review %+v lists a URL holding no word", review)
 		}
 		if left := remaining(t, out, r, "pw1234567x", "rvhost214"); len(left) > 0 {
@@ -2033,7 +2033,7 @@ func TestRegistryProseWords(t *testing.T) {
 	report := reportOf(t, out)
 	file := fileOf(t, out, proseRegistry)
 	for _, p := range []string{"/Messages/LinkDown/Message", "/Messages/LinkDown/Resolution"} {
-		if !slices.Contains(report.Review, reviewLine{file, p}) {
+		if !slices.Contains(report.Review, reviewLine{File: file, Pointer: p}) {
 			t.Errorf("the prose at %s is not listed for review: %+v", p, report.Review)
 		}
 	}

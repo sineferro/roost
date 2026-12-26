@@ -78,7 +78,7 @@ func TestPlanSweepsEveryClass(t *testing.T) {
 		p, err := buildPlan(draft{key: []byte("0123456789abcdef0123456789abcdef"),
 			list: []identity.Original{{Class: c, Value: v}},
 			opts: identity.Options{TimeShift: 36 * time.Hour}, set: baseSet(t, base), members: names{all: map[string]bool{}},
-			room: maxValueBytes})
+			room: maxValueBytes, times: newMoments(36 * time.Hour)})
 		if err != nil {
 			t.Fatalf("%s: %v", c, err)
 		}

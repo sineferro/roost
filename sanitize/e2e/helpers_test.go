@@ -582,6 +582,9 @@ func runSanitize(t *testing.T, args ...string) ran {
 		return r
 	}
 	line, marked := beforeIn["UNSANITIZED"]
+	if by, err := time.ParseDuration(flagValue(args, "--time-shift")); err == nil {
+		line.data = strings.Replace(line.data, now.UTC().Format(time.RFC3339), now.Add(by).UTC().Format(time.RFC3339), 1)
+	}
 	if _, err := os.Lstat(out); err == nil && marked && r.code != 0 && r.code != 2 {
 		if got, err := os.ReadFile(filepath.Join(out, "UNSANITIZED")); err != nil || string(got) != line.data {
 			t.Errorf("exit %d: the output lacks its input's marker line (%v)", r.code, err)
@@ -823,6 +826,7 @@ type ruleFile struct {
 type reviewLine struct {
 	File    string `json:"file"`
 	Pointer string `json:"pointer"`
+	Count   int    `json:"count"`
 }
 
 type wantReport struct {
@@ -837,6 +841,9 @@ type wantReport struct {
 	Drops []struct {
 		URL string `json:"url"`
 	} `json:"drops"`
+	DroppedETags []struct {
+		URL string `json:"url"`
+	} `json:"droppedETags"`
 	Findings      []reportFinding `json:"findings"`
 	UnusedWaivers []waiverLine    `json:"unusedWaivers"`
 	Rules         []ruleFile      `json:"rules"`

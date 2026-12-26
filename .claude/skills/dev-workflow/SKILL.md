@@ -39,7 +39,8 @@ export GOWORK=<scratch>/ws/go.work
 cd <tyto checkout> && go build ./... && go vet -tags testhooks ./... && go test -tags testhooks <the packages it reaches>
 ```
 
-`scripts/check-tyto.sh <tyto checkout>` does all of that by itself.
+`scripts/check-tyto.sh <tyto checkout>` does all of that by itself. `scripts/check-parliament.sh` tries the other project that
+uses roost, on its source.
 
 Commit neither the `go.work` nor a `replace`. tyto's release tests (`release_test.go`) and `TestGoIPMI` build without the
 workspace, so they need the release. Land the change here first; tyto takes it with the release that has it.

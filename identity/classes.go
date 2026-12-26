@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/sineferro/roost/internal/credential"
+	"github.com/sineferro/roost/internal/instant"
 )
 
 // Class is the kind of identifier a value is.
@@ -365,6 +366,9 @@ func drawSecret(_ *drawer, v Original) (string, error) {
 
 func drawCert(d *drawer, v Original) (string, error) { return d.cert(v) }
 
-func drawTimestamp(d *drawer, v Original) (string, error) { return d.shift(v), nil }
+func drawTimestamp(d *drawer, v Original) (string, error) {
+	moved, _ := instant.Shift(v.Value, d.o.TimeShift)
+	return moved, nil
+}
 
 func drawFree(_ *drawer, v Original) (string, error) { return v.Value, nil }

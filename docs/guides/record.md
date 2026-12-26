@@ -72,6 +72,10 @@ The relay counts refused logins and stops forwarding credentials after a fixed n
 record was lost, or a connection was turned away at the relay's cap, so the trace is incomplete, and 13 that the
 drain cut a request in flight; the rest are in [exit-codes.md](../reference/exit-codes.md).
 
+The count of refused logins is of the whole run: a login that succeeds does not set it back. Requests already on their way when
+the limit is reached still finish, so a client that sends several at once can have more refused than the limit, which matters
+where the BMC locks an account.
+
 `--debug` writes a debug log into the output directory. `path-rules`, a key of the `--config` file, names a YAML list
 of patterns, each templating a path segment in the trace beside the default ones.
 
@@ -105,7 +109,8 @@ echo $?
 `record sanitize` takes the optional sanitizer key of [capture.md](capture.md#before-you-start), and writes a new
 trace at `--trace-out` and its report beside it. `--metrics` with `--metrics-out` sanitizes an exporter's `/metrics`
 file the same way, in the same run, with the same mapping. `--rules`, `--report`, `--emit-map`, `--map-in` and the keys
-of the `--config` file are those of `roost capture sanitize`, but for `drop-etags`. Inside a git work tree each output
+of the `--config` file are those of `roost capture sanitize`, but for `drop-etags`; `time-shift` moves
+[the times that tell when the trace was taken](capture.md#sanitize-a-capture-alone). Inside a git work tree each output
 must be git-ignored, as a capture's output must, or the run is refused; a metrics output is
 a file, so a pattern for directories alone, such as `metrics/`, does not count for it. Ctrl-C stops a run, which takes back
 what it wrote, [as it does there](capture.md#sanitize-a-capture-alone).
@@ -126,7 +131,8 @@ beside a credential's name, as in `pass=...`, `--password ...`, `"BindPw": "..."
 `Basic` credential are redacted, whether or not a request showed them.
 
 A BIOS setting that an attribute registry in the trace declares a password is redacted whatever its name is, in an answer's
-`Bios` resource and in a request that sets it, and swept from the rest. Without that registry in the trace the sanitizer
+`Bios` resource and in a request that sets it, and swept from the rest where it looks like a secret; a short or plain one, such
+as `0000`, can stay in other text, so look for it yourself. Without that registry in the trace the sanitizer
 cannot know such a setting by a name that says nothing, such as `SETUP001`: it is neither redacted nor found. So have the
 client read the BIOS attribute registry while you record.
 

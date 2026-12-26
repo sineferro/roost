@@ -187,6 +187,19 @@ func (v view) at(i int) int {
 	return int(v.off[i])
 }
 
+// written is r, which stands at i of v in place of a text as long, each character that stays as in has it, escape and all.
+func (v view) written(in string, i int, r string) string {
+	var b strings.Builder
+	for k := range len(r) {
+		if v.text[i+k] == r[k] {
+			b.WriteString(in[v.at(i+k):v.at(i+k+1)])
+		} else {
+			b.WriteByte(r[k])
+		}
+	}
+	return b.String()
+}
+
 // unescapedView is t with its escapes decoded, twice over for an escape escaped again.
 func unescapedView(t string) view {
 	once, off1 := unescaped(t)

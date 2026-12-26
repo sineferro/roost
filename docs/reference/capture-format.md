@@ -113,7 +113,8 @@ One JSON object. The run writes it when it starts, then whole again when it ends
 - `probes`: `catalogue`, the probe catalogue's version (`1`), and `enabled`, whether the run could send probes.
 - `pass2`: what the second pass fetched again: `default`, `all` or `none`.
 - `skew`: the first parseable `Date` of the run less the local clock when its head was read, in `ms`, and the `seq` of
-  that answer. Left out when no answer had one.
+  that answer. Left out when no answer had one, and by the sanitizer under a `time-shift`, as with a BMC whose clock was never
+  set it tells the time of the run.
 - `runs`: every run, once the capture has been resumed: `start`, `gap_ms` (time since the run before it last wrote its
   journal), `clockBack` (when the clock went backwards), `stop`, and `staleLogout`, how each DELETE of an earlier
   run's session went: `ok`, `failed`, `timeout` or `gone`.
@@ -297,7 +298,8 @@ What the second pass found. Until the second pass is under way it is `{"complete
 
 While a capture can still be resumed, its directory holds a `journal`: the state no line can rebuild. A resume reads
 it; the run that completes the capture removes it. Sanitizing never carries it into the output, and the report counts
-it under `ignored`.
+it under `ignored`. A resume checks its form and trusts what it says: a session it names is logged out, and a counter or a
+setting it holds is taken as it stands. The operator is trusted, so nothing checks further.
 
 The journal is one JSON object of at most 64 KiB (`journal.MaxBytes`). It holds:
 

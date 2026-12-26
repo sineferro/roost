@@ -64,7 +64,10 @@ var captureSanitizeFlags = readFrom("denylist", config.Anywhere, slices.Concat([
 	{Name: "replace-oui", Where: config.Config, Default: "false", Kind: config.Bool,
 		Help: "replace each MAC's OUI with 02:5A:5A"},
 	{Name: "time-shift", Where: config.Config, Default: "0s", Kind: config.Duration,
-		Help: "shift every timestamp by this duration"},
+		Help: "add this, in whole seconds, to the times that tell when the input was taken: the dates in HTTP headers, the " +
+			"start and end of a run, and in bodies the times that a machine's clock wrote or that a part was made at, with " +
+			"their copies; it hides dates as well as it can, so read the report's review before sharing; IPMI dumps, " +
+			"in-band output and metrics keep theirs, which it lists"},
 	{Name: "drop-etags", Where: config.Config, Default: "false", Kind: config.Bool,
 		Help: "drop the ETag of each body the run changed, which hashes the original values"},
 	{Name: "emit-map", Help: "a new directory for the identity map, which holds originals: git-ignored, outside the output"},
