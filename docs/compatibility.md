@@ -23,9 +23,10 @@ where one cannot be kept, the release notes say so.
   - an identity map, `identityMap` 1, whose header gives the scheme of its pseudonyms.
 - **The key file**: 32 bytes and nothing else, readable by its owner alone.
 - **The pseudonyms**: one key and one [scheme](data-path.md#keys-and-pseudonyms) give one original the same pseudonym in
-  every release, with the exceptions stated there. A later release may replace more than an earlier one did, as its rules
-  find more, so an output of each may differ in what is still there to read, and not in what both replaced. A new way of
-  drawing is a new scheme, which the report, the stamps and the map say.
+  every release, with the exceptions stated there, of which one is a change: the release after v0.4.1 draws GUIDs of 64
+  bits otherwise. A later release may replace more than an earlier one did, as its rules find more, so an output of each
+  may differ in what is still there to read, and not in what both replaced. A new way of drawing is a new scheme, which
+  the report, the stamps and the map say.
 - **The names in a roost's `captures/`**: `captures/raw/` for what is raw, `captures/sanitized/<name>/` for a capture,
   `<name>.sanitize-report.json` beside it, and `waivers/<name>.jsonl` at the roost's top. The `<label>-<time>` that a run
   makes up as a name is no more than a default: read the time from `capture.json`.

@@ -13,6 +13,7 @@ import (
 	"math/big"
 	"net/netip"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -40,13 +41,16 @@ type Options struct {
 	Reported func(string) bool
 	// Taken says whether a pseudonym of class c is held elsewhere, as another replica's; one that is is drawn again. It is asked
 	// in lower case, and of a GUID, whose class is Serial, by its 16 digits in a row, with no 0x and no separators, however the
-	// original is spelled: the form that Class.Held gives.
+	// original is spelled: the form that Class.Held gives. It is asked too of the MAC address that a GUID is made from, which
+	// need not be among the values.
 	Taken func(c Class, p string) bool
 	// WholeMAC draws a MAC's 24 bits after its OUI, with no marker byte, so draws under different keys rarely meet.
 	WholeMAC bool
 	// Held are the pseudonyms an earlier run gave, by their originals. A serial of hex digits keeps one that was drawn under this
 	// key as such a serial was before: from the whole alphabet, or a GUID from its text as it is spelled.
 	Held map[string]string
+	// Carried is how many of the values, the first ones, an earlier run drew. No other value takes a pseudonym from them.
+	Carried int
 }
 
 var (
@@ -89,8 +93,8 @@ type drawer struct {
 
 var errNotOfClass = errors.New("identity: not a value of its class")
 
-// Pseudonyms draws each value's pseudonym under key, in the order given, which is collection order, and
-// writes each in its value's own notation.
+// Pseudonyms draws each value's pseudonym under key, in the order given, which is collection order, but for the GUIDs made from
+// a MAC address, which come after the rest, and writes each in its value's own notation.
 func Pseudonyms(key []byte, values []Original, o Options) ([]string, error) {
 	d := &drawer{key: key, o: o, originals: map[string]bool{}, macs: map[string]bool{},
 		taken: map[Class]map[string]bool{}, memo: map[ck]string{}, net6: map[[8]byte][8]byte{}, cap4: [2]int{254, 254}}
@@ -120,8 +124,20 @@ func Pseudonyms(key []byte, values []Original, o Options) ([]string, error) {
 		return nil, ErrIPv4Full
 	}
 	out := make([]string, len(values))
+	// A GUID made from an address draws that too, so it comes after the addresses that are shown, which keep what they had.
+	var turns [4][]int
 	for i, v := range values {
-		p, err := d.render(v)
+		turn := 0
+		if i >= o.Carried {
+			turn = 2
+		}
+		if addressIn(v) != "" {
+			turn++
+		}
+		turns[turn] = append(turns[turn], i)
+	}
+	for _, i := range slices.Concat(turns[:]...) {
+		p, err := d.render(values[i])
 		if err != nil {
 			return nil, err
 		}

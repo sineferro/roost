@@ -5,6 +5,7 @@ package e2e_test
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -216,8 +217,8 @@ func TestSerialDrawnAsAGUID(t *testing.T) {
 	}
 }
 
-// A GUID made from a MAC address leaves no trace of either, and has one pseudonym in every spelling. What a capture and a listing
-// of the same machine agree on is the address: a capture's GUID does not hold its pseudonym.
+// A GUID made from a MAC address leaves no trace of either, and has one pseudonym in every spelling, made from the address's. So
+// a capture that shows both, one that shows the GUID alone and a listing of the same machine agree on it.
 func TestGUIDOfAMAC(t *testing.T) {
 	t.Parallel()
 	in := small(t, nil, jsonAt(sys, `{"PartNumber": "SYN-100-0001", `+
@@ -232,8 +233,9 @@ func TestGUIDOfAMAC(t *testing.T) {
 		"lspci-vvv": "01:00.0 Ethernet controller [0200]: Example Adapter [1234:7000]\n" +
 			"\tCapabilities: [140 v1] Device Serial Number 02-00-5e-03-00-a1-b2-c3\n",
 		"lshw.json": `{"id": "x", "children": [{"id": "network", "serial": "02:00:5e:a1:b2:c3"}]}`}), testKey)
-	if r.code != 0 || l.code != 0 {
-		t.Fatalf("exits %d (%s) and %d (%s), want both 0", r.code, r.stderr, l.code, l.stderr)
+	alone, a := sanitized(t, small(t, nil, jsonAt(sys, `{"NodeGUID": "0200:5e03:00a1:b2c3"}`)), testKey)
+	if r.code != 0 || l.code != 0 || a.code != 0 {
+		t.Fatalf("exits %d (%s), %d (%s) and %d (%s), want all 0", r.code, r.stderr, l.code, l.stderr, a.code, a.stderr)
 	}
 	digits := strings.NewReplacer(":", "", "-", "")
 	left := func(name string, data []byte) {
@@ -253,8 +255,16 @@ func TestGUIDOfAMAC(t *testing.T) {
 	if permanent := identity.Digits(shown("/Ethernet/PermanentMACAddress")); permanent != mac {
 		t.Errorf("one address became %s and %s", mac, permanent)
 	}
-	if len(identity.Digits(guid)) != identity.GUIDDigits || strings.Contains(guid, mac[6:]) {
-		t.Errorf("the GUID became %s, want 16 hex digits without the end of the address, %s", guid, mac)
+	if guid != mac[:6]+"0300"+mac[6:] {
+		t.Errorf("the GUID became %s, want one made from %s, as the address became", guid, mac)
+	}
+	if got := stringAt(t, decoded(t, bodyFor(t, alone, sys)), "/NodeGUID"); identity.Digits(got) != guid {
+		t.Errorf("in a capture that lacks the address the GUID became %s, want the digits %s", got, guid)
+	}
+	for _, dir := range []string{out, alone} {
+		if v := runVerify(t, "--in", dir); v.code != 0 || v.stderr != "" {
+			t.Errorf("verify exits %d (%s), want 0", v.code, v.stderr)
+		}
 	}
 	for member, spelling := range map[string]string{"PermanentPortGUID": "0x02005e0300a1b2c3", "NodeGUID": "02005E0300A1B2C3",
 		"SystemGUID": "0200:5e03:00a1:b2c3", "PermanentNodeGUID": "02:00:5e:03:00:a1:b2:c3",
@@ -270,9 +280,37 @@ func TestGUIDOfAMAC(t *testing.T) {
 		t.Errorf("the part number became %q", got)
 	}
 	for name, want := range map[string]string{"sys-devices": "enx" + mac, "lshw.json": mac,
-		"lspci-vvv": mac[:6] + "0300" + mac[6:]} {
+		"lspci-vvv": guid} {
 		if !strings.Contains(digits.Replace(string(files[name])), want) {
 			t.Errorf("%s lacks %s, the capture's address: %s", name, want, files[name])
 		}
+	}
+}
+
+// A map holds the GUID of an address that its run was not shown. A later run is shown another whose first draw is the same: the
+// GUID keeps what it had, and the new address takes another.
+func TestMapOfAGUIDAlone(t *testing.T) {
+	t.Parallel()
+	drawn, one, other := map[string]string{}, "", ""
+	for i := 0; other == ""; i++ {
+		mac := fmt.Sprintf("0200d0%06x", i)
+		p, err := identity.Pseudonyms(testKey, []identity.Original{{Class: identity.MAC, Value: mac}}, identity.Options{})
+		testkit.Must(t, err)
+		if one = drawn[p[0]]; one != "" {
+			other = mac
+		}
+		drawn[p[0]] = mac
+	}
+	guid := `"NodeGUID": "` + one[:6] + "0300" + one[6:] + `"`
+	dir := filepath.Join(t.TempDir(), "map")
+	first, _ := sanitized(t, small(t, nil, jsonAt(sys, "{"+guid+"}")), testKey, "--emit-map", dir)
+	want := stringAt(t, decoded(t, bodyFor(t, first, sys)), "/NodeGUID")
+	out, r := sanitized(t, small(t, nil, jsonAt(sys, `{"MACAddress": "`+other+`", `+guid+"}")), testKey, "--map-in", dir)
+	if r.code != 0 {
+		t.Fatalf("exit %d (%s)", r.code, r.stderr)
+	}
+	body := decoded(t, bodyFor(t, out, sys))
+	if got, mac := stringAt(t, body, "/NodeGUID"), stringAt(t, body, "/MACAddress"); got != want || mac == want[:6]+want[10:] {
+		t.Errorf("the GUID became %s and the address %s; want %s, and an address that is not in it", got, mac, want)
 	}
 }

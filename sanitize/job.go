@@ -114,6 +114,7 @@ func (j *job) draw() error {
 	if err := c.addSKUs(); err != nil {
 		return exit.Usagef("the input holds too many identifiers")
 	}
+	j.opts.Carried = slices.Max(append([]int{-1}, c.carriedAt...)) + 1
 	draw := func() (*plan, error) {
 		members := names{all: c.names.all, word: c.isWord, vendor: c.isVendor}
 		return buildPlan(draft{key: j.key, opts: j.opts, leaf: j.leaf, set: j.set, list: c.list, aliases: c.aliases,

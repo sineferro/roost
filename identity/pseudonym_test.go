@@ -196,15 +196,14 @@ func TestPseudonyms(t *testing.T) {
 		})
 		t.Run("a GUID has one pseudonym in every spelling, that of its digits in a row and in lower case", func(t *testing.T) {
 			// Drawn so before a GUID had one pseudonym: a capture sanitized then agrees with one sanitized now.
-			const want = "73812b1082c9f1e3"
+			const digits, want = "02005e0400a1b2c3", "99248a3581a8a3c8"
+			var spellings []string
 			for _, v := range guidSpellings {
-				if p := plain(t, of(identity.Serial, v)...)[0]; p != identity.WriteAs(v, want) {
-					t.Errorf("%s became %q, want %s in its notation", v, p, want)
-				}
+				spellings = append(spellings, identity.WriteAs(v, digits))
 			}
-			for v, p := range pairedWith(guidSpellings, plain(t, of(identity.Serial, guidSpellings...)...)) {
-				if p != identity.WriteAs(v, want) {
-					t.Errorf("beside the others, %s became %q, want %s in its notation", v, p, want)
+			for v, p := range pairedWith(spellings, plain(t, of(identity.Serial, spellings...)...)) {
+				if alone := plain(t, of(identity.Serial, v)...)[0]; alone != identity.WriteAs(v, want) || p != alone {
+					t.Errorf("%s became %q, and beside the others %q, want %s in its notation", v, alone, p, want)
 				}
 			}
 		})
@@ -224,7 +223,13 @@ func TestPseudonyms(t *testing.T) {
 		t.Run("a GUID drawn again stays one in every spelling, and hex", func(t *testing.T) {
 			var asked []string
 			o := identity.Options{Reported: func(string) bool { return true },
-				Taken: func(_ identity.Class, p string) bool { asked = append(asked, p); return len(asked) < 12 }}
+				Taken: func(c identity.Class, p string) bool {
+					if c != identity.Serial {
+						return false
+					}
+					asked = append(asked, p)
+					return len(asked) < 12
+				}}
 			got := drawn(t, drawKey, o, of(identity.Serial, guidSpellings...)...)
 			d := identity.Digits(got[0])
 			if first := plain(t, of(identity.Serial, guidDigits)...)[0]; d == "" || d == first || asked[0] != first {
@@ -237,39 +242,44 @@ func TestPseudonyms(t *testing.T) {
 			}
 		})
 		t.Run("whether one is held elsewhere is asked of its digits, whatever its spelling", func(t *testing.T) {
+			want := "serial " + plain(t, of(identity.Serial, guidDigits)...)[0]
 			for _, v := range guidSpellings {
 				var asked []string
 				drawn(t, drawKey, identity.Options{Taken: func(c identity.Class, p string) bool {
-					asked = append(asked, string(c)+" "+p)
+					if c == identity.Serial {
+						asked = append(asked, string(c)+" "+p)
+					}
 					return false
 				}}, of(identity.Serial, v)...)
-				if !slices.Equal(asked, []string{"serial 73812b1082c9f1e3"}) {
+				if !slices.Equal(asked, []string{want}) {
 					t.Errorf("of %s, asked %q, want its 16 digits once", v, asked)
 				}
 			}
 		})
 		t.Run("no GUID becomes another of the run, whatever the spelling of either", func(t *testing.T) {
-			in := of(identity.Serial, guidDigits, "0x7381:2b10:82c9:f1e3")
-			if p := plain(t, in...)[0]; p == "73812b1082c9f1e3" || identity.Digits(p) == "" {
+			taken := plain(t, of(identity.Serial, "0123456789abcdef")...)[0]
+			in := of(identity.Serial, "0123456789abcdef", "0x"+identity.WriteAs("0000:0000:0000:0000", taken))
+			if p := plain(t, in...)[0]; p == taken || identity.Digits(p) == "" {
 				t.Errorf("a GUID became %q, want one that is no original", p)
 			}
 		})
 		t.Run("a prefix that a GUID lacks is drawn from as it is written", func(t *testing.T) {
-			p := plain(t, identity.Original{Class: identity.Serial, Value: guidDigits, Prefix: "SN-ab"})[0]
-			if want := "78843d4757f0d1a3"; p != want { // as before a GUID had one pseudonym
+			p := plain(t, identity.Original{Class: identity.Serial, Value: "02005e0400a1b2c3", Prefix: "SN-ab"})[0]
+			if want := "09719e7022d5f1b0"; p != want { // as before a GUID had one pseudonym
 				t.Errorf("became %q, want %q", p, want)
 			}
 		})
 		t.Run("a rule's prefix is kept in every spelling, and only with a rule", func(t *testing.T) {
 			got := plain(t, identity.Original{Class: identity.Serial, Value: guidDigits},
-				identity.Original{Class: identity.Serial, Value: guidDigits, Prefix: "02005e"},
-				identity.Original{Class: identity.Serial, Value: "0x0200:5E03:00A1:B2C3", Prefix: "0x0200:5E"})
+				identity.Original{Class: identity.Serial, Value: guidDigits, Prefix: "02005e0300a1"},
+				identity.Original{Class: identity.Serial, Value: "0x0200:5E03:00A1:B2C3", Prefix: "0x0200:5E03:00A1"})
 			bare, p := got[1], got[2]
-			if strings.HasPrefix(got[0], "02005e") {
+			if strings.HasPrefix(got[0], "02005e0300a1") {
 				t.Errorf("without a rule, became %q", got[0])
 			}
-			if !strings.HasPrefix(bare, "02005e") || bare == guidDigits || p != identity.WriteAs("0x0200:5E03:00A1:B2C3", bare) {
-				t.Errorf("became %q and %q, want one that starts 02005e", bare, p)
+			if !strings.HasPrefix(bare, "02005e0300a1") || bare == guidDigits ||
+				p != identity.WriteAs("0x0200:5E03:00A1:B2C3", bare) {
+				t.Errorf("became %q and %q, want one that starts 02005e0300a1", bare, p)
 			}
 		})
 		t.Run("no other value is drawn as one of 16 hex digits is", func(t *testing.T) {
@@ -966,4 +976,116 @@ func hostileDraws(t *testing.T) {
 			t.Errorf("64 whole-MAC draws took %d fourth octets, want them drawn", len(fourth))
 		}
 	})
+}
+
+// guidOf is the GUID made from a MAC address, both as digits in a row: with the middle, and flipped as an EUI-64 may be.
+func guidOf(mac, middle string, flipped bool) string {
+	if flipped {
+		mac = hex.EncodeToString(eui64(mac)[:3]) + mac[6:]
+	}
+	return mac[:6] + middle + mac[6:]
+}
+
+// A GUID made from a MAC address is drawn as one made so from the address's pseudonym, which need not be of the run's originals.
+func TestGUIDsOfMACs(t *testing.T) {
+	const mac, local = "00005ea1b2c3", "02005ea1b2c3"
+	options := map[string]identity.Options{"by default": {}, "without the OUI": {ReplaceOUI: true},
+		"with whole addresses": {WholeMAC: true}}
+	pseudonymOf := func(o identity.Options, mac string) string { return drawn(t, drawKey, o, of(identity.MAC, mac)...)[0] }
+	for _, c := range []struct {
+		guid, mac, middle string
+		flipped           bool
+	}{
+		{"00005efffea1b2c3", mac, "fffe", false}, {"02005efffea1b2c3", mac, "fffe", true},
+		{"00005e0300a1b2c3", mac, "0300", false}, {"02005e0300a1b2c3", local, "0300", false},
+	} {
+		for name, o := range options {
+			want := guidOf(pseudonymOf(o, c.mac), c.middle, c.flipped)
+			for _, like := range guidSpellings {
+				v := identity.WriteAs(like, c.guid)
+				if p := drawn(t, drawKey, o, of(identity.Serial, v)...)[0]; p != identity.WriteAs(v, want) {
+					t.Errorf("%s, %s became %q, want %s in its notation", name, v, p, want)
+				}
+			}
+		}
+	}
+	// Case by case, as no spelling above has both.
+	want := guidOf(pseudonymOf(identity.Options{}, local), "0300", false)
+	if p := plain(t, of(identity.Serial, "02005E0300a1B2c3")...)[0]; !strings.EqualFold(p, want) {
+		t.Errorf("in mixed case, became %q, want the digits of %s", p, want)
+	}
+
+	t.Run("a number that no address is told by is drawn as another", func(t *testing.T) {
+		for v, want := range map[string]string{
+			"0200500300123456": "5719351023616805", "0200:5003:0012:3456": "5719:3510:2361:6805", // which may be a serial number
+			"000000fffe000000": "273328ddce172982", "020000fffe000000": "933512eacd059262", // no card's address
+			"ffffff0300ffffff": "beadaa9909eebaaf",
+			"02005effffa1b2c3": "08108ccbeeb8c5f8", "0200fffe5ea1b2c3": "8650ebdc8ba3d7a1",
+		} {
+			if p := plain(t, of(identity.Serial, v)...)[0]; p != want {
+				t.Errorf("%s became %q, want %q", v, p, want)
+			}
+		}
+	})
+	t.Run("it follows an address that is drawn again, and takes no pseudonym from one that is shown", func(t *testing.T) {
+		first := pseudonymOf(identity.Options{}, mac)
+		o := identity.Options{Taken: func(c identity.Class, p string) bool { return c == identity.MAC && p == first }}
+		if again := pseudonymOf(o, mac); again == first ||
+			drawn(t, drawKey, o, of(identity.Serial, "02005efffea1b2c3")...)[0] != guidOf(again, "fffe", true) {
+			t.Errorf("the address became %s after %s, and its GUID is not made from that", again, first)
+		}
+		one, other := sameFirst(t)
+		values := []identity.Original{{Class: identity.Serial, Value: guidOf(one, "fffe", true)},
+			{Class: identity.MAC, Value: other}}
+		got := plain(t, values...)
+		if want := pseudonymOf(identity.Options{}, other); got[1] != want || got[0] == guidOf(want, "fffe", true) {
+			t.Errorf("beside a GUID the address became %s, want %s and not in the GUID, %s", got[1], want, got[0])
+		}
+		// The next run is given what this one drew of the GUID alone.
+		held := plain(t, values[0])[0]
+		if got := drawn(t, drawKey, identity.Options{Carried: 1}, values...); got[0] != held || got[1] == held[:6]+held[10:] {
+			t.Errorf("carried, the GUID became %s, want %s as before, and the new address another, %s", got[0], held, got[1])
+		}
+		if got := drawn(t, drawKey, identity.Options{Carried: 2}, values...); got[1] != pseudonymOf(identity.Options{}, other) {
+			t.Errorf("carried with the GUID, the address became %s, want what it had", got[1])
+		}
+	})
+	t.Run("one whose pseudonym is not free is drawn as another, in every spelling", func(t *testing.T) {
+		const guid = "02005e0300a1b2c3"
+		made := guidOf(pseudonymOf(identity.Options{}, local), "0300", false)
+		full := identity.Options{Taken: func(c identity.Class, _ string) bool { return c == identity.MAC }}
+		for what, got := range map[string][]string{
+			"beside an original that is it": plain(t, of(identity.Serial, guid, "0x"+guid, made)...),
+			"with no address left":          drawn(t, drawKey, full, of(identity.Serial, guid, "0x"+guid)...),
+		} {
+			if got[0] == guid || got[0] == made || !sameShape(guid, got[0]) || got[1] != "0x"+got[0] {
+				t.Errorf("%s, became %q, want another GUID than %s", what, got, made)
+			}
+		}
+	})
+	t.Run("one number has one pseudonym, a rule's prefix or none", func(t *testing.T) {
+		got := plain(t, identity.Original{Class: identity.Serial, Value: "02005e0300a1b2c3", Prefix: "02005e"},
+			identity.Original{Class: identity.Serial, Value: "0x02005e0300a1b2c3"},
+			identity.Original{Class: identity.Serial, Value: "02005e0300a1b2c3", Prefix: "SN-ab"}) // which it lacks
+		want := guidOf(pseudonymOf(identity.Options{}, local), "0300", false)
+		if !slices.Equal(got, []string{want, "0x" + want, want}) {
+			t.Errorf("became %q, want %s", got, want)
+		}
+	})
+}
+
+// sameFirst are two addresses of one maker whose pseudonyms are the same but for the second drawn.
+func sameFirst(t *testing.T) (one, other string) {
+	t.Helper()
+	seen := map[string]string{}
+	for i := range 1 << 16 {
+		mac := fmt.Sprintf("00005e%06x", i)
+		p := plain(t, of(identity.MAC, mac)...)[0]
+		if seen[p] != "" {
+			return seen[p], mac
+		}
+		seen[p] = mac
+	}
+	t.Fatal("no two addresses have one first draw")
+	return "", ""
 }

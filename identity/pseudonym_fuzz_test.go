@@ -25,6 +25,9 @@ var colonPairs = regexp.MustCompile(`^[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2})+$`)
 var guidForm = regexp.MustCompile(`^(?i:0x)?(?i:[0-9a-f]{16}|[0-9a-f]{4}(?:(?::[0-9a-f]{4}){3}|(?:-[0-9a-f]{4}){3})|` +
 	`[0-9a-f]{2}(?:(?::[0-9a-f]{2}){7}|(?:-[0-9a-f]{2}){7}))$`)
 
+// middleOfMAC is the digits of a GUID that may be made from a MAC address.
+var middleOfMAC = regexp.MustCompile(`^.{6}(?:fffe|0300)`)
+
 // saysItsKind is a disk's or a namespace's name, whose pseudonym is hex in the marked form.
 var saysItsKind = regexp.MustCompile(`^(?i:naa\.|eui\.|wwn-0x)(?:[0-9A-Fa-f]{16}){1,2}$`)
 
@@ -32,7 +35,7 @@ func FuzzPseudonyms(f *testing.F) {
 	for _, v := range []string{"S-PLANTED-0001", "PLANTEDSESSION01", "00:01:00:01:2C:3D:4E:5F:02:00:00:A1:B2:C4",
 		"Ab3-x9Z_q.7", "0000", "00:00:00:00:00:00", "00:00", "plantedhost",
 		"UExBTlRFRC1MSUNFTlNFLVNJR05BVFVSRQ==", strings.Repeat("A", 96), "0x0200:5e03:00A1:b2c3", "02-00-5E-03-00-A1-B2-C3",
-		"00:00:00:00:00:00:00:00", "nAA.0000000000000000"} {
+		"00:00:00:00:00:00:00:00", "nAA.0000000000000000", "02005EFFFEA1B2C3", "000000FFfe000000"} {
 		f.Add(v)
 	}
 	f.Fuzz(func(t *testing.T, value string) {
@@ -74,7 +77,10 @@ func FuzzPseudonyms(f *testing.F) {
 			digits := strings.ToLower(hexDigits(value[strings.IndexAny(value, "xX")+1:]))
 			alone, err := identity.Pseudonyms(drawKey, []identity.Original{{Class: identity.Serial, Value: digits}},
 				identity.Options{})
-			if err != nil || !strings.EqualFold(p, identity.WriteAs(value, alone[0])) || !serialShape(value, p) || p == value {
+			// One made from a MAC address is hex of another shape: it keeps the middle, and the first 6 digits but for a bit.
+			shaped := err == nil && (serialShape(value, p) || middleOfMAC.MatchString(digits) && guidForm.MatchString(p) &&
+				alone[0][2:10] == digits[2:10])
+			if err != nil || !strings.EqualFold(p, identity.WriteAs(value, alone[0])) || !shaped || p == value {
 				t.Errorf("the GUID %q became %q, and its digits %q", value, p, alone)
 			}
 		case hexPairRun.MatchString(value):

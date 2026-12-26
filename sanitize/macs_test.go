@@ -64,9 +64,10 @@ func TestGUIDSpelledElsewhere(t *testing.T) {
 			}
 		}
 	}
-	for prefix, v := range map[string]string{"0200:5e": "0200:5e03:00a1:b2c3", "0x02005e": "0x" + digits, "SN-02": digits} {
+	for prefix, v := range map[string]string{"0200:5e03:00a1": "0200:5e03:00a1:b2c3", "0x02005e0300a1": "0x" + digits,
+		"SN-02": digits} {
 		guid := swept("a prefix", planOf(identity.Options{}, serial(v, prefix)), spellings)
-		if has := strings.HasPrefix(v, prefix); has != strings.HasPrefix(guid, "02005e") {
+		if has := strings.HasPrefix(v, prefix); has != strings.HasPrefix(guid, "02005e0300a1") {
 			t.Errorf("of the prefix %s, which %s has: %v, the pseudonym is %s", prefix, v, has, guid)
 		}
 	}

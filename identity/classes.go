@@ -231,28 +231,73 @@ func drawSerial(d *drawer, v Original) (string, error) {
 	return p, nil
 }
 
-// guid draws a GUID from its digits alone, so that it has one pseudonym however it is spelled. The scan would report many a
-// spelling of any, so it is not asked: it knows those of a run by their list.
+// guid draws a GUID from its digits alone, so that it has one pseudonym however it is spelled. One made from a MAC address has
+// the pseudonym made so from the address's, unless that is taken. The scan would report many a spelling of any, so it is not
+// asked: it knows those of a run by their list.
 func (d *drawer) guid(v Original, digits string) (string, error) {
 	bare := Original{Class: Serial, Value: digits, Prefix: v.Prefix}
 	if v.Prefix != "" && strings.HasPrefix(v.Value, v.Prefix) {
 		_, prefix := cutMark(v.Prefix)
 		bare.Prefix = Hex(prefix)
 	}
-	p, err := d.unique(Serial, ck{Serial, bare.Prefix + "\x00" + digits, true}, func(n int) string {
+	k, made := ck{Serial, bare.Prefix + "\x00" + digits, true}, d.madeFrom(addressIn(v), digits)
+	if strings.HasPrefix(digits, bare.Prefix) && !strings.HasPrefix(made, bare.Prefix) {
+		made = "" // the rule's prefix goes first
+	}
+	if made != "" {
+		k.canon = digits
+	}
+	p, err := d.unique(Serial, k, func(n int) string {
+		if n == 0 && made != "" {
+			return made
+		}
 		return serial(d.key, bare, n, hexLetters)
 	})
 	if err != nil {
 		return "", err
 	}
-	// A letter stands for a letter at each place, so each takes the case of the one it stands for.
+	// Each letter takes the case of the one at its place, if any.
 	b := []byte(writeHex(v.Value, p))
 	for i, c := range []byte(v.Value) {
-		if c >= 'A' && c <= 'F' {
+		if c >= 'A' && c <= 'F' && b[i] >= 'a' {
 			b[i] &^= 0x20
 		}
 	}
 	return string(b), nil
+}
+
+// addressIn is the MAC address that a GUID is made from, or empty: the digits before and after fffe, as in an EUI-64, or 0300.
+// An EUI-64 may be made with the bit 0x02 of the first octet turned. A card's own address has it clear, so where it is set it
+// is taken for turned; one made from an address that has it set is so taken for another's. A GUID of decimal digits alone may be
+// a serial number.
+func addressIn(v Original) string {
+	digits, ok := guidDigits(v.Value)
+	if v.Class != Serial || !ok || strings.Trim(digits, "0123456789") == "" {
+		return ""
+	}
+	mac := digits[:6] + digits[10:]
+	switch digits[6:10] {
+	case "fffe":
+		mac = mac[:1] + string(hexDigit[hexVal(mac[1])&^2]) + mac[2:]
+	case "0300":
+	default:
+		return ""
+	}
+	return Digits(mac) // none for a placeholder
+}
+
+// madeFrom is the pseudonym of the GUID of digits made from the one of mac, the address in it, as the GUID was from that; empty
+// where there is none.
+func (d *drawer) madeFrom(mac, digits string) string {
+	if mac == "" {
+		return ""
+	}
+	p, err := d.hexCore(MAC, mac)
+	if err != nil {
+		return "" // no address of the maker is left, and a GUID needs none
+	}
+	turned := hexVal(mac[1]) ^ hexVal(digits[1])
+	return p[:1] + string(hexDigit[hexVal(p[1])^turned]) + p[2:6] + digits[6:10] + p[6:]
 }
 
 // spelled draws a serial or a session from its text as it is written, as a GUID was too before it was drawn from its digits.

@@ -335,8 +335,8 @@ func drawInputs(t *testing.T) {
 		dir := filepath.Join(t.TempDir(), "map")
 		out, _ := sanitized(t, in, testKey, "--emit-map", dir)
 		now, prefixed := guidsOf(out)
-		if now == digits || !sameShape(digits, now) || strings.Trim(now, "0123456789abcdef") != "" || prefixed != "0x"+now {
-			t.Fatalf("the GUID became %q and %q, want 16 hex digits of its shape, and those after 0x", now, prefixed)
+		if now == digits || identity.Digits(now) != now || prefixed != "0x"+now {
+			t.Fatalf("the GUID became %q and %q, want 16 hex digits, and those after 0x", now, prefixed)
 		}
 		const before, prefixedBefore = "8s60s614182v6u0k", "7f8p54g543027a8o7e"
 		old := copyTree(t, dir)
