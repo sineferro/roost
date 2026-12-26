@@ -109,6 +109,9 @@ with the project's source, and a workflow runs it for every pull request and eve
 A change may break one on purpose, so these jobs stand alone: branch protection need not require them, and a release does not
 wait on them. Where one is red, say in the pull request what the next release of that project must change.
 
+roost and tyto each have a test roost and a copy of the DMTF mockups of their own. They began equal and may drift, and nothing
+compares them, on purpose: such a check would tie each new scenario of tyto's to a release of roost.
+
 ## The testhooks tag and the release build
 
 Tests run with `-tags testhooks`, which compiles in each package's hooks: seams that let a test wait on an event instead of

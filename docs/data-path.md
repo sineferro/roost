@@ -98,7 +98,9 @@ original, in every release that has the scheme, with seven exceptions. A serial 
 output of the tools that a server runs on itself. `replace-oui` gives a MAC address another, and `time-shift` a time. A
 pseudonym that a run cannot take, since it is an original of that run or another original's already, is drawn again, and so
 is that of a serial number where the scan would report the first; `--map-in` with the earlier run's map refuses such a run
-rather than let the two differ. An IPv4 address has one of 508 numbers, so it is drawn again often. No two pseudonyms
+rather than let the two differ. An IPv4 address has one of 508 numbers, so it is drawn again often. Addresses
+of one /24 stay together in one of two reserved networks until it fills up, and two subnets may become one, so read no
+machine's network layout from a sanitized capture. No two pseudonyms
 prove one original: a short one may fall to two. A serial number that is written with blanks at its ends has another in an output
 of a release up to v0.4.1, as below. And a GUID has another in an output of a release up to v0.4.1, as below, unless
 no MAC address is in it and it is written in a row and in lower case.

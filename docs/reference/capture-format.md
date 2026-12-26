@@ -297,7 +297,8 @@ What the second pass found. Until the second pass is under way it is `{"complete
 
 While a capture can still be resumed, its directory holds a `journal`: the state no line can rebuild. A resume reads
 it; the run that completes the capture removes it. Sanitizing never carries it into the output, and the report counts
-it under `ignored`.
+it under `ignored`. A resume checks its form and trusts what it says: a session it names is logged out, and a counter or a
+setting it holds is taken as it stands. The operator is trusted, so nothing checks further.
 
 The journal is one JSON object of at most 64 KiB (`journal.MaxBytes`). It holds:
 

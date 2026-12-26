@@ -57,6 +57,16 @@ put a real product's values, a real site or a non-public tool in code, tests, da
 lists beside them, in `internal/rules/files`, may hold public vocabulary taken from what vendors publish, such as attribute
 names and domains. Additions to that vocabulary are welcome, and so are reports of names the rules miss, described by shape.
 
+The same goes for what gives a product away without a name: an artificial machine must not have the combination of behaviours of
+one real unit.
+
+### Sources
+
+Take facts from public sources only. Don't cite, quote or paraphrase a document that is marked confidential or that you got under
+an agreement, even where a copy can be found. roost is under BSD-3-Clause alone, so take facts from code under another licence,
+and neither the code nor code generated from its definitions. A test may use something under the GPL or a similar licence only
+as an outside dependency that is fetched when the test runs: don't vendor it, copy from it or commit data derived from it.
+
 ### Malformed input
 
 roost expects a BMC to malfunction, not to attack it, and it trusts the roost it is given. Code that reads from a BMC

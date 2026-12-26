@@ -86,19 +86,24 @@ not.
 A machine file that `roost scaffold --machine` writes holds bodies copied from a sanitized capture, out of reach of
 its report and of `capture verify`. Review it as you review the capture before you commit or share it.
 
-A sanitized capture still shows, by design, what a tool under test needs and what identifies only a product: the
-manufacturer, model, part numbers, firmware and software versions, and each MAC address's OUI, the vendor's prefix. A
-`ServiceLabel` stays where it is made of the words of the schemas, or is one of a closed list of words for a place in a
-machine (`plainPlace` in `internal/rules/words.go`) by itself or with an index of up to two digits, as `SXM1`, `PCIe Slot 3`
-and `DIMM A1` are, or is up to four of these with commas between, as `NIC 1, Slot 2` is; any other is replaced as a name, and so
-is each text that holds it.
-What stands in such a member and does not read as one, such as the host a firmware was built on, stays too, and is in the
+A sanitized capture still shows, by design, what a tool under test needs and what identifies only a product: the manufacturer,
+model, part numbers, firmware and software versions, and each MAC address's OUI, the vendor's prefix. A `ServiceLabel` stays
+where it is made of the words of the schemas, or is one of a closed list of words for a place in a machine (`plainPlace` in
+`internal/rules/words.go`) by itself or with an index of up to two digits, as `SXM1`, `PCIe Slot 3` and `DIMM A1` are, or is
+up to four of these with commas between, as `NIC 1, Slot 2` is. So does a memory slot with its processor, as `P1-DIMMA1`, and
+a slot of a riser, as `RISER 1 slot 2 (12)`. Any other is replaced as a name, and so is each text that holds it. A `SKU` stays
+where the part number or the model beside it has the same text, so a unit's own tag that a maker writes in both places stays
+too. What stands in such a member and does not read as one, such as the host a firmware was built on, stays too, and is in the
 report's `kept`.
 
-Some things stay and are told of nowhere, so look for them yourself: a serial number that stands alone where a part number
-goes, a long number under a name that does not say it identifies, a machine's name among those that a vendor gave its BIOS
-attributes, the prose of a message registry, what an `@odata.context` ends in, and the headers of HTTP's own, such as
-`Strict-Transport-Security`.
+The certificates and signatures in a system's Secure Boot databases stay as they were, since they are nearly always a vendor's
+public ones. Each is listed for review: check that none is of a key of your own. `ETag` headers stay unless `drop-etags` is set.
+A BMC may make a tag from the body, and such a tag lets somebody test a guess at the values that were replaced.
+
+Some things stay and are told of nowhere, so look for them yourself: a short or plain password that only a BIOS attribute
+registry tells of, where it stands in other text, a serial number that stands alone where a part number goes, a long number
+under a name that does not say it identifies, a machine's name among those that a vendor gave its BIOS attributes, the prose
+of a message registry, what an `@odata.context` ends in, and the headers of HTTP's own, such as `Strict-Transport-Security`.
 
 ## Reporting a leak
 

@@ -221,6 +221,13 @@ text) is left as it stands and reported as a `kept-<class>` finding, which exits
 that collected it. Past 64 places of one original, one finding counts the rest, and one waiver of it waives them.
 [The sanitize report](../reference/sanitize-report.md) says which are reported.
 
+## How a run spares the BMC
+
+The load contract is what keeps a run from making a struggling BMC worse. A run waits after each request in proportion to the
+time it took (`latency-factor`). After a 503, a 429, a timeout or `error-run` errors in a row it backs off, then asks for the
+service root until that answers. A `Retry-After` is honoured even beyond `backoff-cap`, within `max-unhealthy`, and a request
+that times out twice is not sent again, whatever `retries` says.
+
 ## When a run does not end clean
 
 - **1**: the sanitized output has findings. It stays marked, staged beside the raw capture as
@@ -228,11 +235,11 @@ that collected it. Past 64 places of one original, one finding counts the rest, 
   waive what you have checked, then sanitize the raw capture again: a staging name that exists is refused.
 - **3**: the BMC could not be reached, or answered the login with neither a 2xx nor a 401 or 403 (a 503, a 429, a
   400). The login is sent once. Resume the run once the BMC answers.
-- **10**: a cap, the load contract, a signal or a write error stopped the run. Nothing is sanitized. Resume it, but
-  for a stop of `max-bodies` or `max-line` in `capture.json`: the capture passed a bound no run raises, and it ends.
-  After a write error, such as a full disk, make room first: the log says `the output could not be written`, and
-  `capture.json` may name no stop. The first SIGINT (Ctrl-C) or SIGTERM stops the run, which then logs out. A second
-  gives up on the logout, so a session may be left on the BMC, and a third ends the process at once. A resume deletes
+- **10**: a cap, the [load contract](#how-a-run-spares-the-bmc), a signal or a write error stopped the run. Nothing is
+  sanitized. Resume it, but for a stop of `max-bodies` or `max-line` in `capture.json`: the capture passed a bound no run
+  raises, and it ends. After a write error, such as a full disk, make room first: the log says `the output could not be
+  written`, and `capture.json` may name no stop. The first SIGINT (Ctrl-C) or SIGTERM stops the run, which then logs out. A
+  second gives up on the logout, so a session may be left on the BMC, and a third ends the process at once. A resume deletes
   the sessions left.
 - **11**: the BMC refused the credentials: a login answered 401 or 403, which is never sent again, or a resource the
   run had read before came to answer 401 as well, or, though the login was taken, nothing that needs one could be
@@ -300,6 +307,9 @@ refused, exit 2. A map written by a run with no key can never be read back, sinc
 link from that run's pseudonyms to their originals, so keep it as raw data or delete it.
 
 ### Sanitize what tools print on the server itself
+
+This part was built on invented values, on virtual machines and on listings that are public. Read the whole of your first
+outputs, and not the report's `kept` alone.
 
 What `lspci`, `lshw`, `dmidecode` and a listing of `/sys/devices` print as root on a server's own operating system is as raw
 as a capture: it holds serial numbers, MAC addresses, GUIDs, WWNs and the host's name. Take it so, into a directory that
@@ -434,8 +444,11 @@ resource names, held in the capture, declares that attribute an enumeration and 
 choices, not a secret. With that registry missing, unreadable or too large, the value is reported. One kind is not: where the
 capture has no such registry, `Setup`, `Always`, `Never`, `Enabled` or `Disabled` says when a password is asked for, under a
 name that ends in `PasswordCheck`, `PasswordPrompt`, `PasswordRequired` or `PasswordPolicy`, with `_` and four hex digits after
-it or not. A setting that any attribute registry in the capture declares a password is redacted whatever its name is, and swept
-from the rest of the capture as a value a rule classes is, so take the registries with the capture.
+it or not. A setting that any attribute registry in the capture declares a password is redacted whatever its name is, so take
+the registries with the capture. Its value is swept from the rest of the capture only where it looks like a secret: eight
+characters or more, of two or more kinds, and no ordinary word. A shorter or plainer one, such as `Auto` or `0000`, is redacted
+elsewhere only where a member with a credential's name holds the whole of it, so look for it yourself before you share the
+capture.
 
 `--trace` and `--metrics` sanitize a recorded trace and an exporter's `/metrics` file taken with the capture, with the
 same mapping, into `--trace-out` and `--metrics-out`. The metrics output is marked by `<metrics-out>.UNSANITIZED`

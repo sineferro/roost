@@ -124,9 +124,10 @@ profile and `ipmi` in a controller set. [The IPMI guide][tyto: ipmi.md] says wha
 |---|---|
 | `roost.yaml` | 4 KiB |
 | a family or scenario file | 384 KiB |
-| families, scenarios | 256 files each, 16 MiB each in all |
+| families | 256 files, 16 MiB in all |
+| scenarios | 1024 files, 16 MiB in all |
 | a machine file | 32 MiB; 2 Mi YAML nodes, 16384 entries in one mapping or sequence, 64 levels deep |
-| machines | 256 files, 256 MiB and 16 Mi YAML nodes in all |
+| machines | 1024 files, 256 MiB and 16 Mi YAML nodes in all |
 | a tool file | 64 KiB |
 | tool files | 64, 1 MiB in all |
 | a golden | 4 MiB |

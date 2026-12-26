@@ -386,6 +386,8 @@ that waits for a request, and cuts one with a request in flight at its drain's e
 
 - The read of the client's role, which no client waits for: 2 minutes in all (`record.RoleReadTime`), 64 accounts
   (`record.MaxRoleMembers`) and 1 MiB of one answer (`record.MaxRoleBody`). Past any, the role is unknown.
+- What `roost record summarize` tells apart: 65536 endpoints (`record.maxEndpoints`) and 1048576 connections
+  (`record.maxConnections`). Past either it exits 2.
 - One body stored: 64 MiB (`record.DefaultLimits`). Bodies stored in all: 4 GiB.
 - A request body stored: 1 MiB (`record.MaxBodyStored`). A longer one is only counted.
 - Body bytes the disk has not yet taken: 8 MiB a body (`trace.maxPending`) and 128 MiB in all (`trace.maxPendingTotal`), as
