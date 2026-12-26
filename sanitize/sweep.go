@@ -22,6 +22,8 @@ type pattern struct {
 	// must still resolve.
 	whole bool
 	by    []rules.Origin // the rules that classed a secret
+	// core is the text of a padded number that an older identity map holds, in lower case and without its blanks.
+	core string
 }
 
 // sweeper replaces collected originals in a string, case aside, only where no letter or digit touches the match,
@@ -43,6 +45,11 @@ type sweeper struct {
 	// secrets are the first secret pattern of each lower-case text collected as a secret, by which a glued text is
 	// judged whatever class collected it first.
 	secrets map[string]int
+	// made are the pseudonyms of the GUIDs that may be made from the MAC addresses, by their digits: a pattern for each spelling
+	// of each would take many times the memory of all others. madePat is the pattern of them all, and met those replaced.
+	made    map[string]string
+	madePat int
+	met     map[string]bool
 }
 
 // names are the capture's member names, lower case.
@@ -72,6 +79,9 @@ func (s *sweeper) add(text string, p pattern) {
 	}
 	if _, ok := s.secrets[low]; !ok && p.class == string(identity.Secret) {
 		s.secrets[low] = len(s.pats)
+	}
+	if t := strings.Trim(low, " "); t != low {
+		p.core = t
 	}
 	s.texts = append(s.texts, text)
 	s.pats = append(s.pats, p)
@@ -125,6 +135,7 @@ func (s *sweeper) runs(t string, keep func(i, j, pat int) bool, prose bool) []ru
 		all = append(all, hit{at: at, end: at + n, pat: pat})
 		return false
 	})
+	all = s.withMade(all, t, true)
 	var out []run
 	for _, h := range slices.Backward(all) {
 		k := len(out) - 1
@@ -301,8 +312,9 @@ func (s *sweeper) str(in string) string { return s.sweep(in, false).text }
 // replaced says whether a sweep replaced text, by the pattern the text takes; a text no pattern takes is none
 // the sweep replaces.
 func (s *sweeper) replaced(r swept, text string) bool {
-	k, ok := s.first[strings.ToLower(text)]
-	return !ok || slices.Contains(r.fired, k)
+	low := strings.ToLower(text)
+	k, ok := s.first[low]
+	return !ok || slices.ContainsFunc(r.fired, func(f int) bool { return f == k || s.pats[f].core == low })
 }
 
 // kept is what a text the output keeps as it is holds: each original but a word, and each URL credential and query
@@ -356,6 +368,7 @@ func (s *sweeper) glued(t string) []hit {
 		all = append(all, h)
 		return false
 	})
+	all = s.withMade(all, t, false)
 	var out []hit
 	reach := 0
 	for _, h := range slices.Backward(all) {
@@ -426,5 +439,8 @@ func (s *sweeper) spans(t string, bounded bool) [][2]int {
 		out = append(out, [2]int{at, at + n})
 		return true
 	})
+	for _, h := range s.madeIn(t, bounded) {
+		out = append(out, [2]int{h.at, h.end})
+	}
 	return out
 }

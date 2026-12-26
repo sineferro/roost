@@ -13,6 +13,7 @@ import (
 	"github.com/sineferro/roost/internal/credential"
 	"github.com/sineferro/roost/internal/facts"
 	"github.com/sineferro/roost/internal/rules"
+	"github.com/sineferro/roost/internal/scan"
 )
 
 const (
@@ -45,12 +46,16 @@ type collector struct {
 	oem       map[string]bool // the input's OEM namespace names
 	named     map[string]bool // lower-case name and account originals a rule, a target or a URL gave
 	// guessed says of each original of a body whether only the words of members' names say that it is one, and keptValues are
-	// the short values of the members a rule keeps, lower case.
+	// the short values of the members a rule keeps, lower case and without the blanks at their ends.
 	guessed    map[identity.Original]bool
 	keptValues map[string]bool
-	bodies     map[int]*collected         // what the sweep must know of each body, by request; a trace's by place
-	carried    map[identity.Original]bool // the originals an identity map flags as words
-	carriedAt  []int                      // where each line of an identity map stands in list
+	// skus are the SKUs held back, each once, and products the texts of those that name a product.
+	skus      []identity.Original
+	skuSeen   map[identity.Original]bool
+	products  map[string]bool
+	bodies    map[int]*collected         // what the sweep must know of each body, by request; a trace's by place
+	carried   map[identity.Original]bool // the originals an identity map flags as words
+	carriedAt []int                      // where each line of an identity map stands in list
 	// secrets are the strong credentials found, added once the input is read, unless one is protected: the segment
 	// of a resource's path, an Id or a vocabulary member's value, which a sweep through the output would wreck.
 	secrets   []string
@@ -117,6 +122,7 @@ const maxClassedBy = 4
 func newCollector(set *rules.Set, vocab *rules.Vocabulary) *collector {
 	return &collector{set: set, vocab: vocab, values: map[string]bool{}, vendors: map[string]bool{}, live: map[string]bool{},
 		oem: map[string]bool{}, named: map[string]bool{}, guessed: map[identity.Original]bool{}, keptValues: map[string]bool{},
+		products: map[string]bool{}, skuSeen: map[identity.Original]bool{},
 		seen: map[identity.Original]bool{}, fallbacks: map[string]bool{},
 		names: names{all: map[string]bool{}}, bodies: map[int]*collected{},
 		carried: map[identity.Original]bool{}, found: map[string]bool{},
@@ -177,6 +183,49 @@ func (c *collector) addSecrets() error {
 			return err
 		}
 	}
+	return nil
+}
+
+// sku holds a SKU back until addSKUs; product says that it is the part number or the model beside it too. One in a shape that the
+// scan reports is taken for no product's.
+func (c *collector) sku(o identity.Original, product bool) error {
+	if product && len(scan.Matched(o.Value, false)) == 0 {
+		c.products[productText(o.Value)] = true
+	}
+	if c.skuSeen[o] {
+		return nil
+	}
+	if c.bytes += len(o.Value); len(c.skus) >= maxMembers || c.bytes > maxValueBytes {
+		return errTooMany
+	}
+	c.skuSeen[o] = true
+	c.skus = append(c.skus, o)
+	return nil
+}
+
+// productText is the text of a SKU as two of them are compared.
+func productText(v string) string { return strings.ToLower(strings.TrimSpace(v)) }
+
+// addSKUs adds the SKUs once all else is read, but for those with a product's text that nothing else made an original. Where
+// something did, they are added too: that original may be a word, which goes only where it stands, or have blanks at its ends.
+func (c *collector) addSKUs() error {
+	units := map[string]bool{}
+	for _, o := range c.list {
+		units[productText(o.Value)] = true
+	}
+	for _, o := range c.skus {
+		if t := productText(o.Value); c.products[t] {
+			if !units[t] {
+				continue
+			}
+			o.Value = strings.TrimSpace(o.Value)
+		}
+		c.guessed[o] = false
+		if err := c.add(o); err != nil {
+			return err
+		}
+	}
+	c.skus = nil
 	return nil
 }
 

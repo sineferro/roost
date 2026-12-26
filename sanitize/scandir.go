@@ -349,7 +349,7 @@ func (s *scanner) done() (*scanResult, error) {
 		s.review = append(s.review, reviewEntry{p.file, pointerOf(s.show(p.file, p.path, p.index))})
 	}
 	findings, used := s.result(s.opts.waivers)
-	return &scanResult{findings: findings, used: used, review: s.review}, nil
+	return &scanResult{findings: findings, used: used, review: s.review, listed: s.listed}, nil
 }
 
 // unhashed are the rule files that a stamp names without their hashes, which are the sanitizer's own: all else is scanned.

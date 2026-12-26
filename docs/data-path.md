@@ -94,26 +94,59 @@ identity map says which original became which pseudonym and holds originals: it 
 The report, a sanitized capture and a sanitized trace each say under `pseudonyms` by which `scheme` theirs were drawn. The
 report alone says by which key, as `keyId`: the id tells nothing of the key, but it is the same in every report of that key, so
 whoever gets two of them learns that one key made both. Outputs that agree on both have the same pseudonym for the same
-original, in every release that has the scheme, with five exceptions. A serial number has another form in the sanitized
+original, in every release that has the scheme, with seven exceptions. A serial number has another form in the sanitized
 output of the tools that a server runs on itself. `replace-oui` gives a MAC address another, and `time-shift` a time. A
 pseudonym that a run cannot take, since it is an original of that run or another original's already, is drawn again, and so
 is that of a serial number where the scan would report the first; `--map-in` with the earlier run's map refuses such a run
-rather than let the two differ. An IPv4 address has one of 508 numbers, so it is drawn again often. And no two pseudonyms
-prove one original: a short one may fall to two.
+rather than let the two differ. An IPv4 address has one of 508 numbers, so it is drawn again often. No two pseudonyms
+prove one original: a short one may fall to two. A serial number that is written with blanks at its ends has another in an output
+of a release up to v0.4.1, as below. And a GUID has another in an output of a release up to v0.4.1, as below, unless
+no MAC address is in it and it is written in a row and in lower case.
 
-A serial number keeps its shape, a letter for each letter and a digit for each digit. A value that a client reads as hex
-stays hex:
+A serial number keeps its shape, a letter for each letter and a digit for each digit, but for a GUID made from a MAC address, as
+below. One that is padded with blanks to a width, as some places write it, is drawn without them, so it has one pseudonym in
+every place. The blanks stay as they are around it, and the width with them, but where a letter beyond ASCII takes one of fewer
+bytes. A value that a client reads as hex stays hex:
 
-- an identifier of 64 bits, as a GUID of InfiniBand is: exactly 16 hex digits with a letter among them, or `0x` or `0X`
-  before any 16, which is kept as written. The same digits in the same case have the same pseudonym in both;
+- a GUID of 64 bits, as InfiniBand's are: 16 hex digits in a row, in four groups or in eight pairs, joined by colons or by
+  dashes, in either case and with or without `0x` or `0X` before them. The number has one pseudonym, whatever its spelling, and
+  each place keeps its own. Once a member tells a GUID that has a letter among its digits, it is replaced wherever else the
+  capture has it, in any of these spellings. A MAC address that the capture tells has the GUIDs that may be made from it, as
+  below, replaced so too, though no member tells them;
 - a name of a disk or namespace that says its kind: `naa.`, `eui.` or `wwn-0x` before 16 or 32 hex digits;
-- pairs of hex digits joined by colons, as a certificate's number is written, or eight pairs or more joined by dashes.
+- pairs of hex digits joined by colons, as a certificate's number is written, or eight pairs or more joined by dashes. Eight are
+  drawn as a GUID is, since nothing tells a certificate's number of 64 bits from one.
 
-Any other form is a serial like another, and draws its own.
+Any other form is a serial like another, and draws its own. So is a serial number of 16 decimal digits, which stays one: its
+pseudonym is that of the GUID of the same digits, should there be one.
 
-A capture sanitized before a form stayed hex shows other letters there, and for the `0x` another digit and letter, and
-nothing in it says what they were: sanitize the raw capture again to have them hex. With `--map-in`, a map from then keeps
-the pseudonyms it gave.
+A GUID is often its card's MAC address with `fffe` or `0300` in the middle, as digits 7 to 10. Its pseudonym is then the
+address's pseudonym with the same in the middle, whether or not the capture shows the address, so a client that relates the two
+still can, and captures of one key agree. It keeps the maker's half as the address does, and `replace-oui` replaces that in
+both. So does a serial number of 16 hex digits, a letter among them, that is no GUID and happens to have `fffe` or `0300` there:
+it keeps its first six digits. What address is in a GUID is read from it alone:
+
+- with `0300`, the digits around it;
+- with `fffe`, the same, but that the bit `0x02` of the first octet, which some makers turn, is cleared where it is set, and set
+  again in the pseudonym. A card's own address has the bit clear. One that was given locally has it set, and is not found so:
+  its GUID with `fffe` has the pseudonym of another address in it, and is related to nothing.
+
+Three kinds are drawn as any other GUID: one of decimal digits alone, which may be a serial number; one with no address but
+zeros or another digit repeated around the middle; and one of which a rule keeps a longer prefix than the address does. So is
+one whose pseudonym is an original of the run, or taken. An address in a GUID that the run does not show takes no pseudonym from
+one that it shows, and is drawn again itself. With `--map-in`, a GUID that the map has stays, and one that it lacks follows the
+address that it has.
+
+A GUID in the output of the tools that a server runs on itself agrees with a capture's where a MAC address is in it so. There an
+address that the output shows is found in a GUID by its digits too, so one given locally keeps its relation there alone. Any other
+GUID is drawn apart in that output.
+
+A capture sanitized before a form stayed hex shows other letters there, and for the `0x` another digit and letter, and nothing
+in it says what they were: sanitize the raw capture again to have them hex. One sanitized before a GUID had one pseudonym in
+every spelling shows another for each: that of the digits in a row and in lower case, with `0x` or without, is as it was where
+no MAC address is in it, and all others are new. So does one from before blanks were no part of a serial number, for one that
+has some. Sanitize it again to have them agree. With `--map-in`, a map from then keeps the pseudonyms it gave, each for the
+spelling it has, the blanks included; a spelling that it lacks gets the new one.
 
 A clean report is necessary to share and not sufficient: read it.
 

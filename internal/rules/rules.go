@@ -325,6 +325,9 @@ type Hit struct {
 	Index []bool
 	// Value is a Plain or a Keep hit's string.
 	Value string
+	// SKU says that the string is a SKU by base's rule. The hit has its original whether it is Identify or, where the part
+	// number or the model beside it has the same text, Keep.
+	SKU bool
 	// Rule is the rule an Identify hit's value took.
 	Rule Origin
 }
@@ -510,6 +513,11 @@ func (s *Set) classify(r Rule, v string) (o identity.Original, fallback, collect
 	}
 	if len(v) > MaxValue {
 		o.Class, fallback = identity.Secret, false
+	}
+	if o.Class == identity.Serial {
+		// Some places pad a number to a width and others do not. It is one number, so the blanks are no part of it.
+		v = strings.Trim(v, " ")
+		o.Value = v
 	}
 	if s.Skip(o.Class, v) {
 		return o, false, false

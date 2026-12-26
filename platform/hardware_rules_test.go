@@ -136,9 +136,9 @@ func TestGuardKeys(t *testing.T) {
 		}
 	}
 	for _, key := range []string{"psu1.power", "gpu1.boot-progress", "gpu1.firmware-activation", "host.health", "gpu1.link-set",
-		"gpu1.supplies", "psu1.resets", "node.resets", "psu1.boot-enabled", "f:host.absent", "f:gpu1.post-hang",
-		"f:gpu1.temp.hold", "i:gpu1.temp", "bios.other.active", "nic1.fw.active", "host.staged.x", "host.setting.x",
-		"host.media.x", "host.cable.x", "host.link-down.x"} {
+		"gpu1.supplies", "gpu1.renewed", "host.renewed", "psu1.resets", "node.resets", "psu1.boot-enabled",
+		"f:host.absent", "f:gpu1.post-hang", "f:gpu1.temp.hold", "i:gpu1.temp", "bios.other.active", "nic1.fw.active",
+		"host.staged.x", "host.setting.x", "host.media.x", "host.cable.x", "host.link-down.x"} {
 		if _, err := platform.Load(tree(map[string]string{"hardware.yaml": strings.Replace(hw, guard,
 			fmt.Sprintf("%q", "mirror("+key+") == x"), 1)}), b1); !errors.Is(err, platform.ErrReference) {
 			t.Errorf("a guard on %s: %v, want it refused as naming nothing", key, err)

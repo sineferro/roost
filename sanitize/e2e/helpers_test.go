@@ -861,8 +861,8 @@ func reportOf(t *testing.T, out string) wantReport {
 		t.Fatal(err)
 	}
 	var r wantReport
-	if err := json.Unmarshal(data, &r); err != nil || r.Report != 2 {
-		t.Fatalf("the report is not one JSON object of version 2: %v", err)
+	if err := json.Unmarshal(data, &r); err != nil || r.Report != 2 && r.Report != 3 {
+		t.Fatalf("the report is not one JSON object of a version that is written: %v", err)
 	}
 	return r
 }

@@ -553,6 +553,45 @@ func TestEnumeratedAttributes(t *testing.T) {
 				t.Errorf("a body of another type: context %q, want %q", got, bare)
 			}
 		})
+		t.Run("a setting that says when a password is asked for is none by its name and its word, with no registry held",
+			func(t *testing.T) {
+				with := func(name, v string) string { return rvBios(id, map[string]string{name: v}) }
+				found := func(bios string, docs ...attrDoc) bool {
+					got := enumFound(t, bios, 0, docs...)
+					delete(got, "/Oem/Rv/RvSetupPwdLock") // rvBios's own
+					return len(got) > 0
+				}
+				for name, words := range map[string][]string{
+					"PasswordCheck_01A9":      {"Setup", "Always", "Never", "Enabled", "Disabled"},
+					"RvPowerOnPasswordPrompt": {"Always"}, "PasswordRequired_0001": {"Setup"},
+					"PasswordPolicy_0001": {"Enabled"}} {
+					for _, v := range words {
+						if found(with(name, v)) {
+							t.Errorf("%s: %s is a finding", name, v)
+						}
+					}
+				}
+				for name, v := range map[string]string{"PasswordCheck_01A9": "Setup1", "PasswordCheck_01AA": "setup",
+					"PasswordCheck": "Always on", "SetupPassword_01A9": "Setup", "PasswordCheckValue": "Setup",
+					"PasswordCheck_01A9F": "Setup", "UserPwdCheck": "Setup"} {
+					if !found(with(name, v)) {
+						t.Errorf("%s: %s is no finding", name, v)
+					}
+				}
+				const ask = "PasswordCheck_01A9"
+				for what, attr := range map[string][]string{"does not have it": {"RvOther", "String"},
+					"types it String": {ask, "String"}, "does not list the word": {ask, "Enumeration", "Always"}} {
+					if !found(with(ask, "Setup"), attrDoc{url: at, body: rvRegistry(id, attr)}) {
+						t.Errorf("no finding where the registry %s", what)
+					}
+				}
+				if !found(with(ask, "Setup"), attrDoc{url: at, body: rvRegistry("RvOther.v1_0_0", []string{ask, "Password"})}) {
+					t.Error("no finding where another registry types it Password")
+				}
+				if !found(`{"Oem": {"` + ask + `": "Setup"}}`) {
+					t.Error("no finding outside a Bios's attributes")
+				}
+			})
 		t.Run("a reason gives no attribute's name, value, registry Id or type as read", func(t *testing.T) {
 			const name, value, rid, typ = "RvLeakAttrPwd", "vlLeak7Qz", "RvLeakRegId.v1_0_0", "RvLeakTypeWord"
 			bios := rvBios(rid, map[string]string{name: value})

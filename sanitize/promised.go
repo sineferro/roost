@@ -25,7 +25,7 @@ const (
 
 var promises = map[string]promise{
 	"AdditionalVersions": promiseVersion, "SoftwareId": promiseID,
-	"Model": promisePart, "PartNumber": promisePart, "SparePartNumber": promisePart,
+	"Model": promisePart, "SKU": promisePart, "PartNumber": promisePart, "SparePartNumber": promisePart,
 	"Digest": promiseDigest, "Hash": promiseDigest, "HashValue": promiseDigest, "Measurement": promiseDigest,
 	"MeasurementSummary": promiseDigest, "OAuthServiceSigningKeys": promiseDigest, "SignatureString": promiseDigest,
 	"Thumbprint": promiseDigest, "UefiSignatureOwner": promiseDigest,

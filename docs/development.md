@@ -122,9 +122,10 @@ by line, and run the test again without `-update`: a file that changes twice is 
 | The capability reference | `go test ./platform -run '^TestCapabilityReference$' -update` |
 | The schemas of a roost's files | `go test -tags testhooks ./format/{machinefile,roostdir,scenariofile,toolfile} ./platform ./platform/profile -run '^TestRoostSchema$' -update` |
 
-Four more pages are written by hand and held to the code by a test:
+Five more pages are written by hand and held to the code by a test:
 
 - [roost.md](reference/roost.md) has a row for each key of each file: `TestSchemaReference`, in `format/roostdir`.
+- [keys.md](reference/keys.md) has a row for each class and word of a machine's keys: `TestKeysPage`, in `platform/statekey`.
 - [sanitize-report.md](reference/sanitize-report.md) and [capture-format.md](reference/capture-format.md) list each member:
   `TestReportPageMembers` and `TestCapturePageMembers`, in `sanitize`.
 - [first-roost.md](guides/first-roost.md) prints what it shows: `TestFirstRoostGuide`, in `cmd/roost`, runs its commands.

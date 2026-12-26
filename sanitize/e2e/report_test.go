@@ -583,6 +583,8 @@ func TestReport(t *testing.T) {
 			want   int
 		}{{hashed, 1}, {tagged, 0}} {
 			alone := copyTree(t, out)
+			// Without its report the GUIDs that the run wrote would be findings.
+			writtenFile(t, defaultReport(alone), readFile(t, defaultReport(out)))
 			insertMembers(t, alone, "/redfish/v1", c.member)
 			if v := runVerify(t, "--in", alone, "--waivers", fixture); v.code != c.want {
 				t.Errorf("%s alone: verify exited %d, want %d (%q)", c.member[0], v.code, c.want, v.stderr)

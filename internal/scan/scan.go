@@ -275,7 +275,7 @@ func grouped(v string, i, j int) bool {
 }
 
 // quads finds an identifier of 64 bits in four groups of four hex digits, as InfiniBand's tools write a GUID.
-func quads(v string, add func(int, string, string)) {
+func quads(v string, drawn drawnFunc, add func(int, string, string)) {
 	const size = 19
 	for i := 0; i+size <= len(v); i++ {
 		g := v[i : i+size]
@@ -283,7 +283,7 @@ func quads(v string, add func(int, string, string)) {
 			continue
 		}
 		d := identity.Hex(g)
-		if len(d) != 16 || uniform(d) || identity.Serial.Drawn(d) {
+		if len(d) != 16 || uniform(d) || drawn(identity.Serial, d) {
 			continue
 		}
 		if fromMAC(d) || !pciVendors[d[:4]] && !pciVendors[d[8:12]] {
@@ -315,7 +315,7 @@ func hexRuns(v string, drawn drawnFunc, add func(int, string, string)) {
 				add(i, run, MAC)
 			}
 		case (len(run) == 16 || len(run) == 32) && named(v, i) >= 0 && (j >= len(v) || !alnum(v[j])):
-			if at := named(v, i); !drawn(identity.Serial, run) && !uniform(strings.ToLower(run)) {
+			if at, d := named(v, i), strings.ToLower(run); !drawn(identity.Serial, d) && !uniform(d) {
 				add(at, v[at:j], Hex)
 			}
 		case glued(v, i, j, "-:"):
@@ -583,7 +583,7 @@ func Raw(v string, path bool) []Found {
 	return Except(v, path, func(identity.Class, string) bool { return false })
 }
 
-// drawnFunc says whether a text is a pseudonym of a class, so the scan leaves it. A MAC's is asked of its digits.
+// drawnFunc says whether a text is a pseudonym of a class, so the scan leaves it. A MAC's and a GUID's is asked of its digits.
 type drawnFunc func(identity.Class, string) bool
 
 // Except is Matched but for the texts drawn takes for pseudonyms, in place of those in the marked form of one.
@@ -593,7 +593,7 @@ func Except(v string, path bool, drawn func(identity.Class, string) bool) []Foun
 	pairRuns(v, drawn, add)
 	dotted(v, drawn, add)
 	uuids(v, drawn, add)
-	quads(v, add)
+	quads(v, drawn, add)
 	hexRuns(v, drawn, add)
 	ipv4(v, add)
 	ipv6(v, add)

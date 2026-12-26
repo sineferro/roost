@@ -12,7 +12,8 @@ import (
 func TestServiceLabels(t *testing.T) {
 	t.Parallel()
 	const sensor = "/redfish/v1/Chassis/1/Sensors/Temp"
-	for label, stays := range map[string]bool{"SXM1": true, "SXM1, PSU2": true, "SXM4711": false, "SXM1, rvlab": false} {
+	for label, stays := range map[string]bool{"SXM1": true, "SXM1, PSU2": true, "P1-DIMMA1": true,
+		"RISER 1 slot 2 (12)": true, "SXM4711": false, "SXM1, rvlab": false, "R1-DIMMA1": false} {
 		t.Run(label, func(t *testing.T) {
 			t.Parallel()
 			unit := `{"Location": {"PartLocation": {"ServiceLabel": "` + label + `"}}}`

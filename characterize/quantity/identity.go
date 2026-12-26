@@ -164,35 +164,28 @@ func factAt(typ, p string) fact {
 
 // value is the form of s in which equal ones are equal, "" for a placeholder and for what is no such fact.
 func (f fact) value(s string) string {
+	digits := 0
 	switch f {
 	case serialFact, partNumberFact:
-		if serial(s) && !even(s) {
+		if s = unpadded(s); serial(s) && !even(s) {
 			return s
-		}
-	case uuidFact:
-		if identity.UUID.Admits(s) && !even(s) {
-			return identity.Hex(s)
-		}
-	case macFact: // a group's address is no port's own
-		if identity.MAC.Admits(s) && !even(s) && strings.IndexByte("13579bdfBDF", s[1]) < 0 {
-			return identity.Hex(s)
-		}
-	case portFact, nodeFact, otherFact:
-		if guidForm.MatchString(s) && !even(s) {
-			return identity.Hex(unprefixed(s))
 		}
 	case idFact:
 		return s
+	case uuidFact:
+		digits = identity.UUIDDigits
+	case macFact:
+		digits = identity.MACDigits
+	case portFact, nodeFact, otherFact:
+		digits = identity.GUIDDigits
 	}
-	return ""
+	_, number, _ := identity.In(s, digits)
+	d := identity.Digits(number)
+	if f == macFact && d != "" && strings.IndexByte("13579bdf", d[1]) >= 0 {
+		return "" // a group's address is no port's own
+	}
+	return d
 }
-
-// guidForm is a GUID of 64 bits, as InfiniBand's are.
-var guidForm = regexp.MustCompile(`^(?:(?:0[xX])?[0-9a-fA-F]{16}|[0-9a-fA-F]{4}(?:[:-][0-9a-fA-F]{4}){3}|` +
-	`[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){7}|[0-9a-fA-F]{2}(?:-[0-9a-fA-F]{2}){7})$`)
-
-// unprefixed is s in lower case without the prefix of a hexadecimal number.
-func unprefixed(s string) string { return strings.TrimPrefix(strings.ToLower(s), "0x") }
 
 // bare is the letters and digits of s in lower case.
 func bare(s string) string {
@@ -206,7 +199,7 @@ func bare(s string) string {
 
 // even says whether the letters and digits of s are one repeated, as a placeholder's zeros are.
 func even(s string) bool {
-	b := bare(unprefixed(s))
+	b := bare(strings.TrimPrefix(strings.ToLower(s), "0x"))
 	return b == "" || strings.Trim(b, b[:1]) == ""
 }
 
@@ -219,8 +212,9 @@ func NamesPart(rows []platform.StatedRow, has func(part string) bool) bool {
 			return false
 		}
 		k, _ := Source(r.Source).Key()
-		part, ok := k.Identified()
-		return ok && has(part) || strings.HasPrefix(r.Source, quantityPrefix) && strings.Contains(r.Source, "{")
+		part, f, _ := k.Identity()
+		return f != statekey.NoNumber && has(part) ||
+			strings.HasPrefix(r.Source, quantityPrefix) && strings.Contains(r.Source, "{")
 	})
 }
 
@@ -240,9 +234,9 @@ func Identities(rs []Resource, show func() Shown, t Table, rows []platform.State
 		not: map[statekey.Key]bool{}, by: map[text][]shown{}, owners: map[text]string{}, serials: map[string][]string{}}
 	for at, r := range x.bound {
 		k, _ := r.Source.Key()
-		part, ok := k.Identified()
+		part, f, _ := k.Identity()
 		path, pointer, _ := strings.Cut(at, "#")
-		if !ok || !has(part) || !partIdentity.MatchString(pointer) {
+		if f == statekey.NoNumber || !has(part) || !partIdentity.MatchString(pointer) {
 			continue
 		}
 		holder := path + "#" + pointer[:strings.LastIndexByte(pointer, '/')]
@@ -509,7 +503,8 @@ func (x *identities) portsOf(cards map[string][]shown) (ports [2][]port) {
 		if p.part == "" || slices.ContainsFunc(p.of, func(s shown) bool { return seen[s.value] }) {
 			continue
 		}
-		// The sanitizer gives two spellings of a GUID two pseudonyms, so a port and a function that differ may still be one.
+		// A capture sanitized before a GUID had one pseudonym shows another in each spelling, so a port and a function that
+		// differ may still be one.
 		naming := of
 		if functioned[p.part] {
 			naming = slices.DeleteFunc(slices.Clone(of), func(at string) bool { return !cardFunction.MatchString(at) })
@@ -552,7 +547,8 @@ func (x *identities) namer(p port) func(face) (string, bool) {
 			step()
 			if r, bound := x.bound[s.at()]; bound {
 				k, _ := r.Source.Key()
-				name, ported := portOf(k, p.part)
+				part, _, name := k.Identity()
+				ported := part == p.part && name != ""
 				if !ported && s.at() == by.at() {
 					return nil, false
 				}
@@ -611,17 +607,6 @@ func (u units) in(digits string) bool {
 	return false
 }
 
-// portOf is the port of part that k names the address or the GUID of.
-func portOf(k statekey.Key, part string) (string, bool) {
-	if _, ok := k.Identified(); !ok {
-		return "", false
-	}
-	if name, ok := strings.CutPrefix(string(k), string(statekey.MAC(part, ""))); ok {
-		return name, true
-	}
-	return strings.CutPrefix(string(k), string(statekey.GUID(part, "")))
-}
-
 // certain is the places to bind, of the keys whose places all show one value, those that rows bind already among them.
 func (x *identities) certain() map[string]statekey.Key {
 	for _, r := range x.bound {
@@ -631,8 +616,7 @@ func (x *identities) certain() map[string]statekey.Key {
 			continue
 		}
 		x.not[k] = true
-		part, _ := k.Identified()
-		if name, ok := portOf(k, part); ok { // the name is another port's
+		if part, _, name := k.Identity(); name != "" { // the name is another port's
 			x.not[statekey.MAC(part, name)], x.not[statekey.GUID(part, name)] = true, true
 		}
 	}

@@ -61,22 +61,29 @@ func (f form) write(digits string) string {
 	return strings.Join(groups, f.sep)
 }
 
-// hexNotations reads value in any of forms, with either case of digit, and writes it in each, upper
-// case then lower.
-func hexNotations(c Class, value string, forms []form) ([]string, error) {
+// readForms is the digits, in lower case, of a value written in any of forms, with either case of digit.
+func readForms(value string, forms []form) (string, bool) {
 	for _, f := range forms {
 		digits := strings.ReplaceAll(value, f.sep, "")
-		_, err := hex.DecodeString(digits)
-		if err != nil || len(digits) != f.digits() || !strings.EqualFold(f.write(digits), value) {
+		if len(digits) != f.digits() || strings.Trim(digits, hexDigit+"ABCDEF") != "" || f.write(digits) != value {
 			continue
 		}
-		var out []string
-		for _, g := range forms {
-			out = append(out, g.write(strings.ToUpper(digits)), g.write(strings.ToLower(digits)))
-		}
-		return out, nil
+		return strings.ToLower(digits), true
 	}
-	return nil, fmt.Errorf("identity: not a %s", c)
+	return "", false
+}
+
+// hexNotations reads value in any of forms and writes it in each, upper case then lower.
+func hexNotations(c Class, value string, forms []form) ([]string, error) {
+	digits, ok := readForms(value, forms)
+	if !ok {
+		return nil, fmt.Errorf("identity: not a %s", c)
+	}
+	var out []string
+	for _, f := range forms {
+		out = append(out, f.write(strings.ToUpper(digits)), f.write(digits))
+	}
+	return out, nil
 }
 
 func certNotations(value string) ([]string, error) {

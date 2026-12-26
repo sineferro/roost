@@ -43,6 +43,8 @@ type plan struct {
 	set             *rules.Set
 	// drawn is the pseudonym of each collected original, in collection order.
 	drawn []string
+	// guids are the digits of the pseudonyms drawn for GUIDs but those of the sweep's own, which written adds.
+	guids []string
 	// vendor says whether a lower-case Model value is a name original left as the Model holds it.
 	vendor func(string) bool
 	// versions are the dotted tokens of the tree's version values, which the scan and collection take for no address.
@@ -89,6 +91,18 @@ func styled(value, r string) func(string) string {
 			return strings.ToUpper(r)
 		}
 		return r
+	}
+}
+
+// respell is styled for a GUID r, but that the 0x of a found GUID says nothing of its case. A text that is none, whose
+// pseudonym came to look like one, has not the digits to write r by.
+func respell(value, r string) func(string) string {
+	digits, other := identity.Digits(r), styled(value, r)
+	return func(found string) string {
+		if found == value || guidIn(found) == "" {
+			return other(found)
+		}
+		return identity.WriteAs(found, digits)
 	}
 }
 
@@ -245,7 +259,7 @@ type draft struct {
 	aliases   map[identity.Original][]string
 	classedBy map[identity.Original][]rules.Origin
 	members   names // the capture's member names
-	room      int   // the bytes the collected-bytes cap has left, which the parts of names take from
+	room      int   // the bytes the collected-bytes cap has left, which the parts of names and the spellings of GUIDs take from
 }
 
 // buildPlan draws every pseudonym and builds the sweep.
@@ -254,12 +268,17 @@ func buildPlan(d draft) (*plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	drawn, err := identity.Pseudonyms(d.key, drawnFor(values), d.opts)
+	// Last, so that no other pseudonym moves for them.
+	made := madeGUIDs(d.list)
+	drawn, err := identity.Pseudonyms(d.key, append(drawnFor(values), made...), d.opts)
 	if err != nil {
 		return nil, err
 	}
+	drawn, own := drawn[:len(values)], drawn[len(values):]
 	p := d.plan(drawn[:len(d.list)])
+	p.guids = guidsOf(drawn)
 	p.register(d, values, drawn)
+	p.sw.addMade(made, own)
 	p.sw.build()
 	return p, nil
 }
@@ -280,7 +299,7 @@ func drawnFor(values []identity.Original) []identity.Original {
 	return out
 }
 
-// values are the originals to draw for: the list, then the other spellings of its addresses and digits and the parent
+// values are the originals to draw for: the list, then the other spellings of its addresses, digits and GUIDs and the parent
 // domains of its names, each drawn to match.
 func (d draft) values() ([]identity.Original, error) {
 	values, room := slices.Clone(d.list), d.room
@@ -296,6 +315,16 @@ func (d draft) values() ([]identity.Original, error) {
 	}
 	for _, v := range d.list {
 		switch sweeps[v.Class] {
+		case sweepText:
+			if d.isWord(v) {
+				continue
+			}
+			for _, o := range respelled(v) {
+				if room -= len(o.Value); room < 0 {
+					return nil, errTooMany
+				}
+				aux(o)
+			}
 		case sweepHex:
 			if forms, err := identity.Notations(v.Class, v.Value); err == nil {
 				for _, f := range forms {
@@ -379,8 +408,12 @@ func (p *plan) register(d draft, values []identity.Original, drawn []string) {
 		}
 	}
 	written := func(v identity.Original, r string) {
+		repl := styled
+		if guidIn(r) != "" {
+			repl = respell
+		}
 		for _, f := range slices.Concat([]string{v.Value}, d.aliases[v]) {
-			p.sw.add(f, pattern{repl: styled(f, r), class: string(v.Class)})
+			p.sw.add(f, pattern{repl: repl(f, r), class: string(v.Class)})
 		}
 	}
 	var digits hexForms

@@ -42,13 +42,16 @@ var pseudonymIn = regexp.MustCompile(`(?i)\b(host|dom|user)-[0-9a-f]{8}`)
 func (j *jsonScan) run(data []byte) error {
 	var lastPtr, lastStr string
 	// A hit comes before the string it is at.
-	keepAt, reviewedAt, ruledAt, secretAt := -1, -1, -1, -1
+	keepAt, reviewedAt, ruledAt, secretAt, skuAt := -1, -1, -1, -1, -1
 	hit := func(h rules.Hit) {
 		if j.trace && h.Kind == rules.Identify && h.Original.Class == identity.Secret {
 			secretAt = h.Offset
 		}
 		if j.set == nil {
 			return
+		}
+		if j.keptSKU(h) {
+			skuAt = h.Offset
 		}
 		switch h.Kind {
 		case rules.Keep:
@@ -142,7 +145,7 @@ func (j *jsonScan) run(data []byte) error {
 			}
 		}
 		j.paths(js, v)
-		if j.body && js.Kept {
+		if j.body && (js.Kept || js.Start == skuAt) {
 			j.keeps(js, v)
 		}
 		if j.body && !js.Ruled {
@@ -193,6 +196,11 @@ func (j *jsonScan) run(data []byte) error {
 		return j.s.text(w, v, o)
 	})
 	return err
+}
+
+// keptSKU says whether h is a SKU that the run kept, a part number beside it or not.
+func (j *jsonScan) keptSKU(h rules.Hit) bool {
+	return h.SKU && j.s.opts.products[productText(h.Original.Value)]
 }
 
 // placed records the credentials of string v that its place tells: v itself where a rule names it a secret, and those
@@ -258,7 +266,7 @@ func (j *jsonScan) credentialAt(w where, js rules.Leaf, v string, beside told, a
 		// A value the registry lists is a setting's word, not a credential; a reviewer is told why any other stood.
 		if j.bios && len(js.Names) == 2 && js.Names[0] == "Attributes" && !js.Index[1] {
 			why := j.s.unlisted(j.file, js.Names[1], v)
-			if why == "" {
+			if why == "" || why == noRegistry && beside == 0 && asksPassword(name, v) {
 				return false, nil
 			}
 			note += "; " + why
@@ -298,8 +306,14 @@ func (j *jsonScan) embedded(w where, outer rules.Leaf, v string, depth int, at f
 		return nil
 	}
 	beside := j.s.told(doc, false, false)
-	_, err := j.cred.Scan(doc, false, nil, func(js rules.Leaf) error {
-		if js.Kept {
+	skuAt := -1
+	hit := func(h rules.Hit) {
+		if j.keptSKU(h) {
+			skuAt = h.Offset
+		}
+	}
+	_, err := j.cred.Scan(doc, false, hit, func(js rules.Leaf) error {
+		if js.Kept || js.Start == skuAt {
 			j.keeps(js, rules.Unquote(doc[js.Start:js.End]))
 		}
 		if js.Name {

@@ -97,7 +97,7 @@ func (b *builder) requests(m *bmc, pl *plan, read []string) []sent {
 		}
 		return h
 	}
-	login := []byte(`{"UserName": ` + jsonText(m.account) + `, "Password": "` + tracePassword + `"}`)
+	login := fmt.Appendf(nil, `{"UserName": %s, "Password": %s}`, jsonText(m.account), jsonText(tracePassword))
 	xs := []sent{{method: "GET", path: serviceRoot, headers: client("")},
 		{method: "POST", path: sessionsPath, body: login, headers: append(client(""),
 			[2]string{"Content-Type", "application/json"}, [2]string{"Content-Length", strconv.Itoa(len(login))})}}

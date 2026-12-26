@@ -170,7 +170,7 @@ func TestScanWithRules(t *testing.T) {
 func FuzzScanLeaves(f *testing.F) {
 	for _, s := range []string{`{"SerialNumber": "ABC12345", "Kept": "k", "N": [1, {"Looked": "x"}]}`, `[]`, `"s"`,
 		`{"a": {"b": ["c", 2.5e3]}}`, `{"Word": "w", "Oem": {"V": {"BoardSN": "x"}}}`,
-		`{"@odata.type": "#A.v1.A", "SerialNumber": 12}`} {
+		`{"@odata.type": "#A.v1.A", "SerialNumber": 12}`, `{"PartNumber": "RV-100 ", "A": {"SKU": "RV-1"}, "SKU": "RV-100"}`} {
 		f.Add([]byte(s))
 	}
 	set := setOf(f, baseFile(f), shipped(f, "extra", props(

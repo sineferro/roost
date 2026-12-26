@@ -202,8 +202,9 @@ With the report beside the output, as a roost run leaves it, verify applies the 
 `--rules` you give must name the same files in the same order, and a rule file whose name or SHA-256 differs from
 the report's exits 2, naming the file. `base` is not held to its digest, since a new release may change it. Without a
 report beside the output, verify says so on standard error and holds no file to a digest, and says what it checked and that it
-cannot vouch for the rest: exit 0 then says less. Keep the report beside the output. When the rule files are a
-roost's, give `--roost`, or verify exits 2 with the file unknown.
+cannot vouch for the rest: exit 0 then says less. It also exits 1 if the output holds a GUID in groups or in pairs, whose
+pseudonym only the report tells from an original. Keep the report beside the output. When the rule files are a roost's, give
+`--roost`, or verify exits 2 with the file unknown.
 
 `--denylist FILE` adds words the scan reports, one per line. `--waivers FILE` waives findings you have checked: a
 first line `{"waivers":2}`, then one JSON object per finding with its `file`, `pointer`, `offset` and `matcher`, as
@@ -389,20 +390,33 @@ with a metric's label. The number that a proxy or server gave a request is redac
 written as a host or an address, with a digit, a dot, a hyphen or a colon; a plain word is left, and the report's `kept` shows
 the header.
 
+A `ServiceLabel` is replaced too, but for one that says only which part of the machine it is on: a word for a part or a slot with
+a short number, as `SXM1` or `PCIe Slot 3`, up to four of these with commas between, a memory slot with its processor, as
+`P1-DIMMA1`, and a slot of a riser, as `RISER 1 slot 2 (12)`. A label with any other word, a maker's or a product's too, is
+replaced, since nothing tells it from a site's own.
+
 A value of fewer than four letters and digits, as the user `bob` or the rack `B12`, is replaced where it stands alone under such
 a name, and is not looked for elsewhere, where it would be found inside other words. The same goes for a value that only its
 member's name says is an identifier, and that the capture has as an `Id`, a model, a part number or a version too. Each such place
 is listed for review. A number too short to draw another for becomes 0.
 
-What tells a product stays: a version, a model, a part's number, a menu's path. Some controllers write a card's GUID or MAC
-address there, as the version of a firmware. One written with colons is replaced: a MAC address, a GUID in eight pairs and, in
-a version, one in four groups, a label such as `GUID:` before it or not. In a registry or a schema, which no rule reads, it is a
-finding instead, unless a resource of the capture shows it too. Members that hold a digest, as `Thumbprint`, are left whole.
+What tells a product stays: a version, a model, a part's number, a menu's path. A `SKU` does too where the `PartNumber` or the
+`Model` beside it, in the same JSON object, has the same text, blanks at the ends aside, and so does any other `SKU` with that
+text, as a system's with its chassis's. The rest are replaced, as some makers write the unit's tag there. All with that text
+are too, and the part number with them, where it holds a shape that the scan finds, as an address or a digest, where the
+capture has it, in any case, as anything else that is replaced, such as a `SerialNumber` or an `AssetTag`, or where `--map-in`
+has it.
+
+Some controllers write a card's GUID or MAC address in such a member, as the version of a firmware. One written with colons is
+replaced: a MAC address, a GUID in eight pairs and, in a version, one in four groups, a label such as `GUID:` before it or not.
+In a registry or a schema, which no rule reads, it is a finding instead, unless a resource of the capture shows it too. Members
+that hold a digest, as `Thumbprint`, are left whole.
 Four groups that start with a common PCI vendor's number are taken for a device's IDs, unless they are plainly made from a
 MAC address. Without colons a GUID or an address cannot be told from a version or a digest: it stays, and nothing says so,
-unless another member, as `NodeGUID`, shows the same text. roost v0.4.0 and earlier left those with colons as well, and told
-of them in the report's `kept` alone: verify such an output with this release, and where that finds one, sanitize the raw
-capture again.
+unless a member that a rule names, as `NodeGUID`, shows the same number, or one shows the MAC address that the GUID is
+made from. Then each is replaced, in whatever spelling either is written, and [the two still agree](../data-path.md); but a GUID
+of decimal digits alone, which may be a serial number, only in the spellings that were found, unless the address tells it. roost v0.4.0 and earlier left those with colons as well, and told of them in the report's `kept`
+alone: verify such an output with this release, and where that finds one, sanitize the raw capture again.
 
 A value a rule classes as a secret is redacted where it stands and swept from the rest of the capture. When the value
 is an ordinary word, a member name or enum value of the DMTF schemas, or a string a vocabulary rule's member such as
@@ -415,11 +429,13 @@ swept as any text is. Default passwords such as `admin` or `password` are such w
 share the capture. A password in a URL is swept the same way, unless it is such a word or has three characters or fewer:
 then it is redacted in the URL alone.
 
-A BIOS setting under a name that reads as a credential's is no `credential` finding when the attribute registry the
-`Bios` resource names, held in the capture, declares that attribute an enumeration and lists the value: it is one of a
-fixed set of choices, not a secret. With that registry missing, unreadable or too large, the value is reported. A setting
-that any attribute registry in the capture declares a password is redacted whatever its name is, and swept from the rest of
-the capture as a value a rule classes is, so take the registries with the capture.
+A BIOS setting under a name that reads as a credential's is no `credential` finding when the attribute registry the `Bios`
+resource names, held in the capture, declares that attribute an enumeration and lists the value: it is one of a fixed set of
+choices, not a secret. With that registry missing, unreadable or too large, the value is reported. One kind is not: where the
+capture has no such registry, `Setup`, `Always`, `Never`, `Enabled` or `Disabled` says when a password is asked for, under a
+name that ends in `PasswordCheck`, `PasswordPrompt`, `PasswordRequired` or `PasswordPolicy`, with `_` and four hex digits after
+it or not. A setting that any attribute registry in the capture declares a password is redacted whatever its name is, and swept
+from the rest of the capture as a value a rule classes is, so take the registries with the capture.
 
 `--trace` and `--metrics` sanitize a recorded trace and an exporter's `/metrics` file taken with the capture, with the
 same mapping, into `--trace-out` and `--metrics-out`. The metrics output is marked by `<metrics-out>.UNSANITIZED`

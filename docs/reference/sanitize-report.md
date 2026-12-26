@@ -100,8 +100,11 @@ follow. The stage that fills a member is in parentheses. Every member but `unrea
 entries is `[]`, never `null`.
 
 <!-- members: report. A test in package sanitize holds this list to the report's Go type. -->
-- `report` (report): the report's format, `2`, which is the one that is read. A report of another is refused by
-  `roost capture verify`, `roost gaps` and `roost scaffold`, and one of a later says that a later release may read it.
+- `report` (report): the report's format, `2` or `3`, which are the ones that are read. A report of another is refused by
+  `roost capture verify`, `roost gaps` and `roost scaffold`, and one of a later says that a later release may read it. The two
+  have the same members. It is `3` where the output holds a pseudonym that nothing but `guids` tells from an original, a GUID's
+  in groups or in pairs: a release up to v0.4.1 does not know that list and would report the pseudonym as a finding, so it is
+  to refuse the report instead. Any other output has `2`, which such a release still verifies.
 - `sanitizer` (report): the version of roost that ran, after `roost/`, whichever program it ran in. When a release mends
   the sanitizer, it tells which outputs to make again.
 - `counts`: the counts below.
@@ -151,7 +154,9 @@ entries is `[]`, never `null`.
   of a capture's `Bios` body is none when the attribute registry the body names gives that attribute `Type`
   `Enumeration` and lists the string, spelled exactly, as a `ValueName`: the registry of that `Id` the capture holds,
   else those the registry files' `Location`s give for the name. Copies list only what all of them list, in any order;
-  a location where the capture holds no registry, or registries past the scan's bound, list none. Such a finding's
+  a location where the capture holds no registry, or registries past the scan's bound, list none. Where the capture holds no
+  registry for the body, a setting that says when a password is asked for is none either, by
+  [a closed list of names and words](../guides/capture.md#what-a-run-does-with-a-value-it-replaces). Such a finding's
   context ends with why no registry exempted it: `no attribute registry found`, `registry lacks the attribute`,
   `registry types it <type>` (`Enumeration`, `String`, `Integer`, `Boolean`, `Password`, or `other` for any other),
   `value not listed`, `registry bound passed`, or `registry copies disagree` when the copies give different reasons.
@@ -257,6 +262,11 @@ entries is `[]`, never `null`.
 - `macs` (report): the pseudonyms that the run wrote for MAC addresses, their 12 digits in lower case, each once and in order.
   They are text of the output. A pseudonym keeps the address's first three octets, unless `replace-oui` is set, and has `5a` for its
   fourth, as a machine's own address may, so a verify tells the two apart by this list.
+- `guids` (report): the pseudonyms that the run drew for GUIDs of 64 bits, and for serial numbers of 16 digits, their 16
+  digits in lower case, each once and in order. One that the run drew and wrote nowhere is among them, as is a serial number's
+  that came to look like a GUID. That of a GUID which only a MAC address of the capture tells of is there where it was written
+  alone. Such a pseudonym has no form that tells it: one made from a MAC address has `5a` after its middle, as an original may.
+  So a verify tells it from an original by this list.
 - `kept` (sweep, scan): left out when there is none or when a finding is unwaived: each distinct text that the output holds
   as it came, but for what was replaced in it, so that a person can read one page and not all of the output. It holds text of
   the output, no more: a name in it that should not be there is in the output too. Not in it are the registries and schemas,
@@ -299,13 +309,14 @@ entries is `[]`, never `null`.
   The values that an annotation of a property gives (`HostName@Redfish.AllowableValues`) are here under the annotation's name,
   and an `ETag`, a member's or a header's, where it is not made of a digest, a date, a number or base64.
   A number that a `MetricValue` or a `Reading` gives as a string is not here: it changes from one pass to the next.
-  A string that a keep rule names stays, but for a MAC address or a GUID written with colons in it, as
-  [the capture guide](../guides/capture.md) says, and is here unless it is plainly what its member promises. A
-  version, a part number or a model is that if it is made of numbers, codes of capitals and digits, words of up to three
-  letters and the words of the vocabulary and of releases (`dirty`, `beta`), and holds no shape that the scan finds, no sign
-  but those a version has, no eight digits in a row but a date's, no address where a part number goes, and, of a version, no
-  code that a serial number may be. A hash or a signature is that if it is hex digits or base64. A serial number written
-  alone where a part number goes, and an address where a version goes, cannot be told from one.
+  A string that a keep rule names, or a `SKU` with the text of the part number or the model beside one, stays, but for a MAC
+  address or a GUID written with colons in it, as [the capture guide](../guides/capture.md) says, and is here unless it is
+  plainly what its member promises, a `SKU` a part number. A version, a part number or a model is that if it is made of numbers,
+  codes of capitals and digits, words of up to three letters and the words of the vocabulary and of releases (`dirty`, `beta`),
+  and holds no shape that the scan finds, no sign but those a version has, no eight digits in a row but a date's, no address
+  where a part number goes, and, of a version, no code that a serial number may be. A hash or a signature is that if it is hex
+  digits or base64. A serial number written alone where a part number goes, and an address where a version goes, cannot be told
+  from one.
 - `kept[].file` and `kept[].field`: the output's file, `bodies` standing for all of a capture's, and the label, member or
   header that the text stands under; `body` for an error page. An entry with no field counts the rest, past the first 1000 of a
   file (`inband.maxKept`, `sanitize.maxPassed`) or 1 MiB of texts (`inband.maxKeptBytes`, `sanitize.maxPassedBytes`), and one with a
@@ -334,8 +345,8 @@ On macOS use `shasum -a 256` for `sha256sum`.
 
 ## What capture verify holds to the report
 
-`roost capture verify --in DIR` reads `DIR.sanitize-report.json` when it is there, for its `report`, `rules`, `macs` and
-`pseudonyms` alone.
+`roost capture verify --in DIR` reads `DIR.sanitize-report.json` when it is there, for its `report`, `rules`, `macs`,
+`guids` and `pseudonyms` alone.
 
 - With no `--rules`, verify applies the files the report lists, after base, from the binary or from `--roost`'s
   `sanitizer/` directory.
@@ -345,9 +356,13 @@ On macOS use `shasum -a 256` for `sha256sum`.
   output made by an older build still verifies after an upgrade, unless this build's scan finds what the older one's did not,
   as a GUID written as a version. Verify says on standard error where the report's `version` of base is older than this
   build's, as newer rules have then not been applied, or newer.
-- A `report` other than `2` exits 2, and so does a `pseudonyms.scheme` above this build's, in the report or in the capture's own
-  stamp. `roost record verify` holds a trace's stamp to the same.
+- A `report` other than `2` and `3` exits 2, and so does a `pseudonyms.scheme` above this build's, in the report or in the
+  capture's own stamp. `roost record verify` holds a trace's stamp to the same.
 - A MAC address whose fourth octet is `5a` and that `macs` does not list is a finding: the run did not write it.
+- A GUID in four groups or in eight pairs that `guids` does not list is a finding, unless it starts `5a5a5a5a`, as the
+  pseudonyms of an older build do. A report of one has no `guids`, and the build wrote no other GUID that verify would find.
+  In a member that tells of a product, as `Version` does, it is one
+  [in fewer spellings](../guides/capture.md#what-a-run-does-with-a-value-it-replaces).
 - With no report beside `--in`, verify says so on standard error and holds no file to a digest. It says too that it cannot
   vouch for the output, and what it checked: identifiers by their shape, credentials, the hosts and users that a capture's
   members name, and the denylist's words, and not a serial number or any other word that has no shape of its own. Such an
@@ -355,6 +370,8 @@ On macOS use `shasum -a 256` for `sha256sum`.
 - With no `macs`, for want of a report or in one of an older build, verify says how many addresses have the form of a
   pseudonym, that it cannot tell whether they are, and where the first is. They are no findings, but for each in a schema or a
   registry: no rule reads those, so it may well be an original. Its line says that the report would tell.
+- With no report, every GUID in groups or in pairs is a finding, a pseudonym too, and its line says that the report would
+  tell. Keep the report with the output.
 
 ```console
 $ roost capture verify --in san4 --roost r --rules site
@@ -373,15 +390,16 @@ The first three exit 2. The last scans and exits 0, since the scan found nothing
 ### How verify reads the report
 
 The report reader opens the file without following a link and refuses anything but a regular file. It reads at most
-1 GiB of it (`maxReport`). It decodes the `rules`, `macs` and `pseudonyms` members and skips every other member token by token,
-so a large `findings` list is never held. The list must look as a run writes it:
+1 GiB of it (`maxReport`). It decodes the `rules`, `macs`, `guids` and `pseudonyms` members and skips every other member token by
+token, so a large `findings` list is never held. The list must look as a run writes it:
 
 - `base` first;
 - at most 17 entries (`maxRecorded`);
 - every name valid and none repeated;
 - every version at least 1;
 - every digest 64 lower-case hex digits;
-- every entry of `macs` 12 lower-case hex digits with `5a` for the fourth octet.
+- every entry of `macs` 12 lower-case hex digits with `5a` for the fourth octet;
+- every entry of `guids` 16 lower-case hex digits.
 
 Any other report exits 2: "the report beside --in is not usable". The reader trusts a report that a run wrote within that
 bound. It is not built to withstand a report someone crafted.
@@ -417,5 +435,5 @@ A trace with no stamp is a raw one, the output of a run with findings, or one th
 cannot vouch for it, and what it checked: identifiers by their shape, credentials by their place and shape, and the denylist's
 words. A serial number, a host, a user or any other word that has no shape of its own is not told. It exits 0 when that finds
 nothing, and the marker stays. A MAC address with the fourth octet of a pseudonym is a finding unless the report beside the
-trace lists it in `macs`: with no report, each is one, as a raw trace holds no pseudonym. In a registry or a JSON schema it is one
-of a stamped trace too.
+trace lists it in `macs`, and a GUID in groups or pairs unless it lists it in `guids`: with no report, each is one, as a raw
+trace holds no pseudonym. In a registry or a JSON schema it is one of a stamped trace too.

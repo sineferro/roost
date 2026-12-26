@@ -18,8 +18,6 @@ import (
 	"github.com/sineferro/roost/yamlfile"
 )
 
-var errUsage = &exit.Error{Kind: exit.Usage}
-
 // Run runs the command tree at root with args and on the given streams, and returns the process exit code. A command that
 // serves or records stops as it does on a signal when ctx ends.
 func Run(ctx context.Context, root *cobra.Command, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
@@ -44,16 +42,18 @@ func Run(ctx context.Context, root *cobra.Command, args []string, stdin io.Reade
 	cmd, err := root.ExecuteContextC(ctx)
 	// Cobra's own errors at the root, for a word that names no command, are untyped.
 	if e := (*exit.Error)(nil); err != nil && cmd == root && !errors.As(err, &e) {
-		err = errUsage
-	}
-	if errors.Is(err, errUsage) {
-		fmt.Fprintln(stderr, root.Long)
+		err = report(root, noCommand(root))
 	}
 	return exit.Code(err)
 }
 
+// noCommand refuses a word that names no command, and does not repeat it: it may be a secret.
+func noCommand(root *cobra.Command) error {
+	return exit.Usagef("there is no such command: see %s --help", root.Name())
+}
+
 // New is program's command tree, of tools, run with the environment environ lists. usage is the line that the bare
-// program's help opens with and a usage error prints.
+// program's help opens with.
 func New(program config.Program, usage string, tools []Tool, environ []string) *cobra.Command {
 	root := &cobra.Command{
 		Use:               program.Name,
@@ -62,20 +62,20 @@ func New(program config.Program, usage string, tools []Tool, environ []string) *
 		SilenceUsage:      true,
 		CompletionOptions: cobra.CompletionOptions{DisableDefaultCmd: true},
 		// Cobra's own --version would answer whatever follows it; --version prints the versions alone, and only the bare
-		// program prints help: a word that names no command, a --, or --version set false is a usage error.
+		// program prints help: a --, or --version set false, is a usage error.
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if v, _ := cmd.Flags().GetBool("version"); v && len(args) == 0 {
 				return printVersions(cmd, program)
 			}
 			if len(args) > 0 || cmd.ArgsLenAtDash() >= 0 || cmd.Flags().Changed("version") {
-				return errUsage
+				return report(cmd, malformed(cmd, nil))
 			}
 			return cmd.Help()
 		},
 	}
 	root.Flags().Bool("version", false, "print the version of this build, then the format it reads")
 	root.SetHelpCommand(helpCommand(root))
-	root.SetFlagErrorFunc(func(*cobra.Command, error) error { return errUsage })
+	root.SetFlagErrorFunc(func(cmd *cobra.Command, err error) error { return report(cmd, malformed(cmd, err)) })
 	for _, t := range tools {
 		root.AddCommand(t.command(program, environ))
 	}
@@ -91,7 +91,7 @@ func versionCommand(program config.Program) *cobra.Command {
 		Long:  "Print the version of this build, then the format it reads, as --version does.",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 0 {
-				return errUsage
+				return report(cmd, malformed(cmd, nil))
 			}
 			return printVersions(cmd, program)
 		},
@@ -137,10 +137,10 @@ func helpCommand(root *cobra.Command) *cobra.Command {
 			}
 			return verbs, cobra.ShellCompDirectiveNoFileComp
 		},
-		RunE: func(_ *cobra.Command, args []string) error {
+		RunE: func(help *cobra.Command, args []string) error {
 			cmd, rest, err := root.Find(args)
 			if err != nil || len(rest) > 0 {
-				return errUsage
+				return report(help, noCommand(root))
 			}
 			cmd.InitDefaultHelpFlag()
 			return cmd.Help()
@@ -155,7 +155,7 @@ func completionCommand() *cobra.Command {
 		Short: "Generate the autocompletion script for bash, zsh or fish",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 0 {
-				return errUsage
+				return report(cmd, malformed(cmd, nil))
 			}
 			return cmd.Help()
 		},
@@ -173,7 +173,7 @@ func completionCommand() *cobra.Command {
 			Short: "Generate the autocompletion script for " + sh.name,
 			RunE: func(cmd *cobra.Command, args []string) error {
 				if len(args) > 0 {
-					return errUsage
+					return report(cmd, malformed(cmd, nil))
 				}
 				return sh.gen(cmd.Root(), cmd.OutOrStdout())
 			},

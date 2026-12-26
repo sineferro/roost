@@ -111,6 +111,10 @@ func (j *job) read() error {
 
 func (j *job) draw() error {
 	c := j.c
+	if err := c.addSKUs(); err != nil {
+		return exit.Usagef("the input holds too many identifiers")
+	}
+	j.opts.Carried = slices.Max(append([]int{-1}, c.carriedAt...)) + 1
 	draw := func() (*plan, error) {
 		members := names{all: c.names.all, word: c.isWord, vendor: c.isVendor}
 		return buildPlan(draft{key: j.key, opts: j.opts, leaf: j.leaf, set: j.set, list: c.list, aliases: c.aliases,
@@ -198,7 +202,8 @@ func (j *job) scanFailed(err error) error {
 func (j *job) scanOptions(w *written) scanOptions {
 	return scanOptions{deny: j.deny, waivers: j.waivers, originals: j.plan.sw.spans, regenerated: j.plan.regenerated,
 		kept: w.kept, words: w.words, passed: j.texts, opaque: w.opaque, pages: w.pages, live: j.c.liveSet(),
-		stamping: j.set.Files(), macs: listedMACs(j.plan.macs(j.c.list))}
+		stamping: j.set.Files(), macs: listedPseudonyms(j.plan.macs(j.c.list)),
+		guids: listedPseudonyms(j.plan.written()), products: j.c.products}
 }
 
 type reportDoc struct {
@@ -223,8 +228,10 @@ type reportDoc struct {
 	Ignored       int                 `json:"ignored"`
 	Unread        []unreadText        `json:"unread,omitzero"`
 	// MACs are the digits of the pseudonyms written for MAC addresses, by which a verify tells one from an original.
-	MACs []string     `json:"macs"`
-	Kept []passedText `json:"kept,omitzero"`
+	MACs []string `json:"macs"`
+	// GUIDs are those of the pseudonyms drawn for GUIDs, likewise.
+	GUIDs []string     `json:"guids"`
+	Kept  []passedText `json:"kept,omitzero"`
 }
 
 // report writes the report and returns the unwaived findings. An output that will lose its marker is hashed
@@ -280,11 +287,14 @@ func (j *job) report(out, reportPath string) (int, error) {
 		return out
 	}
 	// A list of nothing is written empty, never null.
-	doc := reportDoc{Report: reportVersion, Sanitizer: version.Build(), Findings: append([]finding{}, j.scanned.findings...),
+	doc := reportDoc{Report: plainReport, Sanitizer: version.Build(), Findings: append([]finding{}, j.scanned.findings...),
 		UnusedWaivers: append([]Waiver{}, unused(j.waivers, j.scanned.used)...), Rules: j.set.Files(),
 		Pseudonyms: identity.DrawOf(j.key), OutputSHA256: sum,
 		Review: append([]reviewEntry{}, j.scanned.review...), Ignored: j.ignored, Drops: masked(w.drops),
-		DroppedETags: masked(w.etags), Unread: j.unread, MACs: p.macs(c.list)}
+		DroppedETags: masked(w.etags), Unread: j.unread, MACs: p.macs(c.list), GUIDs: p.written()}
+	if j.scanned.listed {
+		doc.Report = reportVersion
+	}
 	if open == 0 { // a finding says that more may be left than a person is shown here
 		doc.Kept = j.passed
 		if j.texts != nil {

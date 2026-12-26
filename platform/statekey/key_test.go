@@ -160,13 +160,22 @@ func TestParseKey(t *testing.T) {
 }
 
 // A part's identity is known by the names kept for it alone, and by no signal's that is close to one.
-func TestIdentified(t *testing.T) {
-	for k, want := range map[statekey.Key]statekey.Key{statekey.Serial("card1"): "q:card1.serial",
-		statekey.PartNumber("card1"): "q:card1.part-number", statekey.UUID("card1"): "q:card1.uuid",
-		statekey.MAC("card1", "NIC.1-1"): "q:card1.mac.NIC.1-1", statekey.GUID("card1", "1"): "q:card1.guid.1",
-		statekey.NodeGUID("card1"): "q:card1.guid"} {
-		if part, ok := k.Identified(); k != want || !ok || part != "card1" {
-			t.Errorf("%q is the identity of %q, %v; want %q, of card1", k, part, ok, want)
+func TestIdentity(t *testing.T) {
+	type told struct {
+		key  statekey.Key
+		kind statekey.NumberKind
+		port string
+	}
+	for k, want := range map[statekey.Key]told{
+		statekey.Serial("card1"):         {"q:card1.serial", statekey.SerialKind, ""},
+		statekey.PartNumber("card1"):     {"q:card1.part-number", statekey.PartNumberKind, ""},
+		statekey.UUID("card1"):           {"q:card1.uuid", statekey.UUIDKind, ""},
+		statekey.MAC("card1", "NIC.1-1"): {"q:card1.mac.NIC.1-1", statekey.MACKind, "NIC.1-1"},
+		statekey.GUID("card1", "1"):      {"q:card1.guid.1", statekey.PortGUIDKind, "1"},
+		statekey.NodeGUID("card1"):       {"q:card1.guid", statekey.NodeGUIDKind, ""},
+	} {
+		if part, f, port := k.Identity(); (told{k, f, port}) != want || part != "card1" {
+			t.Errorf("%q tells kind %d of %q, port %q; want %+v of card1", k, f, part, port, want)
 		}
 	}
 	for _, k := range []statekey.Key{
@@ -176,8 +185,8 @@ func TestIdentified(t *testing.T) {
 		"q:.uuid", "q:/redfish/v1/Chassis/1#/SerialNumber", "q:a b.uuid", "card1.uuid", "i:card1.uuid", "f:card1.uuid.hold",
 		"q:", "",
 	} {
-		if part, ok := k.Identified(); ok || part != "" {
-			t.Errorf("%q is the identity of %q, %v; want of none", k, part, ok)
+		if part, f, port := k.Identity(); f != statekey.NoNumber || part+port != "" {
+			t.Errorf("%q tells kind %d of %q, port %q; want of none", k, f, part, port)
 		}
 	}
 }
@@ -203,8 +212,9 @@ func FuzzParseKey(f *testing.F) {
 		if err != nil || again != k || k.String() != s || rebuilt(k) != k {
 			t.Fatalf("%q parsed to %q, then %q (%v), rebuilt %q", s, k, again, err, rebuilt(k))
 		}
-		if part, ok := k.Identified(); ok != (part != "") || ok && !strings.HasPrefix(s, "q:"+part+".") {
-			t.Fatalf("%q is the identity of %q, %v", s, part, ok)
+		if part, f, port := k.Identity(); (f != statekey.NoNumber) != (part != "") ||
+			part != "" && (!strings.HasPrefix(s, "q:"+part+".") || !strings.HasSuffix(s, port)) {
+			t.Fatalf("%q tells kind %d of %q, port %q", s, f, part, port)
 		}
 	})
 }

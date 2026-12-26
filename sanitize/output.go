@@ -375,7 +375,8 @@ func (p *plan) sweepDoc(w *written, d docSweep, body []byte) ([]byte, int, error
 	// A hit comes before the string it is at, so the last one read is the only one a string can have.
 	var hit func(rules.Hit)
 	var read *rules.Set // the rules, when a hit is wanted
-	classedAt, reviewedAt, roughAt, classedTo := -1, -1, -1, ""
+	classedAt, reviewedAt, roughAt := -1, -1, -1
+	var classedTo func(string) string
 	if !d.verbatim {
 		read = d.set
 		hit = func(h rules.Hit) {
@@ -386,7 +387,10 @@ func (p *plan) sweepDoc(w *written, d docSweep, body []byte) ([]byte, int, error
 				return
 			}
 			if o := asRead(h.Original); p.words[o] != "" {
-				classedAt, classedTo = h.Offset, p.words[o]
+				classedAt, classedTo = h.Offset, constant(p.words[o])
+				if o.Class == identity.Serial {
+					classedTo = func(v string) string { return strings.Replace(v, o.Value, p.words[o], 1) }
+				}
 			} else if p.wordParts[o] || p.unshifted[o] {
 				reviewedAt = h.Offset
 			}
@@ -432,7 +436,7 @@ func (p *plan) sweepDoc(w *written, d docSweep, body []byte) ([]byte, int, error
 		}
 		if at == classedAt && !num {
 			w.words = append(w.words, placeRef{d.file, slices.Clone(path), slices.Clone(index)})
-			return classedTo
+			return classedTo(v)
 		}
 		if at == roughAt && num {
 			w.words = append(w.words, placeRef{d.file, slices.Clone(path), slices.Clone(index)})

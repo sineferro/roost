@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/sineferro/roost/identity"
 )
 
 // Parameters of a LAN configuration, by their numbers.
@@ -157,10 +159,13 @@ func ipv4Of(text string) []byte {
 }
 
 func hardwareOf(text string) []byte {
-	a, err := net.ParseMAC(text)
-	if err != nil || len(a) != 6 {
+	if _, number, _ := identity.In(text, identity.MACDigits); number != "" {
+		text = number
+	}
+	if !identity.MAC.Admits(text) { // which zeros are too
 		return nil
 	}
+	a, _ := hex.DecodeString(identity.Hex(text))
 	return a
 }
 

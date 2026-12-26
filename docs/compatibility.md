@@ -12,15 +12,23 @@ where one cannot be kept, the release notes say so.
     [old files](guides/old-roost.md) call `tyto/v1`;
   - a capture, `format` 1, which grows [as its page says](reference/capture-format.md#how-the-format-changes);
   - a trace, [`format` 1](reference/trace-format.md);
-  - a sanitize report, [`report` 2](reference/sanitize-report.md), that of in-band output and of IPMI dumps included. Members
-    may be added within a version, so a script skips those it does not know;
+  - a sanitize report, [`report` 2 and 3](reference/sanitize-report.md), that of in-band output and of IPMI dumps included.
+    Members may be added within a version, so a script skips those it does not know. A run writes `3` only where the output holds
+    a GUID's pseudonym in groups or in pairs, which a release up to v0.4.1 would take for an original. Such a release's
+    `capture verify`, `gaps` and `scaffold` refuse that report and say that a later release may read it. Its `check` and
+    `capture tag` read no report and work as before, and so do the checks, the compare and the serve of a tyto built on it. Its
+    `record verify` reports each such GUID of a trace as a finding;
   - a waiver file, whose first line is `{"waivers": 2}`. Its form holds. Whether a waiver still finds its place does not: a
     later release may find the value at another offset or by another matcher, and the finding is then open again;
   - an identity map, `identityMap` 1, whose header gives the scheme of its pseudonyms.
+- **The keys of a machine**, such as `host.power`: within `roost/v1` a key that [their page](reference/keys.md) documents keeps
+  its form and its meaning, all but the inner ones that it lists. More keys may come, and more words that a key's value may be,
+  so a reader passes over those that it does not know.
 - **The key file**: 32 bytes and nothing else, readable by its owner alone.
-- **The pseudonyms**: one key and one [scheme](data-path.md#keys-and-pseudonyms) give one original the same pseudonym in
-  every release, with the exceptions stated there. A later release may replace more than an earlier one did, as its rules
-  find more, so an output of each may differ in what is still there to read, and not in what both replaced. A new way of
+- **The pseudonyms**: one key and one [scheme](data-path.md#keys-and-pseudonyms) give one original the same pseudonym in every
+  release, with the exceptions stated there, of which two are a change: the release after v0.4.1 draws GUIDs of 64 bits
+  otherwise, and serial numbers that have blanks at their ends. A later release may replace more than an earlier one did, as its
+  rules find more, so an output of each may differ in what is still there to read, and not in what both replaced. A new way of
   drawing is a new scheme, which the report, the stamps and the map say.
 - **The names in a roost's `captures/`**: `captures/raw/` for what is raw, `captures/sanitized/<name>/` for a capture,
   `<name>.sanitize-report.json` beside it, and `waivers/<name>.jsonl` at the roost's top. The `<label>-<time>` that a run

@@ -202,7 +202,7 @@ func (h *Hardware) mirrors(k statekey.Key) bool {
 		case statekey.LinkSet, statekey.LinkWidth:
 			_, linked := h.Links[p.Owner]
 			return linked
-		case statekey.Activation, statekey.Supplies:
+		case statekey.Activation, statekey.Supplies, statekey.Renewed:
 			return false
 		case statekey.OSResponse:
 			return boots

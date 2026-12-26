@@ -629,6 +629,39 @@ func TestKnownFields(t *testing.T) {
 	}
 }
 
+// A number written as a fraction is refused where a whole one is read, as the decoder would cut it.
+func TestCutNumbers(t *testing.T) {
+	type doc struct {
+		Int   int
+		Byte  *uint8
+		List  []int64
+		Table map[string]struct{ A int }
+		Part  float64
+		Text  string
+	}
+	for text, want := range map[string]string{
+		"int: 4.9": "line 1: /int", "int: -4.9": "line 1: /int", "int: 1e-1": "line 1: /int", "byte: 4.9": "line 1: /byte",
+		"text: a\nlist: [4, 4.9]": "line 2: /list/1", "table: {k: {a: 0.5}}": "line 1: /table/k/a",
+		"int: 4.0": "line 1: /int", "int: 1e1": "line 1: /int", "int: -4": "", "part: 4.9": "", "text: 4.9": "",
+	} {
+		if want != "" {
+			want = "has a value of the wrong type: " + want + ": a number, where a whole number is read"
+		}
+		for name, err := range map[string]error{
+			"Decode":     yamlfile.Decode(parsed(t, text), new(doc)),
+			"DecodeText": yamlfile.DecodeText([]byte(text), new(doc)),
+		} {
+			got := ""
+			if err != nil {
+				got = err.Error()
+			}
+			if got != want {
+				t.Errorf("%s(%q) = %q, want %q", name, text, got, want)
+			}
+		}
+	}
+}
+
 // own decodes its node itself.
 type own string
 

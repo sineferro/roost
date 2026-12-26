@@ -9,11 +9,13 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/marker"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/rules"
+	"github.com/sineferro/roost/internal/scan"
 	"github.com/sineferro/roost/program/exit"
 )
 
@@ -35,14 +37,17 @@ type Output struct {
 // a report shows one, and what found it.
 type Finding struct {
 	File, Pointer, Matcher string
-	// Unlisted says that it is a MAC address in the form of a pseudonym in a schema or a registry, where no report lists those
-	// written.
+	// Unlisted says that no report lists the pseudonyms written, and that it is a GUID, or a MAC address in the form of one in a
+	// schema or a registry.
 	Unlisted bool
 }
 
 func (f Finding) String() string {
 	s := fmt.Sprintf("finding in %q at %q", f.File, f.Pointer)
-	if f.Unlisted {
+	switch {
+	case f.Unlisted && f.Matcher == scan.Hex:
+		s += ": a GUID, which the report would tell from an original"
+	case f.Unlisted:
 		s += ": an address in a pseudonym's form, which the report would tell from an original"
 	}
 	return s
@@ -56,7 +61,7 @@ type Verdict struct {
 	Findings   []Finding
 	// Unproved are the MAC addresses in the form of a pseudonym that nothing beside the output says are ones, as no report lists
 	// those the run wrote. They are no findings, and an original with the same fourth octet is among them if one is left. One in
-	// a schema or a registry is a finding.
+	// a schema or a registry is a finding, and so is a GUID anywhere, as no form of its own makes it likely to be a pseudonym.
 	Unproved []Finding
 	// Unstamped says that the output is a capture with neither the marker nor the sanitizer's stamp.
 	Unstamped bool
@@ -129,8 +134,12 @@ func VerifyOutput(ctx context.Context, o Output) (v Verdict, err error) {
 		unstamped = read && z == nil && !holdsMarker(inR)
 	}
 	v.Unreported = !found
+	guids := listedPseudonyms(rec.guids)
+	if guids == nil && found {
+		guids = map[string]bool{} // a run of before they were listed wrote none that the scan would report
+	}
 	res, err := verifyScan(ctx, frm, inR, lim, set, scanOptions{deny: deny, waivers: waivers,
-		macs: listedMACs(rec.macs)})
+		macs: listedPseudonyms(rec.macs), guids: guids})
 	if err := stopped(ctx); err != nil {
 		return v, err
 	}
@@ -151,6 +160,13 @@ func VerifyOutput(ctx context.Context, o Output) (v Verdict, err error) {
 		return v, exit.Usagef("the input is not an output it can scan; a later release may have written it")
 	}
 	v.Findings, v.Unproved = res.open()
+	for _, f := range v.Unproved {
+		if f.Matcher == scan.Hex {
+			f.Unlisted = true
+			v.Findings = append(v.Findings, f)
+		}
+	}
+	v.Unproved = slices.DeleteFunc(v.Unproved, func(f Finding) bool { return f.Matcher == scan.Hex })
 	v.Unstamped = unstamped
 	if n := len(v.Findings); n > 0 {
 		return v, &exit.Error{Kind: exit.Findings, Err: fmt.Errorf("%d residual findings", n)}

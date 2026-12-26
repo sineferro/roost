@@ -567,7 +567,7 @@ func strictReport(t *testing.T, report []byte, texts []string) {
 	if err := json.Unmarshal(report, &top); err != nil {
 		t.Fatal(err)
 	}
-	wantTop := []string{"counts", "droppedETags", "drops", "findings", "ignored", "macs", "outputSha256", "pseudonyms",
+	wantTop := []string{"counts", "droppedETags", "drops", "findings", "guids", "ignored", "macs", "outputSha256", "pseudonyms",
 		"report", "review", "rules", "sanitizer", "unusedWaivers"}
 	if got := slices.Sorted(maps.Keys(top)); !slices.Equal(got, wantTop) {
 		t.Errorf("report keys %v, want %v", got, wantTop)

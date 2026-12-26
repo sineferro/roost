@@ -53,7 +53,7 @@ func (p *Platform) Doubts() (doubts []string) {
 		}
 	}
 	for _, id := range slices.Sorted(maps.Keys(p.Hardware.Signals)) {
-		if part, ok := statekey.Quantity(id).Identified(); ok && p.Hardware.has(part) {
+		if part, f, _ := statekey.Quantity(id).Identity(); f != statekey.NoNumber && p.Hardware.has(part) {
 			doubts = append(doubts, hardwareFile+": /signals/"+fault.Key(id)+
 				": has a name kept for the part's identity, which is no signal's")
 		}
@@ -72,9 +72,9 @@ func (h *Hardware) names(key string) bool {
 		return h.has(part)
 	}
 	if id, ok := strings.CutPrefix(key, quantityPrefix); ok {
-		part, identity := statekey.Quantity(id).Identified()
+		part, f, _ := statekey.Quantity(id).Identity()
 		_, signal := h.Signals[id]
-		return signal || identity && h.has(part)
+		return signal || f != statekey.NoNumber && h.has(part)
 	}
 	if fault, ok := strings.CutPrefix(key, "f:"); ok {
 		part, absent := strings.CutSuffix(fault, ".absent")

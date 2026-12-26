@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"errors"
 	"io"
+	"slices"
 )
 
 // Trace is a trace as read.
@@ -61,7 +62,7 @@ func (r *Reader) line() (line []byte, whole bool, err error) {
 		chunk, err := r.br.ReadSlice('\n')
 		if cap(acc)-len(acc) < len(chunk) {
 			// Doubling, a long line costs twice its size to gather, not the five times append's growth would.
-			acc = append(make([]byte, 0, 2*len(acc)+len(chunk)), acc...)
+			acc = slices.Grow(acc, len(acc)+len(chunk))
 		}
 		acc = append(acc, chunk...)
 		if len(acc) > MaxLine {

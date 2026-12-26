@@ -523,19 +523,23 @@ func Merge(target, patch *yaml.Node, width int, whole func(*yaml.Node) bool) (*y
 }
 
 // Decode decodes doc, a tree with no text of its own such as a merge, into v, refusing a field v does not have. A key
-// twice is refused before the decoder sees it. The decoder refuses unknown fields only when it reads text, so the tree
-// is written out and read again, at about two kilobytes a node: callers bound what they decode by its bytes and nodes. A
-// value left empty is written out as the null it reads as, not as the empty string the writer would make of it, so that
-// a tree means here what its text means to DecodeText.
+// twice is refused before the decoder sees it, and a number that is not whole where a whole one is read. The decoder
+// refuses unknown fields only when it reads text, so the tree is written out and read again, at about two kilobytes a
+// node: callers bound what they decode by its bytes and nodes. A value left empty is written out as the null it reads as,
+// not as the empty string the writer would make of it, so that a tree means here what its text means to DecodeText.
 func Decode(doc *yaml.Node, v any) error {
 	if err := anyTwice(doc); err != nil {
+		return err
+	}
+	t := reflect.TypeOf(v).Elem()
+	if err := cut(t, doc); err != nil {
 		return err
 	}
 	data, err := yaml.Marshal(nulled(doc))
 	if err != nil {
 		return ErrType
 	}
-	return refusal(decodeText(data, v), reflect.TypeOf(v).Elem(), doc)
+	return refusal(decodeText(data, v), t, doc)
 }
 
 // nulled is doc with each null left empty written as null, copied where it holds one: the writer writes an empty null
@@ -562,18 +566,26 @@ func nulled(doc *yaml.Node) *yaml.Node {
 	return copied(doc)
 }
 
-// DecodeText decodes data into v, refusing a field v does not have, as Decode does a tree but from the text itself, at a
-// few hundred bytes a node. data must be text Parse has read, which bounds it and refuses a key twice.
+// DecodeText decodes data into v, refusing what Decode refuses in a tree but from the text itself, at a few hundred bytes a
+// node. data must be text Parse has read, which bounds it and refuses a key twice.
 func DecodeText(data []byte, v any) error {
-	err := decodeText(data, v)
-	if err == nil {
-		return nil
+	t := reflect.TypeOf(v).Elem()
+	d := document{read: func(doc *yaml.Node, decode func(any) error) error {
+		if err := cut(t, doc); err != nil {
+			return err
+		}
+		return refusal(decode(v), t, doc)
+	}}
+	err := decodeText(data, &d)
+	if !d.done && err != nil {
+		// The decoder shows a root tagged as a null to no one, and may refuse one that is not empty.
+		var doc yaml.Node
+		if yaml.Unmarshal(data, &doc) != nil {
+			return ErrType
+		}
+		return refusal(decodeText(data, v), t, &doc)
 	}
-	var doc yaml.Node
-	if yaml.Unmarshal(data, &doc) != nil {
-		return ErrType
-	}
-	return refusal(err, reflect.TypeOf(v).Elem(), &doc)
+	return cmp.Or(err, d.err)
 }
 
 // decodeText decodes one document of text into v, refusing a field v does not have, in the decoder's own words.

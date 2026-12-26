@@ -50,7 +50,8 @@ A roost is trusted: the site that runs it writes it. Every hand-written file sti
 YAML reader, so a mistake is refused, not misread. A refusal names the file, the line, the place in it, such as
 `/steps/3/request/path`, a JSON Pointer whose indexes count from 0, and what is wrong or read there. It never quotes a
 value, as one may be a password.
-[The roost reference](reference/roost.md) lists every file and key.
+[The roost reference](reference/roost.md) lists every file and key, and [the keys of a machine](reference/keys.md) are the names
+of its state.
 
 ## Three layers
 

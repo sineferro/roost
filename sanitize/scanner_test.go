@@ -21,6 +21,41 @@ import (
 	"github.com/sineferro/roost/format/marker"
 )
 
+// With no list of those written a GUID may be a pseudonym. The pseudonym of a longer run of digits, or of an identifier that
+// says its kind, tells itself by its first digits, so one that does not is an original.
+func TestUnprovedIsAGUIDAlone(t *testing.T) {
+	for text, kind := range map[string]string{"0200:5e03:00a1:b2c3": kindUnproved, "02-00-5E-03-00-A1-B2-C3": kindUnproved,
+		"02:00:5e:03:00:a1:b2:c3:d4": kindScan, "eui.02005e0300a1b2c3": kindScan, strings.Repeat("02005e03", 5): kindScan} {
+		s, err := newScanner(scanOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.text(where{file: "trace.jsonl"}, "port "+text, textOpts{shapes: true}); err != nil {
+			t.Fatal(err)
+		}
+		if len(s.raw) != 1 || s.raw[0].kind != kind {
+			t.Errorf("%s: %+v, want one, %s", text, s.raw, kind)
+		}
+	}
+}
+
+// The scan says that the report's list was needed only of a pseudonym that nothing else tells: not of one in the form that a
+// release from before the list takes for a pseudonym too.
+func TestListedIsToldApart(t *testing.T) {
+	for text, want := range map[string]bool{"0200:5e03:00a1:b2c3": true, "5a5a:5a5a:00a1:b2c3": false} {
+		s, err := newScanner(scanOptions{guids: map[string]bool{"02005e0300a1b2c3": true, "5a5a5a5a00a1b2c3": true}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.text(where{file: "trace.jsonl"}, "port "+text, textOpts{shapes: true}); err != nil {
+			t.Fatal(err)
+		}
+		if len(s.raw) != 0 || s.listed != want {
+			t.Errorf("%s: %+v, and the list was needed: %v; want none, and %v", text, s.raw, s.listed, want)
+		}
+	}
+}
+
 // A certificate is the sanitizer's own where its names and addresses are ones it draws or keeps, and not where one
 // is any other.
 func TestPseudonymous(t *testing.T) {

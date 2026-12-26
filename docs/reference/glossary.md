@@ -47,6 +47,9 @@ hardware model's counter table resets on the events it names.
 **Divergence.** A stated difference between what the platform serves and the hardware, listed in the tree's
 `divergences.yaml`. A tree with one offers the need `divergences`.
 
+**Enclosure.** The block [`enclosure`](roost.md#the-enclosure) of a hardware file: by which of the file's names a program
+that joins several machines finds what they share, their power, their coolant or the bus of a power shelf.
+
 **Exposed controller.** A controller reachable on a network, such as the BMC. A controller exposed on none is reached
 only through a join.
 
@@ -73,7 +76,7 @@ signals, counter table, links, machine faults, wiring, firmware rules, statechar
 graceful request, and how long it takes to power on or off.
 
 **Identity of a part.** What tells one part from another of its kind, its serial number, UUID, MAC addresses and GUIDs, and
-the part number of its model: each a quantity [with a name kept for it](roost.md#the-identity-of-a-part), such as
+the part number of its model: each a quantity [with a name kept for it](keys.md#the-numbers-of-a-part), such as
 `q:nic1.serial`. Stated rows bind it to where the BMC shows it.
 
 **Identity class.** The class of an identifying value, such as `serial`, `mac` or `secret`. The sanitizer replaces a
@@ -89,6 +92,8 @@ the joined one, which answers once the host has booted or always, as its readine
 
 **Machine.** A roost's `machines/<name>.yaml`: the resources a BMC serves and how it answers, as plain data. A test
 builds its fixture from it, and a set's captures name it as a capture its tree models.
+
+**Machine key.** The name of one piece of a machine's state, such as `host.power`. See [keys.md](keys.md).
 
 **Marker.** The `UNSANITIZED` file in a directory of raw output. Serve refuses a marked directory, and only a clean
 sanitize removes the marker.
@@ -175,9 +180,8 @@ them.
 
 **Trace.** What `roost record` writes: one line for each exchange between a client and a BMC, and the bodies it kept.
 
-**Unit.** An opaque lower-case label on a capture a set lists, naming the chassis it was taken from, so that captures of
-one chassis can be told as such. A capture records its own with `--unit`, and a roost entry that names another is
-refused. It is never a serial, an asset tag, a host name or an address.
+**Unit.** One physical machine of its model, which a capture and a set's entry for it may name by an opaque label, `unit`,
+that is never a serial number, an asset tag, a host name or an address.
 
 **Waiver.** A line of a waiver file that says a finding was read and is no leak, with the reason.
 

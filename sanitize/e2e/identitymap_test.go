@@ -335,8 +335,8 @@ func drawInputs(t *testing.T) {
 		dir := filepath.Join(t.TempDir(), "map")
 		out, _ := sanitized(t, in, testKey, "--emit-map", dir)
 		now, prefixed := guidsOf(out)
-		if now == digits || !sameShape(digits, now) || strings.Trim(now, "0123456789abcdef") != "" || prefixed != "0x"+now {
-			t.Fatalf("the GUID became %q and %q, want 16 hex digits of its shape, and those after 0x", now, prefixed)
+		if now == digits || identity.Digits(now) != now || prefixed != "0x"+now {
+			t.Fatalf("the GUID became %q and %q, want 16 hex digits, and those after 0x", now, prefixed)
 		}
 		const before, prefixedBefore = "8s60s614182v6u0k", "7f8p54g543027a8o7e"
 		old := copyTree(t, dir)
@@ -345,6 +345,14 @@ func drawInputs(t *testing.T) {
 		carried, _ := sanitized(t, in, testKey, "--map-in", old)
 		if a, b := guidsOf(carried); a != before || b != prefixedBefore {
 			t.Errorf("with a map from before, the GUID became %q and %q, want the map's %q and %q", a, b, before, prefixedBefore)
+		}
+		// Of a GUID that the map has in one spelling, another has the pseudonym that every run gives its digits.
+		more, r := sanitized(t, small(t, nil, jsonAt("/redfish/v1/Chassis/x", `{"IBGUID": "9c63:c003:004f:1a2b"}`)), testKey,
+			"--map-in", old)
+		got := stringAt(t, decoded(t, bodyFor(t, more, "/redfish/v1/Chassis/x")), "/IBGUID")
+		if r.code != 0 || got != identity.WriteAs("9c63:c003:004f:1a2b", now) {
+			t.Errorf("exit %d (%s), and beside the map's the GUID in groups became %q, want the digits %s", r.code, r.stderr,
+				got, now)
 		}
 	})
 
