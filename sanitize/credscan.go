@@ -5,6 +5,7 @@ package sanitize
 import (
 	"bytes"
 	"errors"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -618,6 +619,18 @@ func (s *attrIndex) copiesOf(name string) []int {
 	return copies
 }
 
+const noRegistry = "no attribute registry found"
+
+// passwordAsk is the name of a BIOS setting that says when a password is asked for, with the number that some firmware ends each
+// of its names in.
+var passwordAsk = regexp.MustCompile(`(?i)password(?:check|prompt|required|policy)(?:_[0-9a-f]{4})?$`)
+
+// asksPassword says whether the attribute name says when a password is asked for and v is one of the words for that. Both are
+// held to their lists: such a word may be a password under another name, and any other word may be one here.
+func asksPassword(name, v string) bool {
+	return slices.Contains([]string{"Setup", "Always", "Never", "Enabled", "Disabled"}, v) && passwordAsk.MatchString(name)
+}
+
 // unlisted is why string v, at /Attributes/name of the Bios body file, is no value the body's registry lists for the
 // Enumeration attribute it is, empty when it is one: every copy must list it, and once the bound was passed none
 // does. The words are fixed and name nothing read.
@@ -627,7 +640,7 @@ func (s *attrIndex) unlisted(file, name, v string) string {
 	}
 	copies := s.copiesOf(s.attrFiles[file])
 	if len(copies) == 0 {
-		return "no attribute registry found"
+		return noRegistry
 	}
 	why := func(r attrRegistry) string {
 		switch t, ok := r.types[name]; {

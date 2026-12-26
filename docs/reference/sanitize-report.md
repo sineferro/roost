@@ -154,7 +154,9 @@ entries is `[]`, never `null`.
   of a capture's `Bios` body is none when the attribute registry the body names gives that attribute `Type`
   `Enumeration` and lists the string, spelled exactly, as a `ValueName`: the registry of that `Id` the capture holds,
   else those the registry files' `Location`s give for the name. Copies list only what all of them list, in any order;
-  a location where the capture holds no registry, or registries past the scan's bound, list none. Such a finding's
+  a location where the capture holds no registry, or registries past the scan's bound, list none. Where the capture holds no
+  registry for the body, a setting that says when a password is asked for is none either, by
+  [a closed list of names and words](../guides/capture.md#what-a-run-does-with-a-value-it-replaces). Such a finding's
   context ends with why no registry exempted it: `no attribute registry found`, `registry lacks the attribute`,
   `registry types it <type>` (`Enumeration`, `String`, `Integer`, `Boolean`, `Password`, or `other` for any other),
   `value not listed`, `registry bound passed`, or `registry copies disagree` when the copies give different reasons.

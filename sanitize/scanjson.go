@@ -266,7 +266,7 @@ func (j *jsonScan) credentialAt(w where, js rules.Leaf, v string, beside told, a
 		// A value the registry lists is a setting's word, not a credential; a reviewer is told why any other stood.
 		if j.bios && len(js.Names) == 2 && js.Names[0] == "Attributes" && !js.Index[1] {
 			why := j.s.unlisted(j.file, js.Names[1], v)
-			if why == "" {
+			if why == "" || why == noRegistry && beside == 0 && asksPassword(name, v) {
 				return false, nil
 			}
 			note += "; " + why

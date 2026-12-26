@@ -429,11 +429,13 @@ swept as any text is. Default passwords such as `admin` or `password` are such w
 share the capture. A password in a URL is swept the same way, unless it is such a word or has three characters or fewer:
 then it is redacted in the URL alone.
 
-A BIOS setting under a name that reads as a credential's is no `credential` finding when the attribute registry the
-`Bios` resource names, held in the capture, declares that attribute an enumeration and lists the value: it is one of a
-fixed set of choices, not a secret. With that registry missing, unreadable or too large, the value is reported. A setting
-that any attribute registry in the capture declares a password is redacted whatever its name is, and swept from the rest of
-the capture as a value a rule classes is, so take the registries with the capture.
+A BIOS setting under a name that reads as a credential's is no `credential` finding when the attribute registry the `Bios`
+resource names, held in the capture, declares that attribute an enumeration and lists the value: it is one of a fixed set of
+choices, not a secret. With that registry missing, unreadable or too large, the value is reported. One kind is not: where the
+capture has no such registry, `Setup`, `Always`, `Never`, `Enabled` or `Disabled` says when a password is asked for, under a
+name that ends in `PasswordCheck`, `PasswordPrompt`, `PasswordRequired` or `PasswordPolicy`, with `_` and four hex digits after
+it or not. A setting that any attribute registry in the capture declares a password is redacted whatever its name is, and swept
+from the rest of the capture as a value a rule classes is, so take the registries with the capture.
 
 `--trace` and `--metrics` sanitize a recorded trace and an exporter's `/metrics` file taken with the capture, with the
 same mapping, into `--trace-out` and `--metrics-out`. The metrics output is marked by `<metrics-out>.UNSANITIZED`
