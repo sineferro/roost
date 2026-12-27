@@ -968,7 +968,7 @@ A computer has no keys of its own: write `host: {}`.
 
 | Key | Holds |
 |---|---|
-| `kind` | its kind, as `cpu`, `psu` or `bmc` |
+| `kind` | its kind, as `cpu`, `psu` or `bmc`. A GPU's is `gpu`, by which other tools find and count the GPUs of a machine |
 | `class` | sets it apart from others of its kind that carry their own firmware line |
 | `board` | the component that carries it, whose seating its own follows |
 | `firmware` | its firmware kinds; each needs a firmware rule. `staged`, `setting`, `media`, `cable` and `link-down`, words of the machine's own keys, are refused |
