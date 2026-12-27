@@ -1072,7 +1072,8 @@ from zero to them, and one whose digits written are all zero has no sign: never 
 
 A `kind` says what a signal is, with one unit for each, so that a program which has only the hardware file can find the
 temperature of a GPU: `gpu1.temp0: {from: "noise(41.0, 1.5)", kind: temperature}`. It changes nothing of how the machine runs or
-what a controller shows, and nothing takes a kind from a signal's name.
+what a controller shows, and nothing takes a kind from a signal's name. How far something is from a limit, or a difference, has no
+kind, though Redfish gives it in degrees: `roost scaffold` writes none for a sensor whose `ReadingBasis` says so.
 
 | Kind | What | Unit |
 |---|---|---|

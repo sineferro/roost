@@ -133,8 +133,9 @@ var (
 		"MetricValue": true, "Timestamp": true, "ReadingCelsius": true, "ReadingVolts": true, "PowerInputWatts": true,
 		"PowerOutputWatts": true, "LineInputVoltage": true, "PowerConsumedWatts": true, "MinConsumedWatts": true,
 		"MaxConsumedWatts": true, "AverageConsumedWatts": true}
-	topRuled = map[string]bool{"/@odata.type": true, "/ReadingType": true, "/ReadingUnits": true, "/PowerState": true,
-		"/Status/State": true, "/LinkStatus": true, "/LinkState": true, "/IndicatorLED": true, "/SerialNumber": true}
+	topRuled = map[string]bool{"/@odata.type": true, "/ReadingType": true, "/ReadingUnits": true, "/ReadingBasis": true,
+		"/PowerState": true, "/Status/State": true, "/LinkStatus": true, "/LinkState": true, "/IndicatorLED": true,
+		"/SerialNumber": true}
 )
 
 func kept(p []byte) bool {
@@ -350,6 +351,8 @@ func (b *builder) shown(p Place) platform.SignalKind {
 	bd := b.bodies[p.Path]
 	fan, reads := strings.CutSuffix(p.Pointer, "/Reading")
 	switch {
+	case p.Rule == SensorRule && !slices.Contains([]string{"", "Zero"}, textOf(bd.at["/ReadingBasis"])):
+		return "" // a difference, or what is left to a limit
 	case p.Rule == SensorRule:
 		return platform.KindOfReading(textOf(bd.at["/ReadingType"]), textOf(bd.at["/ReadingUnits"]))
 	case reads && fanUnits.MatchString(fan+"/ReadingUnits") && p.Surface == profile.Legacy:

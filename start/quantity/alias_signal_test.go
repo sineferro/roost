@@ -13,6 +13,10 @@ import (
 func TestSignalOfQuantity(t *testing.T) {
 	const thermal, metrics = c1 + "/Thermal", c1 + "/EnvironmentMetrics"
 	legacy := func(typ, members string) string { return `{"@odata.type":"#` + typ + `.v1_7_0.X",` + members + `}` }
+	of := func(basis string) string {
+		return `{"@odata.type":"#Sensor.v1_10_1.Sensor","ReadingType":"Temperature","ReadingUnits":"Cel",` +
+			`"ReadingBasis":` + basis + `,"Reading":38}`
+	}
 	for name, c := range map[string]struct {
 		bodies map[string]string
 		id     string
@@ -22,6 +26,11 @@ func TestSignalOfQuantity(t *testing.T) {
 			cpuTemp + "#/Reading", platform.SignalTemperature},
 		"a sensor in another unit": {map[string]string{cpuTemp: sensor("S", "Temperature", "K", "325", 0)},
 			cpuTemp + "#/Reading", ""},
+		"a sensor from zero": {map[string]string{cpuTemp: of(`"Zero"`)}, cpuTemp + "#/Reading", platform.SignalTemperature},
+		"a sensor of no basis": {map[string]string{cpuTemp: of("null")}, cpuTemp + "#/Reading",
+			platform.SignalTemperature},
+		"what is left to a limit": {map[string]string{cpuTemp: of(`"Headroom"`)}, cpuTemp + "#/Reading", ""},
+		"a difference":            {map[string]string{cpuTemp: of(`"Delta"`)}, cpuTemp + "#/Reading", ""},
 		"a sensor that says nothing": {map[string]string{cpuTemp: sensor("CPU Temperature", "", "", "52", 0)},
 			cpuTemp + "#/Reading", ""},
 		"a counter of energy": {map[string]string{energy: sensor("S", "EnergyJoules", "J", "5", 0)},
