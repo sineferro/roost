@@ -13,11 +13,11 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/sineferro/roost/characterize/importer"
-	"github.com/sineferro/roost/characterize/quantity"
 	"github.com/sineferro/roost/format/scenariofile"
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/platform/profile"
+	"github.com/sineferro/roost/start/importer"
+	"github.com/sineferro/roost/start/quantity"
 	"github.com/sineferro/roost/yamlfile"
 )
 

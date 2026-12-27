@@ -37,6 +37,20 @@ linters:
           deny:
             - pkg: github.com/sineferro/roost/program/exit
               desc: a format holds words, and the command that writes them says how it exits
+        start:
+          list-mode: lax
+          files: ["${base-path}/start/**", "!$test"]
+          deny:
+            - pkg: github.com/sineferro/roost/capture
+              desc: what a node starts from is loaded without the tools
+            - pkg: github.com/sineferro/roost/characterize
+              desc: what a node starts from is loaded without the tools
+            - pkg: github.com/sineferro/roost/program/cli
+              desc: what a node starts from is loaded without the tools
+            - pkg: github.com/sineferro/roost/program/commands
+              desc: what a node starts from is loaded without the tools
+            - pkg: github.com/sineferro/roost/sanitize
+              desc: what a node starts from is loaded without the tools
     forbidigo:
       analyze-types: true
       forbid:

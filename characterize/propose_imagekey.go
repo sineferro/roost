@@ -12,10 +12,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/sineferro/roost/characterize/importer"
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/platform/answerer"
 	"github.com/sineferro/roost/platform/profile"
+	"github.com/sineferro/roost/start/importer"
 )
 
 // imageKey proposes the key rule over the first member every capture of the family names the BMC's image by that a

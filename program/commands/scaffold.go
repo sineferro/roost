@@ -13,11 +13,11 @@ import (
 	"syscall"
 
 	"github.com/sineferro/roost/characterize"
-	"github.com/sineferro/roost/characterize/importer"
 	"github.com/sineferro/roost/format/roostdir"
 	"github.com/sineferro/roost/program/cli"
 	"github.com/sineferro/roost/program/config"
 	"github.com/sineferro/roost/program/exit"
+	"github.com/sineferro/roost/start/importer"
 )
 
 var aidExits = []exit.Row{

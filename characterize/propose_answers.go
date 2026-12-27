@@ -10,11 +10,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/sineferro/roost/characterize/importer"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/platform/answerer"
 	"github.com/sineferro/roost/platform/profile"
+	"github.com/sineferro/roost/start/importer"
 	"github.com/sineferro/roost/wire"
 )
 

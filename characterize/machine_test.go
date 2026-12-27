@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sineferro/roost/characterize/importer"
 	"github.com/sineferro/roost/format/machinefile"
+	"github.com/sineferro/roost/start/importer"
 )
 
 func TestMachineStyles(t *testing.T) {

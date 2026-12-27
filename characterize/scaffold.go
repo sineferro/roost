@@ -10,11 +10,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/sineferro/roost/characterize/importer"
 	"github.com/sineferro/roost/format/machinefile"
 	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/redfish"
+	"github.com/sineferro/roost/start/importer"
 )
 
 // Result is what a scaffold wrote: the paths, relative to the roost and sorted, the bodies strict JSON refuses that it

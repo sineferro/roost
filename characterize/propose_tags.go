@@ -9,10 +9,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/sineferro/roost/characterize/importer"
 	"github.com/sineferro/roost/format/machinefile"
 	"github.com/sineferro/roost/platform/answerer"
 	"github.com/sineferro/roost/platform/profile"
+	"github.com/sineferro/roost/start/importer"
 )
 
 // etag proposes the form of the controller's hex tags over the captures of the family the value stands for: the form most

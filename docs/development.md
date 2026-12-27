@@ -10,10 +10,6 @@ How roost is laid out and tested, for someone who wants to change it.
 
 Tools:
 
-- `characterize/importer`: a sanitized capture read into the resources and answers of one machine.
-- `characterize/admission`: resolves what a start names, and refuses what cannot be served.
-- `characterize/quantity`: which places of a capture one quantity stands at, by the rules that hold of any capture and by a
-  set's stated rows.
 - `characterize`: the aids that write a roost from a capture, `scaffold` and `gaps`; their end-to-end tests are in
   `characterize/e2e`.
 - `capture`, `internal/record`, `sanitize`: read a BMC, relay a client to one, and make what either wrote safe to share.
@@ -21,6 +17,13 @@ Tools:
   program.
 - `program/cli`, `program/config`, `program/exit`, `program/version`: a command line drawn from tables, its settings,
   its exit codes, and its version.
+
+What a node starts from, for tyto at each start and for `characterize`:
+
+- `start/admission`: resolves what a start names, and refuses what cannot be served.
+- `start/importer`: a sanitized capture read into the resources and answers of one machine.
+- `start/quantity`: which places of a capture one quantity stands at, by the rules that hold of any capture and by a
+  set's stated rows.
 
 Formats, those of the files of a roost or a capture under `format/`:
 

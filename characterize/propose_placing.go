@@ -7,12 +7,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/sineferro/roost/characterize/admission"
-	"github.com/sineferro/roost/characterize/importer"
 	"github.com/sineferro/roost/format/roostdir"
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/platform/answerer"
 	"github.com/sineferro/roost/redfish"
+	"github.com/sineferro/roost/start/admission"
+	"github.com/sineferro/roost/start/importer"
 )
 
 // undeclarable is the judgement on a broken body at a path no set can declare.

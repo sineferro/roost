@@ -5,10 +5,10 @@ package characterize
 import (
 	"errors"
 
-	"github.com/sineferro/roost/characterize/admission"
-	"github.com/sineferro/roost/characterize/quantity"
 	"github.com/sineferro/roost/format/roostdir"
 	"github.com/sineferro/roost/program/config"
+	"github.com/sineferro/roost/start/admission"
+	"github.com/sineferro/roost/start/quantity"
 )
 
 // Starter is why the start req of r would be refused, in the words that follow the place it names, nil where it would not

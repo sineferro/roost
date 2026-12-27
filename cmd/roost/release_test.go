@@ -78,7 +78,7 @@ func TestReleaseBinary(t *testing.T) {
 	}
 	for _, name := range []string{"/capture.killing", "/internal/record.flushing", "/sanitize.stepping",
 		"/internal/trace.granting", "/program/version.overridden", "/format/machinefile.parse",
-		"/characterize.stepping", "/characterize.decodeBody", "/characterize/importer.defaults", "/characterize/quantity.bound"} {
+		"/characterize.stepping", "/characterize.decodeBody", "/start/importer.defaults", "/start/quantity.bound"} {
 		if variable(in, name) {
 			t.Errorf("the release binary holds the variable %s", name)
 		}

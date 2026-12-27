@@ -38,9 +38,11 @@ From the top down.
   share, with `internal/inband` for what tools print on a server's own system. Each works without a command line: prompts and
   signals are the commands'.
 - **From captures to a roost.** `characterize` writes a platform tree's repetitive files from a sanitized capture, and lists and
-  proposes what a capture shows that the roost does not say. It reads a capture as `characterize/importer` imports it, finds
-  the places of one quantity by `characterize/quantity`, and resolves a start by `characterize/admission`. tyto serves by the
-  same three, so a node and a proposal read a capture alike.
+  proposes what a capture shows that the roost does not say. It reads a capture and resolves a start by the packages below.
+- **What a node starts from.** `start/admission` resolves what a start names, a capture or a platform tree at a bundle, and says
+  why a node cannot start on it. `start/importer` reads a capture into a store, and `start/quantity` finds the places in it that
+  show one quantity. tyto loads each node by these three, and `characterize` proposes by them, so a node and a proposal read a
+  capture alike. The linter keeps the tools and `characterize` out of them.
 - **The roost.** `format/roostdir` lays a roost out and checks all that it holds, each file against the others.
 - **What a roost says of a machine.** `platform` is a platform tree and `platform/profile` a controller family.
   `platform/statekey` has the names of a machine's state, `platform/signal` the expressions its signals are defined by, and
@@ -62,11 +64,12 @@ environment and file, `program/exit` says how a run ends, and `program/version` 
 ## Rules that shape it
 
 - **tyto imports roost, never the other way.** The linter refuses it.
-- **A folder says who a package is for.** The files of a roost and a capture are under `format/`, what a command line is made of
-  under `program/`, and what no other module needs under `internal/`. The root holds no Go file.
+- **A folder says who a package is for.** The files of a roost and a capture are under `format/`, what loads what a node starts
+  from under `start/`, what a command line is made of under `program/`, and what no other module needs under `internal/`. The
+  root holds no Go file.
 - **One reader and one writer for each format.** The tools, the check and tyto all read through them.
 - **Raw data has one way out.** Only a clean scan takes the marker off, and `sanitize` has the one scanner.
 - **Bounded everywhere.** Each place where bytes enter has its limits, by count and by size. See [bounds](bounds.md).
-- **No node starts here.** `characterize` takes a function that starts one. roost gives it none, and says so in what it prints;
-  tyto gives it its own.
+- **No node starts here.** `start` only loads what one starts from, and `characterize` takes a function that starts one. roost
+  gives it none, and says so in what it prints; tyto gives it its own.
 - **A capability is only described here.** Its name and its parameters are checked in `platform`; what it does is tyto's.

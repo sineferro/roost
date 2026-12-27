@@ -7,10 +7,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/sineferro/roost/characterize/admission"
 	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/platform/answerer"
+	"github.com/sineferro/roost/start/admission"
 )
 
 // levelSet proposes the capture into the one tree whose captures each show its model, where the tree's BMC has no set at

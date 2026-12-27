@@ -10,8 +10,6 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/sineferro/roost/characterize/importer"
-	"github.com/sineferro/roost/characterize/quantity"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/format/roostdir"
@@ -20,6 +18,8 @@ import (
 	"github.com/sineferro/roost/program/config"
 	"github.com/sineferro/roost/program/exit"
 	"github.com/sineferro/roost/sanitize"
+	"github.com/sineferro/roost/start/importer"
+	"github.com/sineferro/roost/start/quantity"
 )
 
 // The refusals of the aids, in fixed words that quote nothing of a capture. A roost that is not a directory is the

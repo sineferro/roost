@@ -9,10 +9,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/sineferro/roost/characterize/importer"
 	"github.com/sineferro/roost/platform/profile"
 	"github.com/sineferro/roost/redfish"
 	"github.com/sineferro/roost/redfish/rfbody"
+	"github.com/sineferro/roost/start/importer"
 )
 
 // pageSize proposes the members a page of the type holds, over the pages of every capture of the family the value stands

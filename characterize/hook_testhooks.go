@@ -9,7 +9,7 @@ import (
 	"context"
 	"sync/atomic"
 
-	"github.com/sineferro/roost/characterize/quantity"
+	"github.com/sineferro/roost/start/quantity"
 )
 
 // OnStep calls f each time a scaffold has done one step of its read and plan, named step, with the context it

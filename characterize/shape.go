@@ -10,8 +10,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/sineferro/roost/characterize/importer"
-	"github.com/sineferro/roost/characterize/quantity"
 	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/format/scenariofile"
 	"github.com/sineferro/roost/platform"
@@ -19,6 +17,8 @@ import (
 	"github.com/sineferro/roost/platform/literal"
 	"github.com/sineferro/roost/platform/profile"
 	"github.com/sineferro/roost/platform/signal"
+	"github.com/sineferro/roost/start/importer"
+	"github.com/sineferro/roost/start/quantity"
 )
 
 // shape is what the capture shows of the machine, as the files are made of it.

@@ -7,9 +7,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/sineferro/roost/characterize/importer"
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/platform/answerer"
+	"github.com/sineferro/roost/start/importer"
 )
 
 func (sh *shape) topology() Map {

@@ -75,7 +75,8 @@ go test -tags testhooks -race -count=1 $PKGS                         # where the
   `os.Root`, `go.yaml.in/yaml/v3` through `yamlfile`. Custom code needs a stated reason, as `wire` has: `net/http` canonicalises
   headers and hides the bytes a capture must hold. Avoiding a dependency is not a reason.
 - A package is public only because tyto imports it. Anything else goes under `internal/`. The root holds no Go file: the files
-  of a roost and a capture are read under `format/`, and what a command is made of lies under `program/`.
+  of a roost and a capture are read under `format/`, what a node starts from is loaded under `start/`, and what a command is
+  made of lies under `program/`.
 - No wall clock and no `math/rand` in logic. Time comes through the `clock` package.
 - Vendor-neutral: a difference between machines is a difference in roost data. Never a branch on a vendor, product or
   firmware level.
