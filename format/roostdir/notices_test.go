@@ -54,10 +54,12 @@ func TestNotices(t *testing.T) {
 		"an entry for a skipped cycle, which no act of the set skips": {[]machines.Change{guarded,
 			awaited}, []string{counted +
 			": /capabilities/event-log/logs/events/entries/card-in/on/1/event: waits for a skipped cycle, and no act of the " +
-			"set skips one"}},
+			"set or its family skips one"}},
 		"an entry for a skipped cycle, which a control over IPMI skips": {[]machines.Change{guarded,
 			machines.Replace(counted, "  sel: {log: events", "  control: {cycle: dc-cycle-or-skip}\n  sel: {log: events"),
 			awaited}, nil},
+		"an entry for a skipped cycle, which an OEM command of the family skips": {[]machines.Change{guarded,
+			machines.Replace("families/counted.yaml", "act: host-reset", "act: dc-cycle-or-skip"), awaited}, nil},
 		"an entry for a skipped cycle, which a reset skips": {[]machines.Change{guarded,
 			machines.Replace(counted, "ForceRestart: host-reset", "ForceRestart: host-reset, PowerCycle: dc-cycle-or-skip"),
 			awaited}, nil},

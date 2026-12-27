@@ -1011,6 +1011,9 @@ power-on takes the others.
 |---|---|
 | `external` | true: a feed from outside, which the node does not control. A machine has AC while one of them is left |
 
+A source that is not external may be a component, such as a supply that feeds the fans: it feeds while it is fed itself. No
+component feeds itself, through others either.
+
 <!-- keys platform.Constraint -->
 
 | Key | Holds |
@@ -1267,16 +1270,16 @@ listed: a `power` region, that of the node, `node.power`, among them, a `health`
 name a signal as `signals` does, without the `q:` of its machine key. `leaks` and `flows` name each component whole, not by a
 pattern, and none is named twice in the two.
 
-A hardware file is refused for a firmware with no rule, a board that is not a component, a controller the wiring does
-not name, wiring for a controller the topology does not list, a wiring pattern that is not one or matches nothing, power
-wired to something that is not a computer, a flash two controllers write, a power graph from an undeclared source or to
-a non-component, a link of a part that is not a component or of a width out of range, a fault key naming an outcome or
-event that is none, a signal of nothing the model holds, a statechart parent out of order, in a cycle or with no chart
-of its own, a choice of a value given twice or of a reset that is none or never reaches its part, a computer that runs
-while a choice has a value it does not take, or by what waits of a choice or its own halt, a computer whose chart has no
-`power` region, an install of a computer that shows no boot progress, of a part that no controller of its own writes, or in a
-state that its boot has, an enclosure that names what the file does not have, and a bundle version for no component's
-firmware.
+A hardware file is refused for a firmware with no rule, a board that is not a component, a controller the wiring does not
+name, wiring for a controller the topology does not list, a wiring pattern that is not one or matches nothing, power wired
+to something that is not a computer, a flash two controllers write, a power graph from an undeclared source, to a
+non-component or from a component back to itself, a link of a part that is not a component or of a width out of range, a
+fault key naming an outcome or event that is none, a signal of nothing the model holds, a statechart parent out of order, in
+a cycle or with no chart of its own, a choice of a value given twice or of a reset that is none or never reaches its part, a
+computer that runs while a choice has a value it does not take, or by what waits of a choice or its own halt, a computer
+whose chart has no `power` region, an install of a computer that shows no boot progress, of a part that no controller of its
+own writes, or in a state that its boot has, an enclosure that names what the file does not have, and a bundle version for
+no component's firmware.
 
 Each expression, a signal's `from`, a constraint's `when` and `require` and a chart's guards, is read as the file loads. One
 that does not parse, or names what the file does not have, is refused at its own place, as in

@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/sineferro/roost/internal/fault"
+	"github.com/sineferro/roost/platform/profile"
 )
 
 // ResetAct is what a system's reset does to the computer it stands for.
@@ -93,12 +94,15 @@ func (h *Hardware) checkSkips(controller string, s *ControllerSet) error {
 	}), "/capabilities/event-log")
 }
 
-// skips says whether an act of s skips a cycle that a guard does not let by.
-func (s *ControllerSet) skips() bool {
+// skips says whether an act of s, or an OEM command that its family of serves over IPMI, skips a cycle that a guard does not
+// let by.
+func (s *ControllerSet) skips(of profile.Profile) bool {
 	c := &s.Capabilities
 	return c.Reset != nil && slices.Contains(slices.Collect(maps.Values(c.Reset.Acts)), ActDCCycleOrSkip) ||
 		c.MachineActs != nil && slices.ContainsFunc(c.MachineActs.Acts,
 			func(a MachineAct) bool { return a.Act == ActDCCycleOrSkip }) ||
-		s.IPMI != nil && slices.ContainsFunc(s.IPMI.Control.Rows(),
-			func(r ControlRow) bool { return r.Act == ActDCCycleOrSkip })
+		s.IPMI != nil && (slices.ContainsFunc(s.IPMI.Control.Rows(),
+			func(r ControlRow) bool { return r.Act == ActDCCycleOrSkip }) ||
+			slices.ContainsFunc(of.IPMI.OEM.V,
+				func(o profile.OEMCommand) bool { return ResetAct(o.Act) == ActDCCycleOrSkip }))
 }

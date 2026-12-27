@@ -11,6 +11,7 @@ import (
 
 	"github.com/sineferro/roost/characterize"
 	"github.com/sineferro/roost/platform"
+	"github.com/sineferro/roost/platform/profile"
 	"github.com/sineferro/roost/testing/authortest"
 	"github.com/sineferro/roost/testing/machines"
 )
@@ -86,7 +87,7 @@ func TestProposeIdentity(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Load = %v", err)
 		}
-		if doubts := p.Doubts(); len(doubts) != 0 {
+		if doubts := p.Doubts(profile.Table{}); len(doubts) != 0 {
 			t.Errorf("Doubts = %q once applied", doubts)
 		}
 	})

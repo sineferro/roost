@@ -156,6 +156,25 @@ func TestExternalFeeds(t *testing.T) {
 	}
 }
 
+// feeds is the power graph of the base tree.
+const feeds = "sources: {feed-a: {external: true}}\n  graph: {feed-a: [psu1]}\n"
+
+// A part that is fed feeds others, by more than one way where it does, but never itself.
+func TestFedParts(t *testing.T) {
+	const sources = "sources: {feed-a: {external: true}, psu1: {}, bridge1: {}, bridge3: {}}\n"
+	p, err := platform.Load(tree(edit("hardware.yaml", feeds,
+		sources+"  graph: {feed-a: [psu1], psu1: [bridge1, bridge3], bridge1: [gpu1], bridge3: [gpu1]}\n")), b1)
+	if err != nil || len(p.Hardware.Power.Graph["psu1"]) != 2 {
+		t.Errorf("Load = %v, want the graph read", err)
+	}
+	_, err = platform.Load(tree(edit("hardware.yaml", feeds,
+		sources+"  graph: {feed-a: [psu1], psu1: [bridge1], bridge1: [bridge3], bridge3: [bridge1]}\n")), b1)
+	const want = ": /power/graph/bridge1: a part fed, at any depth, by itself"
+	if !errors.Is(err, platform.ErrMalformed) || !strings.HasSuffix(err.Error(), want) {
+		t.Errorf("Load = %v\nwant it refused%s", err, want)
+	}
+}
+
 // A part with a controller's own image is on standby power, so no event of a computer that takes power may reach it.
 func TestStandbyPower(t *testing.T) {
 	for _, c := range []struct {
