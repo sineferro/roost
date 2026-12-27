@@ -16,7 +16,8 @@ import (
 
 // Doubts are what of the platform's sets and hardware a load allows and is probably a mistake, each by its file and its place
 // in it: a name of nothing that the hardware has, thresholds that are out of order, a log entry for a skipped
-// cycle where neither the set nor its family in table skips one, and a signal that has a name kept for a part's identity.
+// cycle where neither the set nor its family in table skips one, a part of the kind accelerator, which may be a GPU, and a
+// signal that has a name kept for a part's identity.
 func (p *Platform) Doubts(table profile.Table) (doubts []string) {
 	for _, c := range slices.Sorted(maps.Keys(p.Sets)) {
 		s := p.Sets[c]
@@ -55,6 +56,12 @@ func (p *Platform) Doubts(table profile.Table) (doubts []string) {
 			if low, high, ok := r.disorder(); ok {
 				tell(at+"/full/thresholds/"+low, "is above "+high)
 			}
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(p.Hardware.Components)) {
+		if p.Hardware.Components[id].Kind == "accelerator" {
+			doubts = append(doubts, hardwareFile+": /components/"+fault.Key(id)+
+				"/kind: is accelerator, and no tool counts the part as a GPU, whose kind is gpu")
 		}
 	}
 	for _, id := range slices.Sorted(maps.Keys(p.Hardware.Signals)) {

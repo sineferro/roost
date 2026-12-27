@@ -37,7 +37,7 @@ func TestProposeIdentity(t *testing.T) {
 			t.Fatalf("proposed %+v of a tree that names no part", fs)
 		}
 		authortest.Edit(t, dir, hardware, "\npower:\n",
-			"\ncomponents:\n  accel1:\n    kind: accelerator\n  nic1:\n    kind: nic\npower:\n")
+			"\ncomponents:\n  accel1:\n    kind: gpu\n  nic1:\n    kind: nic\npower:\n")
 		authortest.Edit(t, dir, set, "stated:\n", "stated:\n  - at: "+accel+"#/SerialNumber\n    source: q:accel1.serial\n"+
 			"  - at: "+card+"#/SerialNumber\n    source: q:nic1.serial\n")
 		return dir

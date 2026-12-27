@@ -74,8 +74,9 @@ directories are optional; a roost without one has none of its kind. `roost check
 - `roost check` prints a notice, and passes, for what is allowed and is probably a mistake: a set that no bundle uses, or of a
   level that the topology does not list; a set whose image has no row in a family that has rows; the source of a stated row or
   of a sensor, or the key of a log's entry, that begins with nothing the hardware has; a signal with a name kept for
-  [the identity of a part](#the-identity-of-a-part) that the hardware has; thresholds of a sensor that are out of order; a
-  member of a machine's `collection` that is no resource of the machine; a `version` with no `build`;
+  [the identity of a part](#the-identity-of-a-part) that the hardware has; a part of the kind `accelerator`, as a GPU's kind is
+  `gpu`; thresholds of a sensor that are out of order; a member of a machine's `collection` that is no resource of the machine; a
+  `version` with no `build`;
   a `messageId` that the DMTF Base registry does not have; an update's refusal with more or fewer `messageArgs` than its
   message has places for, where that registry has it; a path of `divergences.yaml` or
   `placement.yaml` that no machine of the tree has, where the tree lists no sanitized capture; a scenario that no machine can

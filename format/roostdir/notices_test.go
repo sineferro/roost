@@ -86,6 +86,12 @@ func TestNotices(t *testing.T) {
 			"  chassis.inlet0:", "  card1.serial: {from: 7}\n  card1.mac.1: {from: 8}\n  card1.mac: {from: 9}\n"+
 				"  host.uuid: {from: 10}\n  chassis.inlet0:")}, []string{
 			hardware + ": /signals/card1.mac.1" + kept, hardware + ": /signals/card1.serial" + kept}},
+		"a part whose kind may be meant for a GPU": {[]machines.Change{
+			machines.Replace("platforms/relay/hardware.yaml", "accel1: {kind: gpu,", "accel1: {kind: accelerator,"),
+			machines.Replace("platforms/relay/hardware.yaml", "  gpu.fw:", "  accelerator.fw:"),
+			machines.Replace("platforms/relay/bundles/b1.yaml", "gpu.fw:", "accelerator.fw:")}, []string{
+			"platforms/relay/hardware.yaml: /components/accel1/kind: is accelerator, and no tool counts the part as a GPU, " +
+				"whose kind is gpu"}},
 		"a sensor of no signal, and one with its thresholds out of order": {[]machines.Change{
 			machines.Replace(counted, "upperNonCritical: 90", "upperNonCritical: 110"),
 			machines.Replace(counted, `reading: {source: "q:card1.temp0"`, `reading: {source: "q:card7.temp0"`)}, []string{
