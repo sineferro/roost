@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 // Package identity classifies identifiers, derives HMAC pseudonyms, and reads and writes a MAC address, a GUID or a UUID in any
-// of its notations: the digits of one (Digits), the one in a text (In), and one as another is written (WriteAs).
+// of its notations: the digits of one (Digits), the one in a text (In), and one as another is written (WriteAs). CardAddress
+// is the one rule of how far two addresses of a card are apart and which GUID is made from which.
 //
 // It owns the vocabulary of classes. The table in classes.go lists each class once, with how a value is written, how its
 // pseudonym is drawn, and what a pseudonym of it looks like. The table of package facts, below this one, holds how short a
@@ -18,5 +19,6 @@
 // GUIDs that docs/data-path.md lists. A draw that gives an
 // original another pseudonym is scheme 2: it puts its number first in the message of every keyed hash (Message), so that the
 // two share none under one key, and Scheme becomes 2. An identity map says its scheme too, 1 where it says none, and is carried
-// into a run of that scheme alone.
+// into a run of that scheme alone. The options that only a simulator sets, WholeMAC and KeepDistances, are no part of a scheme,
+// since what they draw goes into no output.
 package identity

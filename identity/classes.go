@@ -273,18 +273,11 @@ func (d *drawer) guid(v Original, digits string) (string, error) {
 // a serial number.
 func addressIn(v Original) string {
 	digits, ok := guidDigits(v.Value)
-	if v.Class != Serial || !ok || strings.Trim(digits, "0123456789") == "" {
+	if v.Class != Serial || !ok || strings.Trim(digits, "0123456789") == "" || middleOf(digits) == "" {
 		return ""
 	}
-	mac := digits[:6] + digits[10:]
-	switch digits[6:10] {
-	case "fffe":
-		mac = mac[:1] + string(hexDigit[hexVal(mac[1])&^2]) + mac[2:]
-	case "0300":
-	default:
-		return ""
-	}
-	return Digits(mac) // none for a placeholder
+	a, _ := CardAddressIn(digits, digits)
+	return Digits(a.String()) // none for a placeholder
 }
 
 // GUIDsOf are the digits of the GUIDs that may be made from a MAC address, in any spelling of it: with fffe in its middle, the
@@ -308,8 +301,8 @@ func (d *drawer) madeFrom(mac, digits string) string {
 	if err != nil {
 		return "" // no address of the maker is left, and a GUID needs none
 	}
-	turned := hexVal(mac[1]) ^ hexVal(digits[1])
-	return p[:1] + string(hexDigit[hexVal(p[1])^turned]) + p[2:6] + digits[6:10] + p[6:]
+	a, _ := CardAddressIn(p, p)
+	return a.As(digits)
 }
 
 // spelled draws a serial or a session from its text as it is written, as a GUID was too before it was drawn from its digits.
