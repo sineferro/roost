@@ -83,8 +83,6 @@ func TestRulesRefuse(t *testing.T) {
 			"a computer with no power region in the statechart"},
 		{"a parent with no chart", "gpu1: {parent: host", "gpu1: {parent: bridge1", "/statechart/gpu1/parent: ",
 			"a part with no statechart of its own"},
-		{"a second external source", "{feed-a: {external: true}}", "{feed-a: {external: true}, feed-b: {external: true}}",
-			"/power/sources/feed-b/external: ", "a second port the node does not control"},
 		{"a firmware named as a word of a key", "kind: gpu, board: baseboard, firmware: [fw]",
 			"kind: gpu, board: baseboard, firmware: [staged]", "/components/gpu1/firmware/0: ",
 			"a firmware kind that is a word of the machine's own keys"},
@@ -143,6 +141,18 @@ func TestGuardKeys(t *testing.T) {
 			fmt.Sprintf("%q", "mirror("+key+") == x"), 1)}), b1); !errors.Is(err, platform.ErrReference) {
 			t.Errorf("a guard on %s: %v, want it refused as naming nothing", key, err)
 		}
+	}
+}
+
+// A server has a power feed for each half of its supplies.
+func TestExternalFeeds(t *testing.T) {
+	p, err := platform.Load(tree(map[string]string{"hardware.yaml": with("hardware.yaml",
+		"{feed-a: {external: true}}", "{feed-a: {external: true}, feed-b: {external: true}}")}), b1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := p.Hardware.Power.Sources; !s["feed-a"].External || !s["feed-b"].External {
+		t.Errorf("the feeds are %v, want both external", s)
 	}
 }
 

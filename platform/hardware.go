@@ -321,15 +321,6 @@ func (h *Hardware) check() error {
 		checkHosts(h)); err != nil {
 		return err
 	}
-	external := 0
-	for _, src := range slices.Sorted(maps.Keys(h.Power.Sources)) {
-		if h.Power.Sources[src].External {
-			external++
-		}
-		if external > 1 {
-			return malformed("/power/sources/"+fault.Key(src)+"/external", "a second port the node does not control")
-		}
-	}
 	for _, src := range slices.Sorted(maps.Keys(h.Power.Graph)) {
 		at := "/power/graph/" + fault.Key(src)
 		if _, ok := h.Power.Sources[src]; !ok {

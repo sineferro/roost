@@ -1009,7 +1009,7 @@ power-on takes the others.
 
 | Key | Holds |
 |---|---|
-| `external` | true: a port the node does not control; one source at most |
+| `external` | true: a feed from outside, which the node does not control. A machine has AC while one of them is left |
 
 <!-- keys platform.Constraint -->
 
