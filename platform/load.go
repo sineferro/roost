@@ -375,6 +375,9 @@ func (l *loader) set(sid string) (*setFile, error) {
 		return nil, refusal(file, ErrReference,
 			"/capabilities/machine-acts: a machine act on a computer the controller does not power")
 	}
+	if err := l.p.Hardware.checkSkips(controller, &s.ControllerSet); err != nil {
+		return nil, refusedBy(file, err)
+	}
 	if err := l.p.Hardware.checkChoices(controller, s.Capabilities.Choices); err != nil {
 		return nil, refusedBy(file, err)
 	}

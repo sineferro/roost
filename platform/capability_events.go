@@ -17,7 +17,7 @@ var (
 	logEntryTypes = []string{"Event", "SEL", "Oem"}
 	logSeverities = []string{"OK", "Warning", "Critical"}
 	logDirections = []string{"assert", "deassert"}
-	logEvents     = []string{"controller-reset", LogCleared}
+	logEvents     = []string{controllerReset, LogCleared, hostReset, dcCycle, LogCycleSkipped}
 	logMembers    = []string{LogLinks, LogWhole}
 )
 
@@ -29,6 +29,9 @@ const (
 
 // LogCleared is the event of a log that a client cleared, which appends to that log alone.
 const LogCleared = "log-cleared"
+
+// LogCycleSkipped is the event of a dc-cycle-or-skip that the controller skipped.
+const LogCycleSkipped = "dc-cycle-skipped"
 
 // The bounds on a log model: the entries a log holds, the logs of a set, the triggers of an entry and the arguments of its
 // message.
@@ -122,8 +125,10 @@ type LogTrigger struct {
 	To string `yaml:"to,omitempty"`
 	// Gone appends it as Key goes, in place of To.
 	Gone bool `yaml:"gone,omitempty"`
-	// Event is an event of the controller's own in place of Key: `controller-reset`, or `log-cleared`, a client's clear of
-	// the log the entry is of.
+	// Event is an event of the controller's own in place of Key: `controller-reset`; `log-cleared`, a client's clear of the
+	// log the entry is of; `host-reset` or `dc-cycle`, a reset of the computer that a client asked the controller
+	// for, by whichever act, as it begins; or `dc-cycle-skipped`, a `dc-cycle-or-skip` that the hardware's guard did not let
+	// by, as it is asked for.
 	Event string `yaml:"event,omitempty"`
 }
 

@@ -107,6 +107,9 @@ func TestHostTimings(t *testing.T) {
 
 func TestModelErrors(t *testing.T) {
 	hw := func(old, new string) map[string]string { return edit("hardware.yaml", old, new) }
+	fed := func(sources, graph string) map[string]string {
+		return hw(feeds, "sources: {feed-a: {external: true}, "+sources+"}\n  graph: {feed-a: [psu1], "+graph+"}\n")
+	}
 	for _, c := range []struct {
 		name  string
 		edits map[string]string
@@ -135,6 +138,9 @@ func TestModelErrors(t *testing.T) {
 		{"a power graph from an unknown feed", hw("graph: {feed-a: [psu1]}", "graph: {feed-b: [psu1]}"),
 			platform.ErrReference, ""},
 		{"a power graph to an unknown part", hw("graph: {feed-a: [psu1]}", "graph: {feed-a: [psu9]}"), platform.ErrReference, ""},
+		{"a part that feeds itself", fed("psu1: {}", "psu1: [psu1]"), platform.ErrMalformed, ""},
+		{"a part fed by one that it feeds", fed("psu1: {}, gpu1: {}, baseboard: {}",
+			"psu1: [gpu1], gpu1: [bridge1, baseboard], baseboard: [psu1]"), platform.ErrMalformed, ""},
 		{"a signal of no component", hw("  gpu1.temp:", "  gpu9.temp:"), platform.ErrReference, ""},
 		{"a board that is not a component", hw("board: baseboard", "board: tray"), platform.ErrReference, ""},
 		{"a part that is its own board", hw("baseboard: {kind: board}", "baseboard: {kind: board, board: baseboard}"),

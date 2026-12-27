@@ -96,7 +96,8 @@ type Power struct {
 	Constraints map[string]Constraint  `yaml:"constraints"`
 }
 
-// PowerSource is one feed; External marks a port the node does not control.
+// PowerSource is one feed; External marks a port the node does not control. One that is not and has the name of a component
+// feeds while that component is fed.
 type PowerSource struct {
 	External bool `yaml:"external"`
 }
@@ -321,15 +322,6 @@ func (h *Hardware) check() error {
 		checkHosts(h)); err != nil {
 		return err
 	}
-	external := 0
-	for _, src := range slices.Sorted(maps.Keys(h.Power.Sources)) {
-		if h.Power.Sources[src].External {
-			external++
-		}
-		if external > 1 {
-			return malformed("/power/sources/"+fault.Key(src)+"/external", "a second port the node does not control")
-		}
-	}
 	for _, src := range slices.Sorted(maps.Keys(h.Power.Graph)) {
 		at := "/power/graph/" + fault.Key(src)
 		if _, ok := h.Power.Sources[src]; !ok {
@@ -340,8 +332,28 @@ func (h *Hardware) check() error {
 				return reference(at+"/"+strconv.Itoa(i), "a power graph to a part that is not a component")
 			}
 		}
+		if h.feedsItself(src) {
+			return malformed(at, "a part fed, at any depth, by itself")
+		}
 	}
 	return checkCharts(h)
+}
+
+// feedsItself says whether the power graph leads from source back to it.
+func (h *Hardware) feedsItself(source string) bool {
+	seen := map[string]bool{}
+	for next := []string{source}; len(next) > 0; next = next[1:] {
+		for _, part := range h.Power.Graph[next[0]] {
+			if part == source {
+				return true
+			}
+			if !seen[part] {
+				seen[part] = true
+				next = append(next, part)
+			}
+		}
+	}
+	return false
 }
 
 // checkNames requires every name machine keys are built from to be a plain name, and none to be the node's.

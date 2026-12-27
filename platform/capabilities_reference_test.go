@@ -124,7 +124,13 @@ func capabilityNotes() map[string]string {
 		"Reset": "Each key of `acts` names a `ResetType`, and its value the act that type does. A key the system does not " +
 			"advertise is never reached, and a `ResetType` it does not name does what its DMTF definition says. A system " +
 			"advertises the values its reset action lists inline and those the `ActionInfo` it links to lists, a value " +
-			"either lists counting, as no capture yet shows a controller that holds one list over the other.",
+			"either lists counting, as no capture yet shows a controller that holds one list over the other. " +
+			"A `dc-cycle` that [a guard](roost.md#hardwareyaml) of the hardware does not let by is refused, with the " +
+			"family's form of the machine's refusal. A `dc-cycle-forced` asks no guard. A `dc-cycle-or-skip` asks it at the " +
+			"request, as a `dc-cycle` does, and where the guard keeps it the controller answers as for one that it carried " +
+			"out: the cycle is skipped, not put off, and changes nothing. What else refuses a `dc-cycle`, such as a power " +
+			"constraint, refuses it too. It needs a guard on the `dc-cycle` of the computer that the controller powers. An " +
+			"[event log](#event-log) can have an entry for each of the two.",
 		"Desync": "A set holds one rule for an effect. A deferred rule names `until` and a dropped one does not; a rule " +
 			"that waits for `host-reset`, `dc-cycle` or `power-on` needs a controller that powers a computer, and a " +
 			"power-on never waits for a power-on. An effect of power or a reset reports the truth, since a believed power " +

@@ -10,13 +10,15 @@ import (
 
 	"github.com/sineferro/roost/internal/fault"
 	"github.com/sineferro/roost/ipmi/records"
+	"github.com/sineferro/roost/platform/profile"
 	"github.com/sineferro/roost/platform/statekey"
 )
 
 // Doubts are what of the platform's sets and hardware a load allows and is probably a mistake, each by its file and its place
-// in it: a name of nothing that the hardware has, thresholds that are out of order, and a signal that has a name kept for a
-// part's identity.
-func (p *Platform) Doubts() (doubts []string) {
+// in it: a name of nothing that the hardware has, thresholds that are out of order, a log entry for a skipped
+// cycle where neither the set nor its family in table skips one, a part of the kind accelerator, which may be a GPU, and a
+// signal that has a name kept for a part's identity.
+func (p *Platform) Doubts(table profile.Table) (doubts []string) {
 	for _, c := range slices.Sorted(maps.Keys(p.Sets)) {
 		s := p.Sets[c]
 		tell := func(at, why string) { doubts = append(doubts, setPath(s.ID)+": "+at+": "+why) }
@@ -32,8 +34,12 @@ func (p *Platform) Doubts() (doubts []string) {
 			for _, log := range slices.Sorted(maps.Keys(l.Logs)) {
 				for _, id := range slices.Sorted(maps.Keys(l.Logs[log].Entries)) {
 					for i, t := range l.Logs[log].Entries[id].On {
+						at := fmt.Sprintf("/capabilities/event-log/logs/%s/entries/%s/on/%d", log, id, i)
 						if t.Key != "" {
-							named(fmt.Sprintf("/capabilities/event-log/logs/%s/entries/%s/on/%d/key", log, id, i), t.Key)
+							named(at+"/key", t.Key)
+						}
+						if t.Event == LogCycleSkipped && !s.skips(p.served(table, c)) {
+							tell(at+"/event", "waits for a skipped cycle, and no act of the set or its family skips one")
 						}
 					}
 				}
@@ -52,6 +58,12 @@ func (p *Platform) Doubts() (doubts []string) {
 			}
 		}
 	}
+	for _, id := range slices.Sorted(maps.Keys(p.Hardware.Components)) {
+		if p.Hardware.Components[id].Kind == "accelerator" {
+			doubts = append(doubts, hardwareFile+": /components/"+fault.Key(id)+
+				"/kind: is accelerator, and no tool counts the part as a GPU, whose kind is gpu")
+		}
+	}
 	for _, id := range slices.Sorted(maps.Keys(p.Hardware.Signals)) {
 		if part, f, _ := statekey.Quantity(id).Identity(); f != statekey.NoNumber && p.Hardware.has(part) {
 			doubts = append(doubts, hardwareFile+": /signals/"+fault.Key(id)+
@@ -59,6 +71,16 @@ func (p *Platform) Doubts() (doubts []string) {
 		}
 	}
 	return doubts
+}
+
+// served is the profile that table has for controller as its set is.
+func (p *Platform) served(table profile.Table, controller string) profile.Profile {
+	key := profile.Key{Family: p.Topology.Controllers[controller].Family}
+	if k := p.Sets[controller].Key; k != nil {
+		key.Line, key.Channel, key.Version = k.Image.Line, k.Image.Channel, k.Image.Version
+	}
+	of, _ := table.Select(key)
+	return of
 }
 
 // names says whether the hardware has what key begins with: the component of a part's presence, of its absence or of its

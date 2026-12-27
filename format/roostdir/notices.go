@@ -31,7 +31,7 @@ func treeNotices(table profile.Table, names []string, trees map[string]*loaded) 
 			}
 		}
 		for _, p := range trees[name].platforms {
-			for _, d := range p.Doubts() {
+			for _, d := range p.Doubts(table) {
 				tell(d)
 			}
 			for _, d := range misfilled(p) {

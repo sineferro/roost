@@ -74,8 +74,9 @@ directories are optional; a roost without one has none of its kind. `roost check
 - `roost check` prints a notice, and passes, for what is allowed and is probably a mistake: a set that no bundle uses, or of a
   level that the topology does not list; a set whose image has no row in a family that has rows; the source of a stated row or
   of a sensor, or the key of a log's entry, that begins with nothing the hardware has; a signal with a name kept for
-  [the identity of a part](#the-identity-of-a-part) that the hardware has; thresholds of a sensor that are out of order; a
-  member of a machine's `collection` that is no resource of the machine; a `version` with no `build`;
+  [the identity of a part](#the-identity-of-a-part) that the hardware has; a part of the kind `accelerator`, as a GPU's kind is
+  `gpu`; thresholds of a sensor that are out of order; a member of a machine's `collection` that is no resource of the machine; a
+  `version` with no `build`;
   a `messageId` that the DMTF Base registry does not have; an update's refusal with more or fewer `messageArgs` than its
   message has places for, where that registry has it; a path of `divergences.yaml` or
   `placement.yaml` that no machine of the tree has, where the tree lists no sanitized capture; a scenario that no machine can
@@ -726,7 +727,7 @@ request too short to name one is answered with the family's code for `length`.
 | `startsWith` | what those bytes begin with, in hexadecimal; left out, anything |
 | `code` | the completion code of the answer; left out, `0x00` |
 | `answer` | the bytes of the answer, in order; left out, none. With the group at most 247 |
-| `act` | what the system's computer does, in the words of a [chassis control](#ipmi-1): `on`, `off`, `shutdown`, `restart`, `nmi`, `button`, `host-reset`, `dc-cycle`, `ac-cycle` or `dc-cycle-forced`. The answer, which can have no source then, is given once it is done |
+| `act` | what the system's computer does, in the words of a [chassis control](#ipmi-1): `on`, `off`, `shutdown`, `restart`, `nmi`, `button`, `host-reset`, `dc-cycle`, `ac-cycle`, `dc-cycle-forced` or `dc-cycle-or-skip`, which is a `dc-cycle` where the hardware has no guard on it. The answer, which can have no source then, is given once it is done |
 | `guard` | the state the host must be in for `act`; left out, the machine alone judges |
 | `write` | a setting that the request gives the value of. It has no `act` beside it, and no source in the answer |
 
@@ -968,7 +969,7 @@ A computer has no keys of its own: write `host: {}`.
 
 | Key | Holds |
 |---|---|
-| `kind` | its kind, as `cpu`, `psu` or `bmc` |
+| `kind` | its kind, as `cpu`, `psu` or `bmc`. A GPU's is `gpu`, by which other tools find and count the GPUs of a machine |
 | `class` | sets it apart from others of its kind that carry their own firmware line |
 | `board` | the component that carries it, whose seating its own follows |
 | `firmware` | its firmware kinds; each needs a firmware rule. `staged`, `setting`, `media`, `cable` and `link-down`, words of the machine's own keys, are refused |
@@ -1009,7 +1010,10 @@ power-on takes the others.
 
 | Key | Holds |
 |---|---|
-| `external` | true: a port the node does not control; one source at most |
+| `external` | true: a feed from outside, which the node does not control. A machine has AC while one of them is left |
+
+A source that is not external may be a component, such as a supply that feeds the fans: it feeds while it is fed itself. No
+component feeds itself, through others either.
 
 <!-- keys platform.Constraint -->
 
@@ -1147,7 +1151,7 @@ ignores.
 | `parent` | the computer or component above it; the node where left out, and always the node for a computer. An empty string is refused |
 | `regions` | its regions, each named once: `power`, `boot-progress`, `firmware-activation` |
 | `parentEvents` | what it does with each parent event: `propagate` it, or turn it into the event named; a part holding a controller's own image is on standby power, so no event of a computer may reach it, through the parts above it, as `ac-loss`, `ac-cycle`, `power-off`, `standby` or `dc-cycle` |
-| `guards` | a guard on each event: `mirror(<key>) == <value>` or `!=`, of [a key](keys.md) that the machine of this file may hold, and a value of the key's own words where it has a list of them |
+| `guards` | a guard on each event: `mirror(<key>) == <value>` or `!=`, of [a key](keys.md) that the machine of this file may hold, and a value of the key's own words where it has a list of them. It is looked at as the event is asked for or comes from the parent, and not again while a reset that it let by takes its time. What a client is told of a reset that it does not let by is the [act's](capabilities.md#reset) to say |
 
 <!-- keys platform.Host -->
 
@@ -1161,7 +1165,7 @@ ignores.
 | `shutdownTime` | how long its OS takes to honour a graceful request, over zero and at most a day; 1s where left out |
 | `powerTime` | how long the computer takes to power on or off, over zero and at most a day; 2s where left out |
 | `startsWhile` | what must hold for the computer to run what it holds as it starts, in the form of a chart's guards, such as `mirror(card.mode.active) != Plain`; always where left out. An empty string is refused, and so is the `pending` or `passed` of a choice, or the computer's own `halted` |
-| `resetWhenOff` | `start`: a `host-reset` or a `dc-cycle` of the computer turns it on where it is off, if its guards and the power constraints let both the reset and a power-on by; nothing happens to one that is off where left out. A `dc-cycle-forced` passes both guards, and not the constraints. The exception is the power cycle of IPMI's Chassis Control, which is refused of a computer that is off whatever this says, as IPMI has it |
+| `resetWhenOff` | `start`: a `host-reset` or a `dc-cycle` of the computer turns it on where it is off, if its guards and the power constraints let both the reset and a power-on by; nothing happens to one that is off where left out. A `dc-cycle-forced` passes both guards, and not the constraints. A `dc-cycle-or-skip` is skipped for the guard of the reset alone. The exception is the power cycle of IPMI's Chassis Control, which is refused of a computer that is off whatever this says, as IPMI has it |
 | `install` | what an image that installs an OS on the computer does, below; none can be installed where left out |
 
 A computer is judged by `startsWhile` as it starts: at a power-on, at the end of a reset, and as AC returns to one that
@@ -1267,16 +1271,16 @@ listed: a `power` region, that of the node, `node.power`, among them, a `health`
 name a signal as `signals` does, without the `q:` of its machine key. `leaks` and `flows` name each component whole, not by a
 pattern, and none is named twice in the two.
 
-A hardware file is refused for a firmware with no rule, a board that is not a component, a controller the wiring does
-not name, wiring for a controller the topology does not list, a wiring pattern that is not one or matches nothing, power
-wired to something that is not a computer, a flash two controllers write, a power graph from an undeclared source or to
-a non-component, a link of a part that is not a component or of a width out of range, a fault key naming an outcome or
-event that is none, a signal of nothing the model holds, a statechart parent out of order, in a cycle or with no chart
-of its own, a choice of a value given twice or of a reset that is none or never reaches its part, a computer that runs
-while a choice has a value it does not take, or by what waits of a choice or its own halt, a computer whose chart has no
-`power` region, an install of a computer that shows no boot progress, of a part that no controller of its own writes, or in a
-state that its boot has, an enclosure that names what the file does not have, and a bundle version for no component's
-firmware.
+A hardware file is refused for a firmware with no rule, a board that is not a component, a controller the wiring does not
+name, wiring for a controller the topology does not list, a wiring pattern that is not one or matches nothing, power wired
+to something that is not a computer, a flash two controllers write, a power graph from an undeclared source, to a
+non-component or from a component back to itself, a link of a part that is not a component or of a width out of range, a
+fault key naming an outcome or event that is none, a signal of nothing the model holds, a statechart parent out of order, in
+a cycle or with no chart of its own, a choice of a value given twice or of a reset that is none or never reaches its part, a
+computer that runs while a choice has a value it does not take, or by what waits of a choice or its own halt, a computer
+whose chart has no `power` region, an install of a computer that shows no boot progress, of a part that no controller of its
+own writes, or in a state that its boot has, an enclosure that names what the file does not have, and a bundle version for
+no component's firmware.
 
 Each expression, a signal's `from`, a constraint's `when` and `require` and a chart's guards, is read as the file loads. One
 that does not parse, or names what the file does not have, is refused at its own place, as in

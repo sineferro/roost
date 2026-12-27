@@ -19,6 +19,9 @@ func TestNotices(t *testing.T) {
 	const unread = ": no message of the Base registry, so no error is made of it"
 	const boot, update = "scenarios/boot-override.yaml", "platforms/update/controllers/bmc/L1.yaml"
 	const refusals = update + ": /capabilities/firmware-update/refusals/"
+	guarded := machines.Replace(hardware, "regions: [power, boot-progress]\n",
+		"regions: [power, boot-progress]\n    guards: {dc-cycle: \"mirror(card1.health) == ok\"}\n")
+	awaited := machines.Replace(counted, `gone: true}`, `gone: true}, {event: dc-cycle-skipped}`)
 	for name, c := range map[string]struct {
 		changes []machines.Change
 		want    []string
@@ -48,6 +51,22 @@ func TestNotices(t *testing.T) {
 			machines.Replace(sets+"L1.yaml", "q:chassis.inlet0", "q:chassis.inlet9")}, []string{
 			counted + ": /capabilities/event-log/logs/events/entries/card-in/on/1/key" + unnamed,
 			sets + "L1.yaml: /stated/0/source" + unnamed, sets + "L1.yaml: /stated/1/source" + unnamed}},
+		"an entry for a skipped cycle, which no act of the set skips": {[]machines.Change{guarded,
+			awaited}, []string{counted +
+			": /capabilities/event-log/logs/events/entries/card-in/on/1/event: waits for a skipped cycle, and no act of the " +
+			"set or its family skips one"}},
+		"an entry for a skipped cycle, which a control over IPMI skips": {[]machines.Change{guarded,
+			machines.Replace(counted, "  sel: {log: events", "  control: {cycle: dc-cycle-or-skip}\n  sel: {log: events"),
+			awaited}, nil},
+		"an entry for a skipped cycle, which an OEM command of the family skips": {[]machines.Change{guarded,
+			machines.Replace("families/counted.yaml", "act: host-reset", "act: dc-cycle-or-skip"), awaited}, nil},
+		"an entry for a skipped cycle, which a reset skips": {[]machines.Change{guarded,
+			machines.Replace(counted, "ForceRestart: host-reset", "ForceRestart: host-reset, PowerCycle: dc-cycle-or-skip"),
+			awaited}, nil},
+		"an entry for a skipped cycle, which a machine act skips": {[]machines.Change{guarded,
+			machines.Replace(counted, "  event-log:\n", "  machine-acts: {acts: [{path: \"{system}/Oem/V/Cycle\", method: "+
+				"POST, act: dc-cycle-or-skip}]}\n  event-log:\n"),
+			awaited}, nil},
 		"a part's identity, by each name kept for it": {[]machines.Change{
 			machines.Replace(counted, `Uptime", source: "q:chassis.uptime0"`, `Uptime", source: "q:chassis.part-number"`),
 			machines.Replace(counted, `Errors", source: "q:card1.errors0"`, `Errors", source: "q:card1.uuid"`),
@@ -67,6 +86,12 @@ func TestNotices(t *testing.T) {
 			"  chassis.inlet0:", "  card1.serial: {from: 7}\n  card1.mac.1: {from: 8}\n  card1.mac: {from: 9}\n"+
 				"  host.uuid: {from: 10}\n  chassis.inlet0:")}, []string{
 			hardware + ": /signals/card1.mac.1" + kept, hardware + ": /signals/card1.serial" + kept}},
+		"a part whose kind may be meant for a GPU": {[]machines.Change{
+			machines.Replace("platforms/relay/hardware.yaml", "accel1: {kind: gpu,", "accel1: {kind: accelerator,"),
+			machines.Replace("platforms/relay/hardware.yaml", "  gpu.fw:", "  accelerator.fw:"),
+			machines.Replace("platforms/relay/bundles/b1.yaml", "gpu.fw:", "accelerator.fw:")}, []string{
+			"platforms/relay/hardware.yaml: /components/accel1/kind: is accelerator, and no tool counts the part as a GPU, " +
+				"whose kind is gpu"}},
 		"a sensor of no signal, and one with its thresholds out of order": {[]machines.Change{
 			machines.Replace(counted, "upperNonCritical: 90", "upperNonCritical: 110"),
 			machines.Replace(counted, `reading: {source: "q:card1.temp0"`, `reading: {source: "q:card7.temp0"`)}, []string{

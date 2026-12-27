@@ -26,7 +26,7 @@ type MachineAct struct {
 	// Value is the text the body holds there.
 	Value string `yaml:"value"`
 	// Act is what the form does, as a reset act. A `dc-cycle-forced` is a `dc-cycle` that no guard of the hardware keeps, where
-	// its power constraints may.
+	// its power constraints may. A `dc-cycle-or-skip` is one that is answered as done where the guard keeps it.
 	Act ResetAct `yaml:"act"`
 	// Method, where given, is the one method, POST or PATCH, that takes the form, in place of the one its path implies.
 	Method string `yaml:"method,omitempty"`
