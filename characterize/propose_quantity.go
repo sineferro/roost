@@ -185,7 +185,7 @@ func (p *proposer) ownSignal(m measure) {
 	}
 	sig := m.g.fragment(m.hw, "/signals/"+redfish.Escape(id))
 	if counter {
-		sig.Value = Map{{"from", "counter(0)"}}
+		sig.Value = definition("counter(0)", m.q.Signal)
 		sig.Judgements = []string{"one capture shows no rate: give the counter the rate it counts at"}
 		if !held(id) {
 			sig.Judgements = append(sig.Judgements,
@@ -197,7 +197,7 @@ func (p *proposer) ownSignal(m measure) {
 			p.judge(sig, why)
 			return
 		}
-		sig.Value = Map{{"from", value}}
+		sig.Value = definition(value, m.q.Signal)
 	}
 	if why := p.rowFits(m.set, m.q.ID()); why != "" {
 		p.withheld(m.set, sig, why)

@@ -77,7 +77,10 @@ func byPlace(x, y Place) int {
 
 // Quantity is one physical quantity and every place the capture shows it.
 type Quantity struct {
-	Kind   Kind
+	Kind Kind
+	// Signal is the kind of a signal that holds it, "" where the capture does not prove one: by the type and the units at the
+	// first place, or the unit in that property's name, and with no other place that shows another.
+	Signal platform.SignalKind
 	Value  string  // the captured value at its first place: a string's text, or any other literal as written
 	Places []Place // its authoritative alias first, then the rest by path and pointer
 }
@@ -109,6 +112,7 @@ var (
 	reportEntry   = regexp.MustCompile(`^/MetricValues/[0-9]+/MetricProperty$`)
 	memberRef     = regexp.MustCompile(`^/Members/[0-9]+/@odata\.id$`)
 	wildcardValue = regexp.MustCompile(`^/Wildcards/[0-9]+/Values/[0-9]+$`)
+	fanUnits      = regexp.MustCompile(`^/Fans/[0-9]+/ReadingUnits$`)
 	partSerial    = regexp.MustCompile(`^(/(PowerSupplies|Assemblies)/[0-9]+)?/SerialNumber$`)
 )
 
@@ -137,7 +141,7 @@ func kept(p []byte) bool {
 	name := p[bytes.LastIndexByte(p, '/')+1:]
 	// Each pattern is tried only at a pointer that can match it, as this is asked of every scalar of a capture.
 	return ruled[string(name)] || topRuled[string(p)] || string(name) == "@odata.id" && memberRef.Match(p) ||
-		string(name) == "SerialNumber" && partSerial.Match(p) ||
+		string(name) == "SerialNumber" && partSerial.Match(p) || string(name) == "ReadingUnits" && fanUnits.Match(p) ||
 		bytes.HasPrefix(p, []byte("/Wildcards/")) && wildcardValue.Match(p)
 }
 
@@ -236,6 +240,7 @@ func Aliases(rs []Resource, rules profile.Aliases) Table {
 	for _, id := range slices.Sorted(maps.Keys(b.qs)) {
 		q := b.qs[id]
 		slices.SortFunc(q.Places[1:], byPlace)
+		q.Signal = b.signalOf(q.Places)
 		t.Quantities = append(t.Quantities, *q)
 	}
 	return t
@@ -327,6 +332,38 @@ func (b *builder) sensor(bd *body) {
 		key := chassis(bd.path) + " " + n.Text
 		b.numbers[key] = append(b.numbers[key], id)
 	}
+}
+
+// signalOf is the kind of a signal that all of places show, the first of which has to show one.
+func (b *builder) signalOf(places []Place) platform.SignalKind {
+	kind := b.shown(places[0])
+	for _, p := range places[1:] {
+		if k := b.shown(p); k != "" && k != kind {
+			return ""
+		}
+	}
+	return kind
+}
+
+// shown is the kind that the place p shows of a signal, "" for none.
+func (b *builder) shown(p Place) platform.SignalKind {
+	bd := b.bodies[p.Path]
+	fan, reads := strings.CutSuffix(p.Pointer, "/Reading")
+	switch {
+	case p.Rule == SensorRule:
+		return platform.KindOfReading(textOf(bd.at["/ReadingType"]), textOf(bd.at["/ReadingUnits"]))
+	case reads && fanUnits.MatchString(fan+"/ReadingUnits") && p.Surface == profile.Legacy:
+		return platform.KindOfReading("", textOf(bd.at[fan+"/ReadingUnits"]))
+	}
+	return platform.KindOfPointer(p.Pointer)
+}
+
+// textOf is the text of a string, "" for any other scalar.
+func textOf(s Scalar) string {
+	if s.Kind != '"' {
+		return ""
+	}
+	return s.Text
 }
 
 // tell reads aside what may tell the sensors of one chassis and number apart, and the legacy members that give the number:

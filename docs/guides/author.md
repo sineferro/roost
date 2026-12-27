@@ -68,7 +68,9 @@ What is written, always as new files:
 - the hardware: the computer, a signal for each measure the capture shows that holds its reading, and the wiring and
   statechart a run needs. A reading in exponent form is held as its plain decimal, where serving that gives the form the
   capture has and it has no more than 9 digits before the point and 6 after. One past those digits, such as `1.5e-254`, is
-  held as it is captured, by a signal that never moves and that no other may read. One that serving does not give back as
+  held as it is captured, by a signal that never moves and that no other may read. A signal has a
+  [`kind`](../reference/roost.md#hardwareyaml) where the capture proves one: a sensor by its type and units, an old fan by its
+  units, any other by a property whose name has the unit, such as `ReadingCelsius`, and by no place that shows another. One that serving does not give back as
   captured, such as a quoted one or `12.5e-9`, gives no signal, as a reading that is no number does, and a proposal judges
   its measure in words of its shape. The boot completes at the last state the capture shows only where the host is on and
   past its POST: a host that is off shows the state it was left at, and one mid-POST a stage, so neither gives one, and
@@ -323,6 +325,21 @@ machine is to share power or coolant with others, add [`enclosure`](../reference
 hand: what says that the machine has power at its ports, the signal of all that it draws, its leak detectors and its flow
 sensors, and of a power shelf what says that it delivers and the signal that takes its share of a load. Leave out what you do
 not know.
+
+### What a signal is
+
+A signal's name is only a name. Give it a [`kind`](../reference/roost.md#hardwareyaml) in `hardware.yaml`, so that other programs
+know it for a temperature, a power, or the number of a module, a slot or a tray. `scaffold` and `gaps --propose` write one with
+each new signal whose kind the capture proves. No gap is listed for a signal without one, so go through those that you named by
+hand, those of the GPUs first: `tyto roost gpus` takes a GPU's temperature, power and module from them, and its slot and tray from
+the parts that carry it. No capture proves the number of a module, a slot or a tray, so state each as a signal of your own:
+
+```yaml
+signals:
+  gpu1.temp0: {from: "noise(41.0, 1.5)", kind: temperature}
+  gpu1.module: {from: 1, kind: module}
+  chassis.slot: {from: 7, kind: slot}
+```
 
 ### Proposals
 

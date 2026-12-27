@@ -68,7 +68,7 @@ func (sh *shape) hardware() Map {
 	if len(sh.signals) > 0 {
 		sigs := Map{}
 		for _, s := range sh.signals {
-			sigs = append(sigs, Member{s.id, Map{{"from", s.value}}})
+			sigs = append(sigs, Member{s.id, definition(s.value, s.kind)})
 		}
 		out = append(out, Member{"signals", sigs})
 	}

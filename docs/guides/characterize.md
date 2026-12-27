@@ -73,6 +73,8 @@ what the captures show as you go:
 - What every unit at every level agrees on belongs in the family.
 - What differs by firmware level belongs in the set of that level.
 - What differs by unit is unit data: give the set's entry for that capture its `unit`.
+- What a signal is, as a GPU's temperature or the number of its module, goes in the signal's `kind`, by which other programs
+  [find it](author.md#what-a-signal-is).
 
 A value that no capture shows is written with where it came from: `manual`, `emulated` or `provisional`. A served node lists
 the values that did not come from a capture, so write the word that is true.

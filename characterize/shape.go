@@ -55,8 +55,12 @@ type system struct {
 // firmware is where the BMC's image is named, and how.
 type firmware struct{ at, text string }
 
-// ownSignal is a measure the capture shows, the controller that answers it, and a signal that holds it.
-type ownSignal struct{ id, place, value, controller string }
+// ownSignal is a measure the capture shows, the controller that answers it, and a signal that holds it, of the kind that the
+// capture proves.
+type ownSignal struct {
+	id, place, value, controller string
+	kind                         platform.SignalKind
+}
 
 var (
 	systemPath = regexp.MustCompile(`^/redfish/v1/Systems/[A-Za-z0-9][A-Za-z0-9._-]*$`)
@@ -216,7 +220,16 @@ func signalsOf(rs []quantity.Resource, aliases profile.Aliases) []ownSignal {
 		}
 		seen[id] = true
 		path, _, _ := strings.Cut(q.ID(), "#")
-		out = append(out, ownSignal{id: id, place: q.ID(), value: value, controller: owners[path]})
+		out = append(out, ownSignal{id: id, place: q.ID(), value: value, controller: owners[path], kind: q.Signal})
+	}
+	return out
+}
+
+// definition is the definition of a signal that reads from, with its kind where there is one.
+func definition(from string, kind platform.SignalKind) Map {
+	out := Map{{"from", from}}
+	if kind != "" {
+		out = append(out, Member{"kind", string(kind)})
 	}
 	return out
 }
