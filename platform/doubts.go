@@ -14,8 +14,8 @@ import (
 )
 
 // Doubts are what of the platform's sets and hardware a load allows and is probably a mistake, each by its file and its place
-// in it: a name of nothing that the hardware has, thresholds that are out of order, and a signal that has a name kept for a
-// part's identity.
+// in it: a name of nothing that the hardware has, thresholds that are out of order, a log entry for a skipped
+// cycle where none is skipped, and a signal that has a name kept for a part's identity.
 func (p *Platform) Doubts() (doubts []string) {
 	for _, c := range slices.Sorted(maps.Keys(p.Sets)) {
 		s := p.Sets[c]
@@ -32,8 +32,12 @@ func (p *Platform) Doubts() (doubts []string) {
 			for _, log := range slices.Sorted(maps.Keys(l.Logs)) {
 				for _, id := range slices.Sorted(maps.Keys(l.Logs[log].Entries)) {
 					for i, t := range l.Logs[log].Entries[id].On {
+						at := fmt.Sprintf("/capabilities/event-log/logs/%s/entries/%s/on/%d", log, id, i)
 						if t.Key != "" {
-							named(fmt.Sprintf("/capabilities/event-log/logs/%s/entries/%s/on/%d/key", log, id, i), t.Key)
+							named(at+"/key", t.Key)
+						}
+						if t.Event == LogCycleSkipped && !s.skips() {
+							tell(at+"/event", "waits for a skipped cycle, and no act of the set skips one")
 						}
 					}
 				}

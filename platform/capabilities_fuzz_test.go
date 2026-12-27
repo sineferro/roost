@@ -98,6 +98,9 @@ func FuzzCapabilities(f *testing.F) {
 		"{machine-acts: {acts: [{path: '{system}', pointer: /P, value: C, act: off, method: POST}, " +
 			"{path: '{system}', pointer: /P, value: C, act: on, method: PATCH}, {path: x, pointer: /P, value: C, act: on, " +
 			"method: GET}]}}",
+		"{reset: {acts: {PowerCycle: dc-cycle-or-skip}}}",
+		"{event-log: {logs: {s: {service: /x, capacity: 1, full: stop, entries: {e: {on: [{event: dc-cycle}, " +
+			"{event: dc-cycle-skipped}], entryType: Event, severity: OK, message: m}}}}}}",
 		"{machine-acts: {acts: [{path: '{system}/Oem/V/Force', method: POST, act: dc-cycle-forced}, " +
 			"{path: '{system}', act: off}]}}",
 		"{choices: {places: [{choice: bios.mode, at: '{system}/Oem/V#/Mode', pending: '{manager}#/Next'}]}}",

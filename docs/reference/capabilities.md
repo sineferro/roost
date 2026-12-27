@@ -66,12 +66,17 @@ Parameters take these forms:
 Each key of `acts` names a `ResetType`, and its value the act that type does. A key the system does not advertise is
 never reached, and a `ResetType` it does not name does what its DMTF definition says. A system advertises the values its
 reset action lists inline and those the `ActionInfo` it links to lists, a value either lists counting, as no capture yet
-shows a controller that holds one list over the other.
+shows a controller that holds one list over the other. A `dc-cycle` that [a guard](roost.md#hardwareyaml) of the
+hardware does not let by is refused, with the family's form of the machine's refusal. A `dc-cycle-forced` asks no guard.
+A `dc-cycle-or-skip` asks it at the request, as a `dc-cycle` does, and where the guard keeps it the controller answers
+as for one that it carried out: the cycle is skipped, not put off, and changes nothing. What else refuses a `dc-cycle`,
+such as a power constraint, refuses it too. It needs a guard on the `dc-cycle` of the computer that the controller
+powers. An [event log](#event-log) can have an entry for each of the two.
 
 <!-- keys platform.Reset -->
 
 - `acts` (map of text to word); each value one of `on`, `off`, `shutdown`, `restart`, `nmi`, `button`, `host-reset`,
-  `dc-cycle`, `ac-cycle`, `dc-cycle-forced`.
+  `dc-cycle`, `ac-cycle`, `dc-cycle-forced`, `dc-cycle-or-skip`.
 
 ## `boot-override`
 
@@ -668,8 +673,10 @@ Each entry of `on`:
   nothing.
 - `to` (text): `to` is the value `key` takes that appends it; any value where not given.
 - `gone` (true or false): `gone` appends it as `key` goes, in place of `to`.
-- `event` (text): `event` is an event of the controller's own in place of `key`: `controller-reset`, or `log-cleared`, a
-  client's clear of the log the entry is of.
+- `event` (text): `event` is an event of the controller's own in place of `key`: `controller-reset`; `log-cleared`, a
+  client's clear of the log the entry is of; `host-reset` or `dc-cycle`, a reset of the computer that a client asked the
+  controller for, by whichever act, as it begins; or `dc-cycle-skipped`, a `dc-cycle-or-skip` that the hardware's guard
+  did not let by, as it is asked for.
 
 The members of `event`:
 
@@ -740,7 +747,8 @@ Each entry of `acts`:
   property written. It and `value` are left out together, for a POST that holds nothing.
 - `value` (text): `value` is the text the body holds there.
 - `act` (word): `act` is what the form does, as a reset act. A `dc-cycle-forced` is a `dc-cycle` that no guard of the
-  hardware keeps, where its power constraints may.
+  hardware keeps, where its power constraints may. A `dc-cycle-or-skip` is one that is answered as done where the guard
+  keeps it.
 - `method` (text): `method`, where given, is the one method, POST or PATCH, that takes the form, in place of the one its
   path implies.
 - `computer` (text): `computer`, where given, is the computer of the hardware that `act` is done to, for a `path` that

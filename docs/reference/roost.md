@@ -726,7 +726,7 @@ request too short to name one is answered with the family's code for `length`.
 | `startsWith` | what those bytes begin with, in hexadecimal; left out, anything |
 | `code` | the completion code of the answer; left out, `0x00` |
 | `answer` | the bytes of the answer, in order; left out, none. With the group at most 247 |
-| `act` | what the system's computer does, in the words of a [chassis control](#ipmi-1): `on`, `off`, `shutdown`, `restart`, `nmi`, `button`, `host-reset`, `dc-cycle`, `ac-cycle` or `dc-cycle-forced`. The answer, which can have no source then, is given once it is done |
+| `act` | what the system's computer does, in the words of a [chassis control](#ipmi-1): `on`, `off`, `shutdown`, `restart`, `nmi`, `button`, `host-reset`, `dc-cycle`, `ac-cycle`, `dc-cycle-forced` or `dc-cycle-or-skip`, which is a `dc-cycle` where the hardware has no guard on it. The answer, which can have no source then, is given once it is done |
 | `guard` | the state the host must be in for `act`; left out, the machine alone judges |
 | `write` | a setting that the request gives the value of. It has no `act` beside it, and no source in the answer |
 
@@ -1147,7 +1147,7 @@ ignores.
 | `parent` | the computer or component above it; the node where left out, and always the node for a computer. An empty string is refused |
 | `regions` | its regions, each named once: `power`, `boot-progress`, `firmware-activation` |
 | `parentEvents` | what it does with each parent event: `propagate` it, or turn it into the event named; a part holding a controller's own image is on standby power, so no event of a computer may reach it, through the parts above it, as `ac-loss`, `ac-cycle`, `power-off`, `standby` or `dc-cycle` |
-| `guards` | a guard on each event: `mirror(<key>) == <value>` or `!=`, of [a key](keys.md) that the machine of this file may hold, and a value of the key's own words where it has a list of them |
+| `guards` | a guard on each event: `mirror(<key>) == <value>` or `!=`, of [a key](keys.md) that the machine of this file may hold, and a value of the key's own words where it has a list of them. It is looked at as the event is asked for or comes from the parent, and not again while a reset that it let by takes its time. What a client is told of a reset that it does not let by is the [act's](capabilities.md#reset) to say |
 
 <!-- keys platform.Host -->
 
@@ -1161,7 +1161,7 @@ ignores.
 | `shutdownTime` | how long its OS takes to honour a graceful request, over zero and at most a day; 1s where left out |
 | `powerTime` | how long the computer takes to power on or off, over zero and at most a day; 2s where left out |
 | `startsWhile` | what must hold for the computer to run what it holds as it starts, in the form of a chart's guards, such as `mirror(card.mode.active) != Plain`; always where left out. An empty string is refused, and so is the `pending` or `passed` of a choice, or the computer's own `halted` |
-| `resetWhenOff` | `start`: a `host-reset` or a `dc-cycle` of the computer turns it on where it is off, if its guards and the power constraints let both the reset and a power-on by; nothing happens to one that is off where left out. A `dc-cycle-forced` passes both guards, and not the constraints. The exception is the power cycle of IPMI's Chassis Control, which is refused of a computer that is off whatever this says, as IPMI has it |
+| `resetWhenOff` | `start`: a `host-reset` or a `dc-cycle` of the computer turns it on where it is off, if its guards and the power constraints let both the reset and a power-on by; nothing happens to one that is off where left out. A `dc-cycle-forced` passes both guards, and not the constraints. A `dc-cycle-or-skip` is skipped for the guard of the reset alone. The exception is the power cycle of IPMI's Chassis Control, which is refused of a computer that is off whatever this says, as IPMI has it |
 | `install` | what an image that installs an OS on the computer does, below; none can be installed where left out |
 
 A computer is judged by `startsWhile` as it starts: at a power-on, at the end of a reset, and as AC returns to one that

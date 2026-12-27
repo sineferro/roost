@@ -271,6 +271,51 @@ What is not certain is not listed:
 
 Bind such a place by hand once you know.
 
+### A power cycle that is taken and then skipped
+
+The hardware can put a guard on a reset, and a controller that is asked for one which the guard does not let by refuses it. Some
+answer as if all were well, do nothing, and leave a line in the event log. No capture shows that, as it only reads: it comes from
+the vendor's manual or from a trial of your own. Say it in the controller's set, by the act
+[`dc-cycle-or-skip`](../reference/capabilities.md#reset).
+
+Here a machine must not be power cycled while its fan is not healthy. In `hardware.yaml`:
+
+```yaml
+statechart:
+  host:
+    regions: [power, boot-progress]
+    guards: {dc-cycle: "mirror(fan1.health) == ok"}
+```
+
+In `controllers/bmc/L1.yaml`, where the log has an entry for each way that it can go:
+
+```yaml
+capabilities:
+  reset: {acts: {PowerCycle: dc-cycle-or-skip}}
+  event-log:
+    logs:
+      events:
+        service: "{system}/LogServices/Log"
+        capacity: 64
+        full: wrap
+        entries:
+          cycled:
+            on: [{event: dc-cycle}]
+            entryType: Event
+            severity: OK
+            message: Power cycle started
+          not-cycled:
+            on: [{event: dc-cycle-skipped}]
+            entryType: Event
+            severity: Warning
+            message: Power cycle skipped, fan not healthy
+ipmi:
+  control: {cycle: dc-cycle-or-skip}
+```
+
+Each surface says it for itself, so leave out the line under `ipmi` where the power cycle of IPMI is refused. The same holds for
+the forms of `machine-acts`. With `dc-cycle` in place of `dc-cycle-or-skip` the request is refused, and no entry is written.
+
 ### What feeds and cools the machine
 
 A capture does not say which of its values stand for the machine's own plugs and pipes, so no gap is listed for it. If the

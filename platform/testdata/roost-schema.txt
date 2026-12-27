@@ -1020,7 +1020,7 @@ words ControllerSet capabilities.firmware-update.refusals.*.task.phase: activate
 words ControllerSet capabilities.firmware-update.task.completes: "" activated applied transferred
 words ControllerSet capabilities.load.clears[]: ac-cycle controller-reset manager-reset
 words ControllerSet capabilities.load.scope: controller surface
-words ControllerSet capabilities.reset.acts.* values: ac-cycle button dc-cycle dc-cycle-forced host-reset nmi off on restart shutdown
+words ControllerSet capabilities.reset.acts.* values: ac-cycle button dc-cycle dc-cycle-forced dc-cycle-or-skip host-reset nmi off on restart shutdown
 words ControllerSet capabilities.staged-settings.applyOn: "" immediate next-post
 words ControllerSet capabilities.staged-settings.copy: "" delta full
 words ControllerSet capabilities.staged-settings.livePatch: "" refuse stage
@@ -1030,7 +1030,7 @@ words ControllerSet capabilities.surface-life.redfish.triggers[].state: crashed 
 words ControllerSet capabilities.virtual-media.protocols[]: CIFS FTP HTTP HTTPS NFS SCP SFTP TFTP
 words ControllerSet ipmi.boot.consumes: ipmi redfish
 words ControllerSet ipmi.boot.store: joined split
-words ControllerSet ipmi.control.* values: ac-cycle button dc-cycle dc-cycle-forced host-reset nmi off on restart shutdown
+words ControllerSet ipmi.control.* values: ac-cycle button dc-cycle dc-cycle-forced dc-cycle-or-skip host-reset nmi off on restart shutdown
 words Defect breaks: duplicate-name invalid-text
 words Divergence from: capture emulated manual provisional
 words Hardware components.*.choices.*.realisedBy: ac-cycle controller-reset dc-cycle host-reset none
