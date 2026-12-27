@@ -11,8 +11,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/sineferro/roost/characterize/importer"
 	"github.com/sineferro/roost/format/roostdir"
+	"github.com/sineferro/roost/start/importer"
 	"github.com/sineferro/roost/yamlfile"
 )
 

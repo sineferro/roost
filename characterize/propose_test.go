@@ -10,7 +10,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/sineferro/roost/characterize/importer"
+	"github.com/sineferro/roost/start/importer"
 	"github.com/sineferro/roost/wire"
 )
 

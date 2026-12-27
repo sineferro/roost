@@ -15,10 +15,10 @@ PUBDOCS     := internal/rules/files/public-documents.txt
 # what they hold is internal/dirlock's wait for a lock and internal/clone's memo, which run under it. capture/e2e: the
 # capture's goroutines only hand off by channel or cancel, and capture's own tests abandon a run in flight under the
 # detector. sanitize/e2e: the sanitizer is single-threaded but for the trace writer, which internal/trace keeps under it.
-# characterize, characterize/e2e and characterize/importer start none; program/commands races the interrupt that ends a
+# characterize, characterize/e2e and start/importer start none; program/commands races the interrupt that ends a
 # scaffold.
 RACESKIP    := testing/fixtures platform platform/profile capture/e2e sanitize/e2e characterize characterize/e2e \
-	characterize/importer
+	start/importer
 # The untagged pass runs the tests that only the build without the testhooks tag has, and these besides: with them, the
 # files only that build compiles are exercised, as scripts/release-mutants.sh proves. TestEphemeralKey builds its capture
 # and trace through capture's and record's release hooks, and sanitizes them under the release bounds; TestTraceLogsDropped

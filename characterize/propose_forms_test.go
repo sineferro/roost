@@ -12,14 +12,14 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/sineferro/roost/characterize/importer"
-	"github.com/sineferro/roost/characterize/quantity"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/machinefile"
 	"github.com/sineferro/roost/format/roostdir"
 	"github.com/sineferro/roost/platform/answerer"
 	"github.com/sineferro/roost/platform/profile"
 	"github.com/sineferro/roost/redfish"
+	"github.com/sineferro/roost/start/importer"
+	"github.com/sineferro/roost/start/quantity"
 	"github.com/sineferro/roost/testing/authortest"
 	"github.com/sineferro/roost/wire"
 )

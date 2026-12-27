@@ -110,10 +110,11 @@ type Constraint struct {
 }
 
 // Signal is one node of the signal graph. One that is an Input takes its value from outside the machine, and reads From, a
-// plain number, until it is given one.
+// plain number, until it is given one. Kind is what it is, "" where the file does not say.
 type Signal struct {
-	From  string `yaml:"from"`
-	Input bool   `yaml:"input,omitempty"`
+	From  string     `yaml:"from"`
+	Input bool       `yaml:"input,omitempty"`
+	Kind  SignalKind `yaml:"kind,omitempty"`
 }
 
 // CounterRow is one row of the counter reset table: the counters it holds, by signal pattern; where they live, the

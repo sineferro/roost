@@ -14,12 +14,12 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/sineferro/roost/characterize/quantity"
 	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/format/roostdir"
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/platform/answerer"
 	"github.com/sineferro/roost/redfish"
+	"github.com/sineferro/roost/start/quantity"
 	"github.com/sineferro/roost/yamlfile"
 )
 

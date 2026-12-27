@@ -8,9 +8,9 @@ import (
 	"testing"
 
 	"github.com/sineferro/roost/characterize"
-	"github.com/sineferro/roost/characterize/importer"
 	"github.com/sineferro/roost/format/roostdir"
 	"github.com/sineferro/roost/program/exit"
+	"github.com/sineferro/roost/start/importer"
 )
 
 func TestAuthorExit(t *testing.T) {

@@ -45,6 +45,11 @@ type Options struct {
 	Taken func(c Class, p string) bool
 	// WholeMAC draws a MAC's 24 bits after its OUI, with no marker byte, so draws under different keys rarely meet.
 	WholeMAC bool
+	// KeepDistances moves all MAC addresses of one maker's prefix by one distance, those that GUIDs are made from among them, so
+	// that a card's stay one after another. It is a simulator's alone, for the machines that it makes up. A sanitizer must not
+	// set it: the distances would be those of the real addresses, so they would tell which are of one card, and whoever knows one
+	// address of the machine would have all the others of its maker.
+	KeepDistances bool
 	// Held are the pseudonyms an earlier run gave, by their originals. A serial of hex digits keeps one that was drawn under this
 	// key as such a serial was before: from the whole alphabet, or a GUID from its text as it is spelled.
 	Held map[string]string
@@ -88,6 +93,8 @@ type drawer struct {
 	cap4      [2]int // addresses of each reserved network no original holds
 	net6      map[[8]byte][8]byte
 	redraws   int
+	cards     map[string][]CardAddress // the addresses whose distances are kept, by the maker's prefix
+	moves     map[string]CardAddress   // how those move
 }
 
 var errNotOfClass = errors.New("identity: not a value of its class")
@@ -96,9 +103,17 @@ var errNotOfClass = errors.New("identity: not a value of its class")
 // a MAC address, which come after the rest, and writes each in its value's own notation.
 func Pseudonyms(key []byte, values []Original, o Options) ([]string, error) {
 	d := &drawer{key: key, o: o, originals: map[string]bool{}, macs: map[string]bool{},
-		taken: map[Class]map[string]bool{}, memo: map[ck]string{}, net6: map[[8]byte][8]byte{}, cap4: [2]int{254, 254}}
+		taken: map[Class]map[string]bool{}, memo: map[ck]string{}, net6: map[[8]byte][8]byte{}, cap4: [2]int{254, 254},
+		cards: map[string][]CardAddress{}, moves: map[string]CardAddress{}}
 	v4 := map[netip.Addr]bool{}
 	for _, v := range values {
+		mac := addressIn(v)
+		if v.Class == MAC {
+			mac = Digits(v.Value)
+		}
+		if a, ok := CardAddressIn(mac, mac); ok {
+			d.cards[a.Maker] = append(d.cards[a.Maker], a)
+		}
 		d.originals[strings.ToLower(v.Value)] = true
 		switch v.Class {
 		case Serial:
@@ -404,6 +419,9 @@ func (d *drawer) hexCore(c Class, canon string) (string, error) {
 			oui := canon[:6]
 			if d.o.ReplaceOUI {
 				oui = "025a5a"
+			}
+			if d.o.KeepDistances && n == 0 {
+				return d.moved(canon, oui)
 			}
 			b := []byte(oui + "5a0000")
 			first := 8

@@ -133,6 +133,9 @@ it keeps its first six digits. What address is in a GUID is read from it alone:
   again in the pseudonym. A card's own address has the bit clear. One that was given locally has it set, and is not found so:
   its GUID with `fffe` has the pseudonym of another address in it, and is related to nothing.
 
+Each address is drawn by itself, so a card whose addresses follow one another has pseudonyms that do not. That is meant: a kept
+distance would tell which addresses are of one card, and whoever knows one would have the others.
+
 Three kinds are drawn as any other GUID: one of decimal digits alone, which may be a serial number; one with no address but
 zeros or another digit repeated around the middle; and one of which a rule keeps a longer prefix than the address does. So is
 one whose pseudonym is an original of the run, or taken. An address in a GUID that the run does not show takes no pseudonym from

@@ -170,7 +170,7 @@ The sanitizer then bounds its own work:
 ## Importing a capture
 
 `roost scaffold` and `roost gaps`, and what serves a capture, import it under `importer.DefaultLimits`
-(`characterize/importer` package):
+(`start/importer` package):
 
 - Every file it reads, together: 4 GiB.
 - Request lines: 1048576.
@@ -246,7 +246,7 @@ bound, the roost is refused and `roost check` exits 4, naming the file.
 ## Binding a capture
 
 A node started on a tree, and `roost gaps --propose` for each capture it puts into one, binds the capture's places under
-these bounds (`characterize/quantity` package):
+these bounds (`start/quantity` package):
 
 - Stated rows: 32768 (`quantity.maxRows`), those of every set the bundle selects together, and the boot progress rows a
   system's power row derives, two at most for each.

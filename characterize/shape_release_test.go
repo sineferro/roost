@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/sineferro/roost/characterize/quantity"
 	"github.com/sineferro/roost/platform/profile"
+	"github.com/sineferro/roost/start/quantity"
 )
 
 // The tests of the scaffold's bound on signals lower it, so the bound a release holds is pinned here.

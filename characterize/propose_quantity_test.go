@@ -7,8 +7,8 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/sineferro/roost/characterize/quantity"
 	"github.com/sineferro/roost/platform"
+	"github.com/sineferro/roost/start/quantity"
 )
 
 // The row of an identity is proposed unless another capture of the run proposes it, another bundle that selects the set binds

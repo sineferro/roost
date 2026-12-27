@@ -10,10 +10,6 @@ How roost is laid out and tested, for someone who wants to change it.
 
 Tools:
 
-- `characterize/importer`: a sanitized capture read into the resources and answers of one machine.
-- `characterize/admission`: resolves what a start names, and refuses what cannot be served.
-- `characterize/quantity`: which places of a capture one quantity stands at, by the rules that hold of any capture and by a
-  set's stated rows.
 - `characterize`: the aids that write a roost from a capture, `scaffold` and `gaps`; their end-to-end tests are in
   `characterize/e2e`.
 - `capture`, `internal/record`, `sanitize`: read a BMC, relay a client to one, and make what either wrote safe to share.
@@ -21,6 +17,13 @@ Tools:
   program.
 - `program/cli`, `program/config`, `program/exit`, `program/version`: a command line drawn from tables, its settings,
   its exit codes, and its version.
+
+What a node starts from, for tyto at each start and for `characterize`:
+
+- `start/admission`: resolves what a start names, and refuses what cannot be served.
+- `start/importer`: a sanitized capture read into the resources and answers of one machine.
+- `start/quantity`: which places of a capture one quantity stands at, by the rules that hold of any capture and by a
+  set's stated rows.
 
 Formats, those of the files of a roost or a capture under `format/`:
 
@@ -109,8 +112,9 @@ with the project's source, and a workflow runs it for every pull request and eve
 A change may break one on purpose, so these jobs stand alone: branch protection need not require them, and a release does not
 wait on them. Where one is red, say in the pull request what the next release of that project must change.
 
-roost and tyto each have a test roost and a copy of the DMTF mockups of their own. They began equal and may drift, and nothing
-compares them, on purpose: such a check would tie each new scenario of tyto's to a release of roost.
+tyto's test roost, `testing/roost`, is this one's files with some of its own beside them. A test there fails where a shared file
+is not that of the release of roost that tyto requires, so change a shared file here, and tyto takes it with the release. tyto
+adds a machine or a scenario of its own without one. Its copy of the DMTF mockups is compared by nothing.
 
 ## The testhooks tag and the release build
 

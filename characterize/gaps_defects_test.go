@@ -13,9 +13,9 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/sineferro/roost/characterize/importer"
 	"github.com/sineferro/roost/redfish"
 	"github.com/sineferro/roost/sanitize"
+	"github.com/sineferro/roost/start/importer"
 	"github.com/sineferro/roost/testing/authortest"
 	"github.com/sineferro/roost/testing/machines"
 )

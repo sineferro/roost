@@ -4,8 +4,8 @@
 // built from its file alone, never from the simulator's copy of a fact, so it stays an independent oracle.
 //
 // The machines are those of the module under test, which holds a test roost in testing/roost and the DMTF mockup in
-// testing/testdata/dmtf, both tracked by git. roost and tyto each have their own, and may add to it apart; the names this
-// package exports of a test roost's contents must hold in both.
+// testing/testdata/dmtf, both tracked by git. tyto's test roost is roost's files with some of its own beside them, so the names
+// this package exports of a test roost's contents hold in both.
 package machines
 
 import (

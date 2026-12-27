@@ -16,11 +16,11 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/sineferro/roost/characterize/importer"
 	"github.com/sineferro/roost/format/machinefile"
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/platform/profile"
 	"github.com/sineferro/roost/sanitize"
+	"github.com/sineferro/roost/start/importer"
 	"github.com/sineferro/roost/testing/authortest"
 )
 

@@ -147,6 +147,10 @@ documentation ranges so they are recognisable without the key. A run given no ke
 its pseudonyms cannot be matched later; a key given for pseudonyms that agree across runs is never kept in a work tree,
 since with it a guessed original can be confirmed.
 
+**A pseudonym tells no distance.** A card's MAC addresses follow one another, and their pseudonyms do not. `identity` can keep the
+distances, for a simulator that makes up new machines, and the sanitizer never asks for it: from one known address
+they would give away the rest of the card's.
+
 **Findings are named by place, never by value.** The report and `capture verify` say which file, pointer and class a
 finding has. A report that quoted the value would spread it.
 

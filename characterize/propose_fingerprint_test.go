@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sineferro/roost/characterize/importer"
 	"github.com/sineferro/roost/platform/answerer"
 	"github.com/sineferro/roost/platform/profile"
+	"github.com/sineferro/roost/start/importer"
 )
 
 // The answers no mark names are told apart by the shape of their tag, never by what it holds.

@@ -9,11 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sineferro/roost/characterize/quantity"
 	"github.com/sineferro/roost/platform/answerer"
 	"github.com/sineferro/roost/platform/literal"
 	"github.com/sineferro/roost/platform/profile"
 	"github.com/sineferro/roost/platform/signal"
+	"github.com/sineferro/roost/start/quantity"
 	"github.com/sineferro/roost/testing/authortest"
 )
 

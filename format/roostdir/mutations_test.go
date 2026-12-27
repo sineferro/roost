@@ -25,7 +25,7 @@ func TestRefusedByPlace(t *testing.T) {
 				"errorCodes, errors, failures, family, hostOff, identity, kind, platform, platformId, resources, styles, " +
 				"switches; a later release may read more"},
 		"a misspelt key of a tool": {machines.Replace(tool, "output:", "ouput:"),
-			"roost: tools/probe.yaml has an unknown field: line 12: /ouput: the keys here are apiVersion, build, kind, " +
+			"roost: tools/probe.yaml has an unknown field: line 13: /ouput: the keys here are apiVersion, build, kind, " +
 				"output, prebuilt, run; a later release may read more"},
 		"a misspelt key of a family": {machines.Replace(family, "unreadNull:", "unraedNull:"),
 			"profile: family relayed.yaml has an unknown field: line 24: /defaults/bodies/unraedNull: the keys here are " +
@@ -59,7 +59,7 @@ func TestRefusedByPlace(t *testing.T) {
 		"a null among a topology's levels": {machines.Replace(topology, "[oob], levels: [L1]", "[oob], levels: [~, L1]"),
 			"roost: platforms/relay: platform: topology.yaml is not valid platform data: line 4: /controllers/bmc/levels/0: " +
 				"a null, which would read as left out"},
-		"a null signal": {machines.Replace(hardware, `{from: "noise(41.0, 1.5)"}`, "~"),
+		"a null signal": {machines.Replace(hardware, `{from: "noise(41.0, 1.5)", kind: temperature}`, "~"),
 			hw + "line 25: /signals/accel1.temp0: a null, which would read as left out"},
 		"a parent event's action": {machines.Replace(hardware, psu1+"{ac-loss: propagate", psu1+"{ac-loss: propagte"),
 			hw + "line 47: /statechart/psu1/parentEvents/ac-loss: none of propagate, ac-loss, ac-restore, standby, " +

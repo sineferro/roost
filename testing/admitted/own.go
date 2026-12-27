@@ -9,9 +9,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/sineferro/roost/characterize/admission"
 	"github.com/sineferro/roost/format/roostdir"
 	"github.com/sineferro/roost/platform/profile"
+	"github.com/sineferro/roost/start/admission"
 	"github.com/sineferro/roost/testing/machines"
 )
 

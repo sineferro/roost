@@ -2,7 +2,7 @@
 
 package characterize
 
-import "github.com/sineferro/roost/characterize/importer"
+import "github.com/sineferro/roost/start/importer"
 
 const nextLink = "Members@odata.nextLink"
 
