@@ -16,8 +16,8 @@ import (
 
 // Doubts are what of the platform's sets and hardware a load allows and is probably a mistake, each by its file and its place
 // in it: a name of nothing that the hardware has, thresholds that are out of order, a log entry for a skipped
-// cycle where neither the set nor its family in table skips one, a part of the kind accelerator, which may be a GPU, and a
-// signal that has a name kept for a part's identity.
+// cycle where neither the set nor its family in table skips one, a part of the kind accelerator, which may be a GPU, a signal
+// that has a name kept for a part's identity, and one that is shown in another unit than its kind has.
 func (p *Platform) Doubts(table profile.Table) (doubts []string) {
 	for _, c := range slices.Sorted(maps.Keys(p.Sets)) {
 		s := p.Sets[c]
@@ -70,7 +70,7 @@ func (p *Platform) Doubts(table profile.Table) (doubts []string) {
 				": has a name kept for the part's identity, which is no signal's")
 		}
 	}
-	return doubts
+	return append(doubts, p.kindDoubts()...)
 }
 
 // served is the profile that table has for controller as its set is.

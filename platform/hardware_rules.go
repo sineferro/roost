@@ -57,6 +57,11 @@ func (h *Hardware) graph() (*signal.Graph, error) {
 		if _, _, number := signal.Number(s.From); s.Input && !number {
 			return nil, malformed("/signals/"+fault.Key(id)+"/from", "an input whose from is no plain number")
 		}
+		if s.Kind != "" {
+			if err := word("/signals/"+fault.Key(id)+"/kind", s.Kind, signalKinds); err != nil {
+				return nil, refusedBy(hardwareFile, err)
+			}
+		}
 		defs[id] = s.From
 	}
 	g, err := signal.Parse(defs)

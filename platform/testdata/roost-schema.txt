@@ -709,6 +709,7 @@ type platform.ResetKeepsSessions
 type platform.Signal
   from string
   input bool omitempty
+  kind platform.SignalKind omitempty
 
 type platform.StagedSettings
   applyFailure *platform.ApplyFailure omitempty
@@ -1038,6 +1039,7 @@ words Hardware firmwareRules.*.realisedBy: ac-cycle controller-reset dc-cycle ho
 words Hardware hosts.*.consolePort: ttyS0 ttyS1
 words Hardware hosts.*.resetWhenOff: start
 words Hardware power.constraints.*.for: ac-cycle dc-cycle host-reset power-off power-on
+words Hardware signals.*.kind: current energy module power rotation slot temperature tray-index voltage
 words Hardware statechart.*.parentEvents.*: ac-cycle ac-loss ac-restore controller-reset dc-cycle host-reset perst power-off power-on propagate reseat standby
 words Hardware statechart.*.regions: boot-progress firmware-activation power
 words PCIFunction unsaid[]: bus link maxLink numa parent revision root subsystem

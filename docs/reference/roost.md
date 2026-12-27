@@ -75,7 +75,8 @@ directories are optional; a roost without one has none of its kind. `roost check
   level that the topology does not list; a set whose image has no row in a family that has rows; the source of a stated row or
   of a sensor, or the key of a log's entry, that begins with nothing the hardware has; a signal with a name kept for
   [the identity of a part](#the-identity-of-a-part) that the hardware has; a part of the kind `accelerator`, as a GPU's kind is
-  `gpu`; thresholds of a sensor that are out of order; a member of a machine's `collection` that is no resource of the machine; a
+  `gpu`; a signal that is shown in another unit than its [`kind`](#hardwareyaml) has; thresholds of a sensor that are out of order;
+  a member of a machine's `collection` that is no resource of the machine; a
   `version` with no `build`;
   a `messageId` that the DMTF Base registry does not have; an update's refusal with more or fewer `messageArgs` than its
   message has places for, where that registry has it; a path of `divergences.yaml` or
@@ -1067,6 +1068,36 @@ from zero to them, and one whose digits written are all zero has no sign: never 
 |---|---|
 | `from` | the expression |
 | `input` | true: the signal's value comes from outside the machine. `from` is then a plain number, not one in exponent form, which the signal reads until it is given a value; by default `false` |
+| `kind` | what the signal is, one of the words below; left out where that is not known |
+
+A `kind` says what a signal is, with one unit for each, so that a program which has only the hardware file can find the
+temperature of a GPU: `gpu1.temp0: {from: "noise(41.0, 1.5)", kind: temperature}`. It changes nothing of how the machine runs or
+what a controller shows, and nothing takes a kind from a signal's name.
+
+| Kind | What | Unit |
+|---|---|---|
+| `temperature` | a temperature | degrees Celsius |
+| `power` | the power that a part draws or puts out | watts |
+| `energy` | the energy that a part has drawn or put out, as a count | joules |
+| `voltage` | a voltage | volts |
+| `current` | an electric current | amperes |
+| `rotation` | how fast a part turns, such as a fan or a pump | revolutions per minute |
+| `module` | the number of a module on the board that carries it, such as a GPU's | none |
+| `slot` | the number of the rack's slot that the tray is in | none |
+| `tray-index` | the index of the tray among the trays of its sort in the rack | none |
+
+The first six are the reading as it is now. The least, the most or the mean over a time has no kind, nor has a limit, a reading in
+another unit, such as a fan's in percent or an energy in kWh, or the slot of a card in its computer: leave the key out. An older
+roost, up to v0.7.0, does not know the key and refuses the file.
+
+A `slot` or a `tray-index` belongs to the part that the tray is, as `chassis.slot: {from: 7, kind: slot}`, and is a number that
+the machine itself holds. What its controllers show of its place, and a start can set, is
+[`placement.yaml`](#placementyaml)'s; neither follows the other.
+
+`roost check` prints a notice where a signal's kind has another unit than a place that shows it: a stated row at a property whose
+name says its unit, such as `ReadingCelsius`; the `units` of a sensor of IPMI; a `sensor` or a reading of a `pmbus` in an
+emulation file; and the enclosure's `load` and `share`. It prints one for a count of any kind but `energy` too. It says nothing of
+a signal without a kind, nor of one that a Redfish `Sensor` shows, whose unit is in the capture's body and not in the tree.
 
 A row of the counter table resets its counters when a counter's part goes through an event it names: an event as the
 part's chart takes it (`power-off`, or `perst` where a chart turns a reset into one), or, for a part with no chart, as
@@ -1831,7 +1862,8 @@ differ where Redfish shows something else than the source has now:
 - A metric report entry shows the value of its last refresh.
 - A pin holds its place in Redfish alone.
 
-A signal carries no unit, so nothing checks that the record's `units` are those of the signal or of the Redfish place.
+Nothing is converted between units. Where the signal has a [`kind`](#hardwareyaml), `roost check` prints a notice if the base unit
+of the record's `units` is another than the kind's. Nothing holds them to the unit of the Redfish place.
 
 The comparison status of a sensor with thresholds has hysteresis: a threshold that was reached stays so until the reading is
 back past it by more than the record's hysteresis, where `hysteresisSupport` is not 0. The controller keeps the status and

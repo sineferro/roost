@@ -120,6 +120,8 @@ func FuzzFaults(f *testing.F) {
 func FuzzInputs(f *testing.F) {
 	f.Add("{from: 2500, input: true}")
 	f.Add("{from: 2500, input: yes}")
+	f.Add("{from: 2500, kind: power}")
+	f.Add("{from: 2500, kind: watts}")
 	for _, signal := range inputRefusals {
 		f.Add(signal)
 	}

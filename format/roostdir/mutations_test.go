@@ -59,7 +59,7 @@ func TestRefusedByPlace(t *testing.T) {
 		"a null among a topology's levels": {machines.Replace(topology, "[oob], levels: [L1]", "[oob], levels: [~, L1]"),
 			"roost: platforms/relay: platform: topology.yaml is not valid platform data: line 4: /controllers/bmc/levels/0: " +
 				"a null, which would read as left out"},
-		"a null signal": {machines.Replace(hardware, `{from: "noise(41.0, 1.5)"}`, "~"),
+		"a null signal": {machines.Replace(hardware, `{from: "noise(41.0, 1.5)", kind: temperature}`, "~"),
 			hw + "line 25: /signals/accel1.temp0: a null, which would read as left out"},
 		"a parent event's action": {machines.Replace(hardware, psu1+"{ac-loss: propagate", psu1+"{ac-loss: propagte"),
 			hw + "line 47: /statechart/psu1/parentEvents/ac-loss: none of propagate, ac-loss, ac-restore, standby, " +

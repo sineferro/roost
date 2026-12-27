@@ -76,6 +76,7 @@ func schemaLayout() tagdump.Layout {
 			"Hardware power.constraints.*.for":           Requests,
 			"Hardware firmwareRules.*.realisedBy":        ResetClasses,
 			"Hardware components.*.choices.*.realisedBy": ResetClasses,
+			"Hardware signals.*.kind":                    stringsOf(signalKinds),
 			"Hardware hosts.*.resetWhenOff":              {ResetStarts},
 			"Place type":                                 stringsOf(placeTypes),
 			"Topology joins[].mode":                      stringsOf(joinModes),
