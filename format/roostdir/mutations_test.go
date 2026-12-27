@@ -25,7 +25,7 @@ func TestRefusedByPlace(t *testing.T) {
 				"errorCodes, errors, failures, family, hostOff, identity, kind, platform, platformId, resources, styles, " +
 				"switches; a later release may read more"},
 		"a misspelt key of a tool": {machines.Replace(tool, "output:", "ouput:"),
-			"roost: tools/probe.yaml has an unknown field: line 12: /ouput: the keys here are apiVersion, build, kind, " +
+			"roost: tools/probe.yaml has an unknown field: line 13: /ouput: the keys here are apiVersion, build, kind, " +
 				"output, prebuilt, run; a later release may read more"},
 		"a misspelt key of a family": {machines.Replace(family, "unreadNull:", "unraedNull:"),
 			"profile: family relayed.yaml has an unknown field: line 24: /defaults/bodies/unraedNull: the keys here are " +

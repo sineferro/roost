@@ -112,8 +112,9 @@ with the project's source, and a workflow runs it for every pull request and eve
 A change may break one on purpose, so these jobs stand alone: branch protection need not require them, and a release does not
 wait on them. Where one is red, say in the pull request what the next release of that project must change.
 
-roost and tyto each have a test roost and a copy of the DMTF mockups of their own. They began equal and may drift, and nothing
-compares them, on purpose: such a check would tie each new scenario of tyto's to a release of roost.
+tyto's test roost, `testing/roost`, is this one's files with some of its own beside them. A test there fails where a shared file
+is not that of the release of roost that tyto requires, so change a shared file here, and tyto takes it with the release. tyto
+adds a machine or a scenario of its own without one. Its copy of the DMTF mockups is compared by nothing.
 
 ## The testhooks tag and the release build
 
