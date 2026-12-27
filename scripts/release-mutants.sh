@@ -50,12 +50,13 @@ mutant 'a config file sets the fixed settings' program/config/defaults.go \
 mutant 'the test rule files ship' internal/rules/testfiles_off.go \
   's/import "errors"\n.*\z/import "embed"\n\n\/\/go:embed testfiles\/*.yaml\nvar testFiles embed.FS\n/s and '\
 '$_ .= "\nfunc testFile(name string) ([]byte, error) { return testFiles.ReadFile(\"testfiles\/\" + name + \".yaml\") }\n"'
-mutant 'capture reaches no BMC' capture/hook.go \
-  's/\treturn tcp\n/\treturn func(context.Context, string, string) (net.Conn, error) { return nil, net.ErrClosed }\n/'
 mutant 'capture asks for another target' capture/hook.go \
   's/\{ return method, target \}/{ return method, target + "\/" }/'
 mutant 'capture refuses every link' capture/hook.go \
-  's/func linkHook\(capdir.Link\) error \{ return nil \}/func linkHook(capdir.Link) error { return net.ErrClosed }/'
+  's/import \(\n/import (\n\t"net"\n\n/ and '\
+'s/func linkHook\(capdir.Link\) error \{ return nil \}/func linkHook(capdir.Link) error { return net.ErrClosed }/'
+mutant 'capture asks without its headers' capture/hook.go \
+  's/\{ return headers \}/{ return nil }/'
 mutant 'sanitize decodes far less than its budget' sanitize/hook.go \
   's/\{ return maxInput \}/{ return maxInput \/ 4096 }/'
 mutant 'sanitize bounds a capture far lower' sanitize/hook.go \
