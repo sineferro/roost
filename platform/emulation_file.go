@@ -64,6 +64,14 @@ func standing(e *Emulation) (*Topology, *Hardware) {
 				part(g.Of, g.Firmware)
 			}
 		}
+		if r.ESPI != nil {
+			if r.ESPI.Temperature != "" {
+				h.Signals[r.ESPI.Temperature] = Signal{}
+			}
+			if f := r.ESPI.Flash; f != nil {
+				part(f.Holds.Component, f.Holds.Firmware)
+			}
+		}
 		for _, s := range r.Storage {
 			if s.Holds != nil {
 				part(s.Holds.Component, s.Holds.Firmware)

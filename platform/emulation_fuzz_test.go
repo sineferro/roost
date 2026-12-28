@@ -35,6 +35,9 @@ func FuzzEmulation(f *testing.F) {
 	f.Add(emuStorage(emuFirst, "{as: emmc, size: 64GiB, pieces: [{at: 0, length: 8GiB}]}")(emuRich))
 	f.Add(emuStorage(emuFirst, "{as: emmc, size: 65GiB, pieces: [{at: 0, from: 64GiB}]}")(emuRich))
 	f.Add(emuSub("    clock: {", emuPLDM+"    clock: {")(emuRich))
+	f.Add(emuESPI("{temperature: gpu1.temp}")(emuRich))
+	f.Add(emuESPI("{flash: {size: 1MiB, holds: {component: bios, firmware: fw, format: ffs}}}")(emuHeld()(emuRich)))
+	f.Add(emuESPI("{flash: {size: 4GiB, holds: {component: bios, firmware: fw, format: ffs}}}")(emuRich))
 	f.Add("apiVersion: roost/v1\nkind: Emulation\nrecipes: []\n")
 	f.Add("apiVersion: roost/v1\nkind: Emulation\n")
 	f.Fuzz(func(t *testing.T, doc string) {

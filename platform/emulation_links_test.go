@@ -66,6 +66,7 @@ func TestEmulationHMCFile(t *testing.T) {
 			"/recipes/0/console":    "    console: ttyS2\n",
 			"/recipes/0/ssif":       "    ssif: {bus: aspeed.i2c.bus.11, address: 0x10}\n",
 			"/recipes/0/post-codes": "    post-codes: true\n",
+			"/recipes/0/espi":       "    espi: {}\n",
 			"/recipes/0/usb":        "    usb: {hub: /machine/soc/vhub, driver: soc.vhub-hub, ports: 1}\n",
 		} {
 			_, err := platform.Load(emuTree(map[string]string{emuHMC: emuSideless(t) + add}), b1)
