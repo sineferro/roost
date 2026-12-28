@@ -285,6 +285,8 @@ var emuBroken = []emuRow{
 	{"a readiness bound of nothing", emuSub("within: 3m", "within: 0s"), platform.ErrMalformed,
 		"/recipes/0/ready/within", ""},
 	{"a KCS channel past four", emuSub("kcs: 3", "kcs: 5"), platform.ErrMalformed, "/recipes/0/kcs", ""},
+	{"POST codes that are no yes or no", emuSub("    kcs: 3\n", "    kcs: 3\n    post-codes: HUNTER2\n"), platform.ErrMalformed,
+		"/recipes/0/post-codes", "HUNTER2"},
 	{"a console that is no port", emuSub("console: ttyS2", "console: ttyS16"), platform.ErrMalformed,
 		"/recipes/0/console", "ttyS16"},
 	{"an SSIF beside the KCS channel", emuSub("    kcs: 3\n", "    kcs: 3\n    ssif: {bus: aspeed.i2c.bus.11, address: 0x10}\n"),
@@ -615,7 +617,7 @@ func TestEmulation(t *testing.T) {
 			p := load(t, emuTree(map[string]string{emuBMC: emuFile(t, "sdk.yaml", "v11.01", "STD-1.0.1")}), b1)
 			r, ok := p.Emulation["bmc"].For("STD-1.0.1")
 			if !ok || r.Machine.Type != "ast2600-evb" || len(r.Lines) != 12 || r.Console != "ttyS2" || r.KCS != 3 ||
-				r.Clock == nil || r.Clock.At != 0x1e781000 {
+				!r.PostCodes || r.Clock == nil || r.Clock.At != 0x1e781000 {
 				t.Fatalf("For(STD-1.0.1) = %+v, %v, want the SDK recipe", r, ok)
 			}
 			if _, ok := p.Emulation["bmc"].For("STD-1.0.2"); ok {
@@ -630,7 +632,8 @@ func TestEmulation(t *testing.T) {
 				return x.Bus == "aspeed.i2c.bus.6" && x.Address == 0x6f && x.Kind == platform.PartClock && x.Chip == "nct3018y"
 			}
 			if !ok || r.Machine.Type != "catalina-bmc" || len(r.Links) != 1 || r.Links[0].To != "hmc" ||
-				r.Lines["power-out"].Pin != "gpioS2" || r.Clock != nil || !slices.ContainsFunc(r.I2C, chip) || muxed(r) != 3 {
+				r.Lines["power-out"].Pin != "gpioS2" || r.PostCodes || r.Clock != nil ||
+				!slices.ContainsFunc(r.I2C, chip) || muxed(r) != 3 {
 				t.Fatalf("For(STD-1.0.2) = %+v, %v, want the catalina recipe", r, ok)
 			}
 		})

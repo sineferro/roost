@@ -595,6 +595,7 @@ type platform.Recipe
   links []platform.RecipeLink omitempty
   machine platform.RecipeMachine
   network []platform.RecipePort
+  post-codes bool omitempty
   ready platform.RecipeReady omitempty
   ssif *platform.RecipeSSIF omitempty
   storage []platform.RecipeStorage

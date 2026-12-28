@@ -406,7 +406,7 @@ func (c emuCheck) hostSide(at string, r *Recipe) error {
 		name string
 		has  bool
 	}{{"lines", len(r.Lines) > 0}, {"kcs", r.KCS != 0}, {"console", r.Console != ""},
-		{"ssif", r.SSIF != nil}, {"usb", r.USB != nil}} {
+		{"ssif", r.SSIF != nil}, {"post-codes", r.PostCodes}, {"usb", r.USB != nil}} {
 		if k.has {
 			return c.bad(at+"/"+k.name, "a key that only the BMC's file has: it alone is wired to the host")
 		}

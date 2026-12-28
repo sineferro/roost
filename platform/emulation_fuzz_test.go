@@ -30,6 +30,8 @@ func FuzzEmulation(f *testing.F) {
 		"hub: /machine/soc/vhub, driver: \"a,b\", ports: 1"} {
 		f.Add(emuSub("    kcs: 3\n", "    usb: {"+usb+"}\n    kcs: 3\n")(emuRich))
 	}
+	f.Add(emuSub("    kcs: 3\n", "    kcs: 3\n    post-codes: true\n")(emuRich))
+	f.Add(emuSub("    kcs: 3\n", "    post-codes: 128\n")(emuRich))
 	f.Add(emuStorage(emuFirst, "{as: emmc, size: 64GiB, pieces: [{at: 0, length: 8GiB}]}")(emuRich))
 	f.Add(emuStorage(emuFirst, "{as: emmc, size: 65GiB, pieces: [{at: 0, from: 64GiB}]}")(emuRich))
 	f.Add(emuSub("    clock: {", emuPLDM+"    clock: {")(emuRich))

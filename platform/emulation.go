@@ -53,6 +53,7 @@ type Recipe struct {
 	LineOrder   []string         `yaml:"-"` // the keys of Lines in the order the file gives them
 	KCS         int              `yaml:"kcs,omitempty"`
 	SSIF        *RecipeSSIF      `yaml:"ssif,omitempty"`
+	PostCodes   bool             `yaml:"post-codes,omitempty"` // whether the firmware watches the host's port 80h
 	Console     string           `yaml:"console,omitempty"`
 	I2C         []RecipeI2C      `yaml:"i2c,omitempty"`
 	Clock       *RecipeClock     `yaml:"clock,omitempty"`
