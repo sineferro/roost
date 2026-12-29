@@ -47,7 +47,7 @@ var (
 		sysfsdev serial0 audiodev accel spdm-port ebpf-rss-fds lsa pmrdev persistent-memdev volatile-memdev volatile-dc-memdev`)
 	opensDrivers = nameSet(`loader guest-loader isa-serial pci-serial pci-serial-2x pci-serial-4x usb-serial usb-braille
 		virtserialport virtconsole ipmi-bmc-extern i2c-extern i2c-extern-controller usb-redir-export usb-mtp u2f-passthru
-		ipoctal232 tpci200 rocker`)
+		espi-extern ipoctal232 tpci200 rocker`)
 	opensPrefixes = strings.Fields(`vfio vhost ivshmem virtio-9p usb-host usb-redir xen tpm- ccid- virtio-input-host uefi-vars`)
 	// Keys of these shapes name a character device or a file, whatever device has them.
 	opensShape = regexp.MustCompile(`^(chardev[0-9]*|pcap.*|.*file)$`)
@@ -119,7 +119,7 @@ func checkEmulation(file, controller string, e *Emulation, t *Topology, h *Hardw
 			return err
 		}
 		for _, check := range []func(string, *Recipe) error{c.images, c.machine, c.wiring, c.storage, c.network, c.environment,
-			c.links, c.hostSide, c.lines, c.usb, c.scalars, c.clock} {
+			c.links, c.hostSide, c.lines, c.usb, c.espi, c.scalars, c.clock} {
 			if err := check(at, r); err != nil {
 				return err
 			}
@@ -406,7 +406,7 @@ func (c emuCheck) hostSide(at string, r *Recipe) error {
 		name string
 		has  bool
 	}{{"lines", len(r.Lines) > 0}, {"kcs", r.KCS != 0}, {"console", r.Console != ""},
-		{"ssif", r.SSIF != nil}, {"usb", r.USB != nil}} {
+		{"ssif", r.SSIF != nil}, {"post-codes", r.PostCodes}, {"espi", r.ESPI != nil}, {"usb", r.USB != nil}} {
 		if k.has {
 			return c.bad(at+"/"+k.name, "a key that only the BMC's file has: it alone is wired to the host")
 		}
@@ -451,6 +451,16 @@ func (c emuCheck) usb(at string, r *Recipe) error {
 		return c.bad(at+"/usb/ports", "a number of ports outside 1 to 7")
 	}
 	return c.driver(at+"/usb/driver", r.USB.Driver)
+}
+
+func (c emuCheck) espi(at string, r *Recipe) error {
+	if r.ESPI == nil || r.ESPI.Temperature == "" {
+		return nil
+	}
+	if _, ok := c.hw.Signals[r.ESPI.Temperature]; !ok {
+		return c.ref(at+"/espi/temperature", "a signal the hardware does not have")
+	}
+	return nil
 }
 
 func (c emuCheck) clock(at string, r *Recipe) error {

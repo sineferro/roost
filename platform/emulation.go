@@ -53,6 +53,8 @@ type Recipe struct {
 	LineOrder   []string         `yaml:"-"` // the keys of Lines in the order the file gives them
 	KCS         int              `yaml:"kcs,omitempty"`
 	SSIF        *RecipeSSIF      `yaml:"ssif,omitempty"`
+	PostCodes   bool             `yaml:"post-codes,omitempty"` // whether the firmware watches the host's port 80h
+	ESPI        *RecipeESPI      `yaml:"espi,omitempty"`
 	Console     string           `yaml:"console,omitempty"`
 	I2C         []RecipeI2C      `yaml:"i2c,omitempty"`
 	Clock       *RecipeClock     `yaml:"clock,omitempty"`
@@ -170,6 +172,20 @@ func (r *Recipe) LineKeys() []string {
 type RecipeSSIF struct {
 	Bus     string `yaml:"bus"`
 	Address int    `yaml:"address"`
+}
+
+// RecipeESPI says that the controller is wired to the host's chipset by an eSPI bus. Temperature is the signal of the
+// hardware that the chipset answers with when the firmware asks it for its temperature; without one it has no reading. Flash
+// is the chipset's own flash, which the firmware reaches over the bus; without one there is none for it.
+type RecipeESPI struct {
+	Temperature string           `yaml:"temperature,omitempty"`
+	Flash       *RecipeESPIFlash `yaml:"flash,omitempty"`
+}
+
+// RecipeESPIFlash is a flash of the host's chipset: its size, and the part whose own it is, as a drive with holds is one.
+type RecipeESPIFlash struct {
+	Size  Size        `yaml:"size"`
+	Holds RecipeHolds `yaml:"holds"`
 }
 
 // RecipeReady is how long a start may take to answer before it is told as not ready.

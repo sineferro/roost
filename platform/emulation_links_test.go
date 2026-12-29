@@ -61,11 +61,13 @@ func TestEmulationHMCFile(t *testing.T) {
 			t.Fatalf("an HMC file with no host side: %v", err)
 		}
 		for at, add := range map[string]string{
-			"/recipes/0/lines":   "    lines: {power-out: {pin: gpioG0, active: low}}\n",
-			"/recipes/0/kcs":     "    kcs: 3\n",
-			"/recipes/0/console": "    console: ttyS2\n",
-			"/recipes/0/ssif":    "    ssif: {bus: aspeed.i2c.bus.11, address: 0x10}\n",
-			"/recipes/0/usb":     "    usb: {hub: /machine/soc/vhub, driver: soc.vhub-hub, ports: 1}\n",
+			"/recipes/0/lines":      "    lines: {power-out: {pin: gpioG0, active: low}}\n",
+			"/recipes/0/kcs":        "    kcs: 3\n",
+			"/recipes/0/console":    "    console: ttyS2\n",
+			"/recipes/0/ssif":       "    ssif: {bus: aspeed.i2c.bus.11, address: 0x10}\n",
+			"/recipes/0/post-codes": "    post-codes: true\n",
+			"/recipes/0/espi":       "    espi: {}\n",
+			"/recipes/0/usb":        "    usb: {hub: /machine/soc/vhub, driver: soc.vhub-hub, ports: 1}\n",
 		} {
 			_, err := platform.Load(emuTree(map[string]string{emuHMC: emuSideless(t) + add}), b1)
 			if !errors.Is(err, platform.ErrMalformed) || !strings.Contains(err.Error(), at+":") {

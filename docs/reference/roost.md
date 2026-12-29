@@ -2163,6 +2163,8 @@ is then the file's only recipe.
 | `lines` | the signal lines the controller drives or reads, by pin |
 | `kcs` | the KCS channel the host interface uses, 1 to 4 |
 | `ssif` | the SMBus interface the host uses in place of a KCS channel, with the keys below. Not with `kcs` |
+| `post-codes` | `true` where the firmware watches the host's I/O port 0x80, so that it is given the codes of the host's POST; left out, it is given none |
+| `espi` | that the controller is wired to the host's chipset by an eSPI bus, with the keys below; `{}` where there is nothing more to say. Left out, the bus has nothing on it |
 | `console` | the controller's serial port that the host's console arrives on, `ttyS0` to `ttyS15`; not the controller's own console, which its boot arguments name |
 | `i2c` | parts that tyto plays on the board's buses: a temperature sensor, an EEPROM, a register file, a clock or a power part, each at an address of a bus |
 | `ready` | how long a start may take to answer |
@@ -2224,16 +2226,17 @@ interfaces. The emulator must have the devices that export a hub.
 | Key | Holds |
 |---|---|
 | `component` | a part of `hardware.yaml` that the controller's wiring flashes |
-| `firmware` | one of the part's firmware kinds; no two drives hold the same one |
+| `firmware` | one of the part's firmware kinds; no two flashes hold the same one |
 | `format` | the layout of the image on it, by name: tyto writes `ffs`, which takes a flash of at least 12 KiB in whole blocks of 4 KiB |
 
 A drive with `holds` is a `flash`, not the boot flash, states its `index` and has no `pieces`. It is built to hold the version that the machine has active in that firmware of the part, which a capture or
 bundle must give as 1 to 128 printable characters, or the node does not start. It is the part's from then on: a reset to
 factory settings leaves it as it is.
 
-The part takes its image from it when the computer is powered on. When the firmware asserts its power line for a computer
-that is off, and the machine would start it, tyto reads the version on the flash and makes it the active one before the
-computer starts. A flash whose bytes are not those it had when last read empties the settings staged for the host, as erasing
+A computer takes its image from such a flash as it starts. tyto reads the version there and makes it the active one before the
+POST begins: at every power on and reset, whoever caused it, where the recipe gives the host an interface to the firmware by
+`kcs` or `ssif`, and at any rate when the firmware asserts its power line for a computer that is off, and the machine would start
+it. A flash whose bytes are not those it had when last read empties the settings staged for the host, as erasing
 the chip would, even where the version on it is the same; a digest of them is kept beside the flash, so that a write made
 while tyto was not running counts. A flash that holds no image the part would run (erased, or written in part) leaves
 the version as it was, marked as failed. A flash with check bytes has a single wrong bit of a group put right. The firmware's
@@ -2300,6 +2303,25 @@ within `size`, or has an entry with no name or no `=`, refuses the start.
 | `bus` | the board's bus that the firmware is a target on |
 | `address` | the address it answers at, 0x08 to 0x77, not one of a device or part of that bus |
 
+<!-- keys platform.RecipeESPI -->
+
+| Key | Holds |
+|---|---|
+| `temperature` | the signal of `hardware.yaml` that the chipset answers with when the firmware asks it for its temperature; left out, the chipset answers that it has no reading |
+| `flash` | the chipset's own flash, with the keys below, which the firmware reads, writes and erases over the bus; left out, the bus has no flash for it |
+
+<!-- keys platform.RecipeESPIFlash -->
+
+| Key | Holds |
+|---|---|
+| `size` | its size, above 0 and at most 4 GiB; it counts among the flashes, which together have at most 16 GiB |
+| `holds` | the part whose own it is, with the keys of a drive's [`holds`](#emulationcontrolleryaml), and by the same rules |
+
+Of the controllers that QEMU has, the AST2600's has the bus. A board has the host's BIOS on one of two flashes. Where it is on
+the chipset's, `flash` says so. Where it is on a drive of the controller's, which the host reads over this bus or by wires of its
+own, that drive in `storage` says so by its `holds`. No two flashes hold the same firmware of a part. The processors'
+temperatures have no key: the chipset passes a firmware's requests for them on in a form that is not published.
+
 <!-- keys platform.RecipeLink -->
 
 | Key | Holds |
@@ -2320,8 +2342,9 @@ answer that the firmware does not take within 10 seconds closes the stream. The 
 firmware to that port over one stream, with nothing to tell them apart: a link serves one connection at a time, and
 connections open at once mix their bytes.
 
-Only the BMC is wired to the host, so only `bmc.yaml` has `lines`, `kcs`, `ssif`, `console` and `usb`: the file of another
-controller that names one of them is refused there. Another controller may have `i2c`, whose parts tyto does not play yet:
+Only the BMC is wired to the host, so only `bmc.yaml` has `lines`, `kcs`, `ssif`, `post-codes`, `espi`, `console` and `usb`: the
+file of another controller that names one of them is refused there. Another controller may have `i2c`, whose parts tyto does not
+play yet:
 `tyto roost check` and a start that emulates it refuse them.
 
 <!-- keys platform.Line -->
@@ -2486,6 +2509,13 @@ firmware one at a time, and the firmware's answers go back. The node uses the sa
 serve guide][tyto: serve.md#the-host-of-an-emulated-bmc]). The board's UART for `console` is joined to the host's console in
 both directions: what the host writes to its serial console is typed at that port, and what the firmware writes to it is typed
 at the host. tyto refuses a recipe whose `console` is the UART that the firmware's own console is on.
+
+With `post-codes` the firmware gets a byte for each state of the host's POST, as a BMC that snoops the host's port 0x80 does.
+The codes are those that the [`post-code`](capabilities.md#post-code) capability of the BMC's set states: `init` through the
+states of POST in turn, and the captured code at the end of the boot. Each is a byte in hexadecimal, with or without `0x`; a
+code that is not is left out. `off` is no code of a boot, and a set without that capability gives the firmware none.
+The key says how the board is wired and what its firmware watches, which [the emulation guide][tyto: emulate.md] tells how to
+find out; the emulator must have the port too.
 
 The `lines` join the firmware's pins to the node's machine, for the computer the BMC powers. A line the file does not name is
 never touched. Every line named is set before the firmware runs and again at each reset of the board, whoever made it: the

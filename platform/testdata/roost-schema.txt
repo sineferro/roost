@@ -586,6 +586,7 @@ type platform.Recipe
   console string omitempty
   devices []platform.RecipeDevice omitempty
   environment *platform.RecipeEnv omitempty
+  espi *platform.RecipeESPI omitempty
   globals map[string]platform.Value omitempty
   i2c []platform.RecipeI2C omitempty
   images []platform.RecipeImage omitempty
@@ -595,6 +596,7 @@ type platform.Recipe
   links []platform.RecipeLink omitempty
   machine platform.RecipeMachine
   network []platform.RecipePort
+  post-codes bool omitempty
   ready platform.RecipeReady omitempty
   ssif *platform.RecipeSSIF omitempty
   storage []platform.RecipeStorage
@@ -613,6 +615,14 @@ type platform.RecipeDevice
   bus string
   driver string
   options map[string]platform.Value omitempty
+
+type platform.RecipeESPI
+  flash *platform.RecipeESPIFlash omitempty
+  temperature string omitempty
+
+type platform.RecipeESPIFlash
+  holds platform.RecipeHolds
+  size platform.Size
 
 type platform.RecipeEnv
   at platform.Size

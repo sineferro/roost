@@ -85,6 +85,16 @@ func (c emuCheck) storage(at string, r *Recipe) error {
 			}
 		}
 	}
+	if r.ESPI != nil && r.ESPI.Flash != nil {
+		f, fat := r.ESPI.Flash, at+"/espi/flash"
+		if f.Size <= 0 || f.Size > maxFlash {
+			return c.bad(fat+"/size", "a size that is not above 0 and within the bound")
+		}
+		if err := c.partHeld(fat, f.Holds, held); err != nil {
+			return err
+		}
+		flashes += f.Size
+	}
 	// What the pieces of an eMMC write is only known from the image, so the build counts that.
 	if flashes > MaxWritten {
 		return c.bad(at+"/storage", "flashes beyond the bound in all")
@@ -92,11 +102,8 @@ func (c emuCheck) storage(at string, r *Recipe) error {
 	return nil
 }
 
-// heldFlash checks a flash that is a part's own: which drive may be one, and the part's firmware it holds, which no two
-// drives hold.
+// heldFlash checks a drive that is a part's own: which drive may be one, and what it holds.
 func (c emuCheck) heldFlash(at string, j int, s RecipeStorage, held map[RecipeHolds]bool) error {
-	h := *s.Holds
-	part, known := c.hw.Components[h.Component]
 	switch {
 	case s.As != StorageFlash:
 		return c.bad(at+"/holds", "a part's image on a storage that is no flash")
@@ -106,6 +113,15 @@ func (c emuCheck) heldFlash(at string, j int, s RecipeStorage, held map[RecipeHo
 		return c.bad(at+"/index", "a part's flash without the index of the board's drive it is")
 	case len(s.Pieces) > 0:
 		return c.bad(at+"/pieces", "pieces of the image in a part's flash")
+	}
+	return c.partHeld(at, *s.Holds, held)
+}
+
+// partHeld checks the part's firmware that the flash at holds, which no two flashes hold.
+func (c emuCheck) partHeld(at string, h RecipeHolds, held map[RecipeHolds]bool) error {
+	part, known := c.hw.Components[h.Component]
+	slot := RecipeHolds{Component: h.Component, Firmware: h.Firmware}
+	switch {
 	case !known:
 		return c.ref(at+"/holds/component", "a part the hardware does not have")
 	case !slices.ContainsFunc(c.hw.Wiring[c.controller].Flash, func(p string) bool {
@@ -117,10 +133,10 @@ func (c emuCheck) heldFlash(at string, j int, s RecipeStorage, held map[RecipeHo
 		return c.ref(at+"/holds/firmware", "firmware the part does not have")
 	case !passName.MatchString(h.Format):
 		return c.bad(at+"/holds/format", "a format's name outside the allowed form")
-	case held[h]:
+	case held[slot]:
 		return c.bad(at+"/holds", "a firmware of a part that another flash holds")
 	}
-	held[h] = true
+	held[slot] = true
 	return nil
 }
 
