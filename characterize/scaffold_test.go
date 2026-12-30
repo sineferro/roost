@@ -17,25 +17,21 @@ import (
 	"github.com/sineferro/roost/testing/authortest"
 )
 
-// It lowers no bound, so it runs beside others.
+// A scaffold writes a tree file past a hand-written file's size, which the tree's loader reads. It lowers no bound, so it runs
+// beside others.
 func TestLargeScaffold(t *testing.T) {
 	t.Parallel()
-	t.Run("T-ROOST-006", func(t *testing.T) {
-		t.Run("a scaffold writes a tree file past a hand-written file's size, which the tree's loader reads", func(t *testing.T) {
-			dir := authortest.ProbedRoost(t, "plain", authortest.SensorsNamed(850, strings.Repeat("Long_", 60))...)
-			if _, err := Scaffold(t.Context(), Request{Roost: dir, Capture: "cap", Platform: "scaf"}); err != nil {
-				t.Fatalf("Scaffold = %v", err)
-			}
-			if fi, err := os.Stat(filepath.Join(dir, "platforms/scaf/controllers/bmc/L1.yaml")); err != nil ||
-				fi.Size() <= 384<<10 {
-				t.Fatalf("the set is %v, %v: no more than a hand-written file may be, so the test proves nothing", fi, err)
-			}
-			tree := os.DirFS(filepath.Join(dir, "platforms/scaf"))
-			if _, err := platform.Load(tree, platform.Selection{Bundle: "b1"}); err != nil {
-				t.Errorf("the tree scaffolded does not load: %v", err)
-			}
-		})
-	})
+	dir := authortest.ProbedRoost(t, "plain", authortest.SensorsNamed(850, strings.Repeat("Long_", 60))...)
+	if _, err := Scaffold(t.Context(), Request{Roost: dir, Capture: "cap", Platform: "scaf"}); err != nil {
+		t.Fatalf("Scaffold = %v", err)
+	}
+	if fi, err := os.Stat(filepath.Join(dir, "platforms/scaf/controllers/bmc/L1.yaml")); err != nil || fi.Size() <= 384<<10 {
+		t.Fatalf("the set is %v, %v: no more than a hand-written file may be, so the test proves nothing", fi, err)
+	}
+	tree := os.DirFS(filepath.Join(dir, "platforms/scaf"))
+	if _, err := platform.Load(tree, platform.Selection{Bundle: "b1"}); err != nil {
+		t.Errorf("the tree scaffolded does not load: %v", err)
+	}
 }
 
 func TestBounds(t *testing.T) {
