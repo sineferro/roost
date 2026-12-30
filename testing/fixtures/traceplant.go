@@ -4,6 +4,7 @@ package fixtures
 
 import (
 	"encoding/base64"
+	"net/url"
 	"strconv"
 	"strings"
 
@@ -46,8 +47,9 @@ func TracePlant(authority string) *Plant {
 		jsonType = "application/json"
 	)
 	q := strconv.Quote
-	pw, _ := Notations(identity.Secret, TracePassword)
-	escaped, percent, encoded := pw[1], pw[2], pw[3]
+	escaped := strings.Trim(q(TracePassword), `"`)
+	percent := url.QueryEscape(TracePassword)
+	encoded := base64.StdEncoding.EncodeToString([]byte(TracePassword))
 	basic := "Basic " + base64.StdEncoding.EncodeToString([]byte(TraceBasic))
 	ct := func(t string) [2]string { return [2]string{"Content-Type", t} }
 	p := Default()
