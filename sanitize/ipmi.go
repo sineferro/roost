@@ -7,9 +7,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/atrest"
-	"github.com/sineferro/roost/internal/credential"
 )
 
 // ipmiOriginal is the original a field of an IPMI dump holds, by its name, when it holds one.

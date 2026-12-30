@@ -23,6 +23,7 @@ import (
 )
 
 func TestCaptureDirectory(t *testing.T) {
+	t.Parallel()
 	t.Run("T-REPLAY-008", func(t *testing.T) {
 		machines.Each(t, nil, legDirectory)
 		path := passesDir(t)
@@ -387,6 +388,7 @@ func setFormat(t *testing.T, dir, format string) {
 }
 
 func TestVersions(t *testing.T) {
+	t.Parallel()
 	t.Run("T-REPLAY-010", func(t *testing.T) {
 		machines.Each(t, nil, legFormats)
 		recs := []rec{native(root, serviceRoot), native(root+"/Systems", `{}`)}
@@ -403,6 +405,7 @@ func TestVersions(t *testing.T) {
 }
 
 func TestSyntheticTwins(t *testing.T) {
+	t.Parallel()
 	t.Run("T-CAP-082", func(t *testing.T) {
 		recs, _, err := fixtures.Records(dmtfDir, 1, when, nil)
 		if err != nil {
@@ -733,6 +736,7 @@ func TestSessionPhaseRoot(t *testing.T) {
 }
 
 func TestReportCrawl(t *testing.T) {
+	t.Parallel()
 	t.Run("a capture directory's crawl caps are the ones it records", func(t *testing.T) {
 		path := passesDir(t)
 		d, err := capdir.OpenCapture(path, capdir.DefaultTotal)
@@ -764,6 +768,7 @@ func TestReportCrawl(t *testing.T) {
 }
 
 func TestReportTaken(t *testing.T) {
+	t.Parallel()
 	t.Run("a capture directory was taken when its run began", func(t *testing.T) {
 		path := passesDir(t)
 		d, err := capdir.OpenCapture(path, capdir.DefaultTotal)

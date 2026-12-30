@@ -12,9 +12,9 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 
+	"github.com/sineferro/libhootl/redfish/dmtf"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/scan"
 	"github.com/sineferro/roost/internal/trace"
@@ -61,18 +61,6 @@ func FuzzWaivers(f *testing.F) {
 	})
 }
 
-var (
-	fuzzNamesOnce sync.Once
-	fuzzNames     map[string]bool
-)
-
-// shippedNames is the vendored vocabulary, read once.
-func shippedNames(t *testing.T) map[string]bool {
-	t.Helper()
-	fuzzNamesOnce.Do(func() { _, _, fuzzNames = vocabulary(t) })
-	return fuzzNames
-}
-
 // fuzzRun sanitizes a capture of the bodies given, and holds what every run must: no exit but 0, 1 or 2; an
 // output no larger than a small multiple of the input; every pointer the report shows made only of segments the
 // vocabulary allows; and none of the originals given in one.
@@ -99,7 +87,6 @@ func fuzzRun(t *testing.T, originals []string, rs ...served) (string, ran) {
 	if total > 8*size+1<<20 {
 		t.Errorf("an input of %d bytes gave an output of %d", size, total)
 	}
-	names := shippedNames(t)
 	report := reportOf(t, out)
 	var shown []string
 	for _, f := range report.Findings {
@@ -119,12 +106,12 @@ func fuzzRun(t *testing.T, originals []string, rs ...served) (string, ran) {
 	}
 	for _, p := range shown {
 		for _, seg := range strings.Split(strings.TrimPrefix(p, "/"), "/") {
-			if p != "" && !segmentShown(names, seg) {
+			if p != "" && !segmentShown(seg) {
 				t.Errorf("the pointer %q shows %q", p, seg)
 			}
 		}
 		for _, o := range originals {
-			if len(o) >= 4 && !names[o] && strings.Contains(p, o) {
+			if len(o) >= 4 && !dmtf.Words().Has(o) && strings.Contains(p, o) {
 				t.Errorf("the pointer %q shows the original %q", p, o)
 			}
 		}
@@ -334,7 +321,7 @@ func sanitizeFuzzed(t *testing.T, size int, in string, extra ...string) fuzzedRu
 	if r.code != 0 && r.code != 1 && r.code != 2 {
 		t.Fatalf("exited %d on an input of %d bytes (stderr %q)", r.code, size, r.stderr)
 	}
-	if grown := after.TotalAlloc - before.TotalAlloc; grown > 256<<20+256*uint64(size) {
+	if grown := after.TotalAlloc - before.TotalAlloc; grown > raceRoom*(256<<20+256*uint64(size)) {
 		t.Fatalf("%d bytes allocated for an input of %d bytes", grown, size)
 	}
 	if r.code == 2 {

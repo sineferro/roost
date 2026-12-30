@@ -14,10 +14,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/capture"
-	"github.com/sineferro/roost/internal/credential"
 	"github.com/sineferro/roost/testing/stubbmc"
-	"github.com/sineferro/roost/wire"
 )
 
 // TestCommonPassword pins a capture logged in to with a password that is a common word or number: it keeps no copy that

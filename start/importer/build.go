@@ -12,12 +12,13 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/libhootl/redfish"
+	"github.com/sineferro/roost/crawl"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/platform/answerer"
 	"github.com/sineferro/roost/platform/profile"
-	"github.com/sineferro/roost/redfish"
-	"github.com/sineferro/roost/redfish/rfbody"
-	"github.com/sineferro/roost/wire"
 )
 
 // redfishRoot is the service root.
@@ -97,10 +98,10 @@ type builder struct {
 	answers       []answer
 	probes        []probeLine
 	made          map[answer]Resource      // what each answer made, so its body is read and its headers held once
-	defects       map[string]redfish.Fault // the declared defects, by path and, for one answer alone, query
+	defects       map[string]jsondoc.Fault // the declared defects, by path and, for one answer alone, query
 	broke         map[string]bool          // each declaration an answer broke the declared way
 	keep          bool                     // whether an undeclared broken body is kept, as Options.Undeclared
-	undeclared    map[queryKey]redfish.Fault
+	undeclared    map[queryKey]jsondoc.Fault
 }
 
 // probeLines holds each probe to the line it names: a sent probe's line is a probe line of its own, aimed at its
@@ -132,7 +133,7 @@ func (b *builder) probeLines() error {
 }
 
 // facts are the members a kept resource is read for, by its kept path.
-type facts map[string]map[string]rfbody.Field
+type facts map[string]map[string]jsondoc.Field
 
 func (b *builder) build() (*Store, Report, error) {
 	last, queries, err := b.index()
@@ -165,7 +166,7 @@ func (b *builder) build() (*Store, Report, error) {
 			rep.Unknown++
 		}
 		if ptrs := b.pointersFor(p); ptrs != nil && r.Defect == "" {
-			if f, err := rfbody.Fields(r.Body, ptrs...); err == nil {
+			if f, err := jsondoc.Fields(r.Body, ptrs...); err == nil {
 				found[p] = f
 			}
 		}
@@ -254,7 +255,7 @@ func (b *builder) index() (last map[string]answer, queries map[queryKey]answer, 
 		return nil, nil, err
 	}
 	dead := func(u string) bool {
-		return slices.ContainsFunc(collections, func(c string) bool { return redfish.SessionChild(u, c) })
+		return slices.ContainsFunc(collections, func(c string) bool { return crawl.SessionChild(u, c) })
 	}
 	maps.DeleteFunc(last, func(p string, _ answer) bool { return dead(p) })
 	maps.DeleteFunc(queries, func(_ queryKey, a answer) bool { return dead(a.url()) })
@@ -262,7 +263,7 @@ func (b *builder) index() (last map[string]answer, queries map[queryKey]answer, 
 }
 
 // sessions are the collections whose direct children are the sessions the crawler made: the standard one, and the one
-// the root's Links.Sessions names as rfbody.NamedSessions judges it.
+// the root's Links.Sessions names as redfish.NamedSessions judges it.
 func (b *builder) sessions(last map[string]answer) ([]string, error) {
 	out := []string{standardSessions}
 	a, ok := rootAnswer(last)
@@ -278,7 +279,7 @@ func (b *builder) sessions(last map[string]answer) ([]string, error) {
 		return out, placed(ErrRoot, a.place())
 	}
 	var failed error
-	named, ok := rfbody.NamedSessions(root.Body, func(p string) ([]byte, bool) {
+	named, ok := redfish.NamedSessions(root.Body, func(p string) ([]byte, bool) {
 		c, ok := last[p]
 		if !ok || c.status()/100 != 2 || failed != nil {
 			return nil, false
@@ -364,8 +365,7 @@ func (b *builder) rootLinks(last map[string]answer) (slashed, unslashed map[stri
 		recorded := b.dir.Capture.Limits
 		most, room = min(cmp.Or(recorded.MaxLinks, most), most), min(cmp.Or(recorded.MaxLinkBytes, room), room)
 	}
-	// One past the caps, so that a root passing them shows.
-	doc, err := redfish.Parse(r.Body, most+1, room+1)
+	doc, err := redfish.ReadResource(r.Body, most, room)
 	if err != nil {
 		return nil, nil, placed(ErrRoot, a.place())
 	}
@@ -373,7 +373,7 @@ func (b *builder) rootLinks(last map[string]answer) (slashed, unslashed map[stri
 	for _, l := range doc.Links {
 		held += int64(len(l.Pointer) + len(l.Raw) + len(redfish.ParseRef(l.Raw).Key))
 	}
-	if len(doc.Links) > most || held > room {
+	if doc.Cut || held > room {
 		return nil, nil, ErrLimit
 	}
 	for _, l := range doc.Links {
@@ -453,15 +453,15 @@ func (b *builder) resource(a answer) (Resource, error) {
 // strict is the fault of the answer at path with query, as strictBody holds its body to the declaration that covers it,
 // and marks that declaration held by an answer broken the declared way. Where undeclared bodies are kept, one that no
 // declaration covers and that breaks one way alone is that fault, noted for needed.
-func (b *builder) strict(path, query string, body []byte) (redfish.Fault, error) {
+func (b *builder) strict(path, query string, body []byte) (jsondoc.Fault, error) {
 	at, declared := covering(path, query, b.defects)
-	if !declared && b.keep && redfish.Refused(body) {
-		f, ok := rfbody.StrictFault(body, b.lim.Body)
+	if !declared && b.keep && jsondoc.Faulty(body) {
+		f, ok := jsondoc.FaultOf(body, b.lim.Body)
 		if !ok {
 			return "", ErrStrict
 		}
 		if b.undeclared == nil {
-			b.undeclared = map[queryKey]redfish.Fault{}
+			b.undeclared = map[queryKey]jsondoc.Fault{}
 		}
 		b.undeclared[queryKey{path, query}] = f
 		return f, nil
@@ -500,7 +500,7 @@ func (b *builder) needed() []Undeclared {
 // covering is the declaration that covers the answer at path with query: the one that names its query, else the one
 // that names its path. One that names a query covers that answer alone, as a parent's expand that inlines a broken
 // member is named.
-func covering(path, query string, declared map[string]redfish.Fault) (string, bool) {
+func covering(path, query string, declared map[string]jsondoc.Fault) (string, bool) {
 	if query != "" {
 		if _, ok := declared[path+"?"+query]; ok {
 			return path + "?" + query, true
@@ -514,18 +514,18 @@ func covering(path, query string, declared map[string]redfish.Fault) (string, bo
 // that is not UTF-8. A body that is no JSON is kept as it is, for a BMC's error page is one. A body a declaration of
 // the fault want covers may break that way alone, and that fault is returned; the decode that tells it reads nothing
 // out of the body.
-func strictBody(body []byte, want redfish.Fault, most int) (redfish.Fault, error) {
+func strictBody(body []byte, want jsondoc.Fault, most int) (jsondoc.Fault, error) {
 	switch {
-	case !redfish.Refused(body):
+	case !jsondoc.Faulty(body):
 		return "", nil
 	case want == "":
 		// The fault, where the body has one alone, is the defect a declaration would name.
-		if got, ok := rfbody.StrictFault(body, most); ok {
+		if got, ok := jsondoc.FaultOf(body, most); ok {
 			return "", fmt.Errorf("%w, the fault %s", ErrStrict, got)
 		}
 		return "", ErrStrict
 	}
-	if got, ok := rfbody.StrictFault(body, most); ok && got == want {
+	if got, ok := jsondoc.FaultOf(body, most); ok && got == want {
 		return want, nil
 	}
 	return "", ErrDefect
@@ -542,11 +542,11 @@ func truncated(path string, body []byte) bool {
 	if !byPath && !bytes.Contains(body, []byte("LogEntryCollection")) {
 		return false
 	}
-	doc, err := redfish.Parse(body, 0, 0)
+	doc, err := redfish.ReadResource(body, 0, 0)
 	if err != nil {
 		return false
 	}
-	return (byPath || strings.HasPrefix(doc.Type, "#LogEntryCollection.")) && doc.Count != nil && *doc.Count > doc.Members
+	return (byPath || strings.HasPrefix(doc.ODataType, "#LogEntryCollection.")) && doc.Count != nil && *doc.Count > doc.Members
 }
 
 // formOf is the class of a failure's body, by its media type, read the same whatever the body claims to be.
@@ -568,7 +568,7 @@ func formOf(headers []answerer.Header, body []byte) BodyClass {
 	case media == "text/plain":
 		return FormText
 	case media == "application/json" || strings.HasSuffix(media, "+json"):
-		if f, err := rfbody.Fields(body, "/error"); err == nil && f["/error"].Count > 0 {
+		if f, err := jsondoc.Fields(body, "/error"); err == nil && f["/error"].Count > 0 {
 			return FormRedfish
 		}
 	}

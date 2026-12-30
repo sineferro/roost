@@ -12,9 +12,9 @@ import (
 	"slices"
 	"time"
 
+	"github.com/sineferro/libhootl/redfish"
 	"github.com/sineferro/roost/capture"
 	"github.com/sineferro/roost/platform/answerer"
-	"github.com/sineferro/roost/redfish"
 	"github.com/sineferro/roost/testing/build"
 	"github.com/sineferro/roost/testing/stubbmc"
 )
@@ -103,8 +103,8 @@ func (b *builder) answerTree() {
 	for _, p := range slices.Sorted(maps.Keys(b.files)) {
 		body := b.files[p]
 		r := record{path: p, status: http.StatusOK, body: body, headers: b.tree.Head(p, body, at[p], draws{b})}
-		if doc, err := redfish.Parse(body, math.MaxInt, math.MaxInt64); err == nil {
-			r.links, r.empty, r.kind, r.count = doc.Links, doc.EmptyMembers, doc.Type, doc.Count
+		if doc, err := redfish.ReadResource(body, math.MaxInt, math.MaxInt64); err == nil {
+			r.links, r.empty, r.kind, r.count = doc.Links, doc.EmptyMembers, doc.ODataType, doc.Count
 		}
 		b.ownHeaders(r.headers)
 		for _, h := range b.headers {

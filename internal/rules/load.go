@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/yamlfile"
 )
@@ -134,18 +135,9 @@ func reader() *yamlfile.Reader {
 		Depth: maxDepth, KeyWork: 2 * maxWidth * maxWidth})
 }
 
-// ValidName says whether name is one a rule file may have: lower case letters and digits, hyphens and underscores,
-// of 1 to 64 bytes, not starting with a hyphen or an underscore.
-func ValidName(name string) bool {
-	if name == "" || len(name) > 64 || strings.Trim(name, "abcdefghijklmnopqrstuvwxyz0123456789-_") != "" {
-		return false
-	}
-	return name[0] != '-' && name[0] != '_'
-}
-
 // Embedded is the rule file shipped in the binary under name.
 func Embedded(name string) (File, error) {
-	if !ValidName(name) {
+	if !naming.ValidSanitizer(name) {
 		return File{}, ErrName
 	}
 	data, err := embedded.ReadFile("files/" + name + ".yaml")
@@ -159,7 +151,7 @@ func Embedded(name string) (File, error) {
 
 // Read is the rule file name in a roost's sanitizer directory, read as a roost's.
 func Read(fsys fs.FS, name string) (File, error) {
-	if !ValidName(name) {
+	if !naming.ValidSanitizer(name) {
 		return File{}, ErrName
 	}
 	data, err := reader().File(fsys, name+".yaml")
@@ -171,7 +163,7 @@ func Read(fsys fs.FS, name string) (File, error) {
 
 // Parse reads the rule file name from its bytes, refusing what a file from src may not hold.
 func Parse(name string, data []byte, src Source) (File, error) {
-	if !ValidName(name) {
+	if !naming.ValidSanitizer(name) {
 		return File{}, ErrName
 	}
 	f, err := parse(name, data, src)

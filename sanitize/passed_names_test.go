@@ -54,7 +54,7 @@ func TestAnnotationsAndTagsTell(t *testing.T) {
 	p := newPassing()
 	p.header("requests.jsonl", "ETag", `"5f3a9c1e"`)
 	p.header("requests.jsonl", "ETag", `"RVB7K2Q9M4-0017"`)
-	if len(p.list) != 1 || p.list[0].Text != `"RVB7K2Q9M4-0017"` {
-		t.Errorf("of the headers %+v is told", p.list)
+	if len(met(p)) != 1 || met(p)[0].Text != `"RVB7K2Q9M4-0017"` {
+		t.Errorf("of the headers %+v is told", met(p))
 	}
 }

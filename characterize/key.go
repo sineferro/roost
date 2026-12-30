@@ -6,10 +6,10 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
 	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/platform/answerer"
 	"github.com/sineferro/roost/platform/profile"
-	"github.com/sineferro/roost/redfish/rfbody"
 	"github.com/sineferro/roost/start/importer"
 )
 
@@ -82,7 +82,7 @@ func whyUnread(s *importer.Store, path string, rule profile.ImageSource, id stri
 	case id != "" && r.Controller != answerer.ID(id):
 		return "the capture holds no answer of this controller at the member the key reads: another answered it"
 	}
-	f, err := rfbody.Fields(r.Body, rule.Pointer)
+	f, err := jsondoc.Fields(r.Body, rule.Pointer)
 	if err != nil || f[rule.Pointer].Count != 1 || !f[rule.Pointer].IsText {
 		return "the member the key reads gives no one text at its pointer"
 	}
@@ -102,7 +102,7 @@ func memberText(s *importer.Store, id, path, pointer string) (string, bool) {
 	if !ok || r.Defect != "" || r.Controller != answerer.ID(id) {
 		return "", false
 	}
-	f, err := rfbody.Fields(r.Body, pointer)
+	f, err := jsondoc.Fields(r.Body, pointer)
 	return f[pointer].Text, err == nil && f[pointer].Count == 1 && f[pointer].IsText && len(f[pointer].Text) <= imageBytes
 }
 

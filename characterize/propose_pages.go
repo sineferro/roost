@@ -9,9 +9,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/redfish"
 	"github.com/sineferro/roost/platform/profile"
-	"github.com/sineferro/roost/redfish"
-	"github.com/sineferro/roost/redfish/rfbody"
+
 	"github.com/sineferro/roost/start/importer"
 )
 
@@ -55,7 +55,7 @@ type pageShape struct {
 func pageShapeOf(r importer.Resource) (pageShape, bool) {
 	start := 0
 	if r.Query != "" {
-		q, err := rfbody.ParseQuery(r.Query)
+		q, err := redfish.ParseQuery(r.Query)
 		if err != nil || q.Skip == nil || strings.Contains(r.Query, "&") {
 			return pageShape{}, false
 		}
@@ -83,7 +83,7 @@ func skipOf(link string, start int, paths ...string) (int, string) {
 	}
 	link = redfish.Local(link)
 	_, raw, _ := strings.Cut(link, "?")
-	q, err := rfbody.ParseQuery(raw)
+	q, err := redfish.ParseQuery(raw)
 	if err != nil || q.Skip == nil || q.Unknown ||
 		!slices.ContainsFunc(paths, func(p string) bool { return redfish.SamePath(p, link) }) {
 		return 0, oddLink

@@ -5,8 +5,8 @@ package importer
 import (
 	"time"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
 	"github.com/sineferro/roost/format/capdir"
-	"github.com/sineferro/roost/redfish"
 )
 
 // WarningKind is what a warning reports.
@@ -73,6 +73,6 @@ type Report struct {
 // and query, the one fault, and how many answers it covers.
 type Undeclared struct {
 	At      string
-	Breaks  redfish.Fault
+	Breaks  jsondoc.Fault
 	Answers int
 }

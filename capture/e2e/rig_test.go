@@ -32,12 +32,13 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/clock/clocktest"
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/libhootl/redfish/redfishtest"
 	"github.com/sineferro/roost/capture"
-	"github.com/sineferro/roost/clock"
 	"github.com/sineferro/roost/format/capdir"
-	"github.com/sineferro/roost/testing/clocktest"
 	"github.com/sineferro/roost/testing/stubbmc"
-	"github.com/sineferro/roost/wire"
 )
 
 var epoch = time.Date(2026, 11, 23, 9, 0, 0, 0, time.UTC)
@@ -49,8 +50,9 @@ const failsafe = 5 * time.Second
 // a bubble, whose clock moves only once every goroutine in it waits, load stretches nothing: failsafe holds.
 const childFailsafe = 2 * time.Minute
 
+var mockup = redfishtest.Path(redfishtest.Rackmount)
+
 const (
-	mockup   = "../../testing/testdata/dmtf/public-rackmount1"
 	user     = "admin"
 	password = "fake-pass"
 	coll     = "/redfish/v1/SessionService/Sessions"

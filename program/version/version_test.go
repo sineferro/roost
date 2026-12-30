@@ -128,6 +128,7 @@ func TestVersion(t *testing.T) {
 		})
 
 		t.Run("the stamp from git", func(t *testing.T) {
+			t.Parallel()
 			if _, err := exec.LookPath("git"); err != nil {
 				t.Fatal("git is needed to stamp a build")
 			}
@@ -169,6 +170,7 @@ func TestVersion(t *testing.T) {
 		})
 
 		t.Run("a release's tag names the stamp of a commit that a rehearsal of it is on too", func(t *testing.T) {
+			t.Parallel()
 			dir := newRepo(t)
 			first := commit(t, dir, "one")
 			git(t, dir, "tag", "v1.2.0-rc.1")
@@ -182,6 +184,7 @@ func TestVersion(t *testing.T) {
 		})
 
 		t.Run("release tags alone name the stamp", func(t *testing.T) {
+			t.Parallel()
 			dir := newRepo(t)
 			first := commit(t, dir, "one")
 			git(t, dir, "tag", "latest")
@@ -201,6 +204,7 @@ func TestVersion(t *testing.T) {
 		})
 
 		t.Run("no stamp where git cannot name the module's own commit", func(t *testing.T) {
+			t.Parallel()
 			empty := newRepo(t)
 			if out, ok := stampIn(t, empty, empty); ok || out != "" {
 				t.Errorf("a repository with no commit: stamp %q, ok %v; want the script to fail, printing nothing", out, ok)
@@ -231,6 +235,7 @@ func TestVersion(t *testing.T) {
 		})
 
 		t.Run("roost --version", func(t *testing.T) {
+			t.Parallel()
 			stamped := built(t, "-ldflags", "-X main.stamped=v1.2.0-ae54678")
 			for name, c := range map[string]struct{ bin, want string }{
 				"stamped":                            {stamped, "v1.2.0-ae54678\nformat roost/v1\n"},

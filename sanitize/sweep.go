@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/identity"
-	"github.com/sineferro/roost/internal/credential"
 	"github.com/sineferro/roost/internal/facts"
 	"github.com/sineferro/roost/internal/rules"
 )
@@ -50,6 +50,12 @@ type sweeper struct {
 	made    map[string]string
 	madePat int
 	met     map[string]bool
+	// spelled finds the secrets however they are written, and spelledPat is the pattern of those that stand in no plain spelling.
+	spelled    *secrets
+	spelledPat int
+	// numbered finds the originals that a text spells by the numbers of their bytes, which spelledPat replaces too.
+	numbered byteRuns
+	raw      rawValues
 	// times are those of the input that a shift moves, timePat the pattern of them all, and settled says to leave every one.
 	times   *moments
 	timePat int
@@ -84,7 +90,7 @@ func (s *sweeper) add(text string, p pattern) {
 	if _, ok := s.secrets[low]; !ok && p.class == string(identity.Secret) {
 		s.secrets[low] = len(s.pats)
 	}
-	if t := strings.Trim(low, " "); t != low {
+	if t := rules.Unpadded(low); t != low {
 		p.core = t
 	}
 	s.texts = append(s.texts, text)
@@ -446,7 +452,7 @@ func (s *sweeper) spans(t string, bounded bool) [][2]int {
 		out = append(out, [2]int{at, at + n})
 		return true
 	})
-	for _, h := range s.madeIn(t, bounded) {
+	for _, h := range slices.Concat(s.madeIn(t, bounded), s.secretsIn(t), s.bytesIn(t)) {
 		out = append(out, [2]int{h.at, h.end})
 	}
 	return out

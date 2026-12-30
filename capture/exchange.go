@@ -18,12 +18,13 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/sineferro/libhootl/files/bounded"
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/format/capdir"
-	"github.com/sineferro/roost/internal/credential"
 	"github.com/sineferro/roost/internal/httpdate"
 	"github.com/sineferro/roost/internal/journal"
 	"github.com/sineferro/roost/program/exit"
-	"github.com/sineferro/roost/wire"
 )
 
 var errRefused = errors.New("refused by policy")
@@ -47,7 +48,6 @@ type call struct {
 	keep                 bool          // the run reads the body, so it is kept in memory as well
 	links                bool          // the crawl reads links from the body, so it is kept when it can give some
 	probe                bool          // sent once, through the probe transport
-	once                 bool          // never sent again on a new connection: a resend may make a second session
 	timeout              time.Duration // in place of --timeout, when above zero
 	alive                bool          // a re-login answers it, so it is not sent again after one
 	witness              bool          // asks whether the credentials are still taken, so a 401 is its answer
@@ -101,7 +101,6 @@ func (s *state) do(ctx context.Context, c call) (reply, *stop) {
 		return reply{err: ctx.Err()}, st
 	}
 	if c.probe {
-		_ = s.tc.Wire.Close() // a stale keep-alive must not lose a probe, which is never sent twice
 		if st := s.aboutToProbe(c.probeID); st != nil {
 			return reply{}, st
 		}
@@ -135,7 +134,7 @@ type exchange struct {
 	kept   bytes.Buffer  // the body, when the run reads it or holds the request
 	file   *capdir.Body  // the body's file, once it is written
 	head   [][2]string   // the head a held request's body file is written with
-	fields []wire.Header // the head's fields as it came, before any trailer
+	fields []wire.Header // the head's fields as it came, without the trailers
 	coding string        // the content coding the body is decoded from
 	dec    *capdir.Decoder
 	skew   *capdir.Skew
@@ -150,11 +149,8 @@ type exchange struct {
 func (s *state) send(ctx context.Context, x *exchange) error {
 	c := x.c
 	method, target := hook(c.method, c.target)
-	x.req = &wire.Request{Method: method, Target: target, Proto: "HTTP/1.1",
-		Headers: headerHook(method, target, s.headers(c)), Timeout: c.timeout, Once: c.once}
-	if c.body != nil {
-		x.req.Body = bytes.NewReader(c.body)
-	}
+	x.req = &wire.Request{Method: method, Target: target,
+		Headers: headerHook(method, target, s.headers(c)), Body: c.body, Timeout: c.timeout}
 	s.seq++
 	x.seq = s.seq
 	s.lastSend = s.r.Clock.Now()
@@ -186,9 +182,10 @@ func (s *state) send(ctx context.Context, x *exchange) error {
 	}
 	if resp != nil {
 		resp.Body = withoutBOM(x.kept.Bytes())
+		resp.Headers = slices.Concat(resp.Headers, ex.Trailers) // as a line has them, which a resume reads back
 	}
 	if x.fields == nil && ex.Head != nil {
-		x.fields = ex.Head.Headers // a head cut short has no trailer
+		x.fields = ex.Head.Headers
 		s.learn(x)
 	}
 	x.ex = ex
@@ -205,7 +202,7 @@ func (s *state) take(x *exchange, resp *wire.Response, body io.Reader) error {
 	if s.writeErr != nil {
 		return nil // no line can be written now, so no body file either
 	}
-	x.fields = slices.Clone(resp.Headers) // the head's alone: the trailers join resp's headers as the body ends
+	x.fields = resp.Headers
 	s.learn(x)
 	stream := mediaType(resp) == "text/event-stream"
 	// The scrub reads a body decoded, so it never rewrites a compressed stream; one it cannot decode is
@@ -213,11 +210,9 @@ func (s *state) take(x *exchange, resp *wire.Response, body io.Reader) error {
 	var readable bool
 	if x.coding, readable = capdir.ContentCoding(wire.Values(resp.Headers, "Content-Encoding")); !readable && !stream {
 		x.codingErr = capdir.ErrCoding
-		_, x.werr = io.Copy(io.Discard, body)
+		_, x.werr = io.Copy(io.Discard, &ended{r: body, cut: &x.cut}) // Do tells how the body ended
 		return x.werr
 	}
-	raw := body
-	body = &ending{r: body, clean: func() bool { return wire.CleanEnd(raw) }}
 	if x.coding != "" && !stream {
 		x.dec = capdir.NewDecoder(x.coding, body, s.r.Limits.MaxBody, false)
 		body = x.dec
@@ -237,7 +232,7 @@ func (s *state) take(x *exchange, resp *wire.Response, body io.Reader) error {
 			x.file.Coding = x.coding
 		}
 		if past {
-			x.over = wire.ErrBodyOver
+			x.over = bounded.ErrTooLong
 		}
 	}
 	if x.werr == nil && stream {
@@ -377,9 +372,11 @@ func errorOf(words string, maxBody int64) error {
 	case words == "":
 		return nil
 	case words == bodyOver(maxBody):
-		return wire.ErrBodyOver
-	case strings.HasPrefix(words, "wire: malformed "): // as wire words each malformed answer
+		return bounded.ErrTooLong
+	case strings.HasPrefix(words, wire.ErrMalformed.Error()):
 		return &recorded{words, wire.ErrMalformed}
+	case strings.HasPrefix(words, wire.ErrInvalid.Error()):
+		return &recorded{words, wire.ErrInvalid}
 	}
 	return &recorded{words: words}
 }
@@ -405,9 +402,9 @@ func describe(err error, maxBody int64) string {
 		}
 	}
 	switch {
-	case errors.Is(err, wire.ErrBodyOver):
+	case errors.Is(err, bounded.ErrTooLong):
 		return bodyOver(maxBody)
-	case errors.Is(err, wire.ErrMalformed):
+	case errors.Is(err, wire.ErrMalformed), errors.Is(err, wire.ErrInvalid):
 		return err.Error() // the rule the bytes broke, never the bytes
 	case errors.Is(err, wire.ErrHandshake):
 		return "tls handshake failed"

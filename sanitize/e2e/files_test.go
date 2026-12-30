@@ -24,9 +24,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sineferro/roost/clock"
+	"github.com/sineferro/libhootl/files/dirlock"
 	"github.com/sineferro/roost/format/capdir"
-	"github.com/sineferro/roost/internal/dirlock"
 	"github.com/sineferro/roost/testing/fixtures"
 )
 
@@ -215,7 +214,7 @@ func TestCaptureFiles(t *testing.T) {
 			writtenFile(t, filepath.Join(torn, "requests.jsonl"), lines[:len(lines)-40])
 			refused(t, "a torn last line", "--in", torn, "--out", filepath.Join(t.TempDir(), "out"), "--key", key)
 			locked := copyTree(t, in)
-			f, err := dirlock.Lock(clock.Real(), locked, true)
+			f, err := dirlock.Lock(locked)
 			if err != nil {
 				t.Fatal(err)
 			}

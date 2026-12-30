@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/rules"
 )
@@ -48,7 +49,7 @@ func FuzzReportRules(f *testing.F) {
 			t.Fatalf("read %+v, which no run lists", got)
 		}
 		for i, r := range got {
-			if !rules.ValidName(r.Name) || r.Version < 1 || len(r.SHA256) != 64 ||
+			if !naming.ValidSanitizer(r.Name) || r.Version < 1 || len(r.SHA256) != 64 ||
 				slices.ContainsFunc(got[:i], func(o rules.Info) bool { return o.Name == r.Name }) {
 				t.Fatalf("read %+v, which no run lists", got)
 			}

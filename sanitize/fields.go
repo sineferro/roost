@@ -10,9 +10,10 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
-	"github.com/sineferro/roost/internal/credential"
+	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/internal/rules"
 )
 
@@ -32,7 +33,8 @@ type field struct {
 	start, end  int  // where it is written, a JSON string's quotes included
 	quoted      bool // it is written as JSON writes a string or a number
 	number      bool
-	size        int // the length its redaction tells
+	size        int  // the length its redaction tells
+	loose       bool // nothing says where the value ends
 	path        []string
 	index       []bool
 }
@@ -40,8 +42,8 @@ type field struct {
 // open says whether the field holds a credential that is not redacted.
 func (f field) open() bool { return f.kind != fieldAccount && f.value != "" && !f.marked() }
 
-// marked says whether the value is a redaction, in quotes or not.
-func (f field) marked() bool { return credential.Marked(strings.Trim(f.value, `"'`)) }
+// marked says whether the value is a redaction, whatever quotes, brackets or equals signs are left around it.
+func (f field) marked() bool { return credential.Marked(strings.Trim(f.value, `"'=()[]{}`)) }
 
 // credField says whether a member or a form field of a request's body is a credential's by its name: as an answer's member
 // would be, or by a word that only a request's is read for.
@@ -239,7 +241,7 @@ func (a *attrIndex) formFields(data string, said bool) []field {
 }
 
 // textLine is a line of a text that gives one value a name.
-var textLine = regexp.MustCompile(`(?m)^[ \t]*["']?([\w.\-]+)["']?[ \t]*[=:][ \t]*([^\r\n]+)`)
+var textLine = regexp.MustCompile(`(?m)^[ \t]*["']?([\w.\-]+)["']?[ \t]*[=:]{1,3}>?[ \t]*([^\r\n]+)`)
 
 // textFields are the fields of a request's text: a credential's line to its end, then what stands as a pair in the others.
 func textFields(data string) []field {
@@ -249,6 +251,8 @@ func textFields(data string) []field {
 		f := field{name: name, start: m[4], end: m[4] + len(v)}
 		if n := len(v); n > 1 && (v[0] == '"' || v[0] == '\'') && v[n-1] == v[0] {
 			f.start, f.end, v = f.start+1, f.end-1, v[1:n-1]
+		} else {
+			f.loose = true
 		}
 		switch f.value, f.size = v, len(v); {
 		case credField(name):
@@ -264,8 +268,8 @@ func textFields(data string) []field {
 		seen[f.start] = true
 	}
 	either := func(name string) bool { return credField(name) || userName(name) }
-	for _, p := range pairsIn(data, either, func(textPair) bool { return true }) {
-		f := field{name: p.name, value: p.value, start: p.start, end: p.end, size: len(p.value)}
+	for _, p := range pairsIn(data, slices.Concat(pairWords, userWords), either, func(textPair) bool { return true }) {
+		f := field{name: p.name, value: p.value, start: p.start, end: p.end, size: len(p.value), loose: p.loose}
 		if !credField(p.name) {
 			f.kind = fieldAccount
 		}
@@ -275,6 +279,19 @@ func textFields(data string) []field {
 		out = append(out, f)
 	}
 	return out
+}
+
+// blankedAs is data with the credentials redacted among the fields that read finds in it. It reads again what it wrote, as what a
+// redaction leaves beside it may read as the value of another field.
+func blankedAs(data []byte, read func([]byte) []field) []byte {
+	for range maxPasses {
+		out := blanked(data, read(data))
+		if bytes.Equal(out, data) {
+			break
+		}
+		data = out
+	}
+	return data
 }
 
 // blanked is data with each credential of fs that is not redacted yet replaced by its redaction, a JSON one's quoted.
@@ -298,56 +315,6 @@ func blanked(data []byte, fs []field) []byte {
 	return append(out, data[at:]...)
 }
 
-// textPair is a value that stands in a text beside a name: an assignment, a command's option or an element of XML.
-type textPair struct {
-	name, value string
-	start, end  int
-	colon       bool // it is an assignment by a colon, which prose has as well
-	last        bool // nothing of its clause follows it
-}
-
-const pairValue = `(?:"((?:[^"\\\r\n]|\\.)*)"|'((?:[^'\\\r\n]|\\.)*)'|([^\s,;&|"'<>()\[\]{}\\]+))`
-
-var (
-	pairForm = regexp.MustCompile(`(?i)<(?:[\w.\-]+:)?([\w.\-]+)(?:\s[^<>]*)?>([^<>]+)</` +
-		`|(?:^|[^\w\-])--?([a-z][\w\-]*)[ \t]+` + pairValue +
-		`|([a-z][\w.\-]*)\\?["'\]]?[ \t]*([=:])[ \t]*(?:(?:basic|bearer|digest|token)[ \t]+)?` + pairValue)
-	// pairWords are what every name that reads as a credential's holds one of.
-	pairWords = regexp.MustCompile(`(?i)pass|pwd?|secret|community|token|credential|authorization|psk|key|cookie`)
-)
-
-// pairsIn are the pairs of t whose name reads as a credential's and whose value take takes, but for redactions.
-func pairsIn(t string, cred func(string) bool, take func(textPair) bool) []textPair {
-	var out []textPair
-	for at := 0; at < len(t); {
-		m := pairForm.FindStringSubmatchIndex(t[at:])
-		if m == nil {
-			break
-		}
-		group := func(of ...int) (int, int) {
-			for _, g := range of {
-				if m[2*g] >= 0 {
-					return at + m[2*g], at + m[2*g+1]
-				}
-			}
-			return -1, -1
-		}
-		i, j := group(1, 3, 7)
-		p := textPair{name: t[i:j]}
-		p.start, p.end = group(2, 4, 5, 6, 9, 10, 11)
-		p.value = t[p.start:p.end]
-		if k, _ := group(8); k >= 0 {
-			rest := strings.TrimLeft(t[p.end:], " \t\"'")
-			p.colon, p.last = t[k] == ':', rest == "" || strings.IndexByte("\r\n,;", rest[0]) >= 0
-		}
-		if at = j; cred(p.name) && p.value != "" && !credential.Marked(p.value) && take(p) {
-			out = append(out, p)
-			at = p.end
-		}
-	}
-	return out
-}
-
 // noValues are the words by which a text says that a name has no value, or none it tells.
 var noValues = []string{"null", "none", "nil", "true", "false", "yes", "no", "undefined",
 	"basic", "bearer", "digest"}
@@ -359,41 +326,72 @@ var basicForm = regexp.MustCompile(`(?i)\b(basic)[ \t]+([a-z0-9+/]{4,}={0,2})`)
 // order, with each Basic credential. A plain word after a colon is one only where its clause ends with it: before more
 // words it is prose.
 func toldPairs(t string) []textPair {
-	var out []textPair
-	for _, m := range basicForm.FindAllStringSubmatchIndex(t, -1) {
-		if _, _, ok := basicCred(t[m[0]:m[1]]); ok {
-			out = append(out, textPair{name: t[m[2]:m[3]], value: t[m[4]:m[5]], start: m[4], end: m[5]})
+	found := append(namedPairs(t), commandPairs(t)...)
+	if hasFold(t, "basic") {
+		for _, m := range basicForm.FindAllStringSubmatchIndex(t, -1) {
+			if _, _, ok := basicCred(t[m[0]:m[1]]); ok {
+				v := t[m[4]:m[5]]
+				found = append(found, textPair{name: t[m[2]:m[3]], value: v, first: v, start: m[4], end: m[5]})
+			}
 		}
 	}
-	basics := len(out)
-	for _, p := range namedPairs(t) {
-		if !slices.ContainsFunc(out[:basics], func(b textPair) bool { return p.start < b.end && b.start < p.end }) {
-			out = append(out, p)
+	slices.SortStableFunc(found, func(a, b textPair) int { return a.start - b.start })
+	out := found[:0]
+	for _, p := range found {
+		if k := len(out) - 1; k >= 0 && p.start < out[k].end {
+			out[k].end = max(out[k].end, p.end)
+			out[k].value = t[out[k].start:out[k].end]
+			continue
 		}
+		out = append(out, p)
 	}
-	slices.SortFunc(out, func(a, b textPair) int { return a.start - b.start })
 	return out
 }
 
+// schemes are the words that may stand before a credential, as in pairForm.
+var schemes = map[string]bool{"basic": true, "bearer": true, "digest": true, "token": true}
+
+// hasFold says whether t holds one of words, which are lower case, whatever the case. It is much faster than an expression, and
+// every string of a run is asked.
+func hasFold(t string, words ...string) bool { return indexFold(t, words...) >= 0 }
+
+func indexFold(t string, words ...string) int {
+	for i := range len(t) {
+		for _, w := range words {
+			if lower(t[i]) == w[0] && len(t)-i >= len(w) && strings.EqualFold(t[i:i+len(w)], w) {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
 func namedPairs(t string) []textPair {
-	if !pairWords.MatchString(t) {
+	if !strings.ContainsAny(t, "=:<-[(") || !hasFold(t, pairWords...) {
 		return nil
 	}
-	return pairsIn(t, credMember, func(p textPair) bool {
-		if digits(p.value) && !secretNumber(p.name, p.value) || !credential.Named(credential.Member, p.name) &&
-			!endsInWord(p.name) && !secretLike(p.value) {
+	return pairsIn(t, pairWords, credMember, func(p textPair) bool {
+		v := p.first
+		if digits(v) && !secretNumber(p.name, v) || !credential.Named(credential.Member, p.name) &&
+			!endsInWord(p.name) && !secretLike(v) {
 			return false // a count, or a key's label
 		}
-		return holdsWritten(p.value, 1) && !slices.Contains(noValues, strings.ToLower(p.value)) &&
-			(!p.colon || p.last || !plainWord(p.value))
+		if schemes[strings.ToLower(v)] && credential.MarkedAt(strings.TrimLeft(t[p.end:], " \t")) > 0 {
+			return false // what it says the scheme of is redacted already
+		}
+		return holdsWritten(v, 1) && !slices.Contains(noValues, strings.ToLower(v)) &&
+			(!p.colon || p.last && (!rules.Setting(v) || passWords.MatchString(p.name)) || !plainWord(v))
 	})
 }
 
 // blankPairs is t with each credential toldPairs finds redacted.
-func blankPairs(t string) string {
+func blankPairs(t string) string { return swept{text: t}.withoutPairs().text }
+
+// redactPairs is t with the values of pairs redacted.
+func redactPairs(t string, pairs []textPair) string {
 	var b strings.Builder
 	last := 0
-	for _, p := range toldPairs(t) {
+	for _, p := range pairs {
 		b.WriteString(t[last:p.start])
 		b.WriteString(redaction(len(p.value)))
 		last = p.end
@@ -402,4 +400,85 @@ func blankPairs(t string) string {
 		return t
 	}
 	return b.String() + t[last:]
+}
+
+// withoutPairs is r with each credential that toldPairs finds in its text redacted. It comes after the sweep: a known secret of
+// several words must go whole, and a pair has the first of them alone.
+func (r swept) withoutPairs() swept {
+	// Of a name within the value of another only a redaction may be left, which the other then has for its value.
+	for range maxPasses {
+		pairs := toldPairs(r.text)
+		if len(pairs) == 0 {
+			break
+		}
+		r = r.without(pairs)
+	}
+	return r
+}
+
+func (r swept) without(pairs []textPair) swept {
+	gone := make([][2]int, len(pairs))
+	for i, p := range pairs {
+		gone[i] = [2]int{p.start, p.end}
+	}
+	r.text = redactPairs(r.text, pairs)
+	r.redacted += len(pairs)
+	r.places = afterKeys(r.places, gone)
+	var pseudo [][2]int
+	k, shift := 0, 0
+	for _, sp := range r.pseudo {
+		for ; k < len(gone) && gone[k][1] <= sp[0]; k++ {
+			shift += len(redaction(gone[k][1]-gone[k][0])) - (gone[k][1] - gone[k][0])
+		}
+		if k == len(gone) || sp[1] <= gone[k][0] {
+			pseudo = append(pseudo, [2]int{sp[0] + shift, sp[1] + shift})
+		}
+	}
+	r.pseudo = pseudo
+	return r
+}
+
+// serialForm is a text that follows a serial number's label: what stands between, and the text.
+var serialForm = regexp.MustCompile(`(?:(?i:s/n|service[ _-]?tag|sernum|serial(?:[ _-]?(?:number|num|no|nr))?\.?)|` +
+	`(?:\b|_)(?i:sn)|[a-z]S[Nn])` +
+	`\\*["'\]]?((?:[ \t]*\((?i:s/?n)\))?(?:[ \t]+(?i:of|for)[ \t]+[\w.\-]+)?[ \t.]*(?:#?[ \t]*[:=|>]|#|is\b)?[ \t]*)` +
+	`\\*["'\[(<]?([A-Za-z0-9][A-Za-z0-9_-]*)`)
+
+// serialSign is what says between a label and a text that the text is what the label names.
+var serialSign = regexp.MustCompile(`[:=|>#]|\bis\b`)
+
+// baud is the speed of a serial line, with its other settings or not.
+var baud = regexp.MustCompile(`^(?:1200|2400|4800|9600|19200|38400|57600|115200|230400|460800|921600)(?i:[noe][78][12]?)?$`)
+
+// toldSerials are the serial numbers that t tells by a label before them. After a blank alone, as in prose, one has to look more
+// like one.
+func toldSerials(t string) []string {
+	if !hasFold(t, "sn", "s/n", "ser") {
+		return nil
+	}
+	var out []string
+	for _, m := range serialForm.FindAllStringSubmatch(t, -1) {
+		v := strings.TrimRight(m[2], "_-")
+		if m[1] == "" && strings.HasSuffix(m[0], m[2]) && alnum(m[0][len(m[0])-len(m[2])-1]) {
+			continue // one word, as a part number that starts with SN is
+		}
+		if serialLike(v) && (serialSign.MatchString(m[1]) || mixed(v) && v == strings.ToUpper(v)) {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// serialLike says whether v may be a serial number: six letters and digits or more, two digits or more among them, not one
+// character alone, and no speed of a line, no date and no address, which has a class of its own.
+func serialLike(v string) bool {
+	digits := len(v) - len(strings.Map(func(r rune) rune {
+		if unicode.IsDigit(r) {
+			return -1
+		}
+		return r
+	}, v))
+	_, shaped := rules.Shaped(v)
+	return digits >= 2 && strings.Trim(v, v[:1]) != "" && holdsWritten(v, 6) && !shaped &&
+		!baud.MatchString(v) && !rules.Setting(v)
 }

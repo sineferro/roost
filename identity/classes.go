@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/sineferro/roost/internal/credential"
+	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/internal/instant"
 )
 
@@ -69,7 +69,7 @@ var table = []info{
 	{class: Freetext, draw: drawFree, composite: true},
 	{class: Timestamp, draw: drawTimestamp},
 	{class: Session, draw: drawSerial},
-	{class: Secret, notations: secretNotations, draw: drawSecret, composite: true},
+	{class: Secret, draw: drawSecret, composite: true},
 }
 
 var byClass = func() map[Class]*info {

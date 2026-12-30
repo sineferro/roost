@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/redfish/redfishtest"
 	"github.com/sineferro/roost/program/commands"
 	"github.com/sineferro/roost/sanitize"
 	"github.com/sineferro/roost/testing/fixtures"
@@ -32,7 +33,7 @@ func sanitizeLines(t *testing.T) map[string][]string {
 	t.Helper()
 	taken := filepath.Join(t.TempDir(), "taken")
 	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
-	_, err := fixtures.Build("../../testing/testdata/dmtf/public-rackmount1", taken, fixtures.LocalTrace, 1, now, nil)
+	_, err := fixtures.Build(redfishtest.Path(redfishtest.Rackmount), taken, fixtures.LocalTrace, 1, now, nil)
 	testkit.Must(t, err)
 	lines := map[string][]string{}
 	for name, args := range map[string][]string{

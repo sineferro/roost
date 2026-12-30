@@ -63,7 +63,7 @@ func ruleFiles(dir *os.Root) error {
 		return err
 	}
 	for _, e := range es {
-		if name, yaml := strings.CutSuffix(e.Name(), ".yaml"); !yaml || !e.Type().IsRegular() || !rules.ValidName(name) {
+		if name, yaml := strings.CutSuffix(e.Name(), ".yaml"); !yaml || !e.Type().IsRegular() || !naming.ValidSanitizer(name) {
 			label := sanitizer
 			if naming.Valid(e.Name()) {
 				label += "/" + e.Name()

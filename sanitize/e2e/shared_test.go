@@ -23,11 +23,6 @@ import (
 
 // The trace and the capture directory are read by the same rules: where one path was stricter, the other follows.
 
-// noticeIn says whether the report has a notice of matcher in file.
-func noticeIn(r wantReport, file, matcher string) bool {
-	return findingIn(r, file, func(f reportFinding) bool { return f.Kind == "notice" && f.Matcher == matcher })
-}
-
 // held says whether any file under out holds v, decoded strings included.
 func held(t *testing.T, out, v string) bool {
 	t.Helper()
@@ -59,7 +54,7 @@ func TestEmbeddedNoticed(t *testing.T) {
 		t.Run(c.name+" in a trace", func(t *testing.T) {
 			r, out, _ := handled(t, []handLine{get(sys, 200, jsonType, body)})
 			rep := reportAt(t, out)
-			if got := noticeIn(rep, "trace/bodies/1.resp", "embedded"); got != c.notice || c.notice && r.code != 1 {
+			if got := noticed(rep, "trace/bodies/1.resp", "embedded"); got != c.notice || c.notice && r.code != 1 {
 				t.Errorf("exit %d, embedded notice %v; want %v", r.code, got, c.notice)
 			}
 			if !c.notice && (held(t, out, sn) || held(t, out, host)) {
@@ -68,7 +63,7 @@ func TestEmbeddedNoticed(t *testing.T) {
 		})
 		t.Run(c.name+" in a capture", func(t *testing.T) {
 			out, _ := sanitized(t, small(t, nil, jsonAt(sys, body)), testKey)
-			if got := noticeIn(reportOf(t, out), fileOf(t, out, sys), "embedded"); got != c.notice {
+			if got := noticed(reportOf(t, out), fileOf(t, out, sys), "embedded"); got != c.notice {
 				t.Errorf("embedded notice %v; want %v", got, c.notice)
 			}
 		})
@@ -211,22 +206,22 @@ func TestSchemaRootPlaced(t *testing.T) {
 	t.Run("a capture", func(t *testing.T) {
 		out, r := sanitized(t, small(t, nil, jsonAt(sys, live), jsonAt(schemaURL, schema)), testKey)
 		rep := reportOf(t, out)
-		if left := remaining(t, out, r, sn, host); len(left) > 0 || !noticeIn(rep, fileOf(t, out, sys), "schema") {
+		if left := remaining(t, out, r, sn, host); len(left) > 0 || !noticed(rep, fileOf(t, out, sys), "schema") {
 			t.Errorf("left %q, notice %v; want the values replaced and a notice", left,
-				noticeIn(rep, fileOf(t, out, sys), "schema"))
+				noticed(rep, fileOf(t, out, sys), "schema"))
 		}
-		if got := string(bodyFor(t, out, schemaURL)); got != schema || noticeIn(rep, fileOf(t, out, schemaURL), "schema") {
+		if got := string(bodyFor(t, out, schemaURL)); got != schema || noticed(rep, fileOf(t, out, schemaURL), "schema") {
 			t.Errorf("the served schema became %q, or was noticed", got)
 		}
 	})
 	t.Run("a trace", func(t *testing.T) {
 		r, out, tr := handled(t, []handLine{get(sys, 200, jsonType, live), get(schemaURL, 200, jsonType, schema)})
 		rep := reportAt(t, out)
-		if held(t, out, sn) || held(t, out, host) || !noticeIn(rep, "trace/bodies/1.resp", "schema") || r.code != 1 {
+		if held(t, out, sn) || held(t, out, host) || !noticed(rep, "trace/bodies/1.resp", "schema") || r.code != 1 {
 			t.Errorf("exit %d, notice %v; want the values replaced and a notice", r.code,
-				noticeIn(rep, "trace/bodies/1.resp", "schema"))
+				noticed(rep, "trace/bodies/1.resp", "schema"))
 		}
-		if got := string(sideOf(t, out, tr.Lines[1].RespBody)); got != schema || noticeIn(rep, "trace/bodies/2.resp", "schema") {
+		if got := string(sideOf(t, out, tr.Lines[1].RespBody)); got != schema || noticed(rep, "trace/bodies/2.resp", "schema") {
 			t.Errorf("the served schema became %q, or was noticed", got)
 		}
 	})

@@ -14,11 +14,11 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
 	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/format/roostdir"
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/platform/answerer"
-	"github.com/sineferro/roost/redfish"
 	"github.com/sineferro/roost/start/quantity"
 	"github.com/sineferro/roost/yamlfile"
 )
@@ -62,12 +62,12 @@ func (b bound) defects() []platform.Defect {
 }
 
 // faults are the defects the sets name the capture declare, by path, as the importer takes them.
-func (b bound) faults() map[string]redfish.Fault {
-	var out map[string]redfish.Fault
+func (b bound) faults() map[string]jsondoc.Fault {
+	var out map[string]jsondoc.Fault
 	for _, h := range b.names {
 		for _, d := range h.entry.Defects {
 			if out == nil {
-				out = map[string]redfish.Fault{}
+				out = map[string]jsondoc.Fault{}
 			}
 			out[d.Path] = d.Breaks
 		}
@@ -145,7 +145,7 @@ func setsNaming(r *roostdir.Roost, capture string) (bound, error) {
 	var b bound
 	root := r.Dir()
 	y := platform.Reader()
-	trees, err := listing(root, "platforms", 256)
+	trees, err := listing(root, "platforms", roostdir.MaxPlatforms)
 	if err != nil {
 		return b, err
 	}
@@ -162,12 +162,12 @@ func (b *bound) readTree(root *os.Root, y *yamlfile.Reader, tree, capture string
 	var named []held
 	var stated []platform.StatedRow
 	bySet := map[string][]platform.StatedRow{}
-	controllers, err := listing(root, "platforms/"+tree+"/controllers", 64)
+	controllers, err := listing(root, "platforms/"+tree+"/controllers", platform.MaxEntries)
 	if err != nil {
 		return err
 	}
 	for _, c := range controllers {
-		levels, err := listing(root, "platforms/"+tree+"/controllers/"+c.Name(), 64)
+		levels, err := listing(root, "platforms/"+tree+"/controllers/"+c.Name(), platform.MaxEntries)
 		if err != nil {
 			return err
 		}

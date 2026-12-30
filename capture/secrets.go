@@ -11,11 +11,11 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/format/capdir"
-	"github.com/sineferro/roost/internal/credential"
 	"github.com/sineferro/roost/internal/journal"
 	"github.com/sineferro/roost/internal/rules"
-	"github.com/sineferro/roost/wire"
 )
 
 // secrets are the run's own, the password, the Basic credential, each token issued and each other credential the BMC's
@@ -37,6 +37,8 @@ type secrets struct {
 func (x *secrets) hold(a Auth) {
 	add, both := x.scrub.Add, a.Basic
 	if credential.IsCommon(a.Password) {
+		// They say which resource or account a thing is, and not what its secret is.
+		x.common.Keep = []string{"Id", "Name", "UserName", "RoleId"}
 		add, both = x.common.Add, true // it is not known within a longer base64, so the credential is looked for whole
 	}
 	add(a.Password)
@@ -178,14 +180,11 @@ func (x *secrets) note(v string) {
 
 // digests are those the journal may hold of the secret v: none where they would check a guess at the password, which v
 // holds, or at v, being short.
-func (x *secrets) digests(v string) (ds []journal.Digest) {
+func (x *secrets) digests(v string) []journal.Digest {
 	if x.guessable(v) || !tokenLength(v) {
 		return nil
 	}
-	for _, d := range x.key.Digests(v) {
-		ds = append(ds, stored(d))
-	}
-	return ds
+	return []journal.Digest{stored(x.key.Digest(v))}
 }
 
 // echoed says whether a header's credential is looked for in all the BMC sends, as the sanitizer looks for one: a value of

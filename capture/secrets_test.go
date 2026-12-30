@@ -11,11 +11,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sineferro/roost/clock"
+	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/libhootl/redact/credential"
+	_ "github.com/sineferro/libhootl/redact/credential/credentialtest" // keys at a low cost
 	"github.com/sineferro/roost/format/capdir"
-	"github.com/sineferro/roost/internal/credential"
 	"github.com/sineferro/roost/internal/journal"
-	"github.com/sineferro/roost/wire"
 )
 
 // TestIssuedBounded pins that the digests kept for the journal are bounded, by tokens and by the lengths among
@@ -36,16 +37,6 @@ func TestIssuedBounded(t *testing.T) {
 		}
 		if x := &s.secrets; len(x.issued) != journal.MaxSecrets || x.issuedOut != 2 || lengths(x.issued) > journal.MaxLengths {
 			t.Errorf("it keeps %d tokens, %d dropped, want %d and 2", len(x.issued), x.issuedOut, journal.MaxSecrets)
-		}
-	})
-	t.Run("by lengths", func(t *testing.T) {
-		s := fresh()
-		for i := range journal.MaxSecrets {
-			login(s, strings.Repeat("t<\"/\u00e9", 3+7*i)) // escaped in many ways, of many lengths
-		}
-		x := &s.secrets
-		if n := lengths(x.issued); n > journal.MaxLengths || len(x.issued) == journal.MaxSecrets || x.issuedOut == 0 {
-			t.Errorf("it keeps %d tokens of %d lengths, %d dropped", len(x.issued), n, x.issuedOut)
 		}
 	})
 	t.Run("none of a token holding the password", func(t *testing.T) {

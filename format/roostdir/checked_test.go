@@ -133,6 +133,17 @@ func TestCheckedBounds(t *testing.T) {
 			}
 		})
 	}
+	t.Run("the captures that start a machine beside its bundles are bounded too", func(t *testing.T) {
+		dir := relayed(t, "[{machine: m1}, {sanitized: cap, unit: u1}, {sanitized: more, unit: u2}]", nil)
+		for bound, want := range map[int]error{2: nil, 1: roostdir.ErrVariants} {
+			restore := roostdir.SetMaxVariants(bound)
+			_, err := checked(t, dir)
+			restore()
+			if !errors.Is(err, want) {
+				t.Errorf("one bundle and two captures at a bound of %d: %v, want %v", bound, err, want)
+			}
+		}
+	})
 }
 
 // least is the fewest bytes of budget with which ok holds, found by halving; ok holds with more bytes whenever it holds
@@ -285,6 +296,7 @@ func TestPlatformBudget(t *testing.T) {
 // The variants a check takes of the test roost: each machine at every bundle of its tree in its default switches, and
 // what its scenarios start it on.
 func TestCheckedTestRoost(t *testing.T) {
+	t.Parallel()
 	ch, err := checked(t, filepath.Join("..", "..", "testing", "roost"))
 	if err != nil {
 		t.Fatal(err)
@@ -365,18 +377,20 @@ func TestCheckedLevels(t *testing.T) {
 			name, captures string
 			files          map[string]string
 			want           error
+			at             string
 		}{
-			{"an entry no bundle agrees with", beside, nil, roostdir.ErrUnreachable},
-			{"the same entry, a bundle that agrees", beside, map[string]string{"bundles/b2.yaml": satAt("L2")}, nil},
+			{"an entry no bundle agrees with", beside, nil, roostdir.ErrUnreachable, "/captures/1"},
+			{"the same entry, a bundle that agrees", beside, map[string]string{"bundles/b2.yaml": satAt("L2")}, nil, ""},
 			{"a primary no bundle agrees with", primary, map[string]string{"bundles/b1.yaml": satAt("L2")},
-				roostdir.ErrUnreachable},
+				roostdir.ErrUnreachable, "/captures/0"},
 			{"the same primary, a bundle that agrees", primary,
-				map[string]string{"bundles/b1.yaml": satAt("L2"), "bundles/b2.yaml": satAt("L1")}, nil},
+				map[string]string{"bundles/b1.yaml": satAt("L2"), "bundles/b2.yaml": satAt("L1")}, nil, ""},
 		} {
 			t.Run(c.name, func(t *testing.T) {
 				_, err := checked(t, relayed(t, c.captures, c.files))
-				if !errors.Is(err, c.want) || err != nil && !strings.Contains(err.Error(), "platforms/p1 ") {
-					t.Errorf("Checked = %v, want %v at the tree", err, c.want)
+				if !errors.Is(err, c.want) || err != nil &&
+					(!strings.Contains(err.Error(), "platforms/p1 ") || !strings.HasSuffix(err.Error(), ": "+c.at)) {
+					t.Errorf("Checked = %v, want %v at %s of the tree", err, c.want, c.at)
 				}
 			})
 		}

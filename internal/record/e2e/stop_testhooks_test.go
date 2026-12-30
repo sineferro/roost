@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/testing/await"
 	"github.com/sineferro/roost/internal/record"
 	"github.com/sineferro/roost/internal/trace"
 	"github.com/sineferro/roost/testing/stubbmc"
@@ -58,7 +59,7 @@ func stalledAtStop(t *testing.T, inFlight bool, edit func(*record.Proxy)) (*rig,
 	flushed.next(t)
 	hold.arm()
 	answered(t, r, get("/redfish/v1/Systems", r.run.Addr()), 200)
-	await(t, hold.held, "the second line's write held")
+	await.Within(t, hold.held, "the second line's write held")
 	if inFlight {
 		send(t, r.dial(), get("/redfish/v1/Held", r.run.Addr()))
 		r.bmc.held(t, time.Hour)
@@ -127,7 +128,7 @@ func TestStopWithWriteHeld(t *testing.T) {
 		hold.arm()
 		r.cancel()
 		armed(t, timers, time.Minute)
-		await(t, hold.held, "the stop line's write held")
+		await.Within(t, hold.held, "the stop line's write held")
 		r.clk.Advance(time.Minute)
 		graceEnds(t, r, timers)
 		endedHeld(t, r, 10)
@@ -144,7 +145,7 @@ func TestStopWithWriteHeld(t *testing.T) {
 			for range 5 {
 				answered(t, r, get("/redfish/v1/Empty", r.run.Addr()), 204)
 			}
-			await(t, entered, "the writer slow on the first line")
+			await.Within(t, entered, "the writer slow on the first line")
 			r.cancel()
 			armed(t, timers, time.Hour)
 			close(cut)
@@ -168,7 +169,7 @@ func TestStopWithWriteHeld(t *testing.T) {
 			armed(t, timers, time.Hour)
 			hold.arm()
 			close(cut)
-			await(t, hold.held, "the cut line's write held")
+			await.Within(t, hold.held, "the cut line's write held")
 			done := make(chan int, 1)
 			go func() {
 				code, _ := r.run.Wait()
@@ -180,7 +181,7 @@ func TestStopWithWriteHeld(t *testing.T) {
 			default:
 			}
 			close(abort)
-			if code := await(t, done, "the run's end at the third signal"); code != 13 {
+			if code := await.Within(t, done, "the run's end at the third signal"); code != 13 {
 				t.Errorf("the run ended %d, want 13", code)
 			}
 			r.waited = true
@@ -207,7 +208,7 @@ func TestAbortMidCut(t *testing.T) {
 		r.proxy.Drain, r.proxy.Cut, r.proxy.Abort = time.Hour, cut, abort
 		r.start()
 		send(t, r.dial(), get("/redfish/v1/", r.run.Addr()))
-		await(t, entered, "the request held on its way upstream")
+		await.Within(t, entered, "the request held on its way upstream")
 		r.cancel()
 		armed(t, timers, time.Hour)
 		close(cut)
@@ -231,7 +232,7 @@ func TestReadAtStop(t *testing.T) {
 		t.Cleanup(func() { record.OnRead(nil) })
 		r := newRig(t, script(), nil)
 		c := r.sent(get("/redfish/v1/Systems", r.run.Addr()))
-		await(t, entered, "the request read")
+		await.Within(t, entered, "the request read")
 		r.cancel()
 		closedOn(t, c, "the stop")
 		close(release)

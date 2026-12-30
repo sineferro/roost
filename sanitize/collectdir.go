@@ -3,6 +3,7 @@
 package sanitize
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 
@@ -31,7 +32,7 @@ func (c *collector) collect(d *capdir.Dir, read func(capdir.Request) ([]byte, er
 		}
 	}
 	for _, s := range fields {
-		if err := c.shapes(s, false, false); err != nil {
+		if err := cmp.Or(c.shapes(s, false, false), c.pairs(s)); err != nil {
 			return err
 		}
 	}

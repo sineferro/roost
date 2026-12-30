@@ -12,8 +12,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sineferro/libhootl/files/bounded"
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/format/capdir"
-	"github.com/sineferro/roost/wire"
 )
 
 // pacer holds what the load contract counts and decides every wait it imposes. It reads no clock: each
@@ -153,7 +154,8 @@ func (p *pacer) settle(rep reply, unwritten bool) bool {
 
 // failure says whether rep is one the load contract backs off from: a 503 or 429, a timeout whenever
 // it came, or no whole head for any reason but a malformed answer, unless that one's status line read
-// 503 or 429. A BMC under strain fails in ways no list of errors foresees, so any other is taken for one.
+// 503 or 429, or a request that cannot be written, which the BMC never saw. A BMC under strain fails in ways no list
+// of errors foresees, so any other is taken for one.
 func failure(rep reply) bool {
 	if resp := rep.resp; resp != nil {
 		return overloaded(resp) || errors.Is(rep.err, wire.ErrTimeout)
@@ -161,7 +163,7 @@ func failure(rep reply) bool {
 	if errors.Is(rep.err, wire.ErrMalformed) {
 		return rep.partial != nil && overloaded(rep.partial)
 	}
-	return rep.err != nil
+	return rep.err != nil && !errors.Is(rep.err, wire.ErrInvalid)
 }
 
 func overloaded(head *wire.Response) bool {
@@ -169,11 +171,13 @@ func overloaded(head *wire.Response) bool {
 }
 
 // erred says whether rep, which is no failure, is an error answer: a 5xx, or any status but a 4xx with
-// its body cut short or the answer malformed, unless the body was over the cap or an event stream.
+// its body cut short or the answer malformed, unless the body was over the cap or an event stream. A request that
+// cannot be written has no answer.
 func erred(rep reply) bool {
 	head := cmp.Or(rep.resp, rep.partial)
 	switch {
-	case head != nil && head.Status/100 == 4, errors.Is(rep.err, errEventStream), errors.Is(rep.err, wire.ErrBodyOver):
+	case head != nil && head.Status/100 == 4, errors.Is(rep.err, errEventStream), errors.Is(rep.err, bounded.ErrTooLong),
+		errors.Is(rep.err, wire.ErrInvalid):
 		return false
 	case rep.resp != nil && rep.resp.Status/100 == 5:
 		return true

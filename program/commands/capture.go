@@ -72,8 +72,8 @@ ignored when --out is given. A --metrics-out output is marked by the file beside
 added, which comes off with the output's marker. Inside a git work tree --out, --report, --trace-out and
 --metrics-out must be paths git ignores, or the run is refused.
 
-SIGINT (Ctrl-C) or SIGTERM stops a run before its output is whole, exit 2, and the run takes back all that it wrote; a second
-signal ends it at once, and what it wrote stays: remove it.
+SIGINT (Ctrl-C), SIGTERM or SIGHUP stops a run before its output is whole, exit 2, and the run takes back all that it wrote;
+a second signal ends it at once, and what it wrote stays: remove it.
 
 A flag can also be set under its name in the --config YAML file, and a flag beats the file; {env}KEY and {env}ROOST
 name the key file and the roost as --key and --roost do. These settings are keys of the file alone, with no flag: %s.`

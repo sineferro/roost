@@ -14,8 +14,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sineferro/roost/errobj"
 	"github.com/sineferro/roost/format/machinefile"
+	"github.com/sineferro/roost/internal/errobj"
 )
 
 // Response is one answer: its status, its headers in wire order, and its body.

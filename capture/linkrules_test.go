@@ -5,8 +5,8 @@ package capture
 import (
 	"testing"
 
+	"github.com/sineferro/libhootl/redfish"
 	"github.com/sineferro/roost/format/capdir"
-	"github.com/sineferro/roost/redfish"
 )
 
 func TestLinkPolicy(t *testing.T) {
@@ -31,7 +31,7 @@ func TestLinkPolicy(t *testing.T) {
 		"a fragment":               {redfish.Link{Pointer: "/A/@odata.id", Raw: "/redfish/v1/X#a"}, false},
 		"another service":          {redfish.Link{Pointer: "/A/@odata.id", Raw: "https://other/redfish/v1/X"}, false},
 		"a key that is never id":   {redfish.Link{Pointer: "/Uri", Raw: "/redfish/v1/X"}, false},
-		"a link skipped by a rule": {redfish.Link{Pointer: "/A/@odata.id", Raw: "/redfish/v1/X", Rule: "action"}, false},
+		"a link skipped by a rule": {redfish.Link{Pointer: "/A/@odata.id", Raw: "/redfish/v1/X", Kind: "action"}, false},
 	} {
 		if got := unwithholds(c.l); got != c.want {
 			t.Errorf("unwithholds(%s) = %v, want %v", name, got, c.want)

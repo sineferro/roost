@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/testing/await"
 	"github.com/sineferro/roost/internal/record"
 	"github.com/sineferro/roost/internal/trace"
 	"github.com/sineferro/roost/testing/stubbmc"
@@ -71,7 +72,7 @@ func TestRoleReadConnection(t *testing.T) {
 		r := newRig(t, authScript(rawCollection(accountsPath+"/1"), account(accountsPath+"/1", acctUser, acctRole)),
 			func(p *record.Proxy) { p.Dial = u.dial })
 		answered(t, r, get(system, r.run.Addr(), basic(acctUser, acctPassword)), 200)
-		await(t, entered, "the member's read about to be sent")
+		await.Within(t, entered, "the member's read about to be sent")
 		close(release)
 		r.bmc.readEnded(t, accountsPath+"/1")
 		tr := r.finish()
@@ -85,7 +86,7 @@ func TestRoleReadConnection(t *testing.T) {
 		r := newRig(t, authScript(closing(accounts(accountsPath+"/1")), account(accountsPath+"/1", acctUser, acctRole)),
 			func(p *record.Proxy) { p.Dial = u.dial })
 		answered(t, r, get(system, r.run.Addr(), basic(acctUser, acctPassword)), 200)
-		await(t, entered, "the member's read about to be sent")
+		await.Within(t, entered, "the member's read about to be sent")
 		r.cancel()
 		refusesNew(t, r.run.Addr())
 		close(release)

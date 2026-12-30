@@ -17,13 +17,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/libhootl/redfish"
 	"github.com/sineferro/roost/capture"
-	"github.com/sineferro/roost/clock"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/internal/logx"
-	"github.com/sineferro/roost/redfish"
 	"github.com/sineferro/roost/testing/stubbmc"
-	"github.com/sineferro/roost/wire"
 )
 
 const (
@@ -294,6 +294,17 @@ func TestSecondPass(t *testing.T) {
 			comparedAs(t, d, s, true, false, change("/Reading", "value")),
 			comparedAs(t, d, m, false, false, change("/DateTime", "value")),
 			comparedAs(t, d, l, false, true, change("/Members", "length"), change("/Members@odata.count", "value")))
+	}))
+
+	t.Run("an ETag sent as a trailer is compared, as a resume reads it back from the line", inBubble(func(t *testing.T) {
+		tagged := func(ordinal int, tag string) stubbmc.Rule {
+			body := typed(s, sensorKind)
+			return answer("GET", s, ordinal, 200, []wire.Header{{Name: "Content-Type", Value: "application/json"},
+				{Name: "Transfer-Encoding", Value: "chunked"}}, strconv.FormatInt(int64(len(body)), 16)+"\r\n"+body+
+				"\r\n0\r\nETag: "+tag+"\r\n\r\n")
+		}
+		_, d := pass2Of(t, capture.Pass2Default, at(root, rootLinking(s)), tagged(2, `"b"`), tagged(0, `"a"`))
+		volatileIs(t, d, true, comparedAs(t, d, s, true, false))
 	}))
 
 	t.Run("T-CAP-061", inBubble(func(t *testing.T) {

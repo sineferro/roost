@@ -5,7 +5,6 @@ package importer_test
 import (
 	"encoding/json"
 	"maps"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -22,16 +21,7 @@ import (
 // captured is a capture of m in form, still marked as raw, and the options that read it as its family.
 func captured(t *testing.T, m *machines.M, form fixtures.Form) (string, importer.Options) {
 	t.Helper()
-	return m.Capture(t, form, m.Tree(t)), importer.Options{Family: m.Machine.Family, Families: m.Families(t)}
-}
-
-// capturedStore is the capture directory of m in form, sanitized and imported as its family, and its path.
-func capturedStore(t *testing.T, m *machines.M, form fixtures.Form) (*importer.Store, string) {
-	t.Helper()
-	path, opts := captured(t, m, form)
-	path = sanitized(t, path, "capture")
-	s, _ := imported(t, path, opts)
-	return s, path
+	return m.Crawl(t, form), importer.Options{Family: m.Machine.Family, Families: m.Families(t)}
 }
 
 // crawlOfMachine is what the capture tool's crawl of m fetches, as records.
@@ -42,17 +32,6 @@ func crawlOfMachine(t *testing.T, m *machines.M) []importer.Record {
 		t.Fatalf("machine %s builds no records: %v", m.Name, err)
 	}
 	return recs
-}
-
-// crawlDir is the crawl of m written as the capture directory the tool leaves, without its marker.
-func crawlDir(t *testing.T, m *machines.M) string {
-	t.Helper()
-	out := filepath.Join(t.TempDir(), "crawl")
-	at := fixtures.Tree{Seed: 7, Now: machines.Crawled}
-	if _, err := fixtures.BuildTree(out, fixtures.CrawlDir, m.Tree(t), at); err != nil {
-		t.Fatal(err)
-	}
-	return out
 }
 
 // recordsStore is the crawl of m imported as its family from memory.
@@ -165,12 +144,13 @@ func legHostState(t *testing.T, m *machines.M) {
 }
 
 func legDirectory(t *testing.T, m *machines.M) {
+	t.Parallel()
 	opts := importer.Options{Family: m.Machine.Family, Families: m.Families(t)}
 	mem, _, err := importer.ImportRecords(crawlOfMachine(t, m), opts)
 	if err != nil {
 		t.Fatal(err)
 	}
-	crawl := crawlDir(t, m)
+	crawl := m.Crawl(t, fixtures.CrawlDir)
 	dir, _ := imported(t, crawl, opts)
 	sameStores(t, mem, dir)
 	passes, _ := captured(t, m, fixtures.CaptureDirPasses)
@@ -181,8 +161,7 @@ func legDirectory(t *testing.T, m *machines.M) {
 	if _, ok := twoPass.Volatile(); !ok {
 		t.Error("the directory's second pass was not imported")
 	}
-	swept, _ := captured(t, m, fixtures.CaptureDirPasses)
-	clean, _ := imported(t, sanitized(t, swept, "capture"), opts)
+	clean, _ := imported(t, m.Sanitized(t, fixtures.CaptureDirPasses), opts)
 	if _, ok := clean.Volatile(); !ok || len(clean.Resources()) == 0 {
 		t.Errorf("the sanitized directory imported %d resources, second pass %v", len(clean.Resources()), ok)
 	}
@@ -216,8 +195,9 @@ func legAnswering(t *testing.T, m *machines.M) {
 
 // legFormats says a directory of the machine's crawl is read at its format, and refused at any other.
 func legFormats(t *testing.T, m *machines.M) {
+	t.Parallel()
 	opts := importer.Options{Family: m.Machine.Family, Families: m.Families(t)}
-	crawl := crawlDir(t, m)
+	crawl := m.Crawl(t, fixtures.CrawlDir)
 	if s, _ := imported(t, crawl, opts); len(s.Resources()) == 0 {
 		t.Fatal("the crawl at its format imported no resource")
 	}
@@ -226,11 +206,11 @@ func legFormats(t *testing.T, m *machines.M) {
 }
 
 func legMarked(t *testing.T, m *machines.M) {
+	t.Parallel()
 	for _, form := range []fixtures.Form{fixtures.CaptureDir, fixtures.CaptureDirPasses} {
 		raw, opts := captured(t, m, form)
 		policy(t, refused(t, raw, opts, importer.ErrUnsanitized))
-		raw = sanitized(t, raw, "capture")
-		if s, _ := imported(t, raw, opts); len(s.Resources()) == 0 {
+		if s, _ := imported(t, m.Sanitized(t, form), opts); len(s.Resources()) == 0 {
 			t.Errorf("form %d: the sanitized capture imported no resource", form)
 		}
 	}

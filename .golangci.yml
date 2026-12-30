@@ -25,6 +25,10 @@ linters:
           deny:
             - pkg: github.com/sineferro/roost/testing
               desc: only tests use the test support, whose packages no program or library links
+            - pkg: github.com/sineferro/libhootl/clock/clocktest
+              desc: only tests use the test support, whose packages no program or library links
+            - pkg: github.com/sineferro/libhootl/redact/credential/credentialtest
+              desc: only tests use the test support, whose packages no program or library links
         commands:
           list-mode: lax
           files: [$all, "!${base-path}/program/cli/**", "!${base-path}/cmd/roost/**"]

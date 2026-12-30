@@ -117,3 +117,25 @@ func FuzzParts(f *testing.F) {
 		}
 	})
 }
+
+// A part whose file name cannot be read is a file all the same, so nothing of it is stored.
+func TestPartIsFile(t *testing.T) {
+	for disposition, want := range map[string]bool{
+		`form-data; name="p"`:                            false,
+		`form-data; name="f"; filename="fw.bin"`:         true,
+		`form-data; name="f"; filename*=utf-8''fw.bin`:   true,
+		`form-data; name="f"; filename*=x-odd''fw.bin`:   true,
+		`form-data; name="f"; FileName*0*=x-odd''fw.bin`: true,
+		`form-data; name="f"; filename*=fw.bin`:          true,
+		`attachment; name="p"`:                           true,
+		`form-data; name="p`:                             true,
+	} {
+		s, _ := newPartSplitter("multipart/form-data; boundary=a")
+		if _, err := s.Write([]byte("--a\r\nContent-Disposition: " + disposition + "\r\n\r\n")); err != nil {
+			t.Fatal(err)
+		}
+		if s.cur.file != want {
+			t.Errorf("%s: a file is %v, want %v", disposition, s.cur.file, want)
+		}
+	}
+}

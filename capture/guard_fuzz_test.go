@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/capture"
 	"github.com/sineferro/roost/program/exit"
-	"github.com/sineferro/roost/wire"
 )
 
 func FuzzGuard(f *testing.F) {
@@ -161,7 +161,7 @@ func FuzzProbeHeaders(f *testing.F) {
 		}
 		for _, probe := range []bool{true, false} {
 			c := &capture.GuardedClient{Guard: loggedIn(t), Wire: client}
-			r := &wire.Request{Method: m, Target: target, Proto: "HTTP/1.1", Headers: headers}
+			r := &wire.Request{Method: m, Target: target, Headers: headers}
 			send, admitted := c.Do, m != "PATCH" && !conditional && !foreign && !raw
 			if probe {
 				send, admitted = c.Probe, m == "GET" && tokens <= 1 && !raw
@@ -271,7 +271,7 @@ func FuzzGuardedRequest(f *testing.F) {
 				send, admitted = c.Probe, method == "GET" && tokens <= 1 && !raw
 			}
 			if payload != nil {
-				r.Body = bytes.NewReader(payload)
+				r.Body = payload
 			}
 			dials, written := tap.counts()
 			tap.take()
@@ -303,7 +303,7 @@ func FuzzGuardedRequest(f *testing.F) {
 // one.
 func asSeen(t *testing.T, what string, sent []byte, r *wire.Request, payload []byte, probe bool, token string) {
 	t.Helper()
-	want := []byte(r.Method + " " + r.Target + " " + r.Proto + "\r\n")
+	want := []byte(r.Method + " " + r.Target + " HTTP/1.1\r\n")
 	for _, h := range r.Headers {
 		want = append(want, h.Name+": "+h.Value+"\r\n"...)
 	}

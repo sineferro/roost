@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/redfish/redfishtest"
 	"github.com/sineferro/roost/testing/fixtures"
 	"github.com/sineferro/roost/testing/testkit"
 )
@@ -18,7 +19,7 @@ import (
 func TestSanitizerCommandsStop(t *testing.T) {
 	taken, out := filepath.Join(t.TempDir(), "taken"), t.TempDir()
 	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
-	_, err := fixtures.Build("../../testing/testdata/dmtf/public-rackmount1", taken, fixtures.LocalTrace, 1, now, nil)
+	_, err := fixtures.Build(redfishtest.Path(redfishtest.Rackmount), taken, fixtures.LocalTrace, 1, now, nil)
 	testkit.Must(t, err)
 	capture, trace := filepath.Join(taken, "capture"), filepath.Join(taken, "trace")
 	ctx, cancel := context.WithCancel(t.Context())

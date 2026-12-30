@@ -195,6 +195,7 @@ func (k Key) has(parts []string) bool {
 type Table struct {
 	Defaults map[string]Profile
 	Images   map[Key]Profile
+	Places   map[Key]string // where the profile of each key stands in its family's file
 	Rules    map[string]CaptureRules
 	Origins  map[string]string // where each family came from: Embedded or Roost
 }

@@ -20,6 +20,7 @@ import (
 	"sync"
 	"syscall"
 
+	"github.com/sineferro/libhootl/redfish/redfishtest"
 	"github.com/sineferro/roost/format/marker"
 )
 
@@ -28,7 +29,7 @@ import (
 const RackmountName = "public-rackmount1"
 
 const rackmountHead = `# The DMTF public-rackmount1 mockup as a machine: one resource per index.json, each body as the
-# mockup holds it, and $metadata as text. Generated from the vendored mockup (testing/testdata/dmtf) for the
+# mockup holds it, and $metadata as text. Generated from DMTF's mockup for the
 # tests, and not committed: do not edit. Each body is one line, so the file stays under the machine-file cap.
 # The mockup was written by hand, so a reading it copies into another resource may disagree with its source sensor, and
 # a round trip of it is held to the rules a real capture gets, not to every byte.
@@ -187,7 +188,7 @@ const roostPrefix = "tyto-test-roost-"
 // own, which is removed once it has ended, and removes those that ended processes still left.
 var testRoost = sync.OnceValues(func() (string, error) {
 	prune(os.TempDir())
-	dir, err := made(os.TempDir(), own(), filepath.Join(own(), "..", "testdata", "dmtf", RackmountName))
+	dir, err := made(os.TempDir(), own(), redfishtest.Path(redfishtest.Rackmount))
 	if err != nil {
 		return "", err
 	}

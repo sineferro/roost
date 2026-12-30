@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/clock"
 	"github.com/sineferro/roost/capture"
-	"github.com/sineferro/roost/clock"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/internal/journal"
 	"github.com/sineferro/roost/program/commands"
@@ -48,20 +48,6 @@ func init() {
 	if _, ok := os.LookupEnv(childFrozen); ok {
 		commands.OnCaptureClock(clock.NewDriven(epoch))
 	}
-}
-
-// pastLockWait runs f, whose run meets a lock that another holds, on a driven clock put in place by the hook on. The
-// clock is moved by the second such a run waits once it waits, so f ends at once, and hangs if the run waits longer.
-func pastLockWait(on func(clock.Clock), f func()) {
-	clk := clock.NewDriven(epoch)
-	on(clk)
-	defer on(nil)
-	go func() {
-		if clk.BlockUntil(1, childFailsafe) == nil {
-			clk.Advance(time.Second)
-		}
-	}()
-	f()
 }
 
 // child is the capture command run in a child process on a clock frozen at epoch, with the credentials

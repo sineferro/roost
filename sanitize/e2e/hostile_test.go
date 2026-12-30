@@ -434,14 +434,25 @@ func classRows(t *testing.T) {
 		largeInput(t)
 		var b strings.Builder
 		b.WriteString(`{"Oem": [`)
-		for i := range 270000 {
-			fmt.Fprintf(&b, `{"SerialNumber": "RV%062d"}, `, i)
+		for i := range 17000 {
+			fmt.Fprintf(&b, `{"SerialNumber": "RV%01022d"}, `, i)
 		}
 		b.WriteString(`{}]}`)
 		r := runSanitize(t, "--in", small(t, nil, jsonAt(sys, b.String())), "--out", filepath.Join(t.TempDir(), "out"),
 			"--key", keyFile(t, testKey))
 		if line := "tyto capture sanitize: the input holds too many identifiers"; r.code != 2 || lastLine(r.stderr) != line {
 			t.Errorf("over 16 MiB of serials: exit %d (%q), want 2 and %q", r.code, r.stderr, line)
+		}
+		b.Reset()
+		b.WriteString(`{"Oem": [`)
+		for i := range 18 {
+			fmt.Fprintf(&b, `{"Password": "rv%060000d"}, `, i)
+		}
+		b.WriteString(`{}]}`)
+		r = runSanitize(t, "--in", small(t, nil, jsonAt(sys, b.String())), "--out", filepath.Join(t.TempDir(), "out"),
+			"--key", keyFile(t, testKey))
+		if r.code != 2 || !strings.Contains(lastLine(r.stderr), "secrets are more than 1 MiB together") {
+			t.Errorf("over 1 MiB of secrets: exit %d (%q), want 2 and what passes the limit", r.code, r.stderr)
 		}
 	})
 	t.Run("a serial pseudonym the scan would report is drawn again", func(t *testing.T) {

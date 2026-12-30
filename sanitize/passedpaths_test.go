@@ -58,7 +58,7 @@ func TestPathNamesTell(t *testing.T) {
 		}
 		p.settle([]string{"RVDRAWN-7Q2X9K", "dom-abc123de.invalid"})
 		var got []string
-		for _, k := range p.list {
+		for _, k := range met(p) {
 			got = append(got, k.Text)
 		}
 		if !slices.Equal(got, c.want) {
@@ -77,7 +77,7 @@ func TestPathNamesAreBounded(t *testing.T) {
 	}
 	p.settle(nil)
 	total := 0
-	for _, k := range p.list {
+	for _, k := range shown(p) {
 		total += k.Count
 	}
 	if total != maxPassedPaths+7 {
@@ -117,13 +117,13 @@ func FuzzKept(f *testing.F) {
 			}
 		}
 		p.settle(nil)
-		met := map[passedText]bool{}
-		for _, k := range p.list {
+		seen := map[passedText]bool{}
+		for _, k := range shown(p) {
 			k.Count = 0
-			if met[k] {
+			if seen[k] {
 				t.Fatalf("told %+v twice", k)
 			}
-			met[k] = true
+			seen[k] = true
 		}
 	})
 }

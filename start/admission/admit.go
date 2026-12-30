@@ -4,17 +4,16 @@ package admission
 
 import (
 	"cmp"
-	"encoding/json"
 	"maps"
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
 	"github.com/sineferro/roost/format/roostdir"
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/platform/answerer"
 	"github.com/sineferro/roost/platform/profile"
 	"github.com/sineferro/roost/platform/statekey"
-	"github.com/sineferro/roost/redfish/rfbody"
 	"github.com/sineferro/roost/start/importer"
 )
 
@@ -159,12 +158,8 @@ func textAt(s *importer.Store, path, pointer string) string {
 	if !ok {
 		r, _ = s.Resource(path + "/")
 	}
-	at, err := rfbody.Locate(r.Body, pointer)
-	if err != nil {
-		return ""
-	}
 	var text string
-	if json.Unmarshal(r.Body[at.Start:at.End], &text) != nil {
+	if jsondoc.Get(r.Body, pointer, &text) != nil {
 		return ""
 	}
 	return text

@@ -5,7 +5,7 @@ package stubbmc
 import (
 	"time"
 
-	"github.com/sineferro/roost/clock"
+	"github.com/sineferro/libhootl/clock"
 )
 
 // HoldClock is a clock that reports each NewTimer, NewTimerAt and AfterFuncAt armed on it to Holds, without

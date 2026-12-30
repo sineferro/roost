@@ -13,8 +13,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/sineferro/libhootl/clock"
 	"github.com/sineferro/roost/capture"
-	"github.com/sineferro/roost/clock"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/testing/stubbmc"
 )

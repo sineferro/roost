@@ -12,15 +12,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/sineferro/roost/errobj"
+	"github.com/sineferro/libhootl/files/jsondoc"
 	"github.com/sineferro/roost/format/machinefile"
 	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/format/roostdir"
 	"github.com/sineferro/roost/format/scenariofile"
+	"github.com/sineferro/roost/internal/errobj"
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/platform/answerer"
 	"github.com/sineferro/roost/platform/profile"
-	"github.com/sineferro/roost/redfish"
 	"github.com/sineferro/roost/start/importer"
 )
 
@@ -108,8 +108,8 @@ func Resolve(r *roostdir.Roost, req Request) (*Resolved, error) {
 	var users profile.IPMIUsers
 	if pl != nil {
 		exposing, set = pl.Exposing()
-		if users, err = ipmiUsers(table, pl, treePath(req.Platform)); err != nil {
-			return nil, err
+		if users, err = pl.IPMIUsers(string(answerer.BMC), table); err != nil {
+			return nil, refuse(KindUsers, treePath(req.Platform), err)
 		}
 	}
 	// A start that names no capture, or one the tree's exposing set lists, serves that one, and a refusal of it or of the
@@ -315,11 +315,11 @@ func (d declared) stated(pl *platform.Platform) bool {
 }
 
 // faults are the defects by path, as the importer takes them.
-func (d declared) faults() map[string]redfish.Fault {
+func (d declared) faults() map[string]jsondoc.Fault {
 	if len(d.defects) == 0 {
 		return nil
 	}
-	out := make(map[string]redfish.Fault, len(d.defects))
+	out := make(map[string]jsondoc.Fault, len(d.defects))
 	for _, f := range d.defects {
 		out[f.Path] = f.Breaks
 	}

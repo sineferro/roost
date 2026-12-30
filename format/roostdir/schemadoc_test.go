@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sineferro/roost/ipmi"
+	"github.com/sineferro/libhootl/net/rmcp"
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/platform/profile"
 )
@@ -277,7 +277,7 @@ func TestIPMIReference(t *testing.T) {
 	}
 	var ids []string
 	for id := range 256 {
-		if _, ok := ipmi.LookupSuite(uint8(id)); ok {
+		if _, ok := rmcp.LookupSuite(uint8(id)); ok {
 			ids = append(ids, strconv.Itoa(id))
 		}
 	}

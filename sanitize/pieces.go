@@ -11,7 +11,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/sineferro/roost/internal/credential"
+	"github.com/sineferro/libhootl/redact/credential"
 )
 
 // maxPieces is the most pieces a sidecar is read in: what stands past them is not read.

@@ -57,6 +57,7 @@ func sameStores(t *testing.T, x, y *importer.Store, skip ...string) (a, b map[st
 // The fixture builder's records are what its capture directory holds: the two import to the same resources and
 // failures, each with the same status, body and headers as they arrived, in both directions.
 func TestRecordsTwinOfDirectory(t *testing.T) {
+	t.Parallel()
 	recs, _, err := fixtures.Records(dmtfDir, 1, when, nil)
 	if err != nil {
 		t.Fatalf("building the records: %v", err)

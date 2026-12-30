@@ -6,9 +6,10 @@ import (
 	"cmp"
 	"slices"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
 	"github.com/sineferro/roost/internal/fault"
+	"github.com/sineferro/roost/platform/binding"
 	"github.com/sineferro/roost/platform/statekey"
-	"github.com/sineferro/roost/redfish"
 )
 
 // ControllerSet is one controller's data at one level, and where its templates come from: its own capture, the
@@ -64,7 +65,7 @@ const PowerOff HostPower = "off"
 // path with a query names the one answer to that query, as a parent's expand that inlines a broken member.
 type Defect struct {
 	Path   string        `yaml:"path"`
-	Breaks redfish.Fault `yaml:"breaks"`
+	Breaks jsondoc.Fault `yaml:"breaks"`
 }
 
 // The bounds on the captures a set lists, on a capture's switches, levels and defects, and on the states a tree declares.
@@ -109,8 +110,8 @@ type StatedRow struct {
 var (
 	// statedForms and statedTransforms are the words a hand-written binding row writes for how it writes a value and
 	// what it does to it first.
-	statedForms      = []string{"as-captured", "int-string", "shortest"}
-	statedTransforms = []string{"floor"}
+	statedForms      = plain(binding.Forms)
+	statedTransforms = plain(binding.Transforms)
 )
 
 func (h *Hardware) checkSet(file string, s *ControllerSet) error {
@@ -132,10 +133,30 @@ func (h *Hardware) checkSet(file string, s *ControllerSet) error {
 	return refusedBy(file, fault.Each("stated", s.Stated, func(r StatedRow) error {
 		twice := at[r.At]
 		at[r.At] = true
-		return cmp.Or(refuse(r.At == "", "/at", "left out"), refuse(twice, "/at", "the place of another row"),
+		return cmp.Or(refuse(r.At == "", "/at", "left out"), refuse(twice, "/at", "the place of another row"), r.checkBinding(),
 			word("/form", r.Form, slices.Concat([]string{""}, statedForms)),
 			word("/transform", r.Transform, slices.Concat([]string{""}, statedTransforms)), r.checkWords(h), r.checkWhile(h))
 	}))
+}
+
+func plain[T ~string](words []T) []string {
+	out := make([]string, len(words))
+	for i, w := range words {
+		out[i] = string(w)
+	}
+	return out
+}
+
+// checkBinding holds the place and the source of a row to the grammar that a node reads them by.
+func (r StatedRow) checkBinding() error {
+	at, err := binding.ParsePlace(r.At)
+	if err != nil {
+		return refuse(true, "/at", "a place that "+err.Error())
+	}
+	if _, err := binding.ParseSource(r.Source, at.Holes()); err != nil {
+		return refuse(true, "/source", "a source that "+err.Error())
+	}
+	return nil
 }
 
 // checkWhile holds the guard of a row to one that the hardware can judge, and what it shows without it to a text of the row's.

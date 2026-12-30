@@ -6,13 +6,10 @@ import (
 	"bytes"
 	"io"
 	"testing"
-	"time"
 
+	"github.com/sineferro/libhootl/testing/await"
 	"github.com/sineferro/roost/testing/testkit"
 )
-
-// patience bounds every wait on an event, so a reader that never delivers fails rather than hangs.
-const patience = 10 * time.Second
 
 // paced is a source that tells the test how much each read asks for, and gives what the test hands it.
 type paced struct {
@@ -41,13 +38,7 @@ func (p *paced) Read(b []byte) (int, error) {
 
 func (p *paced) ask(t *testing.T) int {
 	t.Helper()
-	select {
-	case n := <-p.asks:
-		return n
-	case <-time.After(patience):
-		t.Fatal("the source was never read")
-	}
-	return 0
+	return await.Within(t, p.asks, "a read of the source")
 }
 
 func TestAhead(t *testing.T) {
@@ -65,11 +56,7 @@ func TestAhead(t *testing.T) {
 		default:
 		}
 		testkit.Must(t, pw.Close())
-		select {
-		case <-ended:
-		case <-time.After(patience):
-			t.Fatal("the source's end was not seen")
-		}
+		await.Within(t, ended, "the source's end")
 		if got, err := io.ReadAll(a); err != nil || string(got) != "abc" {
 			t.Errorf("read %q (%v), want the bytes before the end", got, err)
 		}
@@ -102,13 +89,8 @@ func TestAhead(t *testing.T) {
 			got <- err
 		}()
 		a.abort()
-		select {
-		case err := <-got:
-			if err == nil {
-				t.Error("an aborted read took no error")
-			}
-		case <-time.After(patience):
-			t.Fatal("abort did not end the read")
+		if err := await.Within(t, got, "the end of the aborted read"); err == nil {
+			t.Error("an aborted read took no error")
 		}
 		b := newAhead(bytes.NewReader([]byte("abc")), func() {})
 		b.abort()

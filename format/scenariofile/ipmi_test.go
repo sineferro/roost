@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/net/rmcp"
 	"github.com/sineferro/roost/format/scenariofile"
-	"github.com/sineferro/roost/ipmi"
 	"github.com/sineferro/roost/testing/testkit"
 	"github.com/sineferro/roost/yamlfile"
 )
@@ -302,7 +302,7 @@ func TestScenarioIPMI(t *testing.T) {
 		}
 		i := s.Steps[1].IPMI
 		suite, defined := i.Cipher()
-		if i.Login.Login != (scenariofile.Login{User: "a", Password: "b"}) || i.Privilege() != ipmi.PrivilegeOperator ||
+		if i.Login.Login != (scenariofile.Login{User: "a", Password: "b"}) || i.Privilege() != rmcp.PrivilegeOperator ||
 			!defined ||
 			suite.ID != 3 || *i.NetFn != 0x0a || *i.Command != 0x43 || i.Data.V != "00ff" {
 			t.Errorf("the command read as %+v", i)
@@ -315,7 +315,7 @@ func TestScenarioIPMI(t *testing.T) {
 			t.Errorf("the save read as %+v", v)
 		}
 		i = s.Steps[2].IPMI
-		if suite, _ := i.Cipher(); !i.Login.Admin || i.Privilege() != ipmi.PrivilegeAdministrator || suite.ID != 17 {
+		if suite, _ := i.Cipher(); !i.Login.Admin || i.Privilege() != rmcp.PrivilegeAdministrator || suite.ID != 17 {
 			t.Errorf("what a step leaves out is login %+v, level %d, suite %d; want admin at 4 under 17", i.Login,
 				i.Privilege(), suite.ID)
 		}
@@ -364,7 +364,7 @@ func FuzzIPMIStep(f *testing.F) {
 			if suite, ok := i.Cipher(); !ok || suite.ID != 17 && scenariofile.Num(suite.ID) != *i.Suite {
 				t.Fatalf("the suite %v, %v", suite, ok)
 			}
-			if p := i.Privilege(); p < ipmi.PrivilegeCallback || p > ipmi.PrivilegeAdministrator {
+			if p := i.Privilege(); p < rmcp.PrivilegeCallback || p > rmcp.PrivilegeAdministrator {
 				t.Fatalf("the level %d", p)
 			}
 			netFn, command := uint8(*i.NetFn), uint8(*i.Command) //nolint:gosec // judged by the read

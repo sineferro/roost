@@ -8,8 +8,8 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/sineferro/libhootl/redact/credential/credentialtest"
 	"github.com/sineferro/roost/capture"
-	"github.com/sineferro/roost/internal/credential"
 	"github.com/sineferro/roost/testing/stubbmc"
 )
 
@@ -31,9 +31,9 @@ func TestKeysStretched(t *testing.T) {
 		t.Run(c.name, inBubble(func(t *testing.T) {
 			r, _ := newRun(t, serve(t, c.serve))
 			c.edit(r)
-			before := credential.Keys()
+			before := credentialtest.Keys()
 			res := complete(t, r)
-			if n := credential.Keys() - before; n != c.want || res.sum.Exit != c.exit {
+			if n := credentialtest.Keys() - before; n != c.want || res.sum.Exit != c.exit {
 				t.Errorf("%v stretched %d keys, want exit %d and %d", res, n, c.exit, c.want)
 			}
 		}))

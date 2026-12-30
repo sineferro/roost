@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/internal/capturetest"
-	"github.com/sineferro/roost/wire"
 )
 
 // waitAsked is the wait a head of status code and fields asks for, the head whole or, when broken, the part read

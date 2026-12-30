@@ -11,9 +11,9 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/marker"
-	"github.com/sineferro/roost/redfish"
 )
 
 // FuzzVolatile holds the reader and the writer to one another: what the reader takes, the writer
@@ -86,8 +86,8 @@ func FuzzVolatileChanges(f *testing.F) {
 	f.Add([]byte(`[]`), []byte(`{}`))
 	f.Add([]byte("{\"\xff\": 1, \"\xfe\": 2}"), []byte("{\"\xff\": 2, \"\xfe\": 3}"))
 	f.Fuzz(func(t *testing.T, a, b []byte) {
-		ta, errA := redfish.Walk(a, 1000, 1<<16)
-		tb, errB := redfish.Walk(b, 1000, 1<<16)
+		ta, errA := jsondoc.ReadTree(a, 1000, 1<<16)
+		tb, errB := jsondoc.ReadTree(b, 1000, 1<<16)
 		for i, body := range [][]byte{a, b} {
 			if err := []error{errA, errB}[i]; err == nil && !utf8.Valid(body) {
 				t.Fatalf("the walk takes %q, which is not UTF-8", body)
@@ -97,7 +97,7 @@ func FuzzVolatileChanges(f *testing.F) {
 			return
 		}
 		changes := []capdir.Change{}
-		found, _ := redfish.Compare(ta, tb, math.MaxInt)
+		found, _ := jsondoc.Compare(ta, tb, math.MaxInt)
 		for _, c := range found {
 			changes = append(changes, capdir.Change{Pointer: c.Pointer, Kind: c.Kind})
 		}

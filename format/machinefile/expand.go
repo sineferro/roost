@@ -128,6 +128,9 @@ func Value(n *yaml.Node) (any, error) {
 			}
 			return Number(n.Value), nil
 		}
+		if n.Style == 0 && jsonNumber.MatchString(n.Value) { // past a float's range, which YAML reads as a text
+			return Number(n.Value), nil
+		}
 		return n.Value, nil
 	case yaml.SequenceNode:
 		out := make([]any, 0, len(n.Content))

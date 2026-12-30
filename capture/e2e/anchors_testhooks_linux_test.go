@@ -11,9 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sineferro/roost/clock"
-	"github.com/sineferro/roost/internal/dirlock"
-	"github.com/sineferro/roost/program/commands"
+	"github.com/sineferro/libhootl/files/dirlock"
 	"github.com/sineferro/roost/program/exit"
 )
 
@@ -25,7 +23,7 @@ func init() {
 			out := filepath.Join(t.TempDir(), "out")
 			killedChild(t, nil, "journal", 4, cliArgs(t, "https://"+b.Addr(), "plat", "--out", out)...)
 			locked := copyCapture(t, out)
-			f, err := dirlock.Lock(clock.Real(), locked, true)
+			f, err := dirlock.Lock(locked)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -40,7 +38,7 @@ func init() {
 				go func() { done <- invoked(t.Context(), term, term, "--resume", dir, "--target", "https://"+b.Addr()) }()
 				refusedUnprompted(t, name, control, term, done)
 			}
-			pastLockWait(commands.OnCaptureClock, func() { refused("locked", locked) })
+			refused("locked", locked)
 			refused("unresumable", ended)
 		}})
 }

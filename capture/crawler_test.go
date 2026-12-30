@@ -10,8 +10,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/redfish"
+	"github.com/sineferro/roost/crawl"
 	"github.com/sineferro/roost/format/capdir"
-	"github.com/sineferro/roost/redfish"
 )
 
 const sessionsPath = "/redfish/v1/SessionService/Sessions"
@@ -20,7 +21,7 @@ const sessionsPath = "/redfish/v1/SessionService/Sessions"
 // queued was sent, as the crawl records them.
 func linksOfRoot(t *testing.T, body string) []capdir.Link {
 	t.Helper()
-	c, root := newCrawler(sessionsPath, redfish.Seeds)
+	c, root := newCrawler(sessionsPath, crawl.Seeds)
 	if err := c.intake(Limits{MaxLinks: math.MaxInt - 1, MaxLinkBytes: math.MaxInt64}, root, []byte(body)); err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +167,7 @@ func TestIntakeHoldsNoLinkPastTheBound(t *testing.T) {
 		fmt.Fprintf(&b, `,"L%04d":{"@odata.id":"/redfish/v1/x%d"}`, i, i)
 	}
 	body := []byte("{" + b.String()[1:] + "}")
-	none := testing.AllocsPerRun(5, func() { _, _ = redfish.Parse(body, 0, 0) })
+	none := testing.AllocsPerRun(5, func() { _, _ = redfish.ReadResource(body, 0, 0) })
 	for name, lim := range map[string]Limits{
 		"links": {MaxLinks: 1, MaxLinkBytes: math.MaxInt64},
 		"bytes": {MaxLinks: math.MaxInt, MaxLinkBytes: 1},
@@ -186,8 +187,8 @@ func TestIntakeHoldsNoLinkPastTheBound(t *testing.T) {
 
 func TestTaintHoldsNoKeyLongerThanALink(t *testing.T) {
 	for key, held := range map[string]bool{
-		"/redfish/v1/" + strings.Repeat("k", redfish.MaxLink-len("/redfish/v1/")):   true,
-		"/redfish/v1/" + strings.Repeat("k", redfish.MaxLink-len("/redfish/v1/")+1): false,
+		"/redfish/v1/" + strings.Repeat("k", crawl.MaxLink-len("/redfish/v1/")):   true,
+		"/redfish/v1/" + strings.Repeat("k", crawl.MaxLink-len("/redfish/v1/")+1): false,
 	} {
 		c := &crawler{byKey: map[string]*item{}, tainted: map[string]capdir.Rule{}, named: map[string]bool{}}
 		lim := Limits{MaxLinks: math.MaxInt, MaxLinkBytes: math.MaxInt64}
@@ -213,12 +214,12 @@ func TestRedfishWordsAreCapdirs(t *testing.T) {
 	}
 	rules, actions := map[capdir.Rule]bool{}, map[capdir.Action]bool{}
 	for _, l := range links {
-		a, r := redfish.Skip(l, sessions)
+		a, r := crawl.Skip(l, sessions)
 		actions[capdir.Action(a)], rules[capdir.Rule(r)] = true, true
 	}
 	for _, raw := range []string{"https://pdu.example/x", sessions + "/1", "/redfish/v1/Systems/1/Actions/X",
 		"/other", "/redfish/v1/ok"} {
-		a, r := redfish.Skip(redfish.Link{Raw: raw}, sessions)
+		a, r := crawl.Skip(redfish.Link{Raw: raw}, sessions)
 		actions[capdir.Action(a)], rules[capdir.Rule(r)] = true, true
 	}
 	wantRules := []capdir.Rule{capdir.RuleAction, capdir.RuleSSE, capdir.RuleUpload, capdir.RuleAttachment, capdir.RuleImage,

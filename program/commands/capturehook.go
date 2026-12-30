@@ -8,7 +8,7 @@ import (
 	"context"
 	"net"
 
-	"github.com/sineferro/roost/clock"
+	"github.com/sineferro/libhootl/clock"
 )
 
 func phaseHook() {}

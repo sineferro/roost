@@ -21,7 +21,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sineferro/roost/clock"
+	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/redfish/redfishtest"
 	"github.com/sineferro/roost/testing/stubbmc"
 )
 
@@ -29,11 +30,12 @@ var epoch = time.Date(2026, 11, 21, 12, 0, 0, 0, time.UTC)
 
 var insecure = &tls.Config{InsecureSkipVerify: true} // the stub's certificate is per-run and self-signed
 
+var tree = redfishtest.Path(redfishtest.Rackmount)
+
 const (
 	failsafe = 5 * time.Second
 	// A slow machine can only make these windows prove less, never fail a correct stub.
 	quietFor    = 300 * time.Millisecond
-	tree        = "../testdata/dmtf/public-rackmount1"
 	auth        = "Authorization: Basic YWRtaW46ZmFrZS1wYXNz" // admin:fake-pass
 	emptySHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 )

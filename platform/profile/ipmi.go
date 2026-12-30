@@ -4,6 +4,7 @@ package profile
 
 import (
 	"fmt"
+	"github.com/sineferro/libhootl/net/rmcp"
 	"maps"
 	"reflect"
 	"regexp"
@@ -202,7 +203,7 @@ const (
 func (l Level) String() string { return levelNames[l] }
 
 // Privilege is the level as IPMI numbers it, zero for no access and where none is given.
-func (l Level) Privilege() ipmi.Privilege { return ipmi.Privilege(max(l, NoAccess) - NoAccess) }
+func (l Level) Privilege() rmcp.Privilege { return rmcp.Privilege(max(l, NoAccess) - NoAccess) }
 
 // IPMIUsers is whose the users of IPMI are. The zero IPMIUsers is none given.
 type IPMIUsers uint8
@@ -509,8 +510,8 @@ func checkSuites(suites Value[[]CipherSuite], bad func(place, says string) error
 	switch n := len(suites.V); {
 	case n == 0:
 		return bad("/cipherSuites/value", "an empty list")
-	case n > ipmi.MostSuites:
-		return bad("/cipherSuites/value", fmt.Sprintf("over %d cipher suites", ipmi.MostSuites))
+	case n > rmcp.MostSuites:
+		return bad("/cipherSuites/value", fmt.Sprintf("over %d cipher suites", rmcp.MostSuites))
 	}
 	seen := map[uint8]bool{}
 	for n, s := range suites.V {
@@ -518,7 +519,7 @@ func checkSuites(suites Value[[]CipherSuite], bad func(place, says string) error
 		if s.ID == nil {
 			return bad(at+"/id", "a cipher suite without its id")
 		}
-		if _, ok := ipmi.LookupSuite(*s.ID); !ok {
+		if _, ok := rmcp.LookupSuite(*s.ID); !ok {
 			return bad(at+"/id", "a cipher suite that IPMI does not define")
 		}
 		if seen[*s.ID] {

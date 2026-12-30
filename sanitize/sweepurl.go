@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
 	"github.com/sineferro/roost/identity"
-	"github.com/sineferro/roost/redfish"
 )
 
 func isHexDigit(c byte) bool {
@@ -142,7 +142,7 @@ func (s *sweeper) protected(t string, g *segments, i, j int) bool {
 	}
 	seg := strings.ToLower(t[a+1 : b])
 	if g.pointerOnly || g.frag >= 0 && a+1 >= g.frag {
-		return s.names.all[seg] || s.names.all[redfish.Unescape(seg)]
+		return s.names.all[seg] || s.names.all[jsondoc.Unescape(seg)]
 	}
 	return false
 }

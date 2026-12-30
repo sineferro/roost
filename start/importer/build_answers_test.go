@@ -46,6 +46,7 @@ func reversed(recs []rec) []rec {
 }
 
 func TestRecordStatus(t *testing.T) {
+	t.Parallel()
 	t.Run("T-REPLAY-001", func(t *testing.T) {
 		machines.Each(t, nil, legStatus)
 		const partial = `{"@odata.id": "/redfish/v1/Systems/Partial", "Id": "Partial", ` +
@@ -122,6 +123,7 @@ func TestRecordStatus(t *testing.T) {
 }
 
 func TestRecordHeaders(t *testing.T) {
+	t.Parallel()
 	t.Run("T-REPLAY-002", func(t *testing.T) {
 		machines.Each(t, nil, legHeaders)
 		twice := func(path, name string, values ...string) rec {
@@ -175,6 +177,7 @@ func TestRecordHeaders(t *testing.T) {
 }
 
 func TestRecordBody(t *testing.T) {
+	t.Parallel()
 	t.Run("T-REPLAY-003", func(t *testing.T) {
 		machines.Each(t, nil, legBodies)
 		const big = "1152921504606846976" // 2^60, past a float64's exact integers

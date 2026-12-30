@@ -6,14 +6,16 @@ package e2e_test
 
 import (
 	"bytes"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/libhootl/testing/await"
 	"github.com/sineferro/roost/internal/record"
 	"github.com/sineferro/roost/internal/trace"
 	"github.com/sineferro/roost/testing/stubbmc"
-	"github.com/sineferro/roost/wire"
 )
 
 // stamps reports each time the proxy reads the clock for a request's timing.
@@ -30,13 +32,8 @@ func onStamp(t *testing.T) *stamps {
 // await waits for the proxy to take the stamp named, failing on any other first.
 func (s *stamps) await(t *testing.T, stamp string) {
 	t.Helper()
-	select {
-	case got := <-s.ch:
-		if got != stamp {
-			t.Fatalf("the proxy stamped %q, want %q", got, stamp)
-		}
-	case <-time.After(failsafe):
-		t.Fatalf("the proxy never stamped %q", stamp)
+	if got := await.Within(t, s.ch, fmt.Sprintf("the stamp %q", stamp)); got != stamp {
+		t.Fatalf("the proxy stamped %q, want %q", got, stamp)
 	}
 }
 

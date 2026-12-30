@@ -238,6 +238,15 @@ func TestSanitizedRoom(t *testing.T) {
 	if err != nil || whole <= 0 {
 		t.Fatalf("a capture served costs %d, %v", whole, err)
 	}
+	// Room for exactly the capture serves it once: nothing left is not no bound.
+	dir, exact := heldRoost(t), whole
+	req := admission.Request{Capture: &admission.Capture{Sanitized: capName}, Room: &exact}
+	if _, err := resolveBounded(t, dir, req); err != nil || exact != 0 {
+		t.Errorf("Resolve = %v with %d left, want the capture served with room for exactly it", err, exact)
+	}
+	if _, err := resolveBounded(t, dir, req); !errors.Is(err, importer.ErrLimit) {
+		t.Errorf("Resolve = %v with no room left, want %v", err, importer.ErrLimit)
+	}
 	after := func(name, more string) func(string) {
 		return func(at string) {
 			f, err := os.OpenFile(filepath.Join(at, name), os.O_WRONLY|os.O_APPEND, 0)

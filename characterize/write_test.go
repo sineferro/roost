@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -81,6 +82,19 @@ func TestStoreCutShort(t *testing.T) {
 		dir, before, _, err := stored(t, endsAfter{n: len(files) + 1})
 		if got := tree(t, dir); err != nil || len(got) != len(before)+6 {
 			t.Errorf("store = %v, and the roost holds %v", err, got)
+		}
+	})
+	t.Run("a file where a directory belongs is named", func(t *testing.T) {
+		dir := t.TempDir()
+		write(t, dir, "platforms/p/sub", "in the way\n")
+		root, err := os.OpenRoot(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer root.Close()
+		err = store(t.Context(), root, files)
+		if !errors.Is(err, ErrWrite) || !strings.HasSuffix(err.Error(), ": platforms/p/sub") {
+			t.Errorf("store = %v, want the file in the way named", err)
 		}
 	})
 	for n := range len(files) {

@@ -11,10 +11,10 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/capture"
-	"github.com/sineferro/roost/clock"
 	"github.com/sineferro/roost/format/capdir"
-	"github.com/sineferro/roost/internal/credential"
 	"github.com/sineferro/roost/internal/logx"
 	"github.com/sineferro/roost/program/config"
 	"github.com/sineferro/roost/program/exit"
@@ -51,7 +51,7 @@ var captureExits = []exit.Row{
 // captureLog is the log of a run on standard error, in which no line carries the credential and challenge headers or the
 // password.
 func captureLog(env config.Env) *slog.Logger {
-	return logx.New(env.Stderr, clock.Real(), "capture", "local", "capture", credential.Logged)
+	return logx.New(env.Stderr, clock.Real(), "capture", "local", "capture", credential.Logged())
 }
 
 // runCapture is the capture command, given the flags set, by name. Its error carries the run's exit code (exit.Code).
@@ -145,11 +145,11 @@ func sanitized(ctx context.Context, program config.Program, plan *sanitize.Plan,
 	}
 }
 
-// signals is ctx ended by the first SIGINT or SIGTERM, and a channel the second closes, after which one ends the process,
+// signals is ctx ended by the first of exit.Signals, and a channel the second closes, after which one ends the process,
 // as it does by default; stop lets both go.
 func signals(parent context.Context) (ctx context.Context, second <-chan struct{}, stop func()) {
 	caught := make(chan os.Signal, 2)
-	signal.Notify(caught, os.Interrupt, syscall.SIGTERM)
+	signal.Notify(caught, exit.Signals()...)
 	ctx, cancel := context.WithCancel(parent)
 	again, done := make(chan struct{}), make(chan struct{})
 	go func() {

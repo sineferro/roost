@@ -22,8 +22,8 @@ metrics output is one file, marked by the file beside it named for it with .UNSA
 only when it finds nothing: a run with findings leaves both. Inside a git work tree each output, and a --report, must be a
 path git ignores, or the run is refused.
 
-SIGINT (Ctrl-C) or SIGTERM stops a run before its output is whole, exit 2, and the run takes back all that it wrote; a second
-signal ends it at once, and what it wrote stays: remove it.
+SIGINT (Ctrl-C), SIGTERM or SIGHUP stops a run before its output is whole, exit 2, and the run takes back all that it wrote;
+a second signal ends it at once, and what it wrote stays: remove it.
 
 A flag can also be set under its name in the --config YAML file, and a flag beats the file; {env}KEY and {env}ROOST name
 the key file and the roost as --key and --roost do. The roost is read for the rule files --rules names only. These
@@ -32,7 +32,7 @@ settings are keys of the file alone, with no flag: %s.`
 const recordLong = `Record a Redfish client's traffic to a BMC, passed through unchanged.
 
 Listens on loopback with a certificate made for the run, whose fingerprint is logged on standard error at
-start, and relays to --upstream. SIGINT or SIGTERM stops accepting and gives what is in flight --drain to
+start, and relays to --upstream. SIGINT, SIGTERM or SIGHUP stops accepting and gives what is in flight --drain to
 finish; a second signal cuts it at once, and a third ends the run without waiting for the trace's writes.
 
 A flag can also be set under its name in the --config YAML file, and a flag beats the file. These settings are keys of the

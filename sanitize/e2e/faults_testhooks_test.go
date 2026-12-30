@@ -18,9 +18,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sineferro/roost/clock"
+	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/files/dirlock"
 	"github.com/sineferro/roost/format/marker"
-	"github.com/sineferro/roost/internal/dirlock"
 	"github.com/sineferro/roost/sanitize"
 	"github.com/sineferro/roost/testing/testkit"
 )
@@ -58,7 +58,7 @@ func hookedInputs(t *testing.T) {
 		if tries == 0 || slices.Contains(held, false) {
 			t.Errorf("the input was free to a capture run during the run: %d points, held %v", tries, held)
 		}
-		f, err := dirlock.Lock(clock.Real(), in, true)
+		f, err := dirlock.Lock(in)
 		if err != nil {
 			t.Errorf("the input is still held after the run: %v", err)
 		} else {

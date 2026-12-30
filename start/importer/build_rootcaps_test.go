@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/redfish"
 	"github.com/sineferro/roost/capture"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/marker"
-	"github.com/sineferro/roost/redfish"
 	"github.com/sineferro/roost/start/importer"
 )
 
@@ -75,6 +75,7 @@ func TestRootCapsAreTheCaptureTools(t *testing.T) {
 // TestRecordedCapsUnderTheImporters pins that the caps a capture records never raise the importer's own: a root past the
 // importer's link cap is refused whatever its capture.json says, and one at it is read.
 func TestRecordedCapsUnderTheImporters(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("writes roots of half a million links")
 	}

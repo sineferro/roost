@@ -178,18 +178,20 @@ entries is `[]`, never `null`.
   documents deep, is judged by its path in the document below the string's own, unless the string itself is found or a
   rule classes it. A string `Value` in an object whose `Name`, `Key` or `AttributeName`, these four with their first
   letter small or not, is a string that reads as a credential's name is one too, but for digits alone beside a name
-  that measures or counts. No other text of a capture is read for a name and its value: a credential in free text
-  (`snmp_password=...`, a log's message), in a command's arguments, or in a list beside its name, as in `MessageArgs`,
-  is no finding unless its own shape is one or the run collected the same value elsewhere. In a schema or registry
+  that measures or counts. A credential that a text tells by a name right beside it
+  (`snmp_password=...` in a log's message, a header or a text body) is redacted, and one that stands is a finding; after a colon
+  a plain word is one only where its clause ends with it, so `Token: Enabled` stays. What stands apart from its name, as an
+  entry of `MessageArgs` beside its message, or a plain word in prose, is no finding unless its own shape is one or the run
+  collected the same value elsewhere. In a schema or registry
   document only a password's value is one: an attribute's `CurrentValue` or `DefaultValue` string where its `Type` is
   `Password`. Its offset is 0, or where the value starts in the string that holds its document, and its context gives
   the value's length alone. A trace's bodies are read by the run's rules, and by base's alone in `roost record
   verify`. In a trace a value is a `credential` finding too wherever one stands by its place, whatever it holds and
   whether or not a rule classes it: in a credential header, a credential's field of a request's body, a string that a
-  rule names a secret, a URL's password, and beside a credential's name in any text. A rule in the roost settles it, or a waiver that gives, beside its place, the member's `name` as the output
+  rule names a secret, and a URL's password. A rule in the roost settles it, or a waiver that gives, beside its place, the member's `name` as the output
   spells it and the value's `length`: a value under another name, or of another length, that comes to stand at the
   place is not waived. For a kept finding, `kept-<class>`. For a notice, a word such as `encoded`, `not-json`,
-  `registry`, `schema`, `embedded` or `field`. `registry` is a registry served outside the registries, or one served
+  `registry`, `schema`, `embedded`, `field` or `not-shown`. `registry` is a registry served outside the registries, or one served
   there that is not JSON to its end, so what it types past where it stops is unknown. In a trace, a body that is not one
   JSON document is read for those in it: each event's data in an event stream, each of several in a row, one that stands
   whole in other text, and one cut short as far as its members are whole. Its `not-json` notice says how it was read, and
@@ -199,13 +201,15 @@ entries is `[]`, never `null`.
 - `findings[].kind`: `scan`, something still found; `kept`, an original the output must hold where it stands, such as
   in a member name or a pointer; `notice`, a whole file or value the run left as it was. A collected original glued
   inside a longer token, a letter or digit right before or after it (a serial inside a longer name, a MAC's bare
-  digits inside a host label, a password written against other text), is left as it stands and is a `kept` finding,
+  digits inside a host label), is left as it stands and is a `kept` finding,
   matcher `kept-<class>`, at the string and the offset where it starts, the class as the sweep collected it
   (`kept-serial`, `kept-mac`, `kept-secret` and so on). One inside a longer JSON number is reported by the same rule.
   An identifier is reported where it is unlikely to stand there by chance: one of 8 characters or more, a letter and
   a digit among them, one of 16 digits or more, or a MAC, UUID or certificate fingerprint of 12 hex digits or more. A
-  secret is reported unless it is an ordinary word, or shorter than 6 characters and of letters alone or of digits
-  alone (`root`, `12`); `public`, `123456` and `pa55` are reported. At each offset the longest is reported, and none
+  secret is replaced there and is no finding, unless it is common: shorter than 8 bytes, or shorter than 16 and of letters
+  alone or of digits alone. A common one is reported unless it is an ordinary word, or shorter than 6 characters and of
+  letters alone or of digits alone (`root`, `12`); `public`, `123456` and `pa55` are reported. A secret in a coding that the
+  sweep does not replace, such as an escaped one in base64, is a `kept-secret` finding at the start of the coded text. At each offset the longest is reported, and none
   inside another that is. An address that a further hex digit continues is none. The same masking hides a glued
   original in `drops`, `droppedETags` and `counts.types`. An original glued in a TLS subject or issuer is reported at
   `capture.json` `/tls/subject` or `/tls/issuer`. Of one original, the first 64 places (`maxKeptOf`) are each a
@@ -222,7 +226,7 @@ entries is `[]`, never `null`.
   the output at the finding's `file`, `pointer` and `offset`. A `kept-secret` finding's context names the
   rules that classed the secret, as their files write them, at most four and then `and more`:
   `<match> classed by base/Password suffix, site/Token on Manager`. A secret no rule classed, such as a URL credential
-  or a query value, reads `<match> classed by no rule`. In a trace, an ordinary word that a request gave as a credential
+  or a query value, or one found in a coding, reads `<match> classed by no rule`. In a trace, an ordinary word that a request gave as a credential
   reads `<match> classed by trace/` and the member or header that held it, `<match>` if the vocabulary lacks its name. Any other kept
   finding's context is `<match>`, as is that of a word of the denylist in in-band output.
 - `findings[].waived`: whether a waiver waived it. A waiver waives one finding at most.
@@ -271,7 +275,7 @@ entries is `[]`, never `null`.
   that came to look like a GUID. That of a GUID which only a MAC address of the capture tells of is there where it was written
   alone. Such a pseudonym has no form that tells it: one made from a MAC address has `5a` after its middle, as an original may.
   So a verify tells it from an original by this list.
-- `kept` (sweep, scan): left out when there is none or when a finding is unwaived: each distinct text that the output holds
+- `kept` (sweep, scan): left out when there is none or when a finding that is no `notice` is unwaived: each distinct text that the output holds
   as it came, but for what was replaced in it, so that a person can read one page and not all of the output. It holds text of
   the output, no more: a name in it that should not be there is in the output too. Not in it are the registries and schemas,
   but for what a registry says that a BIOS attribute is set to, nor, but for those that the paragraphs below name, member
@@ -322,11 +326,17 @@ entries is `[]`, never `null`.
   digits or base64. A serial number written alone where a part number goes, and an address where a version goes, cannot be told
   from one.
 - `kept[].file` and `kept[].field`: the output's file, `bodies` standing for all of a capture's, and the label, member or
-  header that the text stands under; `body` for an error page. An entry with no field counts the rest, past the first 1000 of a
-  file (`inband.maxKept`, `sanitize.maxPassed`) or 1 MiB of texts (`inband.maxKeptBytes`, `sanitize.maxPassedBytes`), and one with a
-  field and no text the rest of that field, past the first 100 (`sanitize.maxPassedOf`).
+  header that the text stands under; `body` for an error page. An entry with no text gives the number of those that it does not
+  show: of the field past its first 5000 (`sanitize.maxPassedOf`), or with no field of the file past its first 20000
+  (`sanitize.maxPassed`; `inband.maxKept`, 1000) or 1 MiB of texts (`inband.maxKeptBytes`, `sanitize.maxPassedBytes`). Each
+  file with such an entry has a `not-shown` finding, so the run exits 1. Its context gives the field that most of them are of,
+  and how many of them may hold a secret: name what is known in a rule file, or waive the finding once you have searched the
+  output yourself. The waiver gives that last number as its `length`, 0 where left out, and does not waive the finding of a run
+  that has more. The texts that a capture holds stand with those first that have a word such as `password` or `secret` in them
+  or their field, then those with a word such as `key`, or that look like a secret, then those that may hold a serial number.
+  A file of in-band output has no such order, and its finding's number is 0.
 - `kept[].text` and `kept[].length`: the whole text, and its bytes.
-- `kept[].count`: how often it was met.
+- `kept[].count`: how often it was met; with no text, how many texts are not shown.
 <!-- end members -->
 
 ### The output's hash

@@ -14,11 +14,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/sineferro/roost/clock"
+	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/files/dirlock"
+	"github.com/sineferro/libhootl/redfish/dmtf"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/atrest"
-	"github.com/sineferro/roost/internal/dirlock"
-	"github.com/sineferro/roost/internal/rules"
 	"github.com/sineferro/roost/internal/scan"
 	"github.com/sineferro/roost/program/exit"
 )
@@ -140,7 +140,7 @@ func (r *runner) capture(s *settings, o *options) error {
 	}
 	if in.form == formCapture && !r.held {
 		// A capture run holds its directory exclusively, so a shared lock fails while one runs.
-		lock, err := dirlock.Lock(r.clk, in.resolved, false)
+		lock, err := dirlock.Share(in.resolved)
 		if err != nil {
 			return exit.Usagef("the input is not usable or a capture holds it")
 		}
@@ -299,10 +299,7 @@ func stopped(ctx context.Context) error {
 
 // collect reads the input, collects its originals and the paired inputs', and draws the pseudonyms.
 func (r *runner) collect(s *settings, in *input, pr *paired) (*job, error) {
-	vocab, err := rules.Shipped()
-	if err != nil {
-		return nil, refusal(exit.Internal, "the vocabulary could not be read")
-	}
+	vocab := dmtf.Words()
 	c := newCollector(in.set, vocab)
 	c.times = newMoments(s.TimeShift)
 	if err := c.carry(in.carried); errors.Is(err, errTooMany) {
@@ -375,10 +372,7 @@ func (s *settings) draw(carried []mapLine) identity.Options {
 
 // collectPaired is collect for a run with no --in: the paired inputs' originals alone.
 func (r *runner) collectPaired(s *settings, o *options, carried []mapLine, pr *paired) (*job, error) {
-	vocab, err := rules.Shipped()
-	if err != nil {
-		return nil, refusal(exit.Internal, "the vocabulary could not be read")
-	}
+	vocab := dmtf.Words()
 	c := newCollector(o.set, vocab)
 	c.times = newMoments(s.TimeShift)
 	if err := c.carry(carried); err != nil {

@@ -3,6 +3,7 @@
 package roostdir
 
 import (
+	"cmp"
 	"embed"
 	"errors"
 	"fmt"
@@ -46,9 +47,12 @@ const WaiversDir = "waivers"
 // of a stray directory would read as a mistake.
 var others = []string{"networks", "sites"}
 
-// The limits: the marker's bytes and nesting, the platform trees, the bundles of one tree, which with the tree's
-// other files stay within the files one tree read takes, and the bytes a check reads of every tree in all.
-var maxMarker, maxMarkerDepth, maxPlatforms, maxBundles, maxPlatformBytes = 4 << 10, 8, 256, 256, 256 << 20
+// MaxPlatforms is the most platform trees of a roost, and MaxBundles the most bundles of one, which with the tree's other
+// files stay within the files one tree read takes.
+const MaxPlatforms, MaxBundles = 256, 256
+
+// The limits a test lowers: those, the marker's bytes and nesting, and the bytes a check reads of every tree in all.
+var maxPlatforms, maxBundles, maxMarker, maxMarkerDepth, maxPlatformBytes = MaxPlatforms, MaxBundles, 4 << 10, 8, 256 << 20
 
 // maxTop is the most entries of the roost's top, its dotfiles aside, that a check looks through for a stray directory.
 var maxTop = 4096
@@ -68,6 +72,7 @@ var (
 	ErrNoSuchBundle = errors.New("has no such bundle")
 	ErrNoRuleFile   = errors.New("names a rule file the roost does not hold")
 	ErrNoAct        = errors.New("has an OEM command of an act that no reset does")
+	ErrIPMIUsers    = errors.New("has bundles that serve IPMI and differ in the ipmi.users of their family")
 	ErrSetKey       = errors.New("has a key where its family reads no image name, or none where it reads one")
 )
 
@@ -86,7 +91,8 @@ type Roost struct {
 // Init makes dir a roost: dir, which must be absent or empty, gains the marker, the ignore file and the kinds'
 // directories. Its parent must exist.
 func Init(dir string) error {
-	if err := os.Mkdir(dir, 0o750); err != nil && !errors.Is(err, fs.ErrExist) {
+	made := os.Mkdir(dir, 0o750)
+	if made != nil && !errors.Is(made, fs.ErrExist) {
 		return ErrMake
 	}
 	root, err := os.OpenRoot(dir)
@@ -106,15 +112,37 @@ func Init(dir string) error {
 	case err != nil && !errors.Is(err, io.EOF):
 		return ErrMake
 	}
-	for _, f := range []struct{ name, body string }{{marker, roostYAML}, {".gitignore", ignore}} {
-		if err := create(root, f.name, f.body); err != nil {
-			return ErrMake
+	if err := fill(root); err != nil {
+		if made == nil {
+			_ = os.Remove(dir)
 		}
+		return ErrMake
 	}
-	for _, kind := range []string{families, platforms} {
-		if err := root.Mkdir(kind, 0o750); err != nil {
-			return ErrMake
+	return nil
+}
+
+// fill makes what a new roost holds: the ignore file first, so that git never sees a capture, and the marker last, so that
+// what is cut short is no roost. An error removes what was made, and nothing else.
+func fill(root *os.Root) (err error) {
+	var made []string
+	defer func() {
+		if err != nil {
+			for _, name := range slices.Backward(made) {
+				_ = root.Remove(name)
+			}
 		}
+	}()
+	for _, f := range []struct{ name, body string }{{".gitignore", ignore}, {families, ""}, {platforms, ""},
+		{marker, roostYAML}} {
+		if f.body == "" {
+			err = root.Mkdir(f.name, 0o750)
+		} else {
+			err = create(root, f.name, f.body)
+		}
+		if err != nil {
+			return err
+		}
+		made = append(made, f.name)
 	}
 	return nil
 }
@@ -124,11 +152,11 @@ func create(root *os.Root, name, body string) error {
 	if err != nil {
 		return err
 	}
-	if _, err := f.WriteString(body); err != nil {
-		f.Close()
-		return err
+	_, err = f.WriteString(body)
+	if err = cmp.Or(err, f.Close()); err != nil {
+		_ = root.Remove(name)
 	}
-	return f.Close()
+	return err
 }
 
 // Open opens the roost at dir: a directory whose marker is a Roost's, and whose families, if it has any, are a
@@ -200,6 +228,11 @@ func marked(root *os.Root) error {
 }
 
 func refused(name string, err error) error { return fmt.Errorf("roost: %s %w", name, err) }
+
+// placed is err with the place it stands at, a JSON pointer in the file it is told of, or a file and one in it.
+func placed(err error, at string, arg ...any) error {
+	return fmt.Errorf("%w: "+at, append([]any{err}, arg...)...)
+}
 
 // topNotices names each directory at the roost's top that neither the layout nor another program has, which may be a kind's
 // misspelled, and each symbolic link but one to a file in the roost. A site may keep what it likes there, so none is refused,
@@ -280,6 +313,7 @@ func (r *Roost) Checked() (*Checked, error) {
 	if err != nil {
 		return nil, err
 	}
+	notices = append(notices, familyNotices(table)...)
 	names, err := r.treeNames()
 	if err != nil {
 		return nil, err
@@ -339,7 +373,7 @@ func (r *Roost) Checked() (*Checked, error) {
 	if ch != nil {
 		ch.acts, ch.emulated = acts, emulations(names, trees)
 		ch.notices = slices.Concat(r.topNotices(), notices, suiteNotices(table),
-			treeNotices(table, names, trees), shown.notices, idle, r.stampNotices())
+			treeNotices(table, names, trees), shown.notices, idle, r.captureNotices(names, trees))
 	}
 	return ch, err
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/sineferro/roost/format/roostdir"
 	"github.com/sineferro/roost/platform"
+	"github.com/sineferro/roost/testing/machines"
 )
 
 const setAt = "controllers/ctl/L1.yaml"
@@ -99,17 +100,23 @@ func TestReferences(t *testing.T) {
 		name, ref string
 		others    map[string]string
 		want      error
+		at        string // in the set
 	}{
-		{"a machine the roost lacks", "{machine: gone}", nil, roostdir.ErrReference},
-		{"a machine of no tree", "{machine: m2}", map[string]string{"m2": dmtf}, roostdir.ErrReference},
-		{"a machine of another tree", "{machine: m-p2}", nil, roostdir.ErrReference},
-		{"a switch the machine lacks", "{machine: m1, on: [s9]}", nil, roostdir.ErrReference},
+		{"a machine the roost lacks", "{machine: m1}, {machine: gone, unit: u1}", nil, roostdir.ErrReference,
+			"/captures/1/machine"},
+		{"a machine of no tree", "{machine: m2}", map[string]string{"m2": dmtf}, roostdir.ErrReference, "/captures/0/machine"},
+		{"a machine of another tree", "{machine: m-p2}", nil, roostdir.ErrReference, "/captures/0/machine"},
+		{"a switch the machine lacks", "{machine: m1, on: [s1, s9]}", nil, roostdir.ErrReference, "/captures/0/on/1"},
 		{"a machine of the tree that no set names", "{machine: m1}", map[string]string{"m2": dmtf + "platform: p1\n"},
-			roostdir.ErrUnreferenced},
+			roostdir.ErrUnreferenced, ""},
 	} {
+		if c.at != "" {
+			c.at = ": " + setAt + ": " + c.at
+		}
 		t.Run(c.name+" is refused", func(t *testing.T) {
-			if _, err := checked(t, referring(t, c.ref, c.others)); !errors.Is(err, c.want) {
-				t.Errorf("Checked = %v, want %v", err, c.want)
+			if _, err := checked(t, referring(t, c.ref, c.others)); !errors.Is(err, c.want) ||
+				!strings.HasSuffix(err.Error(), c.want.Error()+c.at) {
+				t.Errorf("Checked = %v, want %v%s", err, c.want, c.at)
 			}
 		})
 	}
@@ -292,5 +299,23 @@ func TestSetKeys(t *testing.T) {
 				t.Errorf("the refusal %q names another place than the set", err)
 			}
 		})
+	}
+}
+
+func TestCheckedHoldsBundlesToOneFormOfIPMIUsers(t *testing.T) {
+	t.Parallel()
+	const sets = "platforms/levels/controllers/bmc/"
+	serving := []machines.Change{machines.Replace(sets+"L1.yaml", "stated:", "ipmi: {}\nstated:"),
+		machines.Replace(sets+"L2.yaml", "stated:", "ipmi: {}\nstated:")}
+	if err := checks(machines.Crafted(t, serving...)); err != nil {
+		t.Errorf("two bundles that say the same: %v, want the roost taken", err)
+	}
+	const level2 = "    version: L2\n    profile:\n"
+	err := checks(machines.Crafted(t, append(serving, machines.Replace("families/levels.yaml", level2,
+		level2+"      ipmi: {users: {value: split, from: manual}}\n"))...))
+	const want = "roost: platforms/levels has bundles that serve IPMI and differ in the ipmi.users of their family: " +
+		"b1 joined, b2 split, b3 split"
+	if !errors.Is(err, roostdir.ErrIPMIUsers) || err.Error() != want {
+		t.Errorf("Checked = %v\nwant %s", err, want)
 	}
 }

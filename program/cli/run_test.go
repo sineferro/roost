@@ -49,3 +49,13 @@ func TestRunRefuses(t *testing.T) {
 		}
 	}
 }
+
+// The program alone prints its help, which is no refusal.
+func TestRunAlone(t *testing.T) {
+	var stdout, stderr bytes.Buffer
+	root := New(config.Program{Name: "prog", Env: "PROG_"}, "usage: prog act", []Tool{{Use: "act"}}, nil)
+	if code := Run(context.Background(), root, nil, nil, &stdout, &stderr); code != 0 || stderr.Len() != 0 ||
+		!strings.HasPrefix(stdout.String(), "usage: prog act\n") {
+		t.Errorf("exit %d, stdout %q, stderr %q; want 0 and the help", code, stdout.String(), stderr.String())
+	}
+}

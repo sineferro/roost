@@ -12,11 +12,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/clock/clocktest"
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/capture"
 	"github.com/sineferro/roost/format/capdir"
-	"github.com/sineferro/roost/testing/clocktest"
 	"github.com/sineferro/roost/testing/stubbmc"
-	"github.com/sineferro/roost/wire"
 )
 
 // after is the stub's log from place n on.

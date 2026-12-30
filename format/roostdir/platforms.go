@@ -3,6 +3,7 @@
 package roostdir
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/platform"
+	"github.com/sineferro/roost/platform/answerer"
 	"github.com/sineferro/roost/platform/profile"
 	"github.com/sineferro/roost/yamlfile"
 )
@@ -21,9 +23,13 @@ type treeRead struct {
 }
 
 // checkKeys holds each set of an exposing controller that a tree selects or takes its templates from to carry a key
-// exactly where the controller's family reads one: from the image's name, by an image rule.
+// exactly where the controller's family reads one: from the image's name, by an image rule. The bundles of a tree that serve
+// IPMI are held to one form of its users.
 func checkKeys(table profile.Table, trees []string, loads map[string]*loaded) error {
 	for _, tree := range trees {
+		if _, err := loads[tree].platforms[0].IPMIUsers(string(answerer.BMC), table); err != nil {
+			return refused(platforms+"/"+tree, fmt.Errorf("%w: %w", ErrIPMIUsers, err))
+		}
 		for _, p := range loads[tree].platforms {
 			c, set := p.Exposing()
 			rules, known := table.Rules[p.Topology.Controllers[c].Family]
@@ -42,27 +48,39 @@ func checkKeys(table profile.Table, trees []string, loads map[string]*loaded) er
 	return nil
 }
 
+// atDefaults is the place of a family's defaults in its file.
+const atDefaults = "/defaults"
+
+// familyPart is a part of a family's file that holds a profile: its place, and the profile, over the family's own.
+type familyPart struct {
+	family, at string
+	profile.Profile
+}
+
+// familyParts are the defaults of each family, each followed by the images of the family as they stand in its file.
+func familyParts(table profile.Table) (out []familyPart) {
+	for _, fam := range slices.Sorted(maps.Keys(table.Defaults)) {
+		out = append(out, familyPart{fam, atDefaults, table.Defaults[fam]})
+		first := len(out)
+		for k, p := range table.Images {
+			if k.Family == fam {
+				out = append(out, familyPart{fam, table.Places[k], p})
+			}
+		}
+		slices.SortFunc(out[first:], func(a, b familyPart) int {
+			return cmp.Or(cmp.Compare(len(a.at), len(b.at)), cmp.Compare(a.at, b.at))
+		})
+	}
+	return out
+}
+
 // checkActs refuses an OEM command of a family over IPMI that does what no reset does.
 func checkActs(table profile.Table) error {
-	check := func(family string, p profile.Profile) error {
+	for _, p := range familyParts(table) {
 		for i, c := range p.IPMI.OEM.V {
 			if c.Act != "" && !slices.Contains(platform.ResetActs, platform.ResetAct(c.Act)) {
-				return refused(families+"/"+family+".yaml", fmt.Errorf("%w: /ipmi/oem/value/%d/act: none of %s", ErrNoAct, i,
-					strings.Trim(strings.Join(strings.Fields(fmt.Sprint(platform.ResetActs)), ", "), "[]")))
-			}
-		}
-		return nil
-	}
-	for _, fam := range slices.Sorted(maps.Keys(table.Defaults)) {
-		if err := check(fam, table.Defaults[fam]); err != nil {
-			return err
-		}
-		for k, p := range table.Images {
-			if k.Family != fam {
-				continue
-			}
-			if err := check(fam, p); err != nil {
-				return err
+				return refused(families+"/"+p.family+".yaml", fmt.Errorf("%w: %s/ipmi/oem/value/%d/act: none of %s", ErrNoAct,
+					p.at, i, strings.Trim(strings.Join(strings.Fields(fmt.Sprint(platform.ResetActs)), ", "), "[]")))
 			}
 		}
 	}

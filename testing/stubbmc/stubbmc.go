@@ -6,7 +6,7 @@ import (
 	"crypto/tls"
 	"time"
 
-	"github.com/sineferro/roost/wire"
+	"github.com/sineferro/libhootl/net/wire"
 )
 
 // Script is everything a stub does.

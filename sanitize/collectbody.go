@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/identity"
-	"github.com/sineferro/roost/internal/credential"
 	"github.com/sineferro/roost/internal/facts"
 	"github.com/sineferro/roost/internal/rules"
 	"github.com/sineferro/roost/internal/scan"
@@ -43,7 +43,7 @@ func (c *collector) walk(set *rules.Set, typ string, body []byte, top bool, leaf
 			}
 		}
 		if h.Kind == rules.Keep && len(h.Value) <= maxKeptValue {
-			addErr = c.note(c.keptValues, strings.Trim(h.Value, " "))
+			addErr = c.note(c.keptValues, rules.Unpadded(h.Value))
 			return
 		}
 		if h.Kind != rules.Identify {
@@ -80,6 +80,11 @@ func (c *collector) walk(set *rules.Set, typ string, body []byte, top bool, leaf
 			}
 		}
 		addErr = c.add(h.Original)
+		if h.Original.Class == identity.Secret && addErr == nil {
+			if h.Original.Value = unpaddedSecret(h.Original.Value); h.Original.Value != "" {
+				addErr = c.add(h.Original)
+			}
+		}
 	}, leaf)
 	if err = errors.Join(err, addErr); err != nil {
 		return err
@@ -100,8 +105,8 @@ func (c *collector) walk(set *rules.Set, typ string, body []byte, top bool, leaf
 }
 
 // text collects what a string holds that no rule names: the MACs, addresses and partition GUIDs of device paths and
-// boot options and of URLs, the hosts of URLs and their strong credentials and query values, and the documents it
-// holds as JSON.
+// boot options and of URLs, the hosts of URLs and their strong credentials and query values, what the names in it tell of, and
+// the documents it holds as JSON.
 func (c *collector) text(set *rules.Set, typ, member, v string, depth int) error {
 	url, err := c.urls(v)
 	if err != nil {
@@ -119,15 +124,29 @@ func (c *collector) text(set *rules.Set, typ, member, v string, depth int) error
 			return err
 		}
 	}
-	if depth >= maxEmbedded {
-		return nil
+	if depth < maxEmbedded {
+		if inner, ok := embeddedJSON(v); ok {
+			_, err = c.scan(set, typ, inner, depth+1)
+			return err
+		}
 	}
-	inner, ok := embeddedJSON(v)
-	if !ok {
-		return nil
+	return c.pairs(v)
+}
+
+// pairs collects what a text tells by the names beside it: the credentials, each to be swept elsewhere when strong, and the
+// serial numbers.
+func (c *collector) pairs(s string) error {
+	for _, p := range toldPairs(s) {
+		for _, v := range candidates(p.value, p.loose) {
+			c.secret(v)
+		}
 	}
-	_, err = c.scan(set, typ, inner, depth+1)
-	return err
+	for _, v := range toldSerials(s) {
+		if err := c.addUnskipped(identity.Original{Class: identity.Serial, Value: v}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (c *collector) addUnskipped(o identity.Original) error {

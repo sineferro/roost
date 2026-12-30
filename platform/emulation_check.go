@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
 	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/internal/fault"
-	"github.com/sineferro/roost/redfish"
 )
 
 const (
@@ -356,7 +356,7 @@ func (c emuCheck) environment(at string, r *Recipe) error {
 		if n := len(v.Name); n < 1 || n > 64 || !printable(v.Name) || strings.ContainsAny(v.Name, "= ") {
 			return c.bad(vat, "a variable name that is not 1 to 64 printable characters without = or space")
 		}
-		vat += "/" + redfish.Escape(v.Name)
+		vat += "/" + jsondoc.Escape(v.Name)
 		switch {
 		case v.Value.MAC != "" && !ports[v.Value.MAC]:
 			return c.ref(vat, "the address of a port the network does not list")

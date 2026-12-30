@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/sineferro/roost/platform"
+	"github.com/sineferro/roost/platform/binding"
 	"github.com/sineferro/roost/start/quantity"
 )
 
@@ -127,7 +128,7 @@ func TestStated(t *testing.T) {
 			"a selector value unclosed":     stated(thermal+`#/Temperatures/{i:Name="x/y}/`+canary, "q:x"),
 		} {
 			_, err := quantity.Expand(rs, []platform.StatedRow{stated(thermal+"#/Temperatures/0/Name", "q:a"), r})
-			if !errors.Is(err, quantity.ErrRow) || !strings.Contains(err.Error(), "row 1 ") ||
+			if !errors.Is(err, binding.ErrRow) || !strings.Contains(err.Error(), "row 1 ") ||
 				strings.Contains(err.Error(), canary) {
 				t.Errorf("%s: %v; want row 1 refused in the grammar, quoting none of it", name, err)
 			}
@@ -136,7 +137,7 @@ func TestStated(t *testing.T) {
 	t.Run("a source hole that binds more than a name's characters is refused", func(t *testing.T) {
 		at := `/redfish/v1/Chassis/1/Thermal#/Temperatures/{i:Name="GPU Temp"}/Oem/Vendor/Details/{d}`
 		_, err := quantity.Expand(rs, []platform.StatedRow{stated(at, "q:{d}")})
-		if !errors.Is(err, quantity.ErrRow) || !strings.Contains(err.Error(), "row 0 ") {
+		if !errors.Is(err, binding.ErrRow) || !strings.Contains(err.Error(), "row 0 ") {
 			t.Errorf("a source bound to text with a space: %v, want row 0 refused", err)
 		}
 		if _, err := quantity.Expand(rs, []platform.StatedRow{stated(at, "q:x")}); err != nil {
@@ -146,8 +147,8 @@ func TestStated(t *testing.T) {
 	t.Run("a source of a character no name holds is refused", func(t *testing.T) {
 		at := thermal + "#/Temperatures/0/Name"
 		if _, err := quantity.Expand(rs, []platform.StatedRow{stated(at, "host.setting.a b")}); !errors.Is(err,
-			quantity.ErrRow) {
-			t.Errorf("a setting named with a space: %v, want %v", err, quantity.ErrRow)
+			binding.ErrRow) {
+			t.Errorf("a setting named with a space: %v, want %v", err, binding.ErrRow)
 		}
 		if _, err := quantity.Expand(rs, []platform.StatedRow{stated(at, "host.setting.a_b")}); err != nil {
 			t.Errorf("a setting named in a name's characters: %v", err)
@@ -162,15 +163,12 @@ func TestStated(t *testing.T) {
 	})
 	t.Run("rows past their bounds are refused", func(t *testing.T) {
 		long := thermal + "#/Temperatures/0/" + strings.Repeat("n", 1<<10)
-		holes := thermal + "#/" + strings.Repeat("{a}/", 9) + "x"
 		name0 := stated(thermal+"#/Temperatures/0/Name", "q:a")
 		for name, rows := range map[string][]platform.StatedRow{
 			"a place over 1 KiB":       {stated(long, "q:x")},
-			"a source over 1 KiB":      {stated(thermal+"#/Temperatures/0/Name", "q:"+strings.Repeat("s", 1<<10))},
-			"more than eight holes":    {stated(holes, "q:x")},
 			"more rows than the bound": slices.Repeat([]platform.StatedRow{name0}, 1<<15+1),
 		} {
-			if _, err := quantity.Expand(rs, rows); !errors.Is(err, quantity.ErrTooLarge) {
+			if _, err := quantity.Expand(rs, rows); !errors.Is(err, binding.ErrTooLarge) {
 				t.Errorf("%s: %v, want it over the bound", name, err)
 			}
 		}
@@ -185,8 +183,12 @@ func TestStated(t *testing.T) {
 		// A source that expands past 1 KiB is over it too, however short as written.
 		wide := map[string]string{thermal: `{"` + strings.Repeat("k", 900) + `":1}`}
 		_, err = quantity.Expand(resources(wide, nil), []platform.StatedRow{stated(thermal+"#/{k}", "q:{k}{k}")})
-		if !errors.Is(err, quantity.ErrTooLarge) {
+		if !errors.Is(err, binding.ErrTooLarge) {
 			t.Errorf("a source expanded past 1 KiB: %v, want it over the bound", err)
+		}
+		at := "q:{k}" + strings.Repeat("s", binding.MaxText-len("q:")-900)
+		if _, err := quantity.Expand(resources(wide, nil), []platform.StatedRow{stated(thermal+"#/{k}", at)}); err != nil {
+			t.Errorf("a source expanded to 1 KiB: %v, want it taken", err)
 		}
 	})
 }
@@ -212,7 +214,7 @@ func TestStatedBodies(t *testing.T) {
 		runtime.ReadMemStats(&before)
 		_, err := quantity.Expand(rs, rows)
 		runtime.ReadMemStats(&after)
-		want := quantity.ErrTooLarge
+		want := binding.ErrTooLarge
 		if len(body) < 8 {
 			want = quantity.ErrUnplaced
 		}

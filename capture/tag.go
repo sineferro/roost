@@ -5,12 +5,11 @@ package capture
 import (
 	"errors"
 
-	"github.com/sineferro/roost/clock"
+	"github.com/sineferro/libhootl/files/dirlock"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/marker"
 	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/internal/atrest"
-	"github.com/sineferro/roost/internal/dirlock"
 	"github.com/sineferro/roost/program/exit"
 )
 
@@ -33,7 +32,7 @@ func Tag(dir string, tags Tags) error {
 		return exit.Usagef("--family is a family's name: a letter or digit, then at most 127 letters, digits, dots, " +
 			"underscores and hyphens")
 	}
-	lock, err := dirlock.Lock(clock.Real(), dir, true)
+	lock, err := dirlock.Lock(dir)
 	if err != nil {
 		return exit.Usagef("--in is no capture directory, or is locked by another run")
 	}

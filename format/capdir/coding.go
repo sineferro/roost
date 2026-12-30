@@ -11,7 +11,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/sineferro/roost/wire"
+	"github.com/sineferro/libhootl/files/bounded"
 )
 
 // ContentCoding is the one content coding a response's Content-Encoding values name, gzip or deflate, empty for none or
@@ -38,7 +38,7 @@ func ContentCoding(values []string) (string, bool) {
 var ErrCoding = errors.New("a content coding not read")
 
 // Decoder reads a body decoded from its content coding, as far as it decodes and to no more than a bound: at bytes that
-// do not decode, or past the bound, it ends, and Err, ErrCoding or wire.ErrBodyOver, says why.
+// do not decode, or past the bound, it ends, and Err, ErrCoding or bounded.ErrTooLong, says why.
 type Decoder struct {
 	Zlib bool        // a deflate body is wrapped in zlib
 	Gzip gzip.Header // of a gzip body
@@ -88,7 +88,7 @@ func (d *Decoder) Read(p []byte) (int, error) {
 	}
 	n, err := d.r.Read(p[:min(int64(len(p)), d.left+1)])
 	if int64(n) > d.left {
-		n, d.Err = int(d.left), wire.ErrBodyOver
+		n, d.Err = int(d.left), bounded.ErrTooLong
 	}
 	d.left -= int64(n)
 	switch {

@@ -13,7 +13,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/sineferro/roost/redfish"
+	"github.com/sineferro/libhootl/files/jsondoc"
 )
 
 // Fragment is a proposal as an applier takes it: the file it goes in, the place, how ("at", "replaces" or "create"), and
@@ -102,7 +102,7 @@ func Put(tb testing.TB, n *yaml.Node, pointer string, v *yaml.Node, replace bool
 	tb.Helper()
 	segs := strings.Split(pointer, "/")[1:]
 	for i, seg := range segs {
-		seg = redfish.Unescape(seg)
+		seg = jsondoc.Unescape(seg)
 		last := i == len(segs)-1
 		var next *yaml.Node
 		switch n.Kind {

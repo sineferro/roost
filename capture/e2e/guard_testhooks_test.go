@@ -7,9 +7,9 @@ package e2e_test
 import (
 	"testing"
 
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/capture"
 	"github.com/sineferro/roost/testing/stubbmc"
-	"github.com/sineferro/roost/wire"
 )
 
 // rewrite makes the run send PATCH in place of method on target, from its nth time on.

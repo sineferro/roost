@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
 	"github.com/sineferro/roost/format/capdir"
-	"github.com/sineferro/roost/redfish"
 )
 
 type queryKey struct{ path, query string }
@@ -29,7 +29,7 @@ type Store struct {
 	family              string
 	volatile            capdir.Volatile
 	hasVolatile         bool
-	defects             map[string]redfish.Fault
+	defects             map[string]jsondoc.Fault
 }
 
 func copies(list []Resource) []Resource {
@@ -111,7 +111,7 @@ func (s *Store) Probes() []Probe {
 }
 
 // Defects are the defects the input was declared to hold, by path and, for one answer alone, query.
-func (s *Store) Defects() map[string]redfish.Fault { return maps.Clone(s.defects) }
+func (s *Store) Defects() map[string]jsondoc.Fault { return maps.Clone(s.defects) }
 
 // HostState maps each system to the PowerState its body reports.
 func (s *Store) HostState() map[string]string { return maps.Clone(s.hostState) }

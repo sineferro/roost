@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/sineferro/libhootl/files/wholefile"
 	"github.com/sineferro/roost/internal/atrest"
 	"github.com/sineferro/roost/program/version"
 )
@@ -52,8 +53,16 @@ func Beside(file string) string { return file + "." + Name }
 // CreateAt writes a marker as a new file at path: the marker of a directory that is not empty, which has lost
 // it, or one beside a file.
 func CreateAt(path string, tool Tool, format int, now time.Time) error {
+	line, err := body(tool, format, now)
+	if err != nil {
+		return err
+	}
+	return atrest.WriteFile(path, line)
+}
+
+func body(tool Tool, format int, now time.Time) ([]byte, error) {
 	if tool == (Tool{}) {
-		return errors.New("marker: no tool named")
+		return nil, errors.New("marker: no tool named")
 	}
 	line, err := json.Marshal(struct {
 		Unsanitized int    `json:"unsanitized"`
@@ -61,24 +70,20 @@ func CreateAt(path string, tool Tool, format int, now time.Time) error {
 		Format      int    `json:"format"`
 		Created     string `json:"created"`
 	}{1, tool.Name(), format, now.UTC().Format(time.RFC3339)})
+	return append(line, '\n'), err
+}
+
+// Replace writes a marker over the one at path in one step, so what it marks is never unmarked. A marker that cannot be
+// written leaves the old one as it was.
+func Replace(path string, tool Tool, format int, now time.Time) error {
+	line, err := body(tool, format, now)
 	if err != nil {
 		return err
 	}
-	return atrest.WriteFile(path, append(line, '\n'))
-}
-
-// Replace writes a marker over the one at path in one step: the new one is written beside it and renamed over it, so
-// what it marks is never unmarked. A marker that cannot be written leaves the old one as it was.
-func Replace(path string, tool Tool, format int, now time.Time) error {
-	next := path + ".next"
-	if err := CreateAt(next, tool, format, now); err != nil {
+	return wholefile.Replace(path, func(f *os.File) error {
+		_, err := f.Write(line)
 		return err
-	}
-	if err := os.Rename(next, path); err != nil {
-		_ = os.Remove(next)
-		return err
-	}
-	return nil
+	})
 }
 
 // Marks says whether an entry is the marker: anything by its name but a directory, so a symlink

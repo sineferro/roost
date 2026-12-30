@@ -21,10 +21,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/sineferro/roost/clock"
-	"github.com/sineferro/roost/redfish"
+	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/libhootl/redfish"
 	"github.com/sineferro/roost/testing/stubbmc"
-	"github.com/sineferro/roost/wire"
 )
 
 const (
@@ -316,7 +317,7 @@ func (b *builder) changed(body []byte) []byte {
 	for _, s := range decodedStrings(body) {
 		rest, ok := strings.CutPrefix(s.pointer, "/Oem/Planted/")
 		name, ok2 := strings.CutSuffix(rest, "/@odata.id")
-		if ok && ok2 && !s.key && slices.Contains(b.planted, redfish.Unescape(name)) {
+		if ok && ok2 && !s.key && slices.Contains(b.planted, jsondoc.Unescape(name)) {
 			return slices.Concat(body[:s.end-1], []byte("/"), body[s.end-1:])
 		}
 	}

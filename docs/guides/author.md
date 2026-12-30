@@ -89,7 +89,7 @@ What is written, always as new files:
   machine holds, or one the roost's machines leave no room for, is refused.
 
 A platform tree that is there already is never written into, whatever it holds, and no file that is there is touched:
-the command exits with the policy code and writes nothing. A run that fails part way, or that SIGINT or SIGTERM ends
+the command exits with the policy code and writes nothing. A run that fails part way, or that SIGINT, SIGTERM or SIGHUP ends
 (exit 13) while it reads, plans or writes, removes what it made and nothing else; where a removal fails, it says that
 what it wrote could not all be removed. The files are there before their names are printed: where standard output cannot be
 written, the run exits 5, the files stay, and each is named on standard error as `wrote <file>`.

@@ -181,7 +181,9 @@ The members of `applyFailure`:
 
 `stored-settings` keeps writes in the configuration store: every property at the top level of each resource but its
 annotations and identity, none within its objects, and each pointer wherever a captured body holds a value of its kind
-there.
+there. A resource is kept as far as DMTF's schema lets a client write it: a property that the schema marks as read-only,
+such as `/FirmwareVersion` of a `Manager`, refuses the write. If the machine takes a write of such a property, name it
+under `pointers`, which counts whatever the schema says.
 
 It never keeps an annotation or the properties `Id`, `Name`, `Description`, `Password`, and no resource at or under
 `/redfish/v1/AccountService/Accounts`, `/redfish/v1/SessionService/Sessions`. It names at least one resource or pointer.

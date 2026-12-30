@@ -6,8 +6,8 @@ import (
 	"bytes"
 	"io"
 
+	"github.com/sineferro/libhootl/files/bounded"
 	"github.com/sineferro/roost/format/capdir"
-	"github.com/sineferro/roost/wire"
 )
 
 // heldBack are the requests sent before the run knows every secret their answers may echo: nothing is written of them until
@@ -50,7 +50,7 @@ func (s *state) release(x *exchange) (shorter bool) {
 		var past bool
 		x.file, past, x.werr = s.bodyFile(x.seq, x.head, body, &none, x.coding != "")
 		if shorter = past && x.rep.err == nil; shorter {
-			x.rep.err = wire.ErrBodyOver // the run went on from the body as read; the line tells of the file
+			x.rep.err = bounded.ErrTooLong // the run went on from the body as read; the line tells of the file
 		}
 		switch {
 		case x.werr != nil:

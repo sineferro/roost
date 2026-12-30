@@ -12,10 +12,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/format/capdir"
-	"github.com/sineferro/roost/internal/credential"
-	"github.com/sineferro/roost/redfish"
-	"github.com/sineferro/roost/wire"
 )
 
 // volatileKinds are the types, besides log entry collections, whose resources the default second pass sends again.
@@ -165,7 +165,7 @@ func (s *state) selection(ctx context.Context) ([]*item, *stop) {
 		if st != nil {
 			return nil, st
 		}
-		if tree != nil && (s.r.Pass2 == Pass2All || s.cr.moves(it, tree.Type)) {
+		if tree != nil && (s.r.Pass2 == Pass2All || s.cr.moves(it, tree.Text("@odata.type"))) {
 			out = append(out, it)
 		}
 	}
@@ -183,7 +183,7 @@ func (c *crawler) moves(it *item, odataType string) bool {
 
 // compare is it's entry in volatile.json for rep, the last answer to its pass-2 request, against first,
 // its first body walked.
-func (s *state) compare(it *item, first *redfish.Tree, rep reply) capdir.Refetch {
+func (s *state) compare(it *item, first *jsondoc.Tree, rep reply) capdir.Refetch {
 	e := capdir.Refetch{URL: it.url, First: s.firsts[it].seq, Second: rep.seq}
 	if rep.resp != nil {
 		e.Status = rep.resp.Status
@@ -206,7 +206,7 @@ func (s *state) compare(it *item, first *redfish.Tree, rep reply) capdir.Refetch
 		e.Reason = "parse"
 		return e
 	}
-	changes, capped := redfish.Compare(first, second, s.r.Limits.Pass2Changes)
+	changes, capped := jsondoc.Compare(first, second, s.r.Limits.Pass2Changes)
 	e.Compared, e.Changes = true, make([]capdir.Change, len(changes))
 	for i, c := range changes {
 		e.Changes[i] = capdir.Change{Pointer: c.Pointer, Kind: c.Kind}
@@ -219,7 +219,7 @@ func (s *state) compare(it *item, first *redfish.Tree, rep reply) capdir.Refetch
 
 // walkFirst is it's first body, read back from its file and scrubbed as the second is, through the comparison walk:
 // nil when it does not pass. A body that cannot be read back stops the run.
-func (s *state) walkFirst(it *item) (*redfish.Tree, *stop) {
+func (s *state) walkFirst(it *item) (*jsondoc.Tree, *stop) {
 	body, err := s.w.ReadBody(s.firsts[it].body)
 	if err != nil {
 		s.writeFailed()
@@ -253,8 +253,8 @@ const oneMarker = "<redacted>"
 var maxMarker = len(credential.Redaction(math.MaxInt))
 
 // walk is body through the comparison walk, nil when it does not pass.
-func (s *state) walk(body []byte) *redfish.Tree {
-	tree, err := redfish.Walk(body, s.r.Limits.MaxLinks, s.r.Limits.MaxLinkBytes)
+func (s *state) walk(body []byte) *jsondoc.Tree {
+	tree, err := jsondoc.ReadTree(body, s.r.Limits.MaxLinks, s.r.Limits.MaxLinkBytes)
 	if err != nil {
 		return nil
 	}

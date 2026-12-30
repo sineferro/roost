@@ -217,13 +217,18 @@ const perCollection = 1000
 // thousands of measures shows them: its chassis's, then those of further trays, perCollection to a chassis, so that a
 // crawl reads every one.
 func Sensors(n int) []machines.Change {
+	return SensorsNamed(n, "Board_Temperature_Sensor_Of_The_Synthetic_Tray_")
+}
+
+// SensorsNamed is Sensors with name before the number of each. A long one makes a large set of few sensors.
+func SensorsNamed(n int, name string) []machines.Change {
 	var chassis, resources strings.Builder
 	for c := 1; c <= (n+perCollection-1)/perCollection; c++ {
 		at := fmt.Sprintf("/redfish/v1/Chassis/%d", c)
 		var members strings.Builder
 		var sensors strings.Builder
 		for i := (c - 1) * perCollection; i < min(n, c*perCollection); i++ {
-			s := fmt.Sprintf("%s/Sensors/Board_Temperature_Sensor_Of_The_Synthetic_Tray_%04d", at, i)
+			s := fmt.Sprintf("%s/Sensors/%s%04d", at, name, i)
 			fmt.Fprintf(&members, "%s, ", s)
 			fmt.Fprintf(&sensors, "  - path: %s\n    style: bmc\n    allow: GET\n    build: Sensor\n    version: v1_14_0\n"+
 				"    body: {Name: Sensor %d, ReadingType: Temperature, Reading: %d.5, ReadingUnits: Cel,\n"+

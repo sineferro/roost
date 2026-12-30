@@ -407,6 +407,11 @@ func address(v string) (c identity.Class, kept, ok bool) {
 // identify is the hit that rule r makes of a string, if it is an original.
 func (s *Set) identify(r *entry, v string) (Hit, bool) {
 	h := Hit{Kind: Identify, Offset: -1, Rule: s.origin(r), Guess: r.kind.guess}
+	switch identity.Class(r.Class) {
+	case identity.Secret, identity.Cert, identity.Timestamp:
+	default:
+		v = Unpadded(v)
+	}
 	// What a scan finds of its own has the pseudonym of its own class, wherever else it stands: a name's words give it no other.
 	if c, ok := Shaped(v); ok && r.kind.guess != Ruled && r.Class != string(identity.Secret) {
 		h.Original, h.Fallback, ok = s.classify(Rule{Class: string(c)}, v)
@@ -422,6 +427,29 @@ func (s *Set) identify(r *entry, v string) (Hit, bool) {
 	var ok bool
 	h.Original, h.Fallback, ok = s.classify(r.Rule, v)
 	return h, ok
+}
+
+// Unpadded is v without what a firmware fills a field up with: blanks, control characters, and the bytes 0xFF of an erased
+// memory, which come as they are, as U+00FF or as U+FFFD. Another byte that is not UTF-8 may be a letter.
+func Unpadded(v string) string {
+	pads := func(r rune, size int, at byte) bool {
+		return r == ' ' || r == '\u00ff' || r == utf8.RuneError && (size > 1 || at == 0xff) || unicode.IsControl(r)
+	}
+	for v != "" {
+		r, n := utf8.DecodeRuneInString(v)
+		if !pads(r, n, v[0]) {
+			break
+		}
+		v = v[n:]
+	}
+	for v != "" {
+		r, n := utf8.DecodeLastRuneInString(v)
+		if !pads(r, n, v[len(v)-1]) {
+			break
+		}
+		v = v[:len(v)-n]
+	}
+	return v
 }
 
 // Shaped is the class of a value that is an address, or a UUID or a MAC address in a form that is no serial's too, and no
@@ -515,8 +543,8 @@ func (s *Set) classify(r Rule, v string) (o identity.Original, fallback, collect
 		o.Class, fallback = identity.Secret, false
 	}
 	if o.Class == identity.Serial {
-		// Some places pad a number to a width and others do not. It is one number, so the blanks are no part of it.
-		v = strings.Trim(v, " ")
+		// Some places pad a number to a width and others do not. It is one number, so the padding is no part of it.
+		v = Unpadded(v)
 		o.Value = v
 	}
 	if s.Skip(o.Class, v) {

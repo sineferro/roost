@@ -16,16 +16,16 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/libhootl/redfish"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/format/roostdir"
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/platform/answerer"
 	"github.com/sineferro/roost/platform/profile"
-	"github.com/sineferro/roost/redfish/rfbody"
 	"github.com/sineferro/roost/start/importer"
 	"github.com/sineferro/roost/start/quantity"
-	"github.com/sineferro/roost/wire"
 )
 
 // The classes of a gap, which are all there are.
@@ -532,7 +532,7 @@ func pagedType(r importer.Resource) string {
 	if t, _ := memberOf(m, "@odata.type").(string); !odataType.MatchString(t) {
 		return ""
 	}
-	if typ := rfbody.TypeNamespace(r.Body); typeName.MatchString(typ) {
+	if typ := redfish.ResourceTypeOf(r.Body); typeName.MatchString(typ) {
 		return typ
 	}
 	return ""

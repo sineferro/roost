@@ -6,7 +6,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/sineferro/roost/wire"
+	"github.com/sineferro/libhootl/net/wire"
 )
 
 // isCreate says whether a request is a session create: a POST to the sessions path, whatever its query, trailing
@@ -31,7 +31,7 @@ func (s *server) limited() bool {
 
 // countRefusal counts an answer that refuses a login: a 401 to a session create or to a request with an
 // Authorization header and no token, which a lapsed session may have sent.
-func (s *server) countRefusal(req *wire.Request, rawPath string, status int) {
+func (s *server) countRefusal(req *wire.IncomingRequest, rawPath string, status int) {
 	if status != 401 {
 		return
 	}

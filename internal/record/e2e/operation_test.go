@@ -19,12 +19,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/internal/record"
 	"github.com/sineferro/roost/internal/trace"
 	"github.com/sineferro/roost/program/exit"
 	"github.com/sineferro/roost/testing/stubbmc"
 	"github.com/sineferro/roost/testing/testkit"
-	"github.com/sineferro/roost/wire"
 )
 
 // bmcPlanted is what a hostile BMC puts where an error or the trace might quote it.

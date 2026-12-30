@@ -16,11 +16,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/capture"
-	"github.com/sineferro/roost/clock"
 	"github.com/sineferro/roost/program/exit"
 	"github.com/sineferro/roost/testing/testkit"
-	"github.com/sineferro/roost/wire"
 )
 
 const (
@@ -289,7 +289,7 @@ func TestTransport(t *testing.T) {
 			sunk = append(sunk, string(b))
 			return err
 		}
-		resp, _, err := c.Do(t.Context(), &wire.Request{Method: "GET", Target: "/redfish/v1/", Proto: "HTTP/1.1",
+		resp, _, err := c.Do(t.Context(), &wire.Request{Method: "GET", Target: "/redfish/v1/",
 			Headers: []wire.Header{{Name: "Host", Value: "bmc"}}}, sink)
 		if err != nil || resp.Status != 200 || !reflect.DeepEqual(sunk, []string{"{}"}) {
 			t.Fatalf("GET: %+v, %v, body %q; want it sent and answered, its body to the sink", resp, err, sunk)
@@ -303,7 +303,7 @@ func TestTransport(t *testing.T) {
 			{"POST", "/redfish/v1/Systems/1/Actions/ComputerSystem.Reset"},
 			{"DELETE", coll + "/99"},
 		} {
-			_, _, err := c.Do(t.Context(), &wire.Request{Method: r.method, Target: r.target, Proto: "HTTP/1.1",
+			_, _, err := c.Do(t.Context(), &wire.Request{Method: r.method, Target: r.target,
 				Headers: []wire.Header{{Name: "Host", Value: "bmc"}}}, sink)
 			refusedByPolicy(t, r.method+" "+r.target, err)
 			if d, w := tap.counts(); d != dials || w != written || len(sunk) != 1 {
@@ -333,7 +333,7 @@ func TestTransport(t *testing.T) {
 				t.Fatalf("the guard refuses %s/7, a direct child of the collection: %v", coll, err)
 			}
 			send := func(method, target string) error {
-				_, _, err := c.Do(t.Context(), &wire.Request{Method: method, Target: target, Proto: "HTTP/1.1",
+				_, _, err := c.Do(t.Context(), &wire.Request{Method: method, Target: target,
 					Headers: []wire.Header{{Name: "Host", Value: "bmc"}}}, discard)
 				return err
 			}
@@ -360,7 +360,7 @@ func TestHeaders(t *testing.T) {
 	auth := func(v string) wire.Header { return wire.Header{Name: "X-Auth-Token", Value: v} }
 	conditional := wire.Header{Name: "If-None-Match", Value: `"e1"`}
 	request := func(method, target string, h ...wire.Header) *wire.Request {
-		return &wire.Request{Method: method, Target: target, Proto: "HTTP/1.1", Headers: append([]wire.Header{host}, h...)}
+		return &wire.Request{Method: method, Target: target, Headers: append([]wire.Header{host}, h...)}
 	}
 	login := func(t *testing.T) (*capture.GuardedClient, *capture.Guard, *wireTap) {
 		t.Helper()
@@ -504,7 +504,7 @@ func staleAfterOne(t *testing.T) (addr string, requests func() int) {
 }
 
 func TestProbeOnce(t *testing.T) {
-	get := &wire.Request{Method: "GET", Target: "/redfish/v1/", Proto: "HTTP/1.1", Headers: []wire.Header{{Name: "Host",
+	get := &wire.Request{Method: "GET", Target: "/redfish/v1/", Headers: []wire.Header{{Name: "Host",
 		Value: "bmc"}}}
 	for _, probe := range []bool{false, true} {
 		addr, requests := staleAfterOne(t)
@@ -517,8 +517,9 @@ func TestProbeOnce(t *testing.T) {
 			send, want = c.Probe, 2
 		}
 		resp, ex, err := send(t.Context(), get, discard)
-		if n := requests(); n != want || probe != (err != nil) || ex.Resent == probe {
-			t.Errorf("probe %v over a dropped keep-alive: %+v, %+v, %v after %d requests; want %d, resent only by Do",
+		if n := requests(); n != want || err != nil || ex.Resent == probe {
+			t.Errorf("probe %v after a keep-alive that drops: %+v, %+v, %v after %d requests; want the answer after %d,"+
+				" resent only by Do",
 				probe, resp, ex, err, n, want)
 		}
 	}

@@ -67,6 +67,7 @@ func TestMachineStyles(t *testing.T) {
 			{"an Allow is a resource's", "GET, PATCH", "GET, PATCH"},
 			{"an Allow past the bound is left out", strings.Repeat("v", maxShort+1), ""},
 			{"an Allow that is not UTF-8 is left out", "GET\x87", ""},
+			{"an Allow of two lines is left out", "GET\r\nX: y", ""},
 		} {
 			t.Run(c.name, func(t *testing.T) {
 				if got := allowOf(hs("Allow", c.value)); got != c.want {
@@ -118,14 +119,8 @@ func FuzzStyle(f *testing.F) {
 		doc := Map{{"apiVersion", "roost/v1"}, {"kind", "Machine"}, {"family", "plain"}, {"platform", "p"},
 			{"styles", Map{{"bmc", styleOf(hs)}}},
 			{"resources", List{Map{{"path", "/redfish/v1"}, {"style", "bmc"}, {"body", Map{{"Id", "1"}}}}}}}
-		if _, err := machinefile.Read(Emit(doc)); err != nil && !bad(name, value) && !bad(name2, value2) {
+		if _, err := machinefile.Read(Emit(doc)); err != nil {
 			t.Fatalf("the machine reader refuses the style: %v", err)
 		}
 	})
-}
-
-// bad says whether a header is one the machine reader may refuse whatever the writer does, which is a name that is no
-// header's: the writer does not check what a header is called.
-func bad(name, value string) bool {
-	return name == "" || strings.ContainsAny(name, " :\r\n\x00") || strings.ContainsAny(value, "\r\n\x00")
 }

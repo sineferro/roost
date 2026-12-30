@@ -150,8 +150,8 @@ func baselined() (*loading, error) {
 	if err != nil {
 		return nil, err
 	}
-	l := &loading{t: Table{Defaults: map[string]Profile{}, Images: map[Key]Profile{}, Rules: map[string]CaptureRules{},
-		Origins: map[string]string{}}}
+	l := &loading{t: Table{Defaults: map[string]Profile{}, Images: map[Key]Profile{}, Places: map[Key]string{},
+		Rules: map[string]CaptureRules{}, Origins: map[string]string{}}}
 	d := readDir(embedded{sub})
 	if err := l.decode(d, false, decoder(builtInDecoded)); err != nil {
 		return nil, err
@@ -389,7 +389,7 @@ func (f *family) into(t Table, name string, base *yaml.Node, budget *yamlfile.Re
 		if p, err = decoded(n, atImage(i)); err != nil {
 			return nil, err
 		}
-		t.Images[k] = withTransition(p, &f.Defaults, &l.Profile)
+		t.Images[k], t.Places[k] = withTransition(p, &f.Defaults, &l.Profile), atImage(i)
 	}
 	return defaults, nil
 }

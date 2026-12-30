@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/testing/update"
 	"github.com/sineferro/roost/identity"
 )
 
@@ -22,7 +23,7 @@ func TestWrite(t *testing.T) {
 			if left := survives(out[tool].Data); left != "" {
 				t.Errorf("%q is left", left)
 			}
-			if *update {
+			if update.Asked() {
 				if err := os.WriteFile(filepath.Join("testdata", "want", string(tool)), out[tool].Data, 0o644); err != nil {
 					t.Fatal(err)
 				}
@@ -111,6 +112,7 @@ func TestReplacedOUI(t *testing.T) {
 
 // A listing is read in pieces, each cut at a line's end, and comes out as one read at once would.
 func TestPieces(t *testing.T) {
+	t.Parallel()
 	one := fixture(t, "in", SysDevices)
 	n := 3*pieceSize/len(one) + 1
 	got := sanitized(t, map[Tool][]byte{SysDevices: bytes.Repeat(one, n)})[SysDevices]
@@ -125,6 +127,7 @@ func TestPieces(t *testing.T) {
 
 // No two serial numbers have one pseudonym, though so many digits are few for this many.
 func TestMarkIsDistinct(t *testing.T) {
+	t.Parallel()
 	list := make([]identity.Original, 300_000)
 	for i := range list {
 		list[i] = identity.Original{Class: identity.Serial, Value: "S" + strconv.Itoa(i)}

@@ -17,19 +17,19 @@ import (
 // it stands in the string, so that a waiver of one is of that one alone.
 func TestGluedInEmbeddedJSON(t *testing.T) {
 	t.Parallel()
-	const slash, amp, quote = "aB3/xY9kQ2", "cD5&wV8mR4", `eF7"uT6nS1`
-	one := `{"Note":"q` + `aB3\/xY9kQ2` + `z"}`
+	const slash, amp, quote = "aB3/xY9", "cD5&wV8", `eF7"uT6`
+	one := `{"Note":"q` + `aB3\/xY9` + `z"}`
 	for name, c := range map[string]struct {
 		text string
 		held []string // each secret as the text spells it
 	}{
-		"a slash written escaped":        {one, []string{`aB3\/xY9kQ2`}},
+		"a slash written escaped":        {one, []string{`aB3\/xY9`}},
 		"a slash written plain":          {`{"Note":"q` + slash + `z"}`, []string{slash}},
-		"a letter written by its number": {`{"Note":"qcD5\u0026wV8mR4z"}`, []string{`cD5\u0026wV8mR4`}},
-		"in a member's name":             {`{"qaB3\/xY9kQ2z":1}`, []string{`aB3\/xY9kQ2`}},
-		"two documents deep":             {`{"N":` + quoted(`{"Note":"qeF7\"uT6nS1z"}`) + `}`, []string{`eF7\\\"uT6nS1`}},
-		"two at one place of two strings": {`{"A":"qaB3\/xY9kQ2z","B":"qcD5\u0026wV8mR4z"}`,
-			[]string{`aB3\/xY9kQ2`, `cD5\u0026wV8mR4`}},
+		"a letter written by its number": {`{"Note":"qcD5\u0026wV8z"}`, []string{`cD5\u0026wV8`}},
+		"in a member's name":             {`{"qaB3\/xY9z":1}`, []string{`aB3\/xY9`}},
+		"two documents deep":             {`{"N":` + quoted(`{"Note":"qeF7\"uT6z"}`) + `}`, []string{`eF7\\\"uT6`}},
+		"two at one place of two strings": {`{"A":"qaB3\/xY9z","B":"qcD5\u0026wV8z"}`,
+			[]string{`aB3\/xY9`, `cD5\u0026wV8`}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			out, r := sanitized(t, small(t, nil,
@@ -60,7 +60,7 @@ func TestGluedInEmbeddedJSON(t *testing.T) {
 // leaves the output marked for the others.
 func TestGluedInMetrics(t *testing.T) {
 	t.Parallel()
-	const first, second = "Rv7pw3secret", "Xk29plmvc77"
+	const first, second = "Rv7pw3s", "Xk29plm"
 	lines := []string{"# HELP x of q" + first + "z", "# TYPE x gauge", "x{a=\"q" + first + "z\"} 1",
 		"x{a=\"q" + second + "z\"} 1",
 		"x{a=\"one\\\\two q" + first + "z\",b=\"q" + second + "z\"} 1"}

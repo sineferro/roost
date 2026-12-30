@@ -9,7 +9,7 @@ import (
 	"encoding/hex"
 	"strings"
 
-	"github.com/sineferro/roost/redfish"
+	"github.com/sineferro/libhootl/files/jsondoc"
 )
 
 // Surface is a kind of place a reading is shown in.
@@ -167,7 +167,7 @@ func (e ETag) Tag(key []byte, path, captured string, was, is []byte) string {
 // digested is body without the top-level members a tag does not cover. A body that is not one object is digested
 // whole.
 func (e ETag) digested(body []byte) []byte {
-	ms, err := redfish.Members(body)
+	ms, err := jsondoc.Members(body)
 	if err != nil {
 		return body
 	}

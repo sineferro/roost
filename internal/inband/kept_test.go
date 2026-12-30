@@ -11,6 +11,7 @@ import (
 
 // The texts that are told to have been kept: each once, those that hold a word of no tool's alone.
 func TestKept(t *testing.T) {
+	t.Parallel()
 	kept := func(in string) []Kept { return sanitized(t, map[Tool][]byte{DMIDecode: []byte(in)})[DMIDecode].Kept }
 	in := "System Information\n\tFamily: lonely 0x10\n\tStatus: Populated, Enabled\n\tSize: 64 GB\n\tSerial Number: EX000077\n" +
 		"\tName: EX000077\n\tFamily: lonely 0x10\n\tInstallable Languages: 1\n\t\tlonely\n"

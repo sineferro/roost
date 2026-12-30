@@ -10,10 +10,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/sineferro/roost/crawl"
 	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/internal/fault"
-	"github.com/sineferro/roost/internal/rules"
-	"github.com/sineferro/roost/redfish"
 )
 
 // CaptureRules are what a family says of its controllers and resources beyond how they answer: how the answering controller
@@ -171,7 +170,7 @@ func (r *CaptureRules) check() error {
 		return invalid("/seeds: more than 256 seeds")
 	}
 	for i, s := range r.Seeds {
-		if len(s) > maxRulePath || strings.ContainsAny(s, "?#") || !redfish.Seedable(s) {
+		if len(s) > maxRulePath || strings.ContainsAny(s, "?#") || !crawl.Seedable(s) {
 			return invalid("/seeds/" + strconv.Itoa(i) + ": a seed the crawl would not fetch")
 		}
 	}
@@ -179,7 +178,7 @@ func (r *CaptureRules) check() error {
 		return invalid("/sanitizerRules: more than 16 rule files")
 	}
 	for i, n := range r.Sanitizer {
-		if !rules.ValidName(n) || n == "base" || slices.Contains(r.Sanitizer[:i], n) {
+		if !naming.ValidSanitizer(n) || n == "base" || slices.Contains(r.Sanitizer[:i], n) {
 			return invalid("/sanitizerRules/" + strconv.Itoa(i) +
 				": a rule file name that is none a rule file has, is base, or is given twice")
 		}
@@ -203,7 +202,7 @@ func (r *CaptureRules) check() error {
 // fragment and no trailing slash, and it holds no empty segment.
 func resourcePath(p string) bool {
 	rest, ok := strings.CutPrefix(p, rolePathRoot)
-	if !ok || len(p) > maxRulePath || strings.HasSuffix(p, "/") || strings.ContainsAny(p, "?#") || !redfish.Seedable(p) {
+	if !ok || len(p) > maxRulePath || strings.HasSuffix(p, "/") || strings.ContainsAny(p, "?#") || !crawl.Seedable(p) {
 		return false
 	}
 	return rest == "" || rest[0] == '/'

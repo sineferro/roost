@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/identity"
-	"github.com/sineferro/roost/internal/credential"
 	"github.com/sineferro/roost/internal/facts"
 	"github.com/sineferro/roost/internal/rules"
 )
@@ -162,7 +162,7 @@ func (j *jsonScan) run(data []byte) error {
 				return err
 			}
 		}
-		if j.trace && !j.raw {
+		if !j.raw {
 			if err := j.placed(w, js, v, js.Start == secretAt); err != nil {
 				return err
 			}
@@ -209,19 +209,34 @@ func (j *jsonScan) placed(w where, js rules.Leaf, v string, secret bool) error {
 	if secret && v != "" && !credential.Marked(v) {
 		return j.s.addCred(w, memberOf(js.Names, js.Index), 0, len(v), placeNote(len(v)))
 	}
-	return j.s.pairs(w, v)
+	if !j.trace {
+		// A capture's pointers and schema names stay as they are, and a string that is JSON is read by its own strings.
+		if _, document := embeddedJSON(v); document || !readForPairs(js) {
+			return nil
+		}
+	}
+	return j.s.pairs(w, v, func(n int) int { return n })
 }
 
-// pairs records the credentials that text tells by a name beside them, and the passwords of its URLs.
-func (s *scanner) pairs(w where, text string) error {
+// readForPairs says whether the sweep of a capture reads a string for the credentials that names in it tell of.
+func readForPairs(js rules.Leaf) bool {
+	last := js.Names[max(0, len(js.Names)-1):]
+	return !slices.ContainsFunc(last, func(n string) bool {
+		return n == "@odata.type" || n == "@odata.context" || n == "pointer"
+	})
+}
+
+// pairs records the credentials that text tells by a name beside them, and the passwords of its URLs. at gives the offset in w's
+// string of one in text.
+func (s *scanner) pairs(w where, text string, at func(int) int) error {
 	for _, p := range toldPairs(text) {
-		if err := s.addCred(w, p.name, p.start, len(p.value), placeNote(len(p.value))); err != nil {
+		if err := s.addCred(w, p.name, at(p.start), len(p.value), placeNote(len(p.value))); err != nil {
 			return err
 		}
 	}
 	return urlParts(text, func(p urlPart) error {
 		if v := text[p.at:p.end]; p.kind == partPassword && v != "" && !credential.Marked(v) {
-			return s.addCred(w, "", p.at, len(v), placeNote(len(v)))
+			return s.addCred(w, "", at(p.at), len(v), placeNote(len(v)))
 		}
 		return nil
 	})
@@ -329,13 +344,17 @@ func (j *jsonScan) embedded(w where, outer rules.Leaf, v string, depth int, at f
 			return j.numberAt(w, js, string(raw), beside[start], at(start))
 		}
 		in, inner := rules.Unquote(raw), offsets{raw: raw}
+		within := func(n int) int { return at(start + inner.of(n)) }
 		j.paths(js, in)
 		j.passes(js, in)
 		found, err := j.credentialAt(w, js, in, beside[start], at(start+1))
 		if err != nil || found {
 			return err
 		}
-		return j.embedded(w, js, in, depth+1, func(n int) int { return at(start + inner.of(n)) })
+		if _, document := embeddedJSON(in); !j.trace && (!document || depth+1 >= maxEmbedded) {
+			return j.s.pairs(w, in, within)
+		}
+		return j.embedded(w, js, in, depth+1, within)
 	})
 	return err
 }

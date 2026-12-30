@@ -12,16 +12,16 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/machinefile"
 	"github.com/sineferro/roost/format/roostdir"
 	"github.com/sineferro/roost/platform/answerer"
 	"github.com/sineferro/roost/platform/profile"
-	"github.com/sineferro/roost/redfish"
 	"github.com/sineferro/roost/start/importer"
 	"github.com/sineferro/roost/start/quantity"
 	"github.com/sineferro/roost/testing/authortest"
-	"github.com/sineferro/roost/wire"
 )
 
 // notDecoded is the part of the case that watches the decoder, which only the tagged build can do.
@@ -87,14 +87,19 @@ func TestProposedForms(t *testing.T) {
 				{"the empty object", `{}`, `{}`},
 				{"html is no object", `<html>lab7</html>`, ""},
 				{"none", ``, ""},
-				{"over 4 KiB", `{"a":"` + strings.Repeat("x", 4<<10) + `"}`, ""},
+				{"over 4 KiB", `{"a":"` + strings.Repeat("x", 4<<10-7) + `"}`, ""},
+				{"4 KiB", `{"a":"` + strings.Repeat("x", 4<<10-8) + `"}`, `{"a":""}`},
 			} {
 				got, notes := formedBody([]byte(c.body))
 				if got != c.want || (c.want == "" && c.body != "") != (len(notes) == 1) {
 					t.Errorf("%s: %q, %v, want %q", c.name, got, notes, c.want)
 				}
 			}
-			long := strings.Repeat("Lab", 22)
+			long := strings.Repeat("n", 65)
+			got, notes := formedBody([]byte(`{"a":{"` + long[1:] + `":"x"}}`))
+			if want := `{"a":{"` + long[1:] + `":""}}`; got != want || notes != nil {
+				t.Errorf("a member's name at the bound: %q, %v; want it kept", got, notes)
+			}
 			if got, notes := formedBody([]byte(`{"a":{"` + long + `":"x"}}`)); got != "" || len(notes) != 1 ||
 				strings.Contains(notes[0], long) {
 				t.Errorf("a member's name past the bound: %q, %v; want the body left to be written", got, notes)
@@ -122,7 +127,7 @@ func TestProposedForms(t *testing.T) {
 		t.Run("a page is a typed collection's members with a link to the next", func(t *testing.T) {
 			const typed = `"@odata.type":"#LogEntryCollection.LogEntryCollection",`
 			first := `{` + typed + `"Members":[],"Members@odata.nextLink":"/x?$skip=1"}`
-			if got := pagedType(importer.Resource{Body: []byte(first), Defect: redfish.DuplicateName}); got != "" {
+			if got := pagedType(importer.Resource{Body: []byte(first), Defect: jsondoc.DuplicateName}); got != "" {
 				t.Errorf("a broken body: %q, want it not read", got)
 			}
 			for _, c := range []struct{ name, body, want string }{
@@ -419,7 +424,7 @@ func TestProposedForms(t *testing.T) {
 			for at, declared := range map[string]bool{"/redfish/v1/Managers/1": true, "/redfish/v1/Managers/": false,
 				"/redfish/v1/Managers/1?$skip=1": true} {
 				p := &proposer{o: &opened{name: "cap", roost: r, rep: importer.Report{Undeclared: []importer.Undeclared{
-					{At: at, Breaks: redfish.DuplicateName, Answers: 1}}}, sets: bound{names: []held{{file: set}}}},
+					{At: at, Breaks: jsondoc.DuplicateName, Answers: 1}}}, sets: bound{names: []held{{file: set}}}},
 					docs: map[string]*yaml.Node{set: nil}}
 				p.defect(Gap{Class: Defect, File: set, Pointer: shown(at), Count: 1})
 				if len(p.out) != 1 || (p.out[0].Value != nil) != declared || (len(p.out[0].Judgements) == 0) != declared {

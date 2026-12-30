@@ -34,14 +34,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sineferro/roost/clock"
+	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/libhootl/redfish/redfishtest"
+	"github.com/sineferro/libhootl/testing/await"
 	"github.com/sineferro/roost/format/marker"
 	"github.com/sineferro/roost/internal/atrest"
 	"github.com/sineferro/roost/internal/record"
 	"github.com/sineferro/roost/internal/trace"
 	"github.com/sineferro/roost/testing/stubbmc"
 	"github.com/sineferro/roost/testing/testkit"
-	"github.com/sineferro/roost/wire"
 )
 
 // epoch is years from the wall clock, so a certificate checked against the wall clock in place of the
@@ -51,9 +53,10 @@ var epoch = time.Date(2030, 6, 3, 9, 0, 0, 0, time.UTC)
 // failsafe bounds every wait on an event, so a proxy that never delivers fails rather than hangs.
 const failsafe = 10 * time.Second
 
+var mockup = redfishtest.Path(redfishtest.Rackmount)
+
 const (
 	label  = "leveller"
-	mockup = "../../../testing/testdata/dmtf/public-rackmount1"
 	system = "/redfish/v1/Systems/437XR1138R2"
 )
 
@@ -76,13 +79,8 @@ func serveStub(t *testing.T, sc *stubbmc.Script, clk *clock.Driven) *bmc {
 // held waits until the stub arms a wait of d.
 func (b *bmc) held(t *testing.T, d time.Duration) {
 	t.Helper()
-	select {
-	case got := <-b.holds:
-		if got != d {
-			t.Fatalf("the stub armed a wait of %v, want %v", got, d)
-		}
-	case <-time.After(failsafe):
-		t.Fatalf("the stub never armed its wait of %v", d)
+	if got := await.Within(t, b.holds, fmt.Sprintf("the stub's wait of %v", d)); got != d {
+		t.Fatalf("the stub armed a wait of %v, want %v", got, d)
 	}
 }
 
@@ -547,7 +545,7 @@ func (r *rig) wireClient() *wire.Client {
 func (r *rig) do(c *wire.Client, method, target string) (*wire.Response, []byte) {
 	r.t.Helper()
 	var body []byte
-	resp, _, err := c.Do(context.Background(), &wire.Request{Method: method, Target: target, Proto: "HTTP/1.1",
+	resp, _, err := c.Do(context.Background(), &wire.Request{Method: method, Target: target,
 		Headers: []wire.Header{{Name: "Host", Value: r.run.Addr()}}}, func(_ *wire.Response, b io.Reader) error {
 		var err error
 		body, err = io.ReadAll(b)

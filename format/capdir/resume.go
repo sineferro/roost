@@ -54,7 +54,7 @@ func Check(dir string, most int, maxBody int64) (*Resumed, error) {
 		return nil, err
 	}
 	for _, name := range rewritten {
-		f, err := atrest.OpenRegular(root, name, os.O_RDONLY)
+		f, err := atrest.OpenRegular(root, name)
 		if err != nil {
 			return nil, err
 		}
@@ -135,7 +135,7 @@ func hardLinked(e os.DirEntry) bool {
 
 // hashed refuses the body file b records when its length or hash differs, reading it a block at a time.
 func hashed(root *os.Root, b Body) error {
-	f, err := atrest.OpenRegular(root, b.File, os.O_RDONLY)
+	f, err := atrest.OpenRegular(root, b.File)
 	if err != nil {
 		return err
 	}
@@ -184,7 +184,7 @@ func list(root *os.Root, name string, most int) ([]os.DirEntry, error) {
 func (r *Resumed) Repair() error {
 	return r.in(func(root *os.Root) error {
 		if r.torn {
-			f, err := atrest.OpenRegular(root, "requests.jsonl", os.O_WRONLY)
+			f, err := atrest.OpenToWrite(root, "requests.jsonl", os.O_WRONLY)
 			if err != nil {
 				return err
 			}
@@ -217,7 +217,7 @@ func parseLines[T any](data []byte, name string) ([]T, error) {
 // MaxLines bytes in all, and reports the bytes in whole lines and whether a last line with no newline
 // follows.
 func readBounded(root *os.Root, most int) ([]Request, int64, bool, error) {
-	f, err := atrest.OpenRegular(root, "requests.jsonl", os.O_RDONLY)
+	f, err := atrest.OpenRegular(root, "requests.jsonl")
 	if err != nil {
 		return nil, 0, false, err
 	}
@@ -254,7 +254,7 @@ var rewritten = []string{"links.jsonl", "probes.jsonl"}
 func (w *Writer) Rewrite() error {
 	return w.in(func(root *os.Root) error {
 		for _, name := range rewritten {
-			f, err := atrest.OpenRegular(root, name, os.O_WRONLY)
+			f, err := atrest.OpenToWrite(root, name, os.O_WRONLY)
 			if err != nil {
 				return err
 			}

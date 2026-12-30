@@ -19,14 +19,15 @@ import (
 	"slices"
 	"time"
 
-	"github.com/sineferro/roost/clock"
+	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/files/dirlock"
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/marker"
 	"github.com/sineferro/roost/internal/atrest"
-	"github.com/sineferro/roost/internal/credential"
 	"github.com/sineferro/roost/internal/journal"
 	"github.com/sineferro/roost/program/exit"
-	"github.com/sineferro/roost/wire"
 )
 
 const (
@@ -228,7 +229,7 @@ type state struct {
 	probes     []capdir.Probe   // one per catalogue entry once the probe phase was reached
 	vol        *capdir.Volatile // volatile.json as it will end, once the second pass was reached
 
-	lockF     *os.File
+	lockF     *dirlock.Held
 	j         journal.Journal // the journal as last written, but for what the state above keeps
 	pin       []byte          // the leaf every handshake must present; nil pins nothing
 	lastLine  int             // the last line written

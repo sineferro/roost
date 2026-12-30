@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/redfish/dmtf"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/internal/instant"
 	"github.com/sineferro/roost/internal/rules"
@@ -83,10 +84,7 @@ var (
 )
 
 func TestMomentNames(t *testing.T) {
-	props, err := rules.ShippedProperties()
-	if err != nil {
-		t.Fatal(err)
-	}
+	props := dmtf.Properties()
 	for _, c := range []struct {
 		what string
 		got  map[string]bool

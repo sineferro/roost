@@ -430,7 +430,7 @@ func TestTraceRules(t *testing.T) {
 
 		// A secret collected from a body is blanked wherever it is echoed, in each of its forms.
 		const echoed = `hand@"secret9`
-		ef, _ := identity.Notations(identity.Secret, echoed)
+		ef, _ := fixtures.Notations(identity.Secret, echoed)
 		dir := handTrace(t, "bmc.hand.example", []handLine{
 			{line: trace.Line{Method: "POST", RawPath: accountsURL, Path: accountsURL},
 				req: []byte(`{"Password": "` + ef[1] + `"}`), reqType: "application/json"},

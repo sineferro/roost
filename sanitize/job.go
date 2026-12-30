@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os"
@@ -56,7 +57,7 @@ type job struct {
 	scanned *scanResult
 	texts   *passing // of a capture and what is paired with it
 	kept    []finding
-	told    int // the entries of the report's kept that texts gave
+	told    int // the texts of the output that no rule knows
 }
 
 // read opens the input, a capture directory, and collects its originals.
@@ -130,6 +131,8 @@ func (j *job) draw() error {
 	switch {
 	case errors.Is(err, errTooMany):
 		return exit.Usagef("the input holds too many identifiers")
+	case errors.Is(err, errTooSecret):
+		return exit.Usagef("the input's secrets are more than 1 MiB together, too many to look for in other spellings")
 	case errors.Is(err, identity.ErrIPv4Full):
 		return exit.Usagef("the input holds more IPv4 addresses than the reserved networks")
 	case errors.Is(err, identity.ErrExhausted):
@@ -200,10 +203,59 @@ func (j *job) scanFailed(err error) error {
 }
 
 func (j *job) scanOptions(w *written) scanOptions {
-	return scanOptions{deny: j.deny, waivers: j.waivers, originals: j.plan.sw.spans, regenerated: j.plan.regenerated,
-		kept: w.kept, words: w.words, times: w.times, passed: j.texts, opaque: w.opaque, pages: w.pages, live: j.c.liveSet(),
+	return scanOptions{deny: j.deny, waivers: j.waivers, originals: j.plan.sw.spans, coded: j.plan.sw.coded,
+		regenerated: j.plan.regenerated,
+		kept:        w.kept, words: w.words,
+		times: w.times, passed: j.texts, opaque: w.opaque, pages: w.pages, live: j.c.liveSet(),
 		stamping: j.set.Files(), macs: listedPseudonyms(j.plan.macs(j.c.list)),
 		guids: listedPseudonyms(j.plan.written()), products: j.c.products}
+}
+
+// unseenMatcher is the matcher of the finding that a file holds texts which the report has no room to show.
+const unseenMatcher = "not-shown"
+
+// unseen makes a finding of each file of which kept does not show all. A waiver
+// gives as its length how many of the texts may be secrets, and waives no more, so one for an earlier capture covers no new ones.
+func (j *job) unseen(kept []passedText) {
+	for i, k := range kept {
+		if k.Text != "" || slices.ContainsFunc(kept[:i], func(o passedText) bool { return o.Text == "" && o.File == k.File }) {
+			continue
+		}
+		all, field, most := 0, "", 0
+		for _, o := range kept[i:] {
+			if o.Text == "" && o.File == k.File {
+				if all += o.Count; o.Count > most && o.Field != "" {
+					field, most = o.Field, o.Count
+				}
+			}
+		}
+		doubts := 0
+		if j.texts != nil {
+			doubts = j.texts.hidden[k.File]
+		}
+		at := Waiver{File: k.File, Matcher: unseenMatcher}
+		f := finding{File: k.File, Matcher: unseenMatcher, Kind: kindNotice, SHA256: placeSum(at, kindNotice),
+			Context: unseenWords(all, doubts, maskWith(j.plan.sw.masks, field), most)}
+		for i, w := range j.waivers {
+			enough := w.Length >= doubts
+			if w.Reason, w.Length = "", 0; w == at && enough && !j.scanned.used[i] {
+				j.scanned.used[i], f.Waived = true, true
+				break
+			}
+		}
+		j.scanned.findings = append(j.scanned.findings, f)
+	}
+}
+
+// unseenWords say what the report does not show of a file, and what to do: all texts, doubts of them suspicious, and most of
+// them of field, if of any.
+func unseenWords(all, doubts int, field string, most int) string {
+	of := ""
+	if field != "" {
+		of = fmt.Sprintf(", %d of them of the field %s", most, field)
+	}
+	return fmt.Sprintf("kept has no room for %d texts%s; %d may hold a secret: name in a rule file what is known, "+
+		"or search the output and waive this with a length of %d", all, of, doubts, doubts)
 }
 
 type reportDoc struct {
@@ -238,10 +290,20 @@ type reportDoc struct {
 // without it, as a trace output always is, whose files are named under trace/; out is empty for a run that wrote
 // only paired outputs.
 func (j *job) report(out, reportPath string) (int, error) {
+	kept, all := j.passed, 0
+	if j.texts != nil {
+		j.texts.settle(j.plan.drawn)
+		var list []passedText
+		list, all = j.texts.kept()
+		kept = append(kept, list...)
+	}
+	j.unseen(kept)
 	open := 0
+	withheld := false // an original that is still there may stand in kept too, which a notice says nothing of
 	for _, f := range j.scanned.findings {
 		if !f.Waived {
 			open++
+			withheld = withheld || f.Kind != kindNotice
 		}
 	}
 	if open == 0 && j.form == formCapture {
@@ -295,12 +357,8 @@ func (j *job) report(out, reportPath string) (int, error) {
 	if j.scanned.listed {
 		doc.Report = reportVersion
 	}
-	if open == 0 { // a finding says that more may be left than a person is shown here
-		doc.Kept = j.passed
-		if j.texts != nil {
-			j.texts.settle(p.drawn)
-			doc.Kept, j.told = append(doc.Kept, j.texts.list...), len(j.texts.list)
-		}
+	if !withheld {
+		doc.Kept, j.told = kept, all
 	}
 	doc.Counts.Classes, doc.Counts.Types = map[string]int{}, map[string]int{}
 	doc.Counts.Redacted, doc.Counts.ErrorPages = w.redacted, w.errorPages

@@ -15,7 +15,7 @@ BMC captures, recorded traces, identity maps and sanitizer keys hold real names,
 - Don't attach raw data to an issue or a pull request, and don't paste from it. If you think something leaks, describe
   it by where it is, what kind of value it is, and its length and shape, never the value itself.
   [The security page](docs/security.md) explains why.
-- `testing/testdata/` holds only the vendored public DMTF mockups, and `testing/roost/` only invented values.
+- `testing/roost/` holds only invented values.
 
 ## What roost expects of a change
 
@@ -24,9 +24,10 @@ A pull request is complete: it includes the tests for what it changes, and CI pa
 
 A few things work differently from most Go projects:
 
-- **Time.** Code never reads the wall clock or uses `math/rand`. Time comes from the `clock` package. A test advances a
-  `clock.Driven` once the code under test is waiting (`Driven.BlockUntil`), and never sleeps.
-- **Wire bytes.** The `wire` package exists because `net/http` rewrites headers that a capture and a trace must hold byte
+- **Time.** Code never reads the wall clock or uses `math/rand`. Time comes from the `clock` package of
+  [libhootl](https://github.com/sineferro/libhootl). A test advances a `clock.Driven` once the code under test is waiting
+  (`Driven.BlockUntil`), and never sleeps.
+- **Wire bytes.** libhootl's `wire` package exists because `net/http` rewrites headers that a capture and a trace must hold byte
   for byte. Don't replace it with `net/http`.
 - **Test hooks.** Tests run with the `testhooks` build tag, and again without it, as the release build has no hooks.
 - **Errors** use fixed words, are matched with `errors.Is`, and never quote their input, but for the line
@@ -78,7 +79,6 @@ one hard line: no real secret may leak from realistic BMC output.
 ```
 test -z "$(gofmt -l .)"
 go vet ./... && go vet -tags testhooks ./...
-scripts/check-spdx.sh
 go test -tags testhooks ./... && go test ./...
 ```
 

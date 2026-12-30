@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/sineferro/roost/wire"
+	"github.com/sineferro/libhootl/net/wire"
 )
 
 const (

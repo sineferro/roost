@@ -10,9 +10,9 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/internal/record"
 	"github.com/sineferro/roost/internal/trace"
-	"github.com/sineferro/roost/wire"
 )
 
 // limitTrace sets the limits a run's trace is held to, and returns what puts them back.

@@ -77,17 +77,19 @@ func TestCheckScenarios(t *testing.T) {
 	for _, c := range []struct {
 		name, body, said string
 	}{
-		{"a role no family has", run("roles: [HUNTER2]\n"), "roost: scenarios/s1.yaml names a role no family has"},
+		{"a role no family has", run("roles: [manager, HUNTER2]\n"),
+			"roost: scenarios/s1.yaml names a role no family has: /roles/1"},
 		{"a machine the roost lacks", run("machines: {HUNTER2: {}}\n"),
-			"roost: scenarios/s1.yaml names a machine the roost does not have"},
+			"roost: scenarios/s1.yaml names a machine the roost does not have: /machines/HUNTER2"},
 		{"a start bundle the tree lacks", run("needs: [relay]\nstart: {bundle: b3}\n"),
-			"roost: scenarios/s1.yaml names a bundle a machine that would run it lacks"},
+			"roost: scenarios/s1.yaml names a bundle a machine that would run it lacks: /start/bundle, for machine m1"},
 		{"a start bundle for a machine with no tree", run("start: {bundle: b1}\n"),
-			"roost: scenarios/s1.yaml names a bundle a machine that would run it lacks"},
-		{"a bundle step the tree lacks", scHead + "needs: [relay]\nsteps:\n  - bundle: {bundle: b3}\n",
-			"roost: scenarios/s1.yaml names a bundle a machine that would run it lacks"},
+			"roost: scenarios/s1.yaml names a bundle a machine that would run it lacks: /start/bundle, for machine m2"},
+		{"a bundle step the tree lacks", scHead + "needs: [relay]\nsteps:\n  - bundle: {bundle: b2}\n  - bundle: {bundle: b3}\n",
+			"roost: scenarios/s1.yaml names a bundle a machine that would run it lacks: /steps/1/bundle, for machine m1"},
 		{"a machine's own start the tree lacks", run("needs: [relay]\nmachines: {m1: {start: {bundle: b3}}}\n"),
-			"roost: scenarios/s1.yaml names a bundle a machine that would run it lacks"},
+			"roost: scenarios/s1.yaml names a bundle a machine that would run it lacks: /machines/m1/start/bundle, " +
+				"for machine m1"},
 		{"a scenario refused", run("") + "HUNTER2: x\n", "roost: scenarios/s1.yaml has an unknown field"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -168,7 +170,7 @@ func TestCheckScenariosNeedingFirmwareSteps(t *testing.T) {
 
 func TestCheckScenarioLevel(t *testing.T) {
 	t.Run("T-MODEL-445", func(t *testing.T) {
-		const said = "roost: scenarios/s1.yaml names a level act a machine that would run it cannot take"
+		const said = "roost: scenarios/s1.yaml names a level act a machine that would run it cannot take: machine m2"
 		step := "steps:\n  - operator: {act: level, body: {bundle: b2}}\n"
 		entry := "schedule:\n  - {after: 1m, act: level, body: {bundle: b2}}\n"
 		added := "steps:\n  - operator: {act: schedule-add, body: {after: 1m, act: level, body: {bundle: b2}}}\n"

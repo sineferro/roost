@@ -12,6 +12,7 @@ import (
 // What a roost may hold and is probably a mistake, as nothing takes it up or nothing has the name, is a notice, one line
 // each, that says where it is and what is wrong with it.
 func TestNotices(t *testing.T) {
+	t.Parallel()
 	const sets, set = "platforms/relay/controllers/bmc/", "apiVersion: roost/v1\nkind: ControllerSet\n"
 	const counted, unnamed = "platforms/counted/controllers/bmc/L1.yaml", ": names nothing that the hardware has"
 	const hardware = "platforms/counted/hardware.yaml"
@@ -47,7 +48,7 @@ func TestNotices(t *testing.T) {
 			[]string{boot + " is run by no machine of the roost, as none has all of its needs and roles"}},
 		"a stated row and an event of a log for what the hardware does not have": {[]machines.Change{
 			machines.Replace(counted, `gone: true}`, `gone: true}, {key: "f:card7.absent"}, {key: "card1.power"}`),
-			machines.Replace(sets+"L1.yaml", "source: host.power", "source: no.such.thing"),
+			machines.Replace(sets+"L1.yaml", "source: host.power", "source: nobody.power"),
 			machines.Replace(sets+"L1.yaml", "q:chassis.inlet0", "q:chassis.inlet9")}, []string{
 			counted + ": /capabilities/event-log/logs/events/entries/card-in/on/1/key" + unnamed,
 			sets + "L1.yaml: /stated/0/source" + unnamed, sets + "L1.yaml: /stated/1/source" + unnamed}},
@@ -129,13 +130,30 @@ func TestNotices(t *testing.T) {
 					"      unheard: {now: {status: 404, form: redfish, messageId: Unheard, messageArgs: [a]}}\n")}, []string{
 				refusals + "bare/now/messageArgs: are 1, where the message has places for 0",
 				refusals + "few/now/messageArgs: are 1, where the message has places for 2",
-				refusals + "many/now/messageArgs: are 3, where the message has places for 2"}},
+				refusals + "many/now/messageArgs: are 3, where the message has places for 2",
+				refusals + "unheard/now/messageId" + unread}},
+		"a machine's error with fewer arguments than its message has places for": {
+			[]machines.Change{machines.Replace("machines/relay.yaml", `args: ["${path}", Unauthorized]`, `args: ["${path}"]`)},
+			[]string{"machines/relay.yaml: /answers/unauthorized/error/args: are 1, where the message has places for 2"}},
+		"messages of a family's answers that the registry does not have, each where it is written": {
+			[]machines.Change{machines.Replace("families/levels.yaml", "defaults:\n", "defaults:\n  writes:\n    precondition: "+
+				"{value: {status: 412, form: redfish, messageId: PreconditionFailled}, from: manual}\n"),
+				machines.Replace("families/levels.yaml", "        notFound: {value: empty, from: manual}\n", "        notFound: "+
+					"{value: empty, from: manual}\n        notAllowedMessageId: {value: NotAllowed, from: manual}\n")},
+			[]string{"families/levels.yaml: /defaults/writes/precondition/value/messageId" + unread,
+				"families/levels.yaml: /images/1/profile/errors/notAllowedMessageId/value" + unread}},
+		"a sanitized capture that a set lists and the roost does not hold": {
+			[]machines.Change{machines.Replace(sets+"L1.yaml", "captures: [{machine: relay, levels: {satellite: L1}}",
+				"captures: [{machine: relay, levels: {satellite: L1}}, {sanitized: gone, unit: u1, levels: {satellite: L1}}, "+
+					"{sanitized: too, unit: u2, levels: {satellite: L1}}")},
+			[]string{sets + "L1.yaml lists what is not in captures/sanitized: /captures/1, /captures/2"}},
 		"a collection's member that is no resource of the machine": {
 			[]machines.Change{machines.Replace("machines/boot.yaml", "members: [/redfish/v1/Systems/1]",
 				"members: [/redfish/v1/Systems/1, /redfish/v1/Gone]")},
 			[]string{"machines/boot.yaml: /resources/4/collection/members/1: a member that the machine does not have"}},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			ch, err := checked(t, machines.Crafted(t, c.changes...))
 			if err != nil {
 				t.Fatalf("Checked = %v, want the roost taken", err)

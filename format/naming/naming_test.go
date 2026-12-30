@@ -28,3 +28,13 @@ func TestNames(t *testing.T) {
 		}
 	}
 }
+
+func TestValidSanitizer(t *testing.T) {
+	for name, want := range map[string]bool{"a": true, "0-a_b": true, strings.Repeat("a", 64): true,
+		strings.Repeat("a", 65): false,
+		"":                      false, "-a": false, "_a": false, "A": false, "a.b": false, "a/b": false, "a\n": false} {
+		if got := naming.ValidSanitizer(name); got != want {
+			t.Errorf("%q: %t, want %t", name, got, want)
+		}
+	}
+}

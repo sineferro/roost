@@ -8,7 +8,7 @@ import (
 	"crypto/x509/pkix"
 	"math/big"
 
-	"github.com/sineferro/roost/internal/tlscert"
+	"github.com/sineferro/libhootl/net/tlscert"
 	"time"
 )
 

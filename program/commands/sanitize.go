@@ -9,15 +9,13 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"os"
 	"os/signal"
 	"slices"
 	"strconv"
 	"strings"
-	"syscall"
 	"time"
 
-	"github.com/sineferro/roost/clock"
+	"github.com/sineferro/libhootl/clock"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/internal/logx"
 	"github.com/sineferro/roost/program/config"
@@ -116,10 +114,10 @@ var captureVerifyFlags = []config.Flag{
 	{Name: "max-body", Default: maxBodyDefault, Type: "bytes", Help: maxBodyHelp},
 }
 
-// stoppable is do on a ctx that SIGINT or SIGTERM ends, so that a sanitize run takes back what it had written. A second signal
+// stoppable is do on a ctx that one of exit.Signals ends, so that a sanitize run takes back what it had written. A second signal
 // ends the process as it would have without.
 func stoppable(ctx context.Context, do func(context.Context) error) error {
-	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	ctx, stop := signal.NotifyContext(ctx, exit.Signals()...)
 	defer stop()
 	freed := stoppableHook(ctx)
 	defer context.AfterFunc(ctx, func() {

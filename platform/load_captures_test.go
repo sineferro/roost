@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
 	"github.com/sineferro/roost/platform"
-	"github.com/sineferro/roost/redfish"
 	"github.com/sineferro/roost/testing/testkit"
 )
 
@@ -48,11 +48,11 @@ func TestCapture(t *testing.T) {
 			platform.Capture{Sanitized: "cap", Levels: map[string]string{"rly": "REL-1.0"}}},
 		{"a machine with its switches and a defect", "{machine: bmc-1, on: [sw1], defects: [" + dupDefect + "]}",
 			platform.Capture{Machine: "bmc-1", On: []string{"sw1"},
-				Defects: []platform.Defect{{Path: "/redfish/v1/Oem/Dup", Breaks: redfish.DuplicateName}}}},
+				Defects: []platform.Defect{{Path: "/redfish/v1/Oem/Dup", Breaks: jsondoc.DuplicateName}}}},
 		{"a sanitized capture with two defects", "{sanitized: cap, defects: [" + dupDefect + ", " + badDefect + "]}",
 			platform.Capture{Sanitized: "cap", Defects: []platform.Defect{
-				{Path: "/redfish/v1/Oem/Dup", Breaks: redfish.DuplicateName},
-				{Path: "/redfish/v1/Oem/Bad", Breaks: redfish.InvalidText}}}},
+				{Path: "/redfish/v1/Oem/Dup", Breaks: jsondoc.DuplicateName},
+				{Path: "/redfish/v1/Oem/Bad", Breaks: jsondoc.InvalidText}}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p, err := loaded(c.ref)
@@ -144,7 +144,7 @@ func FuzzCaptures(f *testing.F) {
 			}
 			seen := map[string]bool{}
 			for _, d := range c.Defects {
-				if seen[d.Path] || d.Path == "" || d.Breaks != redfish.DuplicateName && d.Breaks != redfish.InvalidText {
+				if seen[d.Path] || d.Path == "" || d.Breaks != jsondoc.DuplicateName && d.Breaks != jsondoc.InvalidText {
 					t.Fatalf("loaded the defect %+v", d)
 				}
 				seen[d.Path] = true

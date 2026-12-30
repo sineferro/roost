@@ -17,11 +17,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/capture"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/marker"
 	"github.com/sineferro/roost/internal/journal"
-	"github.com/sineferro/roost/program/commands"
 	"github.com/sineferro/roost/testing/stubbmc"
 )
 
@@ -87,6 +87,17 @@ func TestResumeSessions(t *testing.T) {
 			}
 			return res, reqsOf(log[2:]), c.Runs[len(c.Runs)-1].StaleLogout
 		}
+		t.Run("killed at its login's line, a session that its body names is deleted", inBubble(func(t *testing.T) {
+			body := `{"@odata.id": "` + coll + `/7"}`
+			named := answer("POST", coll, 1, 201, []wire.Header{{Name: "X-Auth-Token", Value: "stub-session-token-y"},
+				{Name: "Content-Type", Value: "application/json"}, {Name: "Content-Length", Value: itoa(len(body))}}, body)
+			b := serve(t, scripted(session1, named, answer("DELETE", coll+"/7", 0, 204, nil, "")))
+			dir := killRun(t, killable(t, b), "line", 2)
+			_, reqs, _ := resumed(t, b, dir, nil)
+			if len(reqs) == 0 || reqs[0].Method != "DELETE" || reqs[0].Target != coll+"/7" {
+				t.Fatalf("the resume sent %v after its login, want the DELETE of that session first", reqs[:min(3, len(reqs))])
+			}
+		}))
 		t.Run("(a) killed after its login: one DELETE of exactly that session", inBubble(func(t *testing.T) {
 			b := serve(t, nil)
 			r := killable(t, b)
@@ -538,7 +549,7 @@ func TestResumeSessions(t *testing.T) {
 			done := make(chan struct{})
 			go func() { defer close(done); _ = c.Wait() }()
 			until(t, b, done, "the held request", sent("GET", "/redfish/v1/odata"))
-			pastLockWait(commands.OnCaptureClock, func() { commandRefused(t, b, out) })
+			commandRefused(t, b, out)
 			if err := c.Process.Kill(); err != nil {
 				t.Fatal(err)
 			}

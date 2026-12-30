@@ -10,6 +10,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/sineferro/libhootl/redfish/dmtf"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/rules"
 	"github.com/sineferro/roost/internal/scan"
@@ -498,7 +499,7 @@ func partValue(text string, kind int) string {
 
 // strong says whether a value read from a URL is swept beyond its URL too: eight characters or more, a letter and
 // a digit, no number and no word of the vocabulary.
-func strong(v string, vocab *rules.Vocabulary) bool {
+func strong(v string, vocab *dmtf.Names) bool {
 	return mixed(v) && !number.MatchString(v) && !vocab.HasFold(v)
 }
 
@@ -508,7 +509,7 @@ var loginWords = []string{"root", "guest", "public", "private", "administrator",
 
 // tooCommon says whether a credential's value cannot be told from ordinary text where it stands as a word: one of three
 // characters or fewer, a word of the vocabulary, or one of loginWords.
-func tooCommon(v string, vocab *rules.Vocabulary) bool {
+func tooCommon(v string, vocab *dmtf.Names) bool {
 	return utf8.RuneCountInString(v) < 4 || vocab.HasFold(v) || slices.Contains(loginWords, strings.ToLower(v))
 }
 
@@ -519,7 +520,7 @@ func mixed(v string) bool {
 
 // looksSecret says whether a value could be taken for a secret wherever it stands: eight characters or more, two or more
 // of lower case, upper case, digits and signs among them, and neither a word of the vocabulary nor plain words.
-func looksSecret(v string, vocab *rules.Vocabulary) bool {
+func looksSecret(v string, vocab *dmtf.Names) bool {
 	var lower, upper, digit, sign int
 	for _, r := range v {
 		switch {
@@ -549,7 +550,7 @@ const minDigits = 16
 
 // echoed says whether a credential value is swept wherever it appears, not only redacted where it stands: a strong
 // one, or one of digits alone, at least minDigits of them.
-func echoed(v string, vocab *rules.Vocabulary) bool {
+func echoed(v string, vocab *dmtf.Names) bool {
 	return strong(v, vocab) || longDigits(v)
 }
 

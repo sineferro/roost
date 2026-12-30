@@ -23,11 +23,11 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/capture"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/internal/logx"
 	"github.com/sineferro/roost/testing/stubbmc"
-	"github.com/sineferro/roost/wire"
 )
 
 const (

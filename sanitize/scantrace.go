@@ -17,10 +17,10 @@ import (
 	"syscall"
 	"unicode/utf8"
 
+	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/marker"
 	"github.com/sineferro/roost/identity"
-	"github.com/sineferro/roost/internal/credential"
 	"github.com/sineferro/roost/internal/rules"
 	"github.com/sineferro/roost/internal/trace"
 	"github.com/sineferro/roost/program/exit"
@@ -380,7 +380,7 @@ func scanSide(s *scanner, tr *traceIn, l *trace.Line, sd side) error {
 		}
 		if pc.doc == nil {
 			in := string(data[pc.start:pc.end])
-			if err = s.pairs(w, in); err == nil {
+			if err = s.pairs(w, in, func(n int) int { return n }); err == nil {
 				err = s.text(w, in, textOpts{shapes: true})
 			}
 		} else {

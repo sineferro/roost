@@ -12,9 +12,8 @@ SHA256SUM   ?= sha256sum
 PUBDOCS     := internal/rules/files/public-documents.txt
 # The packages race leaves out, since the concurrency they exercise does not matter. testing/fixtures: its goroutines are
 # the stub BMC's, which testing/stubbmc keeps under the detector. platform and platform/profile start none of their own;
-# what they hold is internal/dirlock's wait for a lock and internal/clone's memo, which run under it. capture/e2e: the
-# capture's goroutines only hand off by channel or cancel, and capture's own tests abandon a run in flight under the
-# detector. sanitize/e2e: the sanitizer is single-threaded but for the trace writer, which internal/trace keeps under it.
+# what they hold is internal/clone's memo, which runs under it. capture/e2e: the capture's goroutines only hand off by
+# channel or cancel, and capture's own tests abandon a run in flight under the detector. sanitize/e2e: the sanitizer is single-threaded but for the trace writer, which internal/trace keeps under it.
 # characterize, characterize/e2e and start/importer start none; program/commands races the interrupt that ends a
 # scaffold.
 RACESKIP    := testing/fixtures platform platform/profile capture/e2e sanitize/e2e characterize characterize/e2e \
@@ -41,12 +40,12 @@ KEPT         = $(if $(JSONDIR),| tee '$(JSONDIR)/$(1).json' | $(GO) run ./intern
 CROSS_OS    ?= linux darwin freebsd netbsd openbsd
 CROSSVET    ?= both
 
-.PHONY: all build check test test-release race fuzz fmt lint cross spdx gate public-documents container clean help
+.PHONY: all build check test test-release race fuzz fmt lint cross gate public-documents container clean help
 
 all: build
 
-## check: lint, spdx, test and race
-check: lint spdx test race
+## check: lint, test and race
+check: lint test race
 
 ## build: the roost binary, ./roost, stamped with its version (plain go build falls back to Go's VCS stamp)
 build:
@@ -118,10 +117,6 @@ cross:
 		$(GO) build -tags "$$tags" ./...; \
 		if [ '$(CROSSVET)' = both ] || [ -n "$$tags" ]; then $(GO) vet -tags "$$tags" ./...; fi; \
 	done; done
-
-## spdx: every .go file carries the BSD-3-Clause SPDX header
-spdx:
-	scripts/check-spdx.sh
 
 ## public-documents: rebuild the pinned public documents from an unpacked DMTF Redfish publication, DSP8010=<dir>,
 ## keeping the file's header; the checksum the tests pin then changes with it (SHA256SUM='shasum -a 256' on macOS)

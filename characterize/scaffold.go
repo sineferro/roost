@@ -5,26 +5,32 @@ package characterize
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"regexp"
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
 	"github.com/sineferro/roost/format/machinefile"
 	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/platform"
-	"github.com/sineferro/roost/redfish"
 	"github.com/sineferro/roost/start/importer"
 )
 
 // Result is what a scaffold wrote: the paths, relative to the roost and sorted, the bodies strict JSON refuses that it
-// declared, the relayed controllers it wrote, in id order, and the collections that the machine may hold short.
+// declared, the relayed controllers it wrote, in id order, the collections that the machine may hold short, and the resources
+// that it leaves out for their paths.
 type Result struct {
 	Files    []string
 	Declared []Declared
 	Relays   []Relayed
 	Cuts     []Cut
+	Odd      []Odd
 }
+
+// Odd is a resource whose path no machine may hold: the path, shown as a gap's pointer is, and what is wrong with it.
+type Odd struct{ At, Why string }
 
 // Relayed is a relayed controller a scaffold wrote, at its level: the one the capture's answer gives, or for a dark one,
 // which answered nothing, a stand-in.
@@ -36,7 +42,7 @@ type Relayed struct {
 // Declared is a body a scaffold declared: its path, shown as a gap's pointer is, and the way it breaks.
 type Declared struct {
 	At     string
-	Breaks redfish.Fault
+	Breaks jsondoc.Fault
 }
 
 // The bounds on a scaffold: its files, the bytes of one file of the tree and of all of them (the platform reader's own
@@ -72,28 +78,26 @@ func Scaffold(ctx context.Context, req Request) (Result, error) {
 	for _, p := range at {
 		switch _, err := o.roost.Dir().Lstat(p); {
 		case err == nil:
-			return Result{}, ErrExists
+			return Result{}, fmt.Errorf("%w: %s", ErrExists, p)
 		case !errors.Is(err, fs.ErrNotExist):
-			return Result{}, ErrWrite
+			return Result{}, writing(p)
 		}
 	}
-	files, relays, cuts, err := plan(ctx, o, req)
+	files, res, err := plan(ctx, o, req)
 	if err != nil {
 		return Result{}, err
 	}
 	if err := store(ctx, o.roost.Dir(), files); err != nil {
 		return Result{}, err
 	}
-	out := make([]string, len(files))
-	for i, f := range files {
-		out[i] = f.path
+	for _, f := range files {
+		res.Files = append(res.Files, f.path)
 	}
-	slices.Sort(out)
-	var declared []Declared
+	slices.Sort(res.Files)
 	for _, u := range o.rep.Undeclared {
-		declared = append(declared, Declared{shown(u.At), u.Breaks})
+		res.Declared = append(res.Declared, Declared{shown(u.At), u.Breaks})
 	}
-	return Result{Files: out, Declared: declared, Relays: relays, Cuts: cuts}, nil
+	return res, nil
 }
 
 // step ends one step of a scaffold's read and plan: ErrInterrupted where ctx has ended, so that a signal stops a large
@@ -120,13 +124,13 @@ type file struct {
 var rootMember = regexp.MustCompile(`^/redfish/v1/(Systems|Chassis|Managers)/[^/]+$`)
 
 // plan is the files of the scaffold the capture gives, the relays they hold, and the collections the machine holds cut short.
-func plan(ctx context.Context, o *opened, req Request) ([]file, []Relayed, []Cut, error) {
+func plan(ctx context.Context, o *opened, req Request) (files []file, res Result, err error) {
 	sh, err := shapeOf(o, req)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, res, err
 	}
 	if err := step(ctx, "shaped"); err != nil {
-		return nil, nil, nil, err
+		return nil, res, err
 	}
 	sh.machine = req.Machine
 	// A body no set declares is declared in the set written, as the declaration by hand would be; but one of a system,
@@ -136,10 +140,10 @@ func plan(ctx context.Context, o *opened, req Request) ([]file, []Relayed, []Cut
 	if slices.ContainsFunc(o.rep.Undeclared, func(u importer.Undeclared) bool {
 		return rootMember.MatchString(strings.TrimSuffix(u.At, "/"))
 	}) || !sh.declaring(o.rep.Undeclared) {
-		return nil, nil, nil, importer.ErrStrict
+		return nil, res, importer.ErrStrict
 	}
 	root := "platforms/" + req.Platform + "/"
-	files := []file{
+	files = []file{
 		{root + "topology.yaml", Emit(sh.topology())},
 		{root + "hardware.yaml", Emit(sh.hardware())},
 		{root + "bundles/b1.yaml", Emit(sh.bundle())},
@@ -156,26 +160,24 @@ func plan(ctx context.Context, o *opened, req Request) ([]file, []Relayed, []Cut
 	total := 0
 	for _, f := range files {
 		if total += len(f.data); len(f.data) > maxFileBytes || total > maxTotalBytes {
-			return nil, nil, nil, ErrBounds
+			return nil, res, ErrBounds
 		}
 	}
 	if err := step(ctx, "emitted"); err != nil {
-		return nil, nil, nil, err
+		return nil, res, err
 	}
-	var cuts []Cut
 	if req.Machine != "" {
 		var m []byte
-		if m, cuts, err = machineFile(ctx, o, req); err != nil {
-			return nil, nil, nil, err
+		if m, err = machineFile(ctx, o, req, &res); err != nil {
+			return nil, res, err
 		}
 		files = append(files, file{"machines/" + req.Machine + ".yaml", m})
 	}
 	if len(files) > maxFiles {
-		return nil, nil, nil, ErrBounds
+		return nil, res, ErrBounds
 	}
-	var relays []Relayed
 	for _, r := range sh.relays {
-		relays = append(relays, Relayed{r.id, r.level, r.dark})
+		res.Relays = append(res.Relays, Relayed{r.id, r.level, r.dark})
 	}
-	return files, relays, cuts, nil
+	return files, res, nil
 }

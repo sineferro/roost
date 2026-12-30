@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/identity"
-	"github.com/sineferro/roost/internal/credential"
 	"github.com/sineferro/roost/internal/rules"
 )
 
@@ -30,8 +30,8 @@ func secretHeader(set *rules.Set, name string) bool {
 		credMember(name) && !strings.EqualFold(name, "Access-Control-Allow-Credentials")
 }
 
-// field collects what each of some fields of the format holds: its sessions, its URLs and the shapes in a pseudonym's
-// form. The other shapes stay findings.
+// field collects what each of some fields of the format holds: its sessions, its URLs, what a name beside it tells of and the
+// shapes in a pseudonym's form. The other shapes stay findings.
 func (c *collector) field(texts ...string) error {
 	for _, s := range texts {
 		if err := c.sessions(s); err != nil {
@@ -41,6 +41,9 @@ func (c *collector) field(texts ...string) error {
 			return err
 		}
 		if _, err := c.urls(s); err != nil {
+			return err
+		}
+		if err := c.pairs(s); err != nil {
 			return err
 		}
 	}
@@ -65,8 +68,10 @@ func (c *collector) header(name, v string) error {
 	if err := c.sessions(v); err != nil {
 		return err
 	}
-	_, err := c.urls(v)
-	return err
+	if _, err := c.urls(v); err != nil {
+		return err
+	}
+	return c.pairs(v)
 }
 
 // relays are the headers in which a proxy names itself, those it speaks for, or whom it asked, lower case.

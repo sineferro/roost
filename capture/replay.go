@@ -9,10 +9,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/internal/journal"
 	"github.com/sineferro/roost/program/exit"
-	"github.com/sineferro/roost/wire"
 )
 
 // rehearse rebuilds the start of the run from the earlier runs' lines before anything is sent: the
@@ -63,16 +63,22 @@ func lastProbe(probes []journal.SentProbe, id capdir.ProbeID) int {
 	return -1
 }
 
-// loginPath is the session a login line made: the path its 2xx answer's Location names, if any.
+// loginPath is the session a login line made: the path its 2xx answer's Location names, or its body, if any.
 func (s *state) loginPath(l *capdir.Request) string {
 	if l.Method != "POST" || l.Status/100 != 2 {
 		return ""
 	}
 	i := slices.IndexFunc(l.RespHeaders, func(h [2]string) bool { return strings.EqualFold(h[0], "Location") })
-	if i < 0 {
+	if i >= 0 {
+		if path := s.sessionPath(l.RespHeaders[i][1]); path != "" {
+			return path
+		}
+	}
+	rep, err := s.replyOf(l)
+	if err != nil || rep.resp == nil {
 		return ""
 	}
-	return s.sessionPath(l.RespHeaders[i][1])
+	return s.namedSession(rep.resp.Body)
 }
 
 // staleAt says whether line i of lines is a resume's DELETE of an earlier run's session: one of the
@@ -275,11 +281,16 @@ func (s *state) snapshotOf(rep reply, sessions []string) *capdir.SessionCount {
 	if !readBack(rep) {
 		return &capdir.SessionCount{}
 	}
-	count, n, ids := collection(rep.resp.Body, s.r.Limits)
-	if count != nil {
-		n = *count
+	l := collection(rep.resp.Body, s.r.Limits)
+	n := l.members
+	if l.count != nil {
+		n = *l.count
 	}
-	own := slices.ContainsFunc(ids, func(id string) bool { return id != "" && slices.Contains(sessions, id) })
+	own := slices.ContainsFunc(l.ids, func(id string) bool { return id != "" && slices.Contains(sessions, id) })
+	if l.cut && !own && s.r.Log != nil {
+		s.r.Log.Warn("the BMC lists more sessions than the link limits allow, and the run's own is not among those read",
+			"read", len(l.ids), "listed", l.members)
+	}
 	return &capdir.SessionCount{Count: n, Own: own}
 }
 

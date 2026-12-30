@@ -12,12 +12,12 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/roostdir"
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/platform/answerer"
 	"github.com/sineferro/roost/platform/profile"
-	"github.com/sineferro/roost/redfish"
 	"github.com/sineferro/roost/start/importer"
 	"github.com/sineferro/roost/yamlfile"
 )
@@ -233,7 +233,7 @@ func (p *proposer) moved(g Gap, name string) {
 		}
 		for k, v := range yamlfile.Pairs(cs) {
 			if text(nodeAt(v, "/family")) == p.o.store.Family() {
-				f := g.fragment(file, "/controllers/"+redfish.Escape(k.Value)+"/family")
+				f := g.fragment(file, "/controllers/"+jsondoc.Escape(k.Value)+"/family")
 				f.Replace, f.Value = true, name
 				p.put(f)
 			}

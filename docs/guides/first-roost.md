@@ -210,7 +210,7 @@ The set names `unit1`, but `unit1` does not yet name the tree, so the check refu
 
 ```
 $ roost check site
-roost check: platforms/unit lists a capture of a machine or switch that does not hold
+roost check: platforms/unit lists a capture of a machine or switch that does not hold: controllers/bmc/L1.yaml: /captures/0/machine
 $ echo $?
 4
 ```

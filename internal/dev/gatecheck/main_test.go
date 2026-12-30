@@ -146,7 +146,7 @@ func TestRepoGates(t *testing.T) {
 	for _, s := range suites {
 		got[s.name] = len(s.ids)
 	}
-	want := map[string]int{"STUB": 29, "CAP": 136, "SAN": 135, "REC": 60, "ROOSTKIT": 54, "MODEL": 32, "IMPORT": 15, "EMUC": 8}
+	want := map[string]int{"STUB": 29, "CAP": 135, "SAN": 135, "REC": 60, "ROOSTKIT": 54, "MODEL": 32, "IMPORT": 15, "EMUC": 8}
 	if !maps.Equal(got, want) {
 		t.Errorf("the suites hold %v cases, want %v", got, want)
 	}

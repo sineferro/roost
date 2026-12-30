@@ -89,8 +89,8 @@ func TestReleaseBinary(t *testing.T) {
 }
 
 // The release build reads the process environment in two places only: the command, which hands it on as a list, and
-// internal/atrest, which passes it to git. Everything else is given what it reads, so a variable no setting names is never
-// read. And it links no test support.
+// internal/atrest, which passes it to git. Everything else, libhootl included, is given what it reads, so a variable no
+// setting names is never read. And it links no test support.
 func TestReleaseReadsNoEnvironment(t *testing.T) {
 	reads := regexp.MustCompile(`\bos\.(Getenv|LookupEnv|Environ|ExpandEnv|Expand)\(|\bsyscall\.Getenv\(`)
 	var read []string
@@ -100,7 +100,7 @@ func TestReleaseReadsNoEnvironment(t *testing.T) {
 		if strings.HasPrefix(f[0], module+"/testing/") {
 			t.Errorf("the release build links %s", f[0])
 		}
-		if f[0] != module && !strings.HasPrefix(f[0], module+"/") {
+		if !strings.HasPrefix(f[0], "github.com/sineferro/") {
 			continue
 		}
 		for _, name := range f[2:] {

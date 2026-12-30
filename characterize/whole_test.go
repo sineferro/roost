@@ -55,6 +55,27 @@ func TestScaffoldPagedMachine(t *testing.T) {
 	}
 }
 
+// One resource at a path that the machine reader refuses does not stop the machine: it is left out and told.
+func TestScaffoldLeavesOutAnOddPath(t *testing.T) {
+	const odd = "/redfish/v1/Chassis/a%2Fb"
+	dir := authortest.Roost(t, "plain", "cap")
+	rewritten(t, filepath.Join(dir, "captures/sanitized/cap"), "/redfish/v1/Chassis/1", func(rec map[string]any) {
+		rec["url"] = odd
+	})
+	was := verifyReport
+	t.Cleanup(func() { verifyReport = was })
+	verifyReport = func(sanitize.Output) (sanitize.Verdict, error) { return sanitize.Verdict{}, nil }
+	res, err := Scaffold(t.Context(), Request{Roost: dir, Capture: "cap", Platform: "scaf", Machine: "mach"})
+	want := []Odd{{odd, "a path with an escaped slash, backslash or dot"}}
+	if err != nil || !slices.Equal(res.Odd, want) {
+		t.Fatalf("Scaffold = %v, odd %v, want %v", err, res.Odd, want)
+	}
+	m, err := os.ReadFile(filepath.Join(dir, "machines/mach.yaml"))
+	if err != nil || strings.Contains(string(m), odd) || !strings.Contains(string(m), "/redfish/v1/Systems/1") {
+		t.Errorf("%v; the machine holds the odd path, or lacks the others", err)
+	}
+}
+
 // A link to a next page that is a resource of its own stays, as the page does, and the members stay as they came.
 func TestWholeKeepsALinkToAResource(t *testing.T) {
 	const at = "/redfish/v1/Chassis"

@@ -6,16 +6,17 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/binary"
+	"hash"
 	"strconv"
 )
 
 const hexDigit = "0123456789abcdef"
 
 type stream struct {
-	key, m []byte
-	block  uint32
-	buf    []byte
-	pos    int
+	head  hash.Cloner // the keyed hash with the message written, so that a long one is hashed once and not for each block
+	block uint32
+	buf   []byte
+	pos   int
 }
 
 // newStream is the draw stream of fields, the n-th redraw. Each field is written as its length in decimal, a
@@ -24,7 +25,9 @@ func newStream(key []byte, n int, fields ...string) *stream {
 	if n > 0 {
 		fields = append(fields, strconv.Itoa(n))
 	}
-	return &stream{key: key, m: Message(fields...)}
+	h := hmac.New(sha256.New, key).(hash.Cloner) // as all hashes of the standard library are
+	h.Write(Message(fields...))
+	return &stream{head: h}
 }
 
 // Message is fields length-prefixed, the form every keyed hash here takes.
@@ -39,8 +42,10 @@ func Message(fields ...string) []byte {
 
 func (s *stream) next() byte {
 	if s.pos == len(s.buf) {
-		h := hmac.New(sha256.New, s.key)
-		h.Write(s.m)
+		h, err := s.head.Clone()
+		if err != nil {
+			panic("identity: " + err.Error())
+		}
 		var i [4]byte
 		binary.BigEndian.PutUint32(i[:], s.block)
 		h.Write(i[:])

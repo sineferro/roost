@@ -77,6 +77,19 @@ func TestScaffoldTellsACutCollection(t *testing.T) {
 	}
 }
 
+// What a scaffold leaves out of a machine is said, though the run succeeds.
+func TestScaffoldTellsAnOddPath(t *testing.T) {
+	const odd = "/redfish/v1/Chassis/a%2Fb"
+	dir := authortest.Roost(t, "plain", "cap")
+	authortest.Edit(t, dir, "captures/sanitized/cap/requests.jsonl", `"url":"/redfish/v1/Chassis/1"`, `"url":"`+odd+`"`)
+	code, _, stderr := run([]string{"roost", "scaffold", "--roost", dir, "--capture", "cap", "--platform", "scaf",
+		"--machine", "mach"})
+	want := "tyto roost scaffold: the machine leaves out " + odd + ": a path with an escaped slash, backslash or dot\n"
+	if code != int(exit.OK) || stderr != want {
+		t.Errorf("scaffold exited %d, saying %q, want %q", code, stderr, want)
+	}
+}
+
 func TestRoostAuthoringAids(t *testing.T) {
 	t.Run("T-ROOST-009", func(t *testing.T) {
 		dir := authortest.Roost(t, "relay", "cap")
@@ -94,7 +107,8 @@ func TestRoostAuthoringAids(t *testing.T) {
 			t.Errorf("roost check exited %d on what scaffold wrote: %s", code, stderr)
 		}
 		code, stdout, stderr = run([]string{"roost", "scaffold", "--roost", dir, "--capture", "cap", "--platform", "scaf"})
-		if code != int(exit.Policy) || stdout != "" || stderr != "tyto roost scaffold: a file to write is there already\n" {
+		if code != int(exit.Policy) || stdout != "" ||
+			stderr != "tyto roost scaffold: a file to write is there already: platforms/scaf\n" {
 			t.Errorf("a second scaffold exited %d, printing %q and saying %q", code, stdout, stderr)
 		}
 	})

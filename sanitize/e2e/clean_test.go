@@ -27,6 +27,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/redfish/dmtf"
+	"github.com/sineferro/libhootl/redfish/redfishtest"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/marker"
 )
@@ -266,7 +268,7 @@ func inventoryBody(url, id string) string {
 
 // accountSecurity is a DMTF registry of the pinned release, copied unmodified, whose example messages hold an
 // address the scan would report.
-var accountSecurity = "../../testing/testdata/dmtf/registries/AccountSecurity.1.0.2.json"
+var accountSecurity = redfishtest.Path(redfishtest.AccountSecurity)
 
 // shippedDocument holds the shipped list of public documents wired into both tools: a listed registry, served
 // where registries are, coded or not, is not scanned; one byte changed, or an original swept in it, and it is.
@@ -890,14 +892,9 @@ func TestCleanCaptures(t *testing.T) {
 			plain  = "rvplainhost234"
 			serial = "UnavailableOffline"
 		)
-		release, sum, names := vocabulary(t)
-		if release != "2026.2" || vocabularySHA256 == "" || sum != vocabularySHA256 {
-			t.Errorf("the vocabulary is release %q with checksum %q; want 2026.2 and the pinned %q", release, sum,
-				vocabularySHA256)
-		}
 		for _, v := range []string{"StandbyOffline", "UnavailableOffline", "PoweringOn", "GracefulShutdown", "Critical",
 			"Absent", "Oem", "MessageArgs"} {
-			if !names[v] {
+			if !dmtf.Words().Has(v) {
 				t.Errorf("the vocabulary lacks %s, an enum value or member name of the release", v)
 			}
 		}
@@ -1476,6 +1473,7 @@ func trueLine(t *testing.T, d *capdir.Dir, i int) {
 	}
 }
 
+// noticed says whether the report has a notice of matcher in file.
 func noticed(r wantReport, file, matcher string) bool {
 	return findingIn(r, file, func(f reportFinding) bool { return f.Kind == "notice" && f.Matcher == matcher })
 }
@@ -2092,11 +2090,11 @@ func TestGluedOriginals(t *testing.T) {
 	t.Parallel()
 	t.Run("T-SAN-287", func(t *testing.T) {
 		const (
-			serial, mac, bare, password = "RVGLUE7Q42", "02:00:00:5A:7E:91", "0200005A7E91", "Rv7pw3secret"
+			serial, mac, bare, password = "RVGLUE7Q42", "02:00:00:5A:7E:91", "0200005A7E91", "Rv7pw3s"
 			decimal, host, word, v6     = "02:00:00:12:34:56", "rvgl.lab.example", "admin", "2001:db8:77::5"
 			short, letters, digits      = "Xy7k9", "hunterlemon", "8675309"
 			label, prefix, inner, part  = "rvquill", "rvquil", "rvmarlin", "vmarli"
-			six, sixDigits, escaped     = "public", "123456", "Wq5escaped9"
+			six, sixDigits, escaped     = "public", "123456", "Wq5esc9"
 			account, secretFirst, many  = "quietharbor", "stillmeadow", "Zq81fz"
 		)
 		type glued struct {
@@ -2108,7 +2106,7 @@ func TestGluedOriginals(t *testing.T) {
 			{sys + "/b", "node" + bare + "x bmc" + bare, "kept-mac", []int{4, 21}},
 			{sys + "/c", "cfg" + password + "end", "kept-secret", []int{3}},
 			{sys + "/d", "nic020000123456x", "kept-mac", []int{3}},
-			// A secret is reported glued whatever its length or shape.
+			// A common secret is reported glued whatever its length or shape. Any other is replaced there.
 			{sys + "/f", "pfx" + short + "sfx", "kept-secret", []int{3}},
 			{sys + "/g", "qq" + letters + "jj", "kept-secret", []int{2}},
 			{sys + "/h", "pin" + digits + "w", "kept-secret", []int{3}},
@@ -2120,7 +2118,7 @@ func TestGluedOriginals(t *testing.T) {
 			// Six letters alone or six digits alone are reported glued, as one written percent-escaped is.
 			{sys + "/l", "x" + six + "y", "kept-secret", []int{1}},
 			{sys + "/m", "pn" + sixDigits + "q", "kept-secret", []int{2}},
-			{sys + "/n", "ab" + "Wq5%65scaped9" + "c", "kept-secret", []int{2}},
+			{sys + "/n", "ab" + "Wq5%65sc9" + "c", "kept-secret", []int{2}},
 			// A text collected as a secret is judged as one, whichever class collected it first.
 			{sys + "/o", "u" + account + "v", "kept-secret", []int{1}},
 			{sys + "/p", "u" + secretFirst + "v", "kept-secret", []int{1}},

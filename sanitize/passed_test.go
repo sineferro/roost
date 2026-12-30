@@ -23,8 +23,8 @@ func TestPassingTells(t *testing.T) {
 	want := []passedText{{"bodies", "Note", "rack of Rv", 10, 2}, {"bodies", "Note", "gpu-node12", 10, 1},
 		{"bodies", "Note", "12345", 5, 1}, {"bodies", "Note", "gpu-node7.dom-abc123de.invalid", 30, 1},
 		{"bodies", "Note", "Fan 3 of host-0a1b2c3d", 22, 1}}
-	if !slices.Equal(p.list, want) {
-		t.Errorf("told %+v, want %+v", p.list, want)
+	if !slices.Equal(met(p), want) {
+		t.Errorf("told %+v, want %+v", met(p), want)
 	}
 	var none *passing
 	none.tell("bodies/3.json", "Note", "rack of Rv")
@@ -45,33 +45,96 @@ func TestReadingsAreNotTold(t *testing.T) {
 	}
 }
 
+// Past a bound the number of the texts not shown is given, each once however often it was met, and none that still fits is lost.
 func TestPassingBounds(t *testing.T) {
 	p := newPassing()
-	for i := range maxPassedOf + 5 {
-		p.tell("bodies/1.json", "Note", fmt.Sprintf("Rvtext %d", i))
+	for range 2 {
+		for i := range maxPassedOf + 5 {
+			p.tell("bodies/1.json", "Note", fmt.Sprintf("Rvtext %d", i))
+		}
 	}
-	if last := p.list[len(p.list)-1]; len(p.list) != maxPassedOf+1 || last != (passedText{"bodies", "Note", "", 0, 5}) {
-		t.Errorf("%d entries, the last %+v; want the rest of the field counted in one", len(p.list), last)
+	list, all := p.kept()
+	if last := list[len(list)-1]; len(list) != maxPassedOf+1 || last != (passedText{"bodies", "Note", "", 0, 5}) ||
+		all != maxPassedOf+5 {
+		t.Errorf("%d entries of %d texts, the last %+v; want the rest of the field counted in one", len(list), all, last)
 	}
 	for i := range maxPassed + 5 {
 		p.tell("bodies/1.json", fmt.Sprintf("Rv%d", i), "Rvtext")
 	}
-	if last := p.list[len(p.list)-1]; last.Field != "" || last.File != "bodies" || last.Count != maxPassedOf+1+5 ||
-		len(p.list) != maxPassed+1 {
-		t.Errorf("%d entries, the last %+v; want the rest of the file counted in one", len(p.list), last)
+	list, all = p.kept()
+	if !slices.Contains(list, passedText{"bodies", "", "", 0, maxPassedOf + 5}) || len(list) != maxPassed+2 ||
+		all != maxPassedOf+5+maxPassed+5 {
+		t.Errorf("%d entries of %d texts; want the rest of the file counted in one", len(list), all)
 	}
 	long := strings.Repeat("Rvtext ", maxPassedBytes/14) + "end"
 	p.tell("metrics.prom", "note", long)
-	if last := p.list[len(p.list)-1]; last.Text != long || last.Length != len(long) {
-		t.Errorf("a long text is told by %d bytes of its %d, want it whole", len(last.Text), len(long))
+	if !slices.Contains(shown(p), passedText{"metrics.prom", "note", long, len(long), 1}) {
+		t.Error("a long text is not told whole")
 	}
 	p.tell("metrics.prom", "note", "a"+long)
-	if last := p.list[len(p.list)-1]; last != (passedText{"metrics.prom", "", "", 0, 1}) {
-		t.Errorf("past the bytes of all the last entry is of %q and %d bytes, want the rest counted", last.Field, len(last.Text))
+	if last := shown(p); last[len(last)-1] != (passedText{"metrics.prom", "", "", 0, 1}) {
+		t.Error("past the bytes of all, the rest is not counted")
 	}
 	p.tell("metrics.prom", "note", "short Rvtext")
-	if last := p.list[len(p.list)-1]; last.Text != "short Rvtext" {
-		t.Errorf("a text that still fits is not told: %+v", last)
+	if !slices.Contains(shown(p), passedText{"metrics.prom", "note", "short Rvtext", 12, 1}) {
+		t.Error("a text that still fits is not told")
+	}
+}
+
+// What looks like a credential comes first and what may be a serial number next, though the bounds were full when it came.
+func TestPassingShowsTheSuspiciousFirst(t *testing.T) {
+	p := newPassing()
+	for i := range maxPassedOf + 5 {
+		p.tell("bodies/1.json", "Message", fmt.Sprintf("Rvfan %d went", i))
+	}
+	p.tell("bodies/1.json", "Message", "Rvdrive RVB2K9Q7741 went")
+	p.tell("bodies/1.json", "Message", "the password is rvsesame")
+	p.tell("bodies/1.json", "Message", "rv-Pass!word")
+	list, all := p.kept()
+	var got []string
+	for _, k := range list[:4] {
+		got = append(got, k.Text)
+	}
+	want := []string{"the password is rvsesame", "rv-Pass!word", "Rvdrive RVB2K9Q7741 went", "Rvfan 0 went"}
+	if !slices.Equal(got, want) {
+		t.Errorf("the first are %q, want %q", got, want)
+	}
+	if last := list[len(list)-1]; last.Count != 8 || all != maxPassedOf+8 {
+		t.Errorf("%d are not shown of %d, want 8 of %d", last.Count, all, maxPassedOf+8)
+	}
+}
+
+// How much a text looks like a secret is told by its words and by its field's name.
+func TestSuspicionOf(t *testing.T) {
+	for _, c := range []struct {
+		field, text string
+		want        suspicion
+	}{
+		{"Message", "the password is rvsesame", outright}, {"SnmpCommunity", "rvhall seven", outright},
+		{"Message", "login token rvsesame", likely}, {"KeyHint", "rvhall seven", likely}, {"Message", "rv-Pass!word", likely},
+		{"Message", "Rvdrive RVB2K9Q7741 went", numbers}, {"Message", "Rvfan went", plain},
+	} {
+		if got := suspicionOf(c.field, c.text); got != c.want {
+			t.Errorf("%q of %s is suspicious by %d, want %d", c.text, c.field, got, c.want)
+		}
+	}
+}
+
+// Words that a common one holds do not push out a text that names a password, and how many of those not shown may be secrets is
+// known.
+func TestPassingTellsOfHiddenDoubts(t *testing.T) {
+	p := newPassing()
+	for i := range maxPassedOf + 5 {
+		p.tell("bodies/1.json", "Message", fmt.Sprintf("Rvtest %d passed, key slot ok", i))
+	}
+	p.tell("bodies/1.json", "Message", "password for rv changed to rvsesame")
+	p.tell("bodies/1.json", "Message", "Rvfan went")
+	list, _ := p.kept()
+	if list[0].Text != "password for rv changed to rvsesame" {
+		t.Errorf("the first is %q", list[0].Text)
+	}
+	if last := list[len(list)-1]; last.Count != 7 || p.hidden["bodies"] != 6 {
+		t.Errorf("%d are not shown, %d of them suspicious; want 7 and 6", last.Count, p.hidden["bodies"])
 	}
 }
 

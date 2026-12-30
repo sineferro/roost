@@ -1,5 +1,14 @@
 # roost
 
+<img src="docs/roost.svg" alt="" width="150" align="right">
+
+[![unit tests][tests badge]][tests] [![release][release badge]][releases]
+
+[tests badge]: https://github.com/sineferro/roost/actions/workflows/unit.yml/badge.svg?branch=main
+[tests]: https://github.com/sineferro/roost/actions/workflows/unit.yml?query=branch%3Amain
+[release badge]: https://img.shields.io/github/v/release/sineferro/roost
+[releases]: https://github.com/sineferro/roost/releases
+
 roost turns a real server's management controller (BMC) into data that a simulator can serve. It captures what a BMC's
 Redfish service answers, records what a client asks of one, replaces what identifies the machine and its site, and makes
 and checks the directory that holds the result: a **roost**.
@@ -86,9 +95,8 @@ better its digest. The image has git and no `ipmitool`. `make container` builds 
 
 ## License
 
-Licensed under BSD-3-Clause (`LICENSE`). Vendored DMTF mockups under `testing/testdata/dmtf/` keep their own BSD-3-Clause
-license (`testing/testdata/dmtf/LICENSE.md`). So does the DMTF data built into the binary, each file under the
-`LICENSE-DMTF.md` beside it: `platform/registry/Base.1.20.4.json`, `internal/rules/files/dmtf-vocabulary.txt`,
-`internal/rules/files/dmtf-properties.txt` and `internal/rules/files/public-documents.txt`.
+Licensed under BSD-3-Clause (`LICENSE`). The DMTF data built into the binary keeps its own
+BSD-3-Clause license: `internal/rules/files/public-documents.txt` under the `LICENSE-DMTF.md` beside it, and the names and
+messages of [libhootl](https://github.com/sineferro/libhootl#licence) under the one there.
 
 Redfish is a trademark of DMTF. roost is not affiliated with or endorsed by DMTF.

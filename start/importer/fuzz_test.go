@@ -15,12 +15,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/roost/crawl"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/marker"
 	"github.com/sineferro/roost/platform/answerer"
-	"github.com/sineferro/roost/redfish"
 	"github.com/sineferro/roost/start/importer"
-	"github.com/sineferro/roost/wire"
 )
 
 var fuzzLimits = importer.Limits{Bytes: 1 << 20, Records: 256, Body: 64 << 10, Headers: 64}
@@ -59,7 +60,7 @@ func refusal(err error) bool {
 // kept says whether a record survives the drop rules as a resource.
 func kept(r importer.Record) bool {
 	return r.Status/100 == 2 && !strings.Contains(r.Path, "#") &&
-		!redfish.SessionChild(r.Path, root+"/SessionService/Sessions")
+		!crawl.SessionChild(r.Path, root+"/SessionService/Sessions")
 }
 
 // snapshot is all a store holds, for comparing two imports.
@@ -166,7 +167,7 @@ func FuzzImportRecords(f *testing.F) {
 			}
 		}
 		for _, r := range recs {
-			if kept(r) && len(byKey[keyOf(r.Path)]) == 1 && !strings.ContainsAny(r.Path, "?") && !redfish.SessionChild(r.Path,
+			if kept(r) && len(byKey[keyOf(r.Path)]) == 1 && !strings.ContainsAny(r.Path, "?") && !crawl.SessionChild(r.Path,
 				root+"/SessionService/Sessions") {
 				if _, ok := find(s.Resources(), r.Path); !ok {
 					if alias, ok := s.Alias(r.Path); !ok || alias == "" {
@@ -200,7 +201,7 @@ func FuzzImportCaptureDirectory(f *testing.F) {
 		if !ok {
 			return // input the writer or the sanitizer refuses
 		}
-		if redfish.Refused(body) || !wire.Writable(name, value) {
+		if jsondoc.Faulty(body) || !wire.Writable(name, value) {
 			// A body or a header no kept answer holds is never read, so it may import.
 			if _, _, err := importer.Import(dir, importer.Options{Limits: fuzzLimits}); err != nil &&
 				!errors.Is(err, importer.ErrMalformed) {
@@ -381,7 +382,7 @@ func FuzzPlatformKey(f *testing.F) {
 // refusedRecord says whether a record holds what the import refuses: a header no response writer writes, or a body
 // the strict decode refuses.
 func refusedRecord(r importer.Record) bool {
-	return redfish.Refused(r.Body) ||
+	return jsondoc.Faulty(r.Body) ||
 		slices.ContainsFunc(r.Headers, func(h importer.Header) bool { return !wire.Writable(h.Name, h.Value) })
 }
 

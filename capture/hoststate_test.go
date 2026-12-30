@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/marker"
-	"github.com/sineferro/roost/wire"
 )
 
 // hostLines is a capture's lines of a first run that read the Systems collection of n members and each member, its

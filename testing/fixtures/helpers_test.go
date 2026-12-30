@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/redfish/redfishtest"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/marker"
 	"github.com/sineferro/roost/platform/answerer"
@@ -23,7 +24,7 @@ import (
 	"github.com/sineferro/roost/testing/testkit"
 )
 
-const mockup = "../testdata/dmtf/public-rackmount1"
+var mockup = redfishtest.Path(redfishtest.Rackmount)
 
 var now = time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 

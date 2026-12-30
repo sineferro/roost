@@ -6,7 +6,8 @@ import (
 	"cmp"
 	"strings"
 
-	"github.com/sineferro/roost/redfish"
+	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/redfish"
 )
 
 // picked are the targets a crawl's bodies offer the probes, each the first of its kind in the order read: the
@@ -19,9 +20,9 @@ type picked struct {
 }
 
 // consider takes what the probes need from the body of the resource at path, which doc is.
-func (p *picked) consider(path string, doc redfish.Doc, body []byte) {
+func (p *picked) consider(path string, doc redfish.Resource, body []byte) {
 	first := func(to *string, v string) { *to = cmp.Or(*to, v) }
-	if strings.HasPrefix(doc.Type, "#SensorCollection.") {
+	if strings.HasPrefix(doc.ODataType, "#SensorCollection.") {
 		first(&p.sensors, path)
 	}
 	switch {
@@ -30,7 +31,7 @@ func (p *picked) consider(path string, doc redfish.Doc, body []byte) {
 	case doc.Members == 1:
 		first(&p.one, path)
 	}
-	if !strings.HasPrefix(doc.Type, "#Processor.") || !isGPU(body) {
+	if !strings.HasPrefix(doc.ODataType, "#Processor.") || !isGPU(body) {
 		return
 	}
 	ports := ""
@@ -54,5 +55,5 @@ func (p *picked) consider(path string, doc redfish.Doc, body []byte) {
 // twice, or in another case, is none.
 func isGPU(body []byte) bool {
 	var top struct{ ProcessorType string }
-	return redfish.Strict(body, len(body), &top) == nil && top.ProcessorType == "GPU"
+	return jsondoc.Decode(body, &top) == nil && top.ProcessorType == "GPU"
 }

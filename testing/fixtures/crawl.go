@@ -12,13 +12,14 @@ import (
 	"slices"
 	"time"
 
+	"github.com/sineferro/libhootl/redfish"
+	"github.com/sineferro/roost/crawl"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/marker"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/rules"
 	"github.com/sineferro/roost/platform/answerer"
 	"github.com/sineferro/roost/program/version"
-	"github.com/sineferro/roost/redfish"
 )
 
 // fetched are the keys the capture tool's crawl requests, in its order: the root, the seeds, and what the bodies
@@ -36,14 +37,14 @@ func (b *builder) fetched() []string {
 			queue = append(queue, key)
 		}
 	}
-	for _, seed := range redfish.Seeds {
-		if _, rule := redfish.Skip(redfish.Link{Raw: seed}, sessionsPath); rule != "session" {
+	for _, seed := range crawl.Seeds {
+		if _, rule := crawl.Skip(redfish.Link{Raw: seed}, sessionsPath); rule != "session" {
 			add(redfish.ParseRef(seed).Key)
 		}
 	}
 	for i := 0; i < len(queue); i++ {
 		for _, l := range have[queue[i]].links {
-			if action, _ := redfish.Skip(l, sessionsPath); action == "" {
+			if action, _ := crawl.Skip(l, sessionsPath); action == "" {
 				add(redfish.ParseRef(l.Raw).Key)
 			}
 		}

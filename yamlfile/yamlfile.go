@@ -269,8 +269,8 @@ func breakAt(data []byte, i int) bool {
 	if i >= len(data) {
 		return false
 	}
-	if c := data[i]; c == '\n' || c == '\r' {
-		return true
+	if c := data[i]; c < utf8.RuneSelf {
+		return c == '\n' || c == '\r'
 	}
 	rest := data[i:]
 	return bytes.HasPrefix(rest, nel) || bytes.HasPrefix(rest, ls) || bytes.HasPrefix(rest, ps)
@@ -278,9 +278,14 @@ func breakAt(data []byte, i int) bool {
 
 // breakBefore says whether a line break ends just before i.
 func breakBefore(data []byte, i int) bool {
+	if i == 0 {
+		return false
+	}
+	if c := data[i-1]; c < utf8.RuneSelf {
+		return c == '\n' || c == '\r'
+	}
 	head := data[:i]
-	return i > 0 && (head[i-1] == '\n' || head[i-1] == '\r') || bytes.HasSuffix(head, nel) || bytes.HasSuffix(head, ls) ||
-		bytes.HasSuffix(head, ps)
+	return bytes.HasSuffix(head, nel) || bytes.HasSuffix(head, ls) || bytes.HasSuffix(head, ps)
 }
 
 // narrowed is a text in UTF-16, after its byte order mark, a byte for each of its characters: the unit where it is
@@ -741,6 +746,9 @@ func (r *Reader) Document(data []byte, kind string, v any, look func(doc *yaml.N
 			if err := look(doc); err != nil {
 				return err
 			}
+		}
+		if err := cut(t, doc); err != nil {
+			return err
 		}
 		return refusal(decode(v), t, doc)
 	}}

@@ -15,8 +15,24 @@ import (
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/start/importer"
 	"github.com/sineferro/roost/testing/authortest"
-	"github.com/sineferro/roost/testing/machines"
 )
+
+// A scaffold writes a tree file past a hand-written file's size, which the tree's loader reads. It lowers no bound, so it runs
+// beside others.
+func TestLargeScaffold(t *testing.T) {
+	t.Parallel()
+	dir := authortest.ProbedRoost(t, "plain", authortest.SensorsNamed(850, strings.Repeat("Long_", 60))...)
+	if _, err := Scaffold(t.Context(), Request{Roost: dir, Capture: "cap", Platform: "scaf"}); err != nil {
+		t.Fatalf("Scaffold = %v", err)
+	}
+	if fi, err := os.Stat(filepath.Join(dir, "platforms/scaf/controllers/bmc/L1.yaml")); err != nil || fi.Size() <= 384<<10 {
+		t.Fatalf("the set is %v, %v: no more than a hand-written file may be, so the test proves nothing", fi, err)
+	}
+	tree := os.DirFS(filepath.Join(dir, "platforms/scaf"))
+	if _, err := platform.Load(tree, platform.Selection{Bundle: "b1"}); err != nil {
+		t.Errorf("the tree scaffolded does not load: %v", err)
+	}
+}
 
 func TestBounds(t *testing.T) {
 	t.Run("T-ROOST-006", func(t *testing.T) {
@@ -111,24 +127,6 @@ func TestBounds(t *testing.T) {
 			}
 			if quantities != 6 { // six gauges, two signals, and the two counters, which no signal holds
 				t.Errorf("%d measures unbound, want the 6 past the bound", quantities)
-			}
-		})
-		t.Run("a scaffold writes a tree file past a hand-written file's size, which the tree's loader reads", func(t *testing.T) {
-			was := maxSignals
-			t.Cleanup(func() { maxSignals = was })
-			maxSignals = 2000
-			dir := authortest.Empty(t)
-			authortest.Probed(t, dir, machines.Crafted(t, authortest.Sensors(2000)...), "plain", "cap")
-			if err := scaffold(dir); err != nil {
-				t.Fatalf("Scaffold = %v", err)
-			}
-			if fi, err := os.Stat(filepath.Join(dir, "platforms/scaf/controllers/bmc/L1.yaml")); err != nil ||
-				fi.Size() <= 384<<10 {
-				t.Fatalf("the set is %v, %v: no more than a hand-written file may be, so the test proves nothing", fi, err)
-			}
-			tree := os.DirFS(filepath.Join(dir, "platforms/scaf"))
-			if _, err := platform.Load(tree, platform.Selection{Bundle: "b1"}); err != nil {
-				t.Errorf("the tree scaffolded does not load: %v", err)
 			}
 		})
 		t.Run("a measure one tree binds is unbound in another tree that names the capture", func(t *testing.T) {

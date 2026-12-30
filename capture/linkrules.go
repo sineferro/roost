@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/redfish"
 	"github.com/sineferro/roost/format/capdir"
-	"github.com/sineferro/roost/redfish"
 )
 
 // withheld says whether a link skipped by rule makes its key one the crawl never requests, whatever else links to
@@ -23,7 +23,7 @@ func kept(rule capdir.Rule) bool { return withheld(rule) || rule == capdir.RuleU
 // written as its key, so with no fragment and no trailing slash.
 func unwithholds(l redfish.Link) bool {
 	ref := redfish.ParseRef(l.Raw)
-	return l.Rule == "" && strings.HasSuffix(l.Pointer, "/@odata.id") && !ref.External && ref.Key == l.Raw
+	return l.Kind == redfish.ToResource && strings.HasSuffix(l.Pointer, "/@odata.id") && !ref.External && ref.Key == l.Raw
 }
 
 // uncapped says whether key names a collection whose members no member cap holds, over all its pages: the seeds

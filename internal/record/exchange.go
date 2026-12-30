@@ -16,8 +16,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/internal/trace"
-	"github.com/sineferro/roost/wire"
 )
 
 // exch is one request through the proxy. The goroutine that runs it reads the answer and writes it to the
@@ -25,7 +25,7 @@ import (
 type exch struct {
 	c       *conn
 	s       *server
-	req     *wire.Request
+	req     *wire.IncomingRequest
 	seq     int
 	arrival time.Time
 	// path is the request's path with the scheme and the run's own authority of an absolute form cut: every
@@ -70,21 +70,19 @@ func AuthKind(hs []wire.Header) string {
 func ms(d time.Duration) float64 { return float64(d) / float64(time.Millisecond) }
 
 // forwarded is req as it goes upstream: with the upstream's authority for its Host.
-func forwarded(req *wire.Request, host string) *wire.Request {
-	out := *req
-	out.Headers = slices.Clone(req.Headers)
+func forwarded(req *wire.IncomingRequest, host string) *wire.Request {
+	out := &wire.Request{Method: req.Method, Target: req.Target, Proto: req.Proto, Headers: slices.Clone(req.Headers)}
 	for i, h := range out.Headers {
 		if strings.EqualFold(h.Name, "Host") {
-			out.Headers[i] = wire.Header{Name: h.Name, Value: host, Raw: h.Name + ": " + host}
+			out.Headers[i].Value = host
 		}
 	}
-	out.Body = nil
-	return &out
+	return out
 }
 
 // handle takes one request, which wire may have refused after its request line, and says whether the
 // connection goes on.
-func (c *conn) handle(req *wire.Request, rerr error) bool {
+func (c *conn) handle(req *wire.IncomingRequest, rerr error) bool {
 	s := c.s
 	if req == nil {
 		return c.refuse(nil)

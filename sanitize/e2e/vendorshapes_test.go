@@ -201,7 +201,7 @@ func TestVendorShapes(t *testing.T) {
 		}
 		// One that names its schema outside the schemas is sanitized as a resource, with a notice.
 		rep := reportOf(t, out)
-		if !noticeIn(rep, fileOf(t, out, oemURL), "schema") || noticeIn(rep, fileOf(t, out, schemaURL), "schema") {
+		if !noticed(rep, fileOf(t, out, oemURL), "schema") || noticed(rep, fileOf(t, out, schemaURL), "schema") {
 			t.Errorf("schema notices %+v; want the one outside the schemas alone", rep.Findings)
 		}
 		doc := decoded(t, bodyFor(t, out, sys))

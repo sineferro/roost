@@ -31,6 +31,20 @@ func TestShapesAdmitOnlyTheirClass(t *testing.T) {
 	}
 }
 
+// A secret is looked for with its padding and without, but one blank or byte 0xFF may be its own.
+func TestPaddedSecrets(t *testing.T) {
+	for v, want := range map[string][]string{
+		"rv-Pass-4471": {"rv-Pass-4471"}, "rv-Pass-4471\x00": {"rv-Pass-4471\x00", "rv-Pass-4471"},
+		"rv-Pass-4471  ": {"rv-Pass-4471  ", "rv-Pass-4471"}, "rv-Pass-4471 ": {"rv-Pass-4471 "},
+		"rv-Pass-4471\u00ff": {"rv-Pass-4471\u00ff"},
+	} {
+		c := newCollector(nil, nil)
+		if c.secretIf(v, true); !slices.Equal(c.secrets, want) {
+			t.Errorf("of %q the run looks for %q, want %q", v, c.secrets, want)
+		}
+	}
+}
+
 // A field's shapes are left to the scan of the output, but for those in a pseudonym's marked form, which it would
 // not report: a field collects them alone, a bare MAC included.
 func TestFieldCollectsMarked(t *testing.T) {

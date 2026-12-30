@@ -3,6 +3,7 @@
 package roostdir
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 
@@ -38,29 +39,32 @@ func (m *seen) runs(s *scenariofile.Scenario, table profile.Table) bool {
 	return s.Applies(m.offers, table.Rules[m.family].Roles)
 }
 
-// reaches are the bundles the scenario starts the machine on, from its start and its bundle steps, and whether each is the
-// machine's: a bundle its tree has. A bundle a step names with parameters is the one they make, and a placeholder that
-// names something the check cannot know is not the machine's.
+// atStart is the place of the bundle a scenario starts on.
+const atStart = "/start/bundle"
+
+// reaches are the bundles the scenario starts the machine on, from its start and its bundle steps, and the place of the
+// first that is not the machine's, "" where its tree has each. A bundle a step names with parameters is the one they
+// make, and a placeholder that names something the check cannot know is not the machine's.
 func (m *seen) reaches(start *scenariofile.Start, steps []scenariofile.Step,
-	with map[string]scenariofile.Param) ([]string, bool) {
+	with map[string]scenariofile.Param) ([]string, string) {
 	var out []string
 	if start != nil {
 		if !slices.Contains(m.bundles, start.Bundle) {
-			return nil, false
+			return nil, atStart
 		}
 		out = append(out, start.Bundle)
 	}
-	for _, st := range steps {
+	for i, st := range steps {
 		if st.Bundle == nil {
 			continue
 		}
 		named, known := scenariofile.Substitute(st.Bundle.Bundle, with)
 		if !known || !slices.Contains(m.bundles, named) {
-			return nil, false
+			return nil, fmt.Sprintf("/steps/%d/bundle", i)
 		}
 		out = append(out, named)
 	}
-	return out, true
+	return out, ""
 }
 
 // levels says whether s makes the level act, as a step, as an entry or as the act a step's schedule-add holds: a node
@@ -104,21 +108,21 @@ func (r *Roost) checkScenarios(table profile.Table, ms []*seen, held map[string]
 		if err := checkGolden(file, s, named); err != nil {
 			return err
 		}
-		for _, st := range s.Steps {
+		for i, st := range s.Steps {
 			if st.Client != nil && st.Client.Tool != "" {
 				if err := usesTool(held[st.Client.Tool], st.Client); err != nil {
-					return refused(file, err)
+					return refused(file, placed(err, "/steps/%d/client", i))
 				}
 			}
 		}
-		for _, role := range s.Roles {
+		for i, role := range s.Roles {
 			if !knows(table, role) {
-				return refused(file, ErrNoRole)
+				return refused(file, placed(ErrNoRole, "/roles/%d", i))
 			}
 		}
-		for n := range s.Machines {
+		for _, n := range slices.Sorted(maps.Keys(s.Machines)) {
 			if !slices.ContainsFunc(ms, func(m *seen) bool { return m.name == n }) {
-				return refused(file, ErrNoMachine)
+				return refused(file, placed(ErrNoMachine, "/machines/%s", n))
 			}
 		}
 		for _, m := range ms {
@@ -126,19 +130,22 @@ func (r *Roost) checkScenarios(table profile.Table, ms []*seen, held map[string]
 				continue
 			}
 			if m.platform == "" && levels(s) {
-				return refused(file, ErrNoLevel)
+				return refused(file, placed(ErrNoLevel, "machine %s", m.name))
 			}
-			start, with := s.Start, s.With
+			start, by, with := s.Start, "", s.With
 			if o := s.Machines[m.name]; o.Start != nil || o.With != nil {
 				if o.Start != nil {
-					start = o.Start
+					start, by = o.Start, "/machines/"+m.name
 				}
 				with = maps.Clone(s.With)
 				maps.Copy(with, o.With)
 			}
-			bundles, ok := m.reaches(start, s.Steps, with)
-			if !ok {
-				return refused(file, ErrNoBundle)
+			bundles, lacks := m.reaches(start, s.Steps, with)
+			if lacks == atStart {
+				lacks = by + lacks
+			}
+			if lacks != "" {
+				return refused(file, placed(ErrNoBundle, "%s, for machine %s", lacks, m.name))
 			}
 			m.starts = append(m.starts, bundles...)
 			acts.runs = append(acts.runs, actRun{m.name, with, table.Rules[m.family].Roles})

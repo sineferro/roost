@@ -87,8 +87,8 @@ func KindOfPointer(pointer string) SignalKind {
 // counterForm is how a definition that counts begins.
 var counterForm = regexp.MustCompile(`^\s*counter\s*\(`)
 
-// readingKinds are the kinds of the readings that a PMBus part takes, by the reading's name.
-var readingKinds = map[string]SignalKind{"vin": SignalVoltage, "vout": SignalVoltage, "iout": SignalCurrent,
+// ReadingKinds are the kinds of the readings that a PMBus part takes, by the reading's name.
+var ReadingKinds = map[string]SignalKind{"vin": SignalVoltage, "vout": SignalVoltage, "iout": SignalCurrent,
 	"pin": SignalPower, "temp": SignalTemperature}
 
 // kindDoubts are the counts of p that are of a kind which no count is, and the places that show a signal in another unit than
@@ -135,7 +135,7 @@ func (p *Platform) kindDoubts() (doubts []string) {
 				at := fmt.Sprintf("/recipes/%d/i2c/%d/signal", i, j)
 				shows(file, at, x.Signal, SignalTemperature) // only a sensor has one
 				for _, reading := range slices.Sorted(maps.Keys(x.Signals)) {
-					shows(file, at+"s/"+reading, x.Signals[reading], readingKinds[reading])
+					shows(file, at+"s/"+reading, x.Signals[reading], ReadingKinds[reading])
 				}
 			}
 		}

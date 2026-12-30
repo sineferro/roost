@@ -51,7 +51,7 @@ under the client's user, and a 401 to one with Basic credentials counts as a ref
 whose `origin` is `proxy`, with its answer: the BMC's account names and roles, which the client may never have asked for. It
 holds the role as a record of its own, `unknown` when it could not be read. No setting turns this off.
 
-Stop the relay with SIGINT or SIGTERM (Ctrl-C). It stops accepting and gives the requests in flight a fixed drain time
+Stop the relay with Ctrl-C (SIGINT), SIGTERM or SIGHUP. It stops accepting and gives the requests in flight a fixed drain time
 to finish. A second signal cuts them at once, and a third ends the run without waiting for the trace's writes.
 
 The relay sets no deadline of its own on a connection: not on the client's handshake or its wait for a request, nor
@@ -123,12 +123,13 @@ XML element. A field named for a user is swept as an account. Every query value 
 parameters is redacted too.
 
 A credential that a request shows is swept from the whole trace, wherever it stands as a word. One of three characters or
-fewer, or that is an ordinary word (`admin`, `root`, `public`), cannot be told from the word: it is redacted where it is
-the whole of a string or a header's value, after a credential's name, and in the answer to its own request. Any other
-place that holds it as it was spelled is a `kept-secret` finding, whose context names the member that held it, so the
-run exits 1: read those places, and waive each that is only the word. In any text of a trace a value that stands right
-beside a credential's name, as in `pass=...`, `--password ...`, `"BindPw": "..."` or `<Password>...</Password>`, and a
-`Basic` credential are redacted, whether or not a request showed them.
+fewer, or that is an ordinary word (`admin`, `root`, `public`), cannot be told from the word: it is redacted where it is the
+whole of a string or a header's value, after a credential's name, and in the answer to its own request. Any other is found [in
+the usual spellings of a BMC](capture.md#what-a-run-does-with-a-value-it-replaces) too. A place that still holds one as it was
+spelled is a `kept-secret` finding, whose context names the member that held it, so the run exits 1: read those places, and
+waive each that is only the word. In any text of a trace a value that stands right beside a credential's name, as in
+`pass=...`, `--password ...`, `"BindPw": "..."` or `<Password>...</Password>`, and a `Basic` credential are redacted, whether
+or not a request showed them.
 
 A BIOS setting that an attribute registry in the trace declares a password is redacted whatever its name is, in an answer's
 `Bios` resource and in a request that sets it, and swept from the rest where it looks like a secret; a short or plain one, such

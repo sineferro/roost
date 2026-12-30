@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/roost/crawl"
 	"github.com/sineferro/roost/platform/profile"
-	"github.com/sineferro/roost/redfish"
 	"github.com/sineferro/roost/testing/testkit"
 )
 
@@ -302,7 +302,7 @@ func TestSeeds(t *testing.T) {
 		"a backslash": "/registries/a\\b.json", "a control byte": "/registries/a\x01b.json", "a tab": "/redfish/v1/a\tb",
 		"a space": "/redfish/v1/a b", "a byte beyond ASCII": "/registries/caf\u00e9.json", "a relative path": "registries/x.json",
 		"an absolute URL": "https://bmc.example/registries/x.json", "an empty path": "",
-		"over the link length":       "/registries/" + strings.Repeat("a", redfish.MaxLink),
+		"over the link length":       "/registries/" + strings.Repeat("a", crawl.MaxLink),
 		"an Actions segment":         "/registries/Actions/x",
 		"an encoded Actions segment": "/registries/%41ctions/x",
 		"a dot segment encoded":      "/redfish/v1/%2E/x",

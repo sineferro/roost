@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/platform/profile"
-	"github.com/sineferro/roost/wire"
 )
 
 // Headers are hs as the wire writes them.

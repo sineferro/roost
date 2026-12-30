@@ -7,7 +7,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/sineferro/roost/wire"
+	"github.com/sineferro/libhootl/net/wire"
 )
 
 func splitTarget(target string) (p, query string) {

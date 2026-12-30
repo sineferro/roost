@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/sineferro/roost/internal/credential"
+	"github.com/sineferro/libhootl/redact/credential"
 )
 
 // loose is a stretch of a kept text that what stands before it, or its form, tells to be a site's own: a value after a label

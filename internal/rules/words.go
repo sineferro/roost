@@ -8,6 +8,7 @@ import (
 	"sync"
 	"unicode"
 
+	"github.com/sineferro/libhootl/redfish/dmtf"
 	"github.com/sineferro/roost/identity"
 )
 
@@ -28,16 +29,18 @@ type kind struct {
 	class  identity.Class
 	guess  Guess
 	number bool // a number is one too
+	key    bool // only a value in the form of a license key is one
 }
 
 var (
-	serialKind  = kind{identity.Serial, Worded, true}
-	nameKind    = kind{identity.Name, Worded, false}
-	accountKind = kind{identity.Account, Worded, false}
-	placeKind   = kind{identity.Name, Placed, false}
-	pinKind     = kind{identity.Secret, Worded, true}
-	uuidKind    = kind{identity.UUID, Worded, false}
-	macKind     = kind{identity.MAC, Worded, false}
+	serialKind  = kind{identity.Serial, Worded, true, false}
+	nameKind    = kind{identity.Name, Worded, false, false}
+	accountKind = kind{identity.Account, Worded, false, false}
+	placeKind   = kind{identity.Name, Placed, false, false}
+	pinKind     = kind{identity.Secret, Worded, true, false}
+	licenseKind = kind{identity.Secret, Worded, false, true}
+	uuidKind    = kind{identity.UUID, Worded, false, false}
+	macKind     = kind{identity.MAC, Worded, false, false}
 )
 
 // kinds are the last words of the names that a vendor gives what identifies a machine, a place, a person or a site, each
@@ -59,6 +62,7 @@ var kinds = kindsOf(map[kind]string{
 	accountKind: `user, user name, login, login name, logon name, login user, account name, admin name, operator name`,
 	placeKind:   `location, label`,
 	pinKind:     `pin, pin code`,
+	licenseKind: `license, licence, license code, licence code, activation code, product key, activation key, license key`,
 	uuidKind:    `guid, uuid`,
 	macKind:     `mac, mac address, mac addr, hw addr, hw address, hardware address`,
 })
@@ -183,16 +187,14 @@ var (
 		"is": true, "of": true, "on": true, "or": true, "s": true, "the": true, "this": true, "to": true, "with": true}
 )
 
-// vocabularyWords are the words that the names of the shipped vocabulary are made of, and their plurals; a letter alone is
+// vocabularyWords are the words that the names of the DMTF vocabulary are made of, and their plurals; a letter alone is
 // none.
 var vocabularyWords = sync.OnceValue(func() map[string]bool {
 	out := map[string]bool{}
-	if v, err := Shipped(); err == nil {
-		for name := range v.names {
-			for _, w := range Words(name) {
-				if len(w) > 1 {
-					out[w], out[w+"s"] = true, true
-				}
+	for name := range dmtf.Words().All() {
+		for _, w := range Words(name) {
+			if len(w) > 1 {
+				out[w], out[w+"s"] = true, true
 			}
 		}
 	}
@@ -206,8 +208,7 @@ func Setting(v string) bool {
 		strings.HasPrefix(v, "/redfish/") {
 		return true
 	}
-	vocab, err := Shipped()
-	return err == nil && vocab.HasFold(v)
+	return dmtf.Words().HasFold(v)
 }
 
 // Phrase says whether a string is made of the vocabulary's words, of those that join them and of numbers of up to three
@@ -256,7 +257,7 @@ func worded(names ...string) *entry {
 	if !ok {
 		return nil
 	}
-	if props, err := ShippedProperties(); err != nil || k.guess != Placed && props.Has(name) && !spoken(names) {
+	if k.guess != Placed && dmtf.Properties().Has(name) && !spoken(names) {
 		return nil
 	}
 	return &entry{Rule: Rule{Property: name, Action: ActionReplace, Class: string(k.class)}, name: name, kind: k}
@@ -271,12 +272,18 @@ func (e *entry) leaves(v string, number bool) bool {
 		return !e.kind.number || len(strings.Trim(v, "-0123456789")) > 1 || small.MatchString(v) && !strings.Contains(v, ".")
 	case Setting(v):
 		return true
+	case e.kind.key:
+		return !licenseKey.MatchString(Unpadded(v)) || !strings.ContainsAny(v, "0123456789")
 	case e.kind.class == identity.Secret:
 		return !digitsOnly(v)
 	}
 	return e.kind.guess == Placed && (strings.Contains(v, "/") || Phrase(v) ||
 		e.name == "ServiceLabel" && plainPlaces(v))
 }
+
+// licenseKey is a license key as vendors write one: five groups of as many letters and digits.
+var licenseKey = regexp.MustCompile(`^(?:[A-Za-z0-9]{4}(?:-[A-Za-z0-9]{4}){4}|[A-Za-z0-9]{5}(?:-[A-Za-z0-9]{5}){4}|` +
+	`[A-Za-z0-9]{6}(?:-[A-Za-z0-9]{6}){4})$`)
 
 // maxPlaces is the most places one service label names.
 const maxPlaces = 4

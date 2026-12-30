@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"encoding/hex"
 	"fmt"
+	"github.com/sineferro/libhootl/net/rmcp"
 	"slices"
 	"strconv"
 	"strings"
@@ -89,24 +90,24 @@ func (s *Scenario) EachIPMI(f func(step int, at string, c *IPMI) error) error {
 }
 
 // Privilege is the level of the step's session, an administrator's where it names none.
-func (s *IPMI) Privilege() ipmi.Privilege {
+func (s *IPMI) Privilege() rmcp.Privilege {
 	if s.Level == "" {
-		return ipmi.PrivilegeAdministrator
+		return rmcp.PrivilegeAdministrator
 	}
-	return ipmi.Privilege(slices.Index(privileges, s.Level) + 1) //nolint:gosec // one of four
+	return rmcp.Privilege(slices.Index(privileges, s.Level) + 1) //nolint:gosec // one of four
 }
 
 // Cipher is the cipher suite of the step's session, and whether IPMI defines it. That a client computes its algorithms it
 // does not say.
-func (s *IPMI) Cipher() (ipmi.Suite, bool) {
+func (s *IPMI) Cipher() (rmcp.Suite, bool) {
 	id := Num(defaultSuite)
 	if s.Suite != nil {
 		id = *s.Suite
 	}
 	if !isByte(id) {
-		return ipmi.Suite{}, false
+		return rmcp.Suite{}, false
 	}
-	return ipmi.LookupSuite(uint8(id)) //nolint:gosec // a byte
+	return rmcp.LookupSuite(uint8(id)) //nolint:gosec // a byte
 }
 
 // Refused says whether the step expects that its login is refused.

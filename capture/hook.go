@@ -5,8 +5,8 @@
 package capture
 
 import (
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/format/capdir"
-	"github.com/sineferro/roost/wire"
 )
 
 func hook(method, target string) (string, string) { return method, target }
