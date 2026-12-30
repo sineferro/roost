@@ -10,10 +10,9 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
-	"syscall"
 	"time"
 
-	"github.com/sineferro/roost/clock"
+	"github.com/sineferro/libhootl/clock"
 	"github.com/sineferro/roost/internal/atrest"
 	"github.com/sineferro/roost/program/config"
 	"github.com/sineferro/roost/program/exit"
@@ -67,11 +66,11 @@ func Main(ctx context.Context, env Env, set map[string]string) error {
 	return err
 }
 
-// signals is ctx ended by the first SIGINT or SIGTERM, and channels the second and the third close; stop lets
+// signals is ctx ended by the first of exit.Signals, and channels the second and the third close; stop lets
 // them go.
 func signals(parent context.Context) (ctx context.Context, second, third <-chan struct{}, stop func()) {
 	caught := make(chan os.Signal, 3)
-	signal.Notify(caught, os.Interrupt, syscall.SIGTERM)
+	signal.Notify(caught, exit.Signals()...)
 	ctx, cancel := context.WithCancel(parent)
 	again, last, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	go func() {

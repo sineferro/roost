@@ -22,12 +22,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/libhootl/testing/await"
 	"github.com/sineferro/roost/internal/record"
 	"github.com/sineferro/roost/internal/trace"
 	"github.com/sineferro/roost/program/exit"
 	"github.com/sineferro/roost/testing/stubbmc"
 	"github.com/sineferro/roost/testing/testkit"
-	"github.com/sineferro/roost/wire"
 )
 
 // refusedAtStart checks the rig's proxy, set up but not started, is refused at start with exit 2, sending nothing.
@@ -195,7 +196,7 @@ func walk(t *testing.T, queue int, stalled bool) walked {
 		}
 		w.answers = append(w.answers, okExchange(t, r, get(target, r.run.Addr())))
 		if i == 0 && stalled {
-			await(t, entered, "the writer stalled on the first line")
+			await.Within(t, entered, "the writer stalled on the first line")
 		}
 	}
 	release()
@@ -306,7 +307,7 @@ func TestContainment(t *testing.T) {
 				r.clk.Advance(3 * time.Second)
 				disk.half.Store(true)
 				answered(t, r, get("/redfish/v1/Systems", r.run.Addr()), 200)
-				await(t, disk.halved, "the line cut mid-write")
+				await.Within(t, disk.halved, "the line cut mid-write")
 				r.clk.Advance(2 * time.Second)
 				answered(t, r, get("/redfish/v1/Chassis", r.run.Addr()), 200)
 				_, e := r.stop()
@@ -410,7 +411,7 @@ func TestContainment(t *testing.T) {
 				if !bytes.HasPrefix(got, []byte("HTTP/1.1 200 ")) {
 					t.Errorf("the upload's answer: %.40q", got)
 				}
-				await(t, disk.stalled, "the sidecar's stalled write")
+				await.Within(t, disk.stalled, "the sidecar's stalled write")
 				r.cancel()
 				armed(t, timers, time.Minute)
 				r.clk.Advance(time.Minute)
@@ -448,7 +449,7 @@ func TestContainment(t *testing.T) {
 					for i := range sends {
 						okExchange(t, r, get("/redfish/v1/", r.run.Addr(), pad...))
 						if i == 0 {
-							await(t, entered, "the writer stalled on the first line")
+							await.Within(t, entered, "the writer stalled on the first line")
 						}
 					}
 					release()
@@ -476,7 +477,7 @@ func TestContainment(t *testing.T) {
 				flushed := onFlush(t)
 				r := newRig(t, script(), func(p *record.Proxy) { p.Queue = 1 })
 				answered(t, r, get("/redfish/v1/", r.run.Addr()), 200)
-				await(t, entered, "the writer stalled on the first line")
+				await.Within(t, entered, "the writer stalled on the first line")
 				r.clk.Advance(time.Second)
 				answered(t, r, get("/redfish/v1/Systems", r.run.Addr()), 200)
 				r.clk.Advance(time.Second)

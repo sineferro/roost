@@ -14,10 +14,10 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/redfish"
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/platform/profile"
-	"github.com/sineferro/roost/redfish"
-	"github.com/sineferro/roost/redfish/rfbody"
 )
 
 // Kind is what a quantity is.
@@ -284,7 +284,7 @@ func Scalars(r Resource, want map[string]bool) (map[string]Scalar, bool) {
 
 func read(r Resource, want map[string]bool) (*body, bool) {
 	bd := &body{path: r.Path, at: map[string]Scalar{}}
-	err := rfbody.VisitScalars(r.Body, maxScalars, func(p []byte, kind byte, at redfish.Span) error {
+	err := jsondoc.VisitScalars(r.Body, maxScalars, func(p []byte, kind byte, at jsondoc.Span) error {
 		if !kept(p) && !want[string(p)] {
 			return nil
 		}
@@ -557,7 +557,7 @@ func (b *builder) states(bd *body) {
 		case states[p]:
 			place.Rule = StateRule
 			b.add(place, Enum, lit.Text)
-		case partSerial.MatchString(p) && parts[rfbody.Namespace(bd.typ)] && serial(unpadded(lit.Text)):
+		case partSerial.MatchString(p) && parts[redfish.ResourceType(bd.typ)] && serial(unpadded(lit.Text)):
 			place.Rule = IdentityRule
 			b.serials[unpadded(lit.Text)] = append(b.serials[unpadded(lit.Text)], place)
 		case strings.HasPrefix(bd.typ, "#MetricReportDefinition.") && wildcardValue.MatchString(p):

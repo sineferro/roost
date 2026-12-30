@@ -16,7 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sineferro/roost/clock"
+	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/testing/await"
 	"github.com/sineferro/roost/internal/record"
 	"github.com/sineferro/roost/program/cli"
 	"github.com/sineferro/roost/program/commands"
@@ -103,13 +104,8 @@ func invoke(t *testing.T, args ...string) *invocation {
 // ended waits for the command to end and returns its exit code.
 func (inv *invocation) ended(t *testing.T) int {
 	t.Helper()
-	select {
-	case <-inv.done:
-		return inv.code
-	case <-time.After(failsafe):
-		t.Fatal("the command did not end")
-	}
-	return 0
+	await.Within(t, inv.done, "the command's end")
+	return inv.code
 }
 
 // listenAddr is the address the command's log says it listens on, once it says so; "" when it ends first.

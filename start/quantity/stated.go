@@ -6,100 +6,43 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"maps"
-	"regexp"
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
 	"github.com/sineferro/roost/platform"
+	"github.com/sineferro/roost/platform/binding"
 	"github.com/sineferro/roost/platform/statekey"
-	"github.com/sineferro/roost/redfish"
-	"github.com/sineferro/roost/redfish/rfbody"
 )
 
-// The bounds of stated rows: the rows, the bytes of a row's place and of its source, the holes in a row, the bytes
-// a body keeps for them, the places rows bind in all, and the paths and pointers tried against their templates.
-const maxRows, maxRowText, maxHoles, maxBodyBytes = 1 << 15, 1 << 10, 8, 16 << 20
+// The bounds of stated rows together: the rows, the bytes a body keeps for them, the places rows bind in all, and the paths
+// and pointers tried against their templates.
+const maxRows, maxBodyBytes = 1 << 15, 16 << 20
 
 const placeBound, tryBound = 1 << 16, 1 << 24
 
-// segment is one segment of a template: literal text, a hole that binds the text between pre and post, or a
-// selector that binds the index of the array member whose string member prop equals value. A pointer's literal
-// text and prop are as the pointer escapes them; value is the string itself.
-type segment struct {
-	pre, hole, post string
-	prop, value     string
-	selector        bool
-}
-
-// template is a stated row parsed: its place's path and pointer, its source as literal text and holes in turn, and
-// its transform and form, none where the row states none.
+// template is a stated row parsed, its transform and form none where the row states none.
 type template struct {
-	path, pointer []segment
-	source        []segment
-	transform     Transform
-	form          Form
+	path, pointer []binding.Segment
+	source        []binding.Segment
+	transform     binding.Transform
+	form          binding.Form
 }
 
 // parse reads a stated row as a template, or says why it cannot.
 func parse(r platform.StatedRow) (template, error) {
-	if len(r.At) > maxRowText || len(r.Source) > maxRowText {
-		return template{}, ErrTooLarge
+	t := template{transform: binding.Transform(r.Transform), form: binding.Form(r.Form)}
+	if !r.Stated || t.transform != "" && !slices.Contains(binding.Transforms, t.transform) ||
+		t.form != "" && !slices.Contains(binding.Forms, t.form) {
+		return template{}, binding.ErrRow
 	}
-	t := template{transform: Transform(r.Transform), form: Form(r.Form)}
-	if !r.Stated || t.transform != "" && t.transform != Floor {
-		return template{}, ErrRow
-	}
-	switch t.form {
-	case "", AsCaptured, Shortest, IntString:
-	default:
-		return template{}, ErrRow
-	}
-	path, pointer, ok := strings.Cut(r.At, "#")
-	if !ok || !strings.HasPrefix(path, "/") || !strings.HasPrefix(pointer, "/") {
-		return template{}, ErrRow
-	}
-	holes := map[string]bool{}
-	var err error
-	if t.path, err = segments(strings.Split(path[1:], "/"), false, holes); err != nil {
+	at, err := binding.ParsePlace(r.At)
+	if err != nil {
 		return template{}, err
 	}
-	if t.pointer, err = segments(splitPointer(pointer[1:]), true, holes); err != nil {
-		return template{}, err
-	}
-	n := 0
-	for _, s := range slices.Concat(t.path, t.pointer) {
-		if s.hole != "" {
-			n++
-		}
-	}
-	if n > maxHoles {
-		return template{}, ErrTooLarge
-	}
-	prefix := ""
-	for _, p := range []string{quantityPrefix, partPrefix} {
-		if strings.HasPrefix(r.Source, p) {
-			prefix = p
-		}
-	}
-	rest := strings.TrimPrefix(r.Source, prefix)
-	if rest == "" || prefix == "" && !keyStart.MatchString(rest) {
-		return template{}, ErrRow
-	}
-	t.source = append(t.source, segment{pre: prefix})
-	for rest != "" {
-		i := strings.IndexAny(rest, "{}")
-		if i < 0 {
-			t.source = append(t.source, segment{pre: rest})
-			break
-		}
-		j := strings.IndexByte(rest, '}')
-		if rest[i] != '{' || j < i || !holes[rest[i+1:j]] {
-			return template{}, ErrRow
-		}
-		t.source = append(t.source, segment{pre: rest[:i]}, segment{hole: rest[i+1 : j]})
-		rest = rest[j+1:]
-	}
-	return t, nil
+	t.path, t.pointer = at.Path, at.Pointer
+	t.source, err = binding.ParseSource(r.Source, at.Holes())
+	return t, err
 }
 
 // Source is what a row shows: a machine key, or "c:<component>" for a component's presence, which is no machine
@@ -107,17 +50,11 @@ func parse(r platform.StatedRow) (template, error) {
 // state, "<owner>.<name>": a region or a setting.
 type Source string
 
-const partPrefix = "c:"
-
-var quantityPrefix = statekey.Quantity("").String()
-
-var keyStart = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*\.`)
-
 // SourceOf is the source that shows k.
 func SourceOf(k statekey.Key) Source { return Source(k) }
 
 // Part is the component whose presence the source shows.
-func (s Source) Part() (string, bool) { return strings.CutPrefix(string(s), partPrefix) }
+func (s Source) Part() (string, bool) { return strings.CutPrefix(string(s), binding.PartPrefix) }
 
 // Key is the machine key the source names, and whether it names one.
 func (s Source) Key() (statekey.Key, bool) {
@@ -125,81 +62,10 @@ func (s Source) Key() (statekey.Key, bool) {
 	return k, err == nil
 }
 
-// source reads the text a stated row's source expands to: a presence, or a machine key within the characters a
-// source's names may hold.
-func source(text string) (Source, bool) {
-	if part, ok := strings.CutPrefix(text, partPrefix); ok {
-		return Source(text), platform.IsName(part)
-	}
-	k, ok := Source(text).Key()
-	return Source(text), ok && (k.Class() == statekey.QuantityKey || statekey.IsHoleText(text))
-}
-
-// splitPointer cuts a pointer template at each slash outside a selector's quoted value. A quote left open leaves
-// a segment no selector reads.
-func splitPointer(s string) []string {
-	var out []string
-	from, quoted := 0, false
-	for i := 0; i < len(s); i++ {
-		switch {
-		case s[i] == '"':
-			quoted = !quoted
-		case s[i] == '/' && !quoted:
-			out, from = append(out, s[from:i]), i+1
-		}
-	}
-	return append(out, s[from:])
-}
-
-// segments reads the segments of a path or a pointer, naming their holes in holes. Only a pointer takes a selector.
-func segments(parts []string, pointer bool, holes map[string]bool) ([]segment, error) {
-	var out []segment
-	for _, part := range parts {
-		seg, ok := parseSegment(part, pointer)
-		if !ok {
-			return nil, ErrRow
-		}
-		if seg.hole != "" {
-			holes[seg.hole] = true
-		}
-		out = append(out, seg)
-	}
-	return out, nil
-}
-
-func parseSegment(s string, pointer bool) (segment, bool) {
-	if name, sel, ok := strings.Cut(s, `="`); ok && pointer {
-		name, prop, ok := strings.Cut(strings.TrimPrefix(name, "{"), ":")
-		value, closed := strings.CutSuffix(sel, `"}`)
-		if !strings.HasPrefix(s, "{") || !ok || !closed || !holeName(name) || prop == "" ||
-			strings.ContainsAny(prop, `"={}`) || strings.Contains(value, `"`) {
-			return segment{}, false
-		}
-		return segment{hole: name, prop: prop, value: value, selector: true}, true
-	}
-	open, shut := strings.Count(s, "{"), strings.Count(s, "}")
-	if open == 0 && shut == 0 && !strings.Contains(s, `"`) {
-		return segment{pre: s}, true
-	}
-	i, j := strings.IndexByte(s, '{'), strings.IndexByte(s, '}')
-	if open != 1 || shut != 1 || j < i || !holeName(s[i+1:j]) || strings.Contains(s, `"`) {
-		return segment{}, false
-	}
-	return segment{pre: s[:i], hole: s[i+1 : j], post: s[j+1:]}, true
-}
-
-// holeName says whether s names a hole: a lower-case letter, then up to 15 lower-case letters or digits.
-func holeName(s string) bool {
-	if s == "" || len(s) > 16 || s[0] < 'a' || s[0] > 'z' {
-		return false
-	}
-	return strings.Trim(s, "abcdefghijklmnopqrstuvwxyz0123456789") == ""
-}
-
 // match binds the segments of a template to those of a path or pointer, in bound, or says they do not match. A
 // pointer's holes bind its text unescaped; sibling, for a pointer, reads a string member of the container a
 // selector looks into.
-func match(ts []segment, ps []string, bound map[string]string, sibling func(at int, prop string) (string, bool)) bool {
+func match(ts []binding.Segment, ps []string, bound map[string]string, sibling func(at int, prop string) (string, bool)) bool {
 	if len(ts) != len(ps) {
 		return false
 	}
@@ -207,32 +73,32 @@ func match(ts []segment, ps []string, bound map[string]string, sibling func(at i
 		p := ps[i]
 		var text string
 		switch {
-		case t.selector:
+		case t.Selector:
 			if strings.Trim(p, "0123456789") != "" || p == "" {
 				return false
 			}
-			if v, ok := sibling(i, t.prop); !ok || v != t.value {
+			if v, ok := sibling(i, t.Prop); !ok || v != t.Value {
 				return false
 			}
 			text = p
-		case t.hole == "":
-			if p != t.pre {
+		case t.Hole == "":
+			if p != t.Pre {
 				return false
 			}
 			continue
 		default:
-			if len(p) <= len(t.pre)+len(t.post) || !strings.HasPrefix(p, t.pre) || !strings.HasSuffix(p, t.post) {
+			if len(p) <= len(t.Pre)+len(t.Post) || !strings.HasPrefix(p, t.Pre) || !strings.HasSuffix(p, t.Post) {
 				return false
 			}
-			text = p[len(t.pre) : len(p)-len(t.post)]
+			text = p[len(t.Pre) : len(p)-len(t.Post)]
 			if sibling != nil {
-				text = redfish.Unescape(text)
+				text = jsondoc.Unescape(text)
 			}
 		}
-		if was, ok := bound[t.hole]; ok && was != text {
+		if was, ok := bound[t.Hole]; ok && was != text {
 			return false
 		}
-		bound[t.hole] = text
+		bound[t.Hole] = text
 	}
 	return true
 }
@@ -261,17 +127,17 @@ func Pointers(body []byte) []string {
 var errShape = errors.New("not JSON")
 
 // readBody is the scalars of body below its top. A body that is not JSON holds none; one over its bounds is
-// ErrTooLarge.
+// binding.ErrTooLarge.
 func readBody(body []byte) ([]place, map[string]place, error) {
 	var list []place
 	byPointer := map[string]place{}
 	kept := 0
-	err := rfbody.VisitScalars(body, maxScalars, func(p []byte, kind byte, at redfish.Span) error {
+	err := jsondoc.VisitScalars(body, maxScalars, func(p []byte, kind byte, at jsondoc.Span) error {
 		if len(p) == 0 {
 			return nil
 		}
 		if kept += 2*len(p) + at.End - at.Start; kept > maxBodyBytes {
-			return ErrTooLarge
+			return binding.ErrTooLarge
 		}
 		s := place{pointer: string(p), segs: strings.Split(string(p[1:]), "/"), kind: kind,
 			text: string(body[at.Start:at.End])}
@@ -287,8 +153,8 @@ func readBody(body []byte) ([]place, map[string]place, error) {
 		return nil
 	})
 	switch {
-	case errors.Is(err, ErrTooLarge) || errors.Is(err, rfbody.ErrTooMany):
-		return nil, nil, ErrTooLarge
+	case errors.Is(err, binding.ErrTooLarge) || errors.Is(err, jsondoc.ErrBound):
+		return nil, nil, binding.ErrTooLarge
 	case err != nil:
 		return nil, nil, nil
 	}
@@ -472,13 +338,13 @@ func walk(rs []Resource, rows []platform.StatedRow, lax bool) (map[string]Stated
 }
 
 // literalOf is the text of segments that hold no hole and no selector, joined by slashes, and whether they hold none.
-func literalOf(segs []segment) (string, bool) {
+func literalOf(segs []binding.Segment) (string, bool) {
 	parts := make([]string, len(segs))
 	for i, s := range segs {
-		if s.hole != "" || s.selector {
+		if s.Hole != "" || s.Selector {
 			return "", false
 		}
-		parts[i] = s.pre
+		parts[i] = s.Pre
 	}
 	return strings.Join(parts, "/"), true
 }
@@ -487,19 +353,18 @@ func literalOf(segs []segment) (string, bool) {
 func (t template) row(r Resource, pointer string, bound map[string]string) (Row, error) {
 	var src strings.Builder
 	for _, s := range t.source {
-		if s.hole != "" && !statekey.IsHoleText(bound[s.hole]) {
-			return Row{}, ErrRow
+		if s.Hole != "" && !statekey.IsHoleText(bound[s.Hole]) {
+			return Row{}, binding.ErrRow
 		}
-		src.WriteString(s.pre)
-		src.WriteString(bound[s.hole])
-		if src.Len() > maxRowText {
-			return Row{}, ErrTooLarge
+		src.WriteString(s.Pre)
+		src.WriteString(bound[s.Hole])
+		if src.Len() > binding.MaxText {
+			return Row{}, binding.ErrTooLarge
 		}
 	}
-	at, ok := source(src.String())
-	if !ok {
-		return Row{}, ErrRow
+	if !binding.IsSource(src.String()) {
+		return Row{}, binding.ErrRow
 	}
-	return Row{Path: r.Path, Pointer: pointer, Controller: r.Controller, Rule: StatedRule, Source: at,
+	return Row{Path: r.Path, Pointer: pointer, Controller: r.Controller, Rule: StatedRule, Source: Source(src.String()),
 		Form: t.form, Transform: t.transform}, nil
 }

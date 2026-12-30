@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/internal/trace"
 	"github.com/sineferro/roost/testing/stubbmc"
-	"github.com/sineferro/roost/wire"
 )
 
 // absolute is target in absolute form naming the run's own authority, its scheme in the case given.

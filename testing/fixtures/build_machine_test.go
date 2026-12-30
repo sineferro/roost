@@ -13,9 +13,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/redfish"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/platform/answerer"
-	"github.com/sineferro/roost/redfish"
 	"github.com/sineferro/roost/testing/build"
 	"github.com/sineferro/roost/testing/fixtures"
 	"github.com/sineferro/roost/testing/machines"

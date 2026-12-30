@@ -4,7 +4,6 @@ package roostdir_test
 
 import (
 	"errors"
-	"github.com/sineferro/roost/testing/testkit"
 	"os"
 	"path/filepath"
 	"strings"
@@ -12,13 +11,15 @@ import (
 	"testing"
 
 	"github.com/sineferro/roost/format/roostdir"
+	"github.com/sineferro/roost/testing/testkit"
 	"github.com/sineferro/roost/yamlfile"
 )
 
-// naming is a roost whose one scenario holds a client's output to the golden g, with the goldens given by name.
+// naming is a roost whose one scenario holds its second client's output to the golden g, with the goldens given by name.
 func naming(t testing.TB, goldens map[string]string) string {
 	t.Helper()
-	files := map[string]string{"scenarios/s.yaml": scClient("{auth: basic, args: [root], expect: {golden: g}}")}
+	files := map[string]string{"scenarios/s.yaml": scSteps("  - client: {name: redfishtool, auth: basic, args: [root]}\n" +
+		"  - client: {name: redfishtool, auth: basic, args: [root], expect: {golden: g}}\n")}
 	for name, body := range goldens {
 		files["goldens/"+name] = body
 	}
@@ -34,8 +35,8 @@ func TestGoldensChecked(t *testing.T) {
 	t.Run("a golden a scenario names that the roost lacks is refused, whether or not it has goldens", func(t *testing.T) {
 		for name, goldens := range map[string]map[string]string{"no goldens directory": nil, "other goldens": {"h": "a"}} {
 			err := checks(naming(t, goldens))
-			if want := "roost: scenarios/s.yaml names a golden the roost does not have"; !errors.Is(err, roostdir.ErrNoGolden) ||
-				!testkit.Says(err.Error(), want) {
+			const want = "roost: scenarios/s.yaml names a golden the roost does not have: /steps/1/client/expect/golden"
+			if !errors.Is(err, roostdir.ErrNoGolden) || !testkit.Says(err.Error(), want) {
 				t.Errorf("%s: Check = %v, want %q", name, err, want)
 			}
 		}

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sineferro/roost/internal/credential"
-	"github.com/sineferro/roost/wire"
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/libhootl/redact/credential"
 )
 
 func TestFieldOf(t *testing.T) {

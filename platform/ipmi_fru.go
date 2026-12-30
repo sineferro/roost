@@ -12,6 +12,7 @@ import (
 
 	"github.com/sineferro/roost/ipmi"
 	"github.com/sineferro/roost/ipmi/records"
+	"github.com/sineferro/roost/platform/binding"
 )
 
 // IPMIFRU is a FRU inventory device, by its areas or as bytes.
@@ -97,7 +98,7 @@ const (
 	// noDevice is the device id that IPMI reserves.
 	noDevice = 0xff
 	// partPrefix begins a source that is a part's presence.
-	partPrefix = "c:"
+	partPrefix = binding.PartPrefix
 	// customAt is the key of an area's further texts.
 	customAt = "custom/"
 )

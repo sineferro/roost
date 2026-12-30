@@ -98,6 +98,9 @@ func TestResolve(t *testing.T) {
 			}
 		}
 	})
+	if got := Resolve([]Kind{11, Policy}, Policy, 11); got != 11 {
+		t.Errorf("Resolve = %d, want 11, the first of the order", got)
+	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			if got := Resolve(capture, c.kinds...); got != c.want {

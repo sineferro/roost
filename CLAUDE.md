@@ -24,8 +24,8 @@ A BMC capture, a recorded trace, an identity map and a sanitizer key hold real n
 - A sanitized capture is not yet safe to share: it may be shared once its report has been read, `roost capture verify`
   exits 0 and it was looked through as `docs/security.md` says. A clean run does not prove that nothing is left.
   Captures live in a roost of their own, never in this repository.
-- `testing/testdata/` holds only vendored public mockups (`dmtf/`), and `testing/roost/` only invented values. Fixtures the
-  tests build from a seed are never committed.
+- `testing/roost/` holds only invented values. The public mockups of DMTF are in libhootl. Fixtures the tests
+  build from a seed are never committed.
 - Describe a suspected leak by location, class, length and shape, never by value, in reports, commits and issues alike.
 - Before any run against a real BMC, read the `capture-safely` skill.
 - Nothing in this repository names a real vendor or its product, a real site, a real unit or a client tool that is not
@@ -49,7 +49,7 @@ Judge every check by its exit code under `set -euo pipefail`. Never grep output 
 ```
 test -z "$(gofmt -l .)"
 go vet ./... && go vet -tags testhooks ./...
-make lint spdx
+make lint
 go test -tags testhooks -count=1 $PKGS && go test -count=1 $PKGS     # untagged too: the release build has no hooks
 go test -tags testhooks -race -count=1 $PKGS                         # where the change touches concurrency
 ```
@@ -72,12 +72,14 @@ go test -tags testhooks -race -count=1 $PKGS                         # where the
 
 - Tight code: no slop, no API without a caller, no knob nothing sets.
 - Standard library first, then the de facto library for the job: Cobra (only in `program/cli` and `cmd/roost`), `log/slog`,
-  `os.Root`, `go.yaml.in/yaml/v3` through `yamlfile`. Custom code needs a stated reason, as `wire` has: `net/http` canonicalises
-  headers and hides the bytes a capture must hold. Avoiding a dependency is not a reason.
+  `os.Root`, `go.yaml.in/yaml/v3` through `yamlfile`. Custom code needs a stated reason, as libhootl's
+  `wire` has: `net/http` canonicalises headers and hides the bytes a capture must hold. Avoiding a dependency is not a reason.
+- What describes no hardware and another project needs too is in [libhootl](https://github.com/sineferro/libhootl), and is changed
+  there: `clock`, `wire`, `credential`, `dirlock`, `tlscert`, `rmcp`. No copy of it here.
 - A package is public only because tyto imports it. Anything else goes under `internal/`. The root holds no Go file: the files
   of a roost and a capture are read under `format/`, what a node starts from is loaded under `start/`, and what a command is
   made of lies under `program/`.
-- No wall clock and no `math/rand` in logic. Time comes through the `clock` package.
+- No wall clock and no `math/rand` in logic. Time comes through libhootl's `clock`.
 - Vendor-neutral: a difference between machines is a difference in roost data. Never a branch on a vendor, product or
   firmware level.
 - The names in files are part of the formats: `roost/v1`, and a tool as `roost capture` and so on (`marker.Tool`). Old files

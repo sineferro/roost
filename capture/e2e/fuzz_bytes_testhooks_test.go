@@ -21,10 +21,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/program/commands"
 	"github.com/sineferro/roost/program/exit"
-	"github.com/sineferro/roost/redfish"
 	"github.com/sineferro/roost/testing/stubbmc"
 )
 
@@ -197,7 +197,8 @@ func rawAnswer(src *byteSource) (*stubbmc.Raw, string) {
 		case name == "X-Auth-Token" && tokenAt == 0:
 			token, tokenAt = value, b.Len()
 		case name == "Location" && locationAt == 0:
-			location, locationAt = value, b.Len()
+			// Whatever host the BMC gives its session, the run deletes it on the target.
+			location, locationAt = strings.TrimPrefix(value, "https://elsewhere.example"), b.Len()
 		}
 	}
 	var body []byte
@@ -534,7 +535,7 @@ func policyCaused(t *testing.T, d *capdir.Dir) bool {
 			return true
 		case i == root:
 			body, err := d.Body(l)
-			if l.Error == fmt.Sprintf("body over %d bytes", byteMaxBody) || err == nil && redfish.Refused(body) {
+			if l.Error == fmt.Sprintf("body over %d bytes", byteMaxBody) || err == nil && jsondoc.Faulty(body) {
 				return true
 			}
 		case l.Method == "POST":

@@ -111,7 +111,7 @@ func (p *plan) given(w *written, d docSweep, v givenValue, at int, path []string
 	told := d.given[at]
 	alone, only := v.doc()
 	doc, _, err := p.sweepDoc(w, docSweep{set: d.set, file: d.file, depth: 1, outer: path, outerIndex: index,
-		placed: told.placed, passwords: told.passwords, only: only}, alone)
+		placed: told.placed, passwords: told.passwords, only: only, pairs: d.pairs}, alone)
 	if err != nil {
 		return "", err
 	}

@@ -10,38 +10,42 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/format/marker"
 	"github.com/sineferro/roost/identity"
-	"github.com/sineferro/roost/internal/credential"
 	"github.com/sineferro/roost/internal/rules"
 	"github.com/sineferro/roost/internal/trace"
 )
 
 const zeroSum = "0000000000000000000000000000000000000000000000000000000000000000"
 
-// ownMatcher matches the secrets of line k's request in each notation the sweep knows; nil when it has none.
-func (t *traceIn) ownMatcher(k int) *matcher { return notations(t.own[k]) }
+// ownSearch is the search for the secrets of a line. Most lines of a trace carry the same token, and to prepare the search for a
+// long one takes longer than all else of a line.
+type ownSearch struct {
+	of    []string
+	scrub *credential.Scrub
+}
 
-// notations matches each of values in each notation the sweep knows; nil for none.
-func notations(values []string) *matcher {
-	var pats []string
-	seen := map[string]bool{}
-	for _, v := range values {
-		forms, err := identity.Notations(identity.Secret, v)
-		if err != nil {
-			forms = []string{v}
-		}
-		for _, f := range append(forms, url.QueryEscape(v)) {
-			if f != "" && !seen[f] {
-				seen[f] = true
-				pats = append(pats, f)
-			}
-		}
+// ownSecrets finds the secrets of line k's request, whatever their strength, and in capital or small letters too. One too long
+// to be looked for in every spelling is left to the sweep.
+func (t *traceIn) ownSecrets(k int) (*credential.Scrub, error) {
+	if t.last.scrub != nil && slices.Equal(t.last.of, t.own[k]) {
+		return t.last.scrub, nil
 	}
-	if len(pats) == 0 {
-		return nil
+	s, bytes := &credential.Scrub{}, 0
+	for _, v := range t.own[k] {
+		if len(v) > rules.MaxValue {
+			continue
+		}
+		if bytes += len(v); bytes > maxSpelledBytes {
+			return nil, errTraceSecrets
+		}
+		s.Add(v)
+		s.Add(strings.ToUpper(v))
+		s.Add(strings.ToLower(v))
 	}
-	return newMatcher(pats, false)
+	t.last = ownSearch{t.own[k], s}
+	return s, nil
 }
 
 // markers are the spans of the redactions s holds, which nothing is matched inside.
@@ -62,41 +66,26 @@ func markers(s string) [][2]int {
 	}
 }
 
-// blankOwn is s with each match of m redacted, in one pass from the start, the longest match at each offset taken
-// and nothing matched again inside it or inside a redaction s already holds; ASCII case aside.
-func blankOwn(m *matcher, s string) string {
-	if m == nil || s == "" {
-		return s
-	}
-	var hits [][2]int
-	m.each(s, false, func(at, n, _ int) bool {
-		hits = append(hits, [2]int{at, at + n})
-		return false
-	})
-	if len(hits) == 0 {
-		return s
-	}
-	slices.Reverse(hits)
-	marks := markers(s)
-	var b strings.Builder
-	last := 0
-	for _, h := range hits {
-		if h[0] < last || overlaps(marks, h[0], h[1]) {
-			continue
-		}
-		b.WriteString(s[last:h[0]])
-		b.WriteString(redaction(h[1] - h[0]))
-		last = h[1]
-	}
-	if last == 0 {
-		return s
-	}
-	b.WriteString(s[last:])
-	return b.String()
+// blank is s with every strong secret, and each of own's, redacted wherever it stands.
+func (t *traceIn) blank(own *credential.Scrub, s string) string {
+	return scrubbed(own, scrubbed(t.strong, s))
 }
 
-// blank is s with every strong secret, and each of own's, redacted wherever it stands.
-func (t *traceIn) blank(own *matcher, s string) string { return blankOwn(own, blankOwn(t.strong, s)) }
+// scrubbed is s with the secrets of by redacted, but for the redactions that it holds already.
+func scrubbed(by *credential.Scrub, s string) string {
+	if by == nil {
+		return s
+	}
+	var b strings.Builder
+	last := 0
+	for _, m := range markers(s) {
+		b.WriteString(by.String(s[last:m[0]]))
+		b.WriteString(s[m[0]:m[1]])
+		last = m[1]
+	}
+	b.WriteString(by.String(s[last:]))
+	return b.String()
+}
 
 // tell notes each common secret that s, as written at a place, holds as a word, spelled as it was: it may be the word
 // or the credential, so it stays, and a reader is told the name that held it.
@@ -117,7 +106,8 @@ func (t *traceIn) tell(w *written, at placeRef, s string) {
 }
 
 // sweepFields sweeps a header list of the record at at.
-func sweepFields(p *plan, w *written, t *traceIn, c *collector, at placeRef, fs []trace.Field, own *matcher) []trace.Field {
+func sweepFields(p *plan, w *written, t *traceIn, c *collector, at placeRef, fs []trace.Field,
+	own *credential.Scrub) []trace.Field {
 	if fs == nil {
 		return nil
 	}
@@ -154,7 +144,7 @@ func sweepFields(p *plan, w *written, t *traceIn, c *collector, at placeRef, fs 
 // settleDoc blanks a JSON document's secrets once the sweep is done: any one where it is a whole string or number, those
 // own matches anywhere, member names and numbers included, and those a string tells by a name beside them; what a string
 // still holds of the common ones is noted. prose says the document is one whose own words are public.
-func (t *traceIn) settleDoc(w *written, at placeRef, doc []byte, own *matcher, prose bool) ([]byte, error) {
+func (t *traceIn) settleDoc(w *written, at placeRef, doc []byte, own *credential.Scrub, prose bool) ([]byte, error) {
 	out, _, err := rewriteStrings(doc, nil, nil, func(v string, path []string, index []bool, _ int, num bool) string {
 		r := v
 		if t.all[v] {
@@ -175,7 +165,7 @@ func (t *traceIn) settleDoc(w *written, at placeRef, doc []byte, own *matcher, p
 }
 
 // settleText is settleDoc for text, or for bytes that are none.
-func (t *traceIn) settleText(w *written, at placeRef, s string, own *matcher) string {
+func (t *traceIn) settleText(w *written, at placeRef, s string, own *credential.Scrub) string {
 	s = blankPairs(t.blank(own, s))
 	t.tell(w, at, s)
 	return s
@@ -183,7 +173,8 @@ func (t *traceIn) settleText(w *written, at placeRef, s string, own *matcher) st
 
 // sweepSide is one sidecar of line k swept, coded again as it was read; what is coded in a way that is not read, or past
 // the budget, or cannot be read for what it holds is redacted.
-func sweepSide(p *plan, w *written, c *collector, t *traceIn, k int, l *trace.Line, sd side, own *matcher) ([]byte, error) {
+func sweepSide(p *plan, w *written, c *collector, t *traceIn, k int, l *trace.Line, sd side,
+	own *credential.Scrub) ([]byte, error) {
 	raw, err := t.load(sd.file)
 	if err != nil {
 		return nil, err
@@ -203,7 +194,7 @@ func sweepSide(p *plan, w *written, c *collector, t *traceIn, k int, l *trace.Li
 		if !whole && credService(string(l.RawPath), string(l.Path)) {
 			return ob.out(raw, []byte(redacted(string(data)))), nil
 		}
-		data = blanked(data, t.fieldsOf(t.attrs, l, sd, data))
+		data = blankedAs(data, func(data []byte) []field { return t.fieldsOf(t.attrs, l, sd, data) })
 	}
 	pieces := piecesOf(sideType(l, sd), data)
 	var out []byte
@@ -258,6 +249,7 @@ func redacted(s string) string {
 
 func writeTraceOut(p *plan, w *written, c *collector, t *traceIn, out string) error {
 	const tf = "trace/trace.jsonl"
+	t.strong = &p.sw.spelled.any
 	h := t.header
 	// An input's stamp is another run's; this run stamps its own output only once it is clean.
 	h.Sanitized = nil
@@ -360,7 +352,10 @@ func writeTraceLine(p *plan, w *written, c *collector, t *traceIn, tw *trace.Wri
 	said map[string]bool) error {
 	const tf = "trace/trace.jsonl"
 	orig := l
-	own := t.ownMatcher(k)
+	own, err := t.ownSecrets(k)
+	if err != nil {
+		return err
+	}
 	sw := func(s trace.Text) trace.Text { return trace.Text(blankPairs(p.field(w, tf, nil, string(s), false))) }
 	answer := func(s trace.Text) trace.Text { return trace.Text(t.blank(own, string(sw(s)))) }
 	l.Label = string(sw(trace.Text(l.Label)))
@@ -430,7 +425,7 @@ func writeTraceLine(p *plan, w *written, c *collector, t *traceIn, tw *trace.Wri
 			continue
 		}
 		b := **bp
-		var echo *matcher // an answer's part may echo its request's secrets, as its headers may
+		var echo *credential.Scrub // an answer's part may echo its request's secrets, as its headers may
 		if s == 1 {
 			echo = own
 		}
@@ -448,7 +443,7 @@ func writeTraceLine(p *plan, w *written, c *collector, t *traceIn, tw *trace.Wri
 		}
 		*bp = &b
 	}
-	err := eachSide(&orig, func(sd side) error {
+	err = eachSide(&orig, func(sd side) error {
 		data, err := sweepSide(p, w, c, t, k, &orig, sd, own)
 		if err != nil {
 			return err

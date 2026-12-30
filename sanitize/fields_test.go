@@ -3,10 +3,11 @@
 package sanitize
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
-	"github.com/sineferro/roost/internal/credential"
+	"github.com/sineferro/libhootl/redact/credential"
 )
 
 const (
@@ -56,7 +57,7 @@ func TestRequestFields(t *testing.T) {
 		"lines": {typ: "text/plain", body: "user: rvuser\npassword = tall fence \nmode = on\n",
 			want: "user: rvuser\npassword = <redacted:10> \nmode = on\n", users: "rvuser"},
 		"a command": {typ: "text/plain", body: "mount -o user=rvuser,pass=tall //h/s",
-			want: "mount -o user=rvuser,pass=<redacted:4> //h/s", users: "rvuser"},
+			want: "mount -o user=rvuser,pass=<redacted:10>", users: "rvuser"},
 		"a command's option": {typ: "text/plain", body: "login --password 'tall fence' now",
 			want: "login --password '<redacted:10>' now"},
 		"elements": {typ: "text/xml", body: "<a><x:Password>tall fence</x:Password><b>on</b></a>",
@@ -81,13 +82,30 @@ func TestRequestFields(t *testing.T) {
 	}
 }
 
+// A text is searched only where a word of pairWords or userWords stands, so every name that is read must hold one.
+func TestNamesHoldTheirWords(t *testing.T) {
+	names := slices.Concat(secretEnds, secretLastWords, []string{"password", "passwd", "pwd", "passphrase", "secret", "community",
+		"token", "credential", "authorization", "psk", "pass", "authenticationkey", "privkey", "keytab", "accesskeys", "auth"})
+	for _, n := range names {
+		if credField(n) && !hasFold(n, pairWords...) {
+			t.Errorf("%s is a credential's name and holds no word of one", n)
+		}
+	}
+	for _, n := range []string{"username", "user", "userid", "login", "loginname", "account", "accountname"} {
+		if !userName(n) || !hasFold(n, userWords...) {
+			t.Errorf("%s is a user's name and holds no word of one", n)
+		}
+	}
+}
+
 // Whatever a body holds, its fields stand in it, and once redacted it holds none that is not.
 func FuzzRequestFields(f *testing.F) {
 	for _, s := range []string{"a=1&password=x+y%2B",
 		"--b\r\nContent-Disposition: form-data; name=\"password\"\r\n\r\nx\r\n--b--",
 		`{"Password":"x","a":{"Key":7}}`, "password: x\nuser: y",
 		"<Password>x</Password>", "run --password x", "pass=<redacted:3>x",
-		`data={"Password":"x"}`, "auth=Basic x"} {
+		`data={"Password":"x"}`, "auth=Basic x", "!pAss==0 0",
+		"pAss:<0A>!00", "!pAss=0 )"} {
 		for _, typ := range []string{"", formType, "multipart/form-data; boundary=b"} {
 			f.Add("", typ, []byte(s))
 		}
@@ -101,7 +119,7 @@ func FuzzRequestFields(f *testing.F) {
 				t.Fatalf("a field at [%d, %d) of %d bytes", x.start, x.end, len(data))
 			}
 		}
-		out := blanked(data, fs)
+		out := blankedAs(data, func(data []byte) []field { return a.fields(name, typ, data, 0) })
 		if again := blanked(out, a.fields(name, typ, out, 0)); string(again) != string(out) && !credential.Marked(string(again)) {
 			t.Fatalf("%q became %q, then %q", data, out, again)
 		}
@@ -111,7 +129,7 @@ func FuzzRequestFields(f *testing.F) {
 // A credential in a text of an answer is told by the name beside it and redacted there; prose about one is left.
 func TestToldPairs(t *testing.T) {
 	for in, want := range map[string]string{
-		"mount -o user=x,pass=tall //h/s":     "mount -o user=x,pass=<redacted:4> //h/s",
+		"mount -o user=x,pass=tall //h/s":     "mount -o user=x,pass=<redacted:10>",
 		`login --password "tall fence" now`:   `login --password "<redacted:10>" now`,
 		`{"BindPw": "tall", "Mode": "on"}`:    `{"BindPw": "<redacted:4>", "Mode": "on"}`,
 		"bad password: tall":                  "bad password: <redacted:4>",
@@ -123,6 +141,7 @@ func TestToldPairs(t *testing.T) {
 		"PasswordMode=strict":                 "PasswordMode=strict",
 		"Basic instructions are in the guide": "Basic instructions are in the guide",
 		"pass=<redacted:4>":                   "pass=<redacted:4>",
+		"Authorization=Bearer <redacted:7>":   "Authorization=Bearer <redacted:7>",
 	} {
 		if got := blankPairs(in); got != want {
 			t.Errorf("%q became %q, want %q", in, got, want)
@@ -130,10 +149,103 @@ func TestToldPairs(t *testing.T) {
 	}
 }
 
+// A password goes whole however a log cuts, escapes or puts it, and whatever signs it holds.
+func TestToldPairsWhole(t *testing.T) {
+	for in, want := range map[string]string{
+		`log: password="tall fence`:                     `log: password="<redacted:10>`,
+		`body {"Password":"tall`:                        `body {"Password":"<redacted:4>`,
+		`req {\"User\":\"x\",\"Password\":\"tall\"} ok`: `req {\"User\":\"x\",\"Password\":\"<redacted:4>\"} ok`,
+		`req {\\\"Password\\\":\\\"tall\\\"} ok`:        `req {\\\"Password\\\":\\\"<redacted:4>\\\"} ok`,
+		`body="{\"Password\":\"tall" ok`:                `body="{\"Password\":\"<redacted:4>" ok`,
+		`{\"Password\":\"ta\\\"ll\",\"a\":1}`:           `{\"Password\":\"<redacted:8>\",\"a\":1}`,
+		`password="ta"ll" ok`:                           `password="<redacted:5>" ok`,
+		`password=[tall] ok`:                            `password=[<redacted:4>] ok`,
+		`password=(tall) ok`:                            `password=(<redacted:4>) ok`,
+		`password=<tall4> ok`:                           `password=<redacted:7> ok`,
+		`Password[tallfence7] set`:                      `Password[<redacted:10>] set`,
+		`password => tall`:                              `password => <redacted:4>`,
+		`password == tall`:                              `password == <redacted:4>`,
+		`password:= tall`:                               `password:= <redacted:4>`,
+		`password=[tall failed`:                         `password=<redacted:12>`,
+		`pwds ["tall","fence"]`:                         `pwds ["tall","fence"]`,
+
+		`{"a": {"Password": 48291133}}`:               `{"a": {"Password": <redacted:8>}}`,
+		`password="<redacted:4>`:                      `password="<redacted:4>`,
+		`set password=ta&ll failed`:                   `set password=<redacted:12>`,
+		`set password=ta,ll|7`:                        `set password=<redacted:7>`,
+		`set password=ta;ll'(<\7`:                     `set password=<redacted:10>`,
+		`set password=&tall`:                          `set password=<redacted:5>`,
+		`set password=7,tall`:                         `set password=<redacted:6>`,
+		`set password=tall fence 7, user=x`:           `set password=<redacted:12>, user=x`,
+		`user=a,password=b,mode=c`:                    `user=a,password=<redacted:1>,mode=c`,
+		`a?password=b&$top=7`:                         `a?password=<redacted:1>&$top=7`,
+		"password=tall fence\nfan 3 went":             "password=<redacted:10>\nfan 3 went",
+		`password=tall fence token=abc77 went`:        `password=<redacted:10> token=<redacted:5> went`,
+		`run --password=tall --user x`:                `run --password=<redacted:4> --user x`,
+		`run --password ta&ll now`:                    `run --password <redacted:5> now`,
+		`run --password tall, then`:                   `run --password <redacted:4>, then`,
+		`password: 'tall' in use`:                     `password: '<redacted:4>' in use`,
+		`<note>password=tall</note>`:                  `<note>password=<redacted:11>`,
+		`password=<redacted:4>&ll7 went`:              `password=<redacted:21>`,
+		`password=<redacted:4> went`:                  `password=<redacted:4> went`,
+		`password=tall sent Basic cnY6dGFsbA== twice`: `password=<redacted:34>`,
+	} {
+		if got := blankPairs(in); got != want {
+			t.Errorf("%q became %q, want %q", in, got, want)
+		}
+	}
+}
+
+// A password's name may have words after it, or stand in an element's attribute; some commands tell of one by an option.
+func TestToldPairsNames(t *testing.T) {
+	for in, want := range map[string]string{
+		"SNMP community string: tall":                         "SNMP community string: <redacted:4>",
+		"community name = tall":                               "community name = <redacted:4>",
+		"Password is: tall":                                   "Password is: <redacted:4>",
+		"password (new): tall":                                "password (new): <redacted:4>",
+		"password for user rv: tall":                          "password for user rv: <redacted:4>",
+		`<Attribute Name="Users.2#Password">tall</Attribute>`: `<Attribute Name="Users.2#Password"><redacted:4></Attribute>`,
+		`<Param name="password" value="tall"/>`:               `<Param name="password" value="<redacted:4>"/>`,
+		`<password><![CDATA[tall]]></password>`:               `<password><![CDATA[<redacted:4>]]></password>`,
+		"log: <Password>tall":                                 "log: <Password><redacted:4>",
+		"ipmitool -H h -p 623 -U rv -P tall chassis":          "ipmitool -H h -p 623 -U rv -P <redacted:4> chassis",
+		"curl -k -u rv:tall https://h/":                       "curl -k -u rv:<redacted:4> https://h/",
+		"curl --user rv:tall https://h/":                      "curl --user rv:<redacted:4> https://h/",
+		"curl --proxy-user=rv:tall https://h/":                "curl --proxy-user=rv:<redacted:4> https://h/",
+		"sshpass -p tall ssh h":                               "sshpass -p <redacted:4> ssh h",
+		"sshpass -p password=ta,ll ssh h":                     "sshpass -p <redacted:20>",
+		"token of password: tall":                             "token of password: <redacted:4>",
+	} {
+		if got := blankPairs(in); got != want {
+			t.Errorf("%q became %q, want %q", in, got, want)
+		}
+	}
+}
+
+// Where nothing says where a password ends, each text that it may be is looked for elsewhere, but for a very long one.
+func TestCandidates(t *testing.T) {
+	long := "tall" + strings.Repeat(" fence", 1+maxReading/6)
+	for v, want := range map[string][]string{
+		"tall":           {"tall"},
+		"tall, then":     {"tall,", "tall", "tall, then"},
+		"tall;fence. on": {"tall;fence.", "tall;fence", "tall", "tall;fence. on"},
+		`"tall" on`:      {"tall", `"tall" on`},
+		long:             {"tall"},
+	} {
+		if got := slices.Compact(candidates(v, true)); !slices.Equal(got, want) {
+			t.Errorf("%q may be %q, want %q", v, got, want)
+		}
+	}
+	if got := candidates("tall, then", false); !slices.Equal(got, []string{"tall, then"}) {
+		t.Errorf("a value whose end is known may be %q", got)
+	}
+}
+
 // A text redacted once tells no credential more.
 func FuzzToldPairs(f *testing.F) {
 	for _, s := range []string{"user=x,pass=tall", "--password 'a b' c", "password: tall, x", "Authorization: Basic cnY6dGFsbA==",
-		"<Password>tall</Password>", `"pw": "a\"b"`, "token=token=x", "key=<redacted:4>x"} {
+		"<Password>tall</Password>", `"pw": "a\"b"`, "token=token=x", "token=token A", "key=<redacted:4>x",
+		`pw:pw:" 0"`, "keY=<keY==0000"} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, s string) {

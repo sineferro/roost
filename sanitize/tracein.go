@@ -10,8 +10,9 @@ import (
 	"os"
 	"syscall"
 
+	"github.com/sineferro/libhootl/redact/credential"
+	"github.com/sineferro/libhootl/redfish/dmtf"
 	"github.com/sineferro/roost/format/marker"
-	"github.com/sineferro/roost/internal/rules"
 	"github.com/sineferro/roost/internal/trace"
 	"github.com/sineferro/roost/program/exit"
 )
@@ -39,15 +40,16 @@ type traceIn struct {
 	under  map[string]string            // the name each secret was first met under
 	own    map[int][]string             // the secrets of each line's request
 	owned  map[ownKey]bool
-	all    map[string]bool // every secret, of any strength
-	forced []string        // numeric secrets, swept everywhere
-	held   *matcher        // the common secrets, for finding their echoes
-	strong *matcher        // the strong secrets, blanked wherever they stand
+	last   ownSearch
+	all    map[string]bool   // every secret, of any strength
+	forced []string          // numeric secrets, swept everywhere
+	held   *matcher          // the common secrets, for finding their echoes
+	strong *credential.Scrub // the secrets of the run that no text holds by chance, blanked wherever they stand
 	// dropped are the records whose lines are log entries, left out; cleared those whose answers are log entry
 	// collections, which keep no member.
 	dropped, cleared map[int]bool
 	attrs            *attrIndex // what the registries tell of attributes
-	vocab            *rules.Vocabulary
+	vocab            *dmtf.Names
 	torn             bool // its last line was cut short, and left out
 }
 
@@ -57,6 +59,7 @@ type ownKey struct {
 }
 
 var (
+	errTraceSecrets = exit.Usagef("the secrets of one of the trace's requests are more than 1 MiB together")
 	errTraceLimit   = exit.Usagef("the trace passes a limit")
 	errTraceRead    = exit.Usagef("the trace is not one the proxy writes")
 	errTraceChanged = exit.Usagef("the trace changed while it was read")

@@ -57,6 +57,7 @@ func soundBy(t *testing.T, read importing, path string, want int) {
 }
 
 func TestRefusal(t *testing.T) {
+	t.Parallel()
 	t.Run("T-REPLAY-208", func(t *testing.T) {
 		machines.Each(t, nil, legMarked)
 		recs := []rec{native(root, serviceRoot), native(root+"/Systems", `{}`)}

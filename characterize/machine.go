@@ -11,6 +11,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/roost/format/machinefile"
 	"github.com/sineferro/roost/format/roostdir"
 	"github.com/sineferro/roost/start/importer"
 	"github.com/sineferro/roost/yamlfile"
@@ -30,11 +32,12 @@ func holds(s string) bool {
 	return len(s) <= maxShort && utf8.ValidString(s)
 }
 
-// machineFile is the machine file of the capture: one style for each controller that answered, drawn from the head of its
-// first answer, and each resource as a plain body under its style, a collection that came in pages as one, whose pages the
-// family's rules make; cuts are those that may be short. The bodies are the capture's as sanitized, which is the machine's
-// oracle made of it; what the file does not say, as the answers to what is missing, is left for its characteriser.
-func machineFile(ctx context.Context, o *opened, req Request) (data []byte, cuts []Cut, err error) {
+// machineFile is the machine file of the capture: one style for each controller that answered, drawn from the head of
+// its first answer, and each resource as a plain body under its style, a collection that came in pages as one, whose
+// pages the family's rules make; res is told those that may be short, and the resources whose paths no machine may hold.
+// The bodies are the capture's as sanitized, which is the machine's oracle made of it; what the file does not say, as
+// the answers to what is missing, is left for its characteriser.
+func machineFile(ctx context.Context, o *opened, req Request, res *Result) ([]byte, error) {
 	styles := Map{}
 	var resources List
 	have, paths := map[string]bool{}, map[string]bool{}
@@ -54,8 +57,12 @@ func machineFile(ctx context.Context, o *opened, req Request) (data []byte, cuts
 		if r.Defect != "" || !resourcePath.MatchString(at) || paths[c+at] {
 			continue
 		}
+		if why := machinefile.PathFault(at); why != "" {
+			res.Odd = append(res.Odd, Odd{shown(at), why})
+			continue
+		}
 		if err := spend(len(r.Body)); err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		body, ok := decodeBody(r.Body)
 		if !ok {
@@ -63,33 +70,33 @@ func machineFile(ctx context.Context, o *opened, req Request) (data []byte, cuts
 		}
 		body, cut, err := whole(o.store, r, body, spend)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		if cut != nil {
 			cut.At = shown(at)
-			cuts = append(cuts, *cut)
+			res.Cuts = append(res.Cuts, *cut)
 		}
 		paths[c+at] = true
 		if !have[c] {
 			have[c] = true
 			styles = append(styles, Member{c, styleOf(r.Headers)})
 		}
-		res := Map{{"path", at}, {"style", c}}
+		entry := Map{{"path", at}, {"style", c}}
 		if a := allowOf(r.Headers); a != "" {
-			res = append(res, Member{"allow", a})
+			entry = append(entry, Member{"allow", a})
 		}
-		resources = append(resources, append(res, Member{"body", body}))
+		resources = append(resources, append(entry, Member{"body", body}))
 	}
 	if len(resources) == 0 {
-		return nil, nil, ErrBounds
+		return nil, ErrBounds
 	}
 	slices.SortStableFunc(styles, func(a, b Member) int { return strings.Compare(a.Key, b.Key) })
-	data = Emit(document("Machine", Member{"family", o.store.Family()}, Member{"platform", req.Platform},
+	data := Emit(document("Machine", Member{"family", o.store.Family()}, Member{"platform", req.Platform},
 		Member{"styles", styles}, Member{"resources", resources}))
 	if err := o.roost.FitMachine(req.Machine, data); err != nil {
-		return nil, nil, machineRefusal(err)
+		return nil, machineRefusal(err)
 	}
-	return data, cuts, nil
+	return data, nil
 }
 
 // machineRefusal is err, a refusal of the machine file with the roost's machines, as a scaffold's: a file past its own
@@ -115,7 +122,7 @@ func header(hs []importer.Header, name string) string {
 
 // allowOf is the Allow header of an answer, empty where it has none that a machine file holds.
 func allowOf(hs []importer.Header) string {
-	if a := header(hs, "Allow"); holds(a) {
+	if a := header(hs, "Allow"); holds(a) && wire.Writable("Allow", a) {
 		return a
 	}
 	return ""
@@ -129,6 +136,9 @@ func styleOf(hs []importer.Header) Map {
 	var heads List
 	var tagged, drawn, typed bool
 	for _, h := range hs {
+		if !wire.Writable(h.Name, h.Value) {
+			continue
+		}
 		fill := map[string]string{"content-type": "${type}", "content-length": "${length}", "allow": "${allow}",
 			"date": "${date}", "link": "${link}"}[strings.ToLower(h.Name)]
 		switch {

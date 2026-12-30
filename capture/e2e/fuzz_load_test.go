@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/internal/capturetest"
 	"github.com/sineferro/roost/testing/stubbmc"
-	"github.com/sineferro/roost/wire"
 )
 
 // unsendable is what the stub refuses to put in a header.

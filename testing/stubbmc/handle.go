@@ -5,7 +5,7 @@ package stubbmc
 import (
 	"time"
 
-	"github.com/sineferro/roost/wire"
+	"github.com/sineferro/libhootl/net/wire"
 )
 
 // route is what the head of a request decides: who answers it. The body is read before the
@@ -29,7 +29,7 @@ type answer struct {
 
 // admit logs a request and routes it under one lock, so concurrent requests see ordinals in log
 // order. A request the log has no room for is refused, with idx -1.
-func (s *Server) admit(connID int, req *wire.Request) route {
+func (s *Server) admit(connID int, req *wire.IncomingRequest) route {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.clk.Now()
@@ -117,7 +117,7 @@ func unauthorised() *wire.Response {
 	return plain(401, wire.Header{Name: "WWW-Authenticate", Value: `Basic realm="stubbmc"`})
 }
 
-func (s *Server) resolve(req *wire.Request, rt route, body []byte) answer {
+func (s *Server) resolve(req *wire.IncomingRequest, rt route, body []byte) answer {
 	switch {
 	case rt.own != nil:
 		return answer{resp: rt.own}

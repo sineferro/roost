@@ -19,11 +19,11 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/platform/answerer"
-	"github.com/sineferro/roost/redfish"
-	"github.com/sineferro/roost/wire"
 )
 
 type swap struct{ from, to string }
@@ -64,7 +64,7 @@ func newPlan(p *Plant) (*plan, error) {
 		}) {
 			return nil, fmt.Errorf("fixtures: value %q is not UTF-8 or holds a control byte", v.Value)
 		}
-		notations, err := identity.Notations(v.Class, v.Value)
+		notations, err := Notations(v.Class, v.Value)
 		if err != nil {
 			return nil, err
 		}
@@ -78,7 +78,7 @@ func newPlan(p *Plant) (*plan, error) {
 			if !utf8.ValidString(name) {
 				return nil, fmt.Errorf("fixtures: original %q of %q is not UTF-8", name, v.Value)
 			}
-			from, err := identity.Notations(v.Class, name)
+			from, err := Notations(v.Class, name)
 			if err != nil {
 				return nil, fmt.Errorf("fixtures: original of %q: %w", v.Value, err)
 			}
@@ -119,11 +119,11 @@ func newPlan(p *Plant) (*plan, error) {
 	if p.Leaf == "" {
 		return pl, nil
 	}
-	notations, err := identity.Notations(identity.Cert, p.Leaf)
+	notations, err := Notations(identity.Cert, p.Leaf)
 	if err != nil {
 		return nil, err
 	}
-	// Notations has decoded and parsed it already.
+	// identity.Notations has decoded and parsed it already.
 	block, _ := pem.Decode([]byte(p.Leaf))
 	cert, _ := x509.ParseCertificate(block.Bytes)
 	pl.tls = capdir.TLSFacts{LeafSHA256: notations[2], Subject: cert.Subject.String(), Issuer: cert.Issuer.String()}
@@ -430,7 +430,7 @@ func locate(doc []byte, pointer string) (start, end int64, err error) {
 			return 0, 0, fmt.Errorf("fixtures: pointer %q does not start with a slash", pointer)
 		}
 		for _, step := range strings.Split(steps, "/") {
-			if err := enter(dec, redfish.Unescape(step)); err != nil {
+			if err := enter(dec, jsondoc.Unescape(step)); err != nil {
 				return 0, 0, fmt.Errorf("fixtures: pointer %q: %w", pointer, err)
 			}
 		}
@@ -514,7 +514,7 @@ func add(doc []byte, pointer, member, js string) ([]byte, error) {
 	if doc[start] != '{' {
 		return nil, fmt.Errorf("fixtures: the value at %q is not an object", pointer)
 	}
-	if _, _, err := locate(doc, pointer+redfish.Pointer(member)); err == nil {
+	if _, _, err := locate(doc, pointer+jsondoc.Pointer(member)); err == nil {
 		return nil, fmt.Errorf("fixtures: the object at %q has %q", pointer, member)
 	}
 	inserted := slices.Concat(name, []byte(": "), []byte(js))

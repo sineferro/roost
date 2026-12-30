@@ -12,9 +12,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/internal/fault"
-	"github.com/sineferro/roost/redfish"
 )
 
 // maxBody is the most bytes of a page or body a profile holds.
@@ -31,9 +32,6 @@ var typeName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]{0,127}$`)
 
 // statusWord is a word a Status's State or Health is written as.
 var statusWord = regexp.MustCompile(`^[A-Za-z]{1,64}$`)
-
-// headerName is a header field name: an HTTP token.
-var headerName = regexp.MustCompile("^[!#$%&'*+.^_`|~0-9A-Za-z-]+$")
 
 // invalid is the refusal of a family for says, which opens with the place where it has one.
 func invalid(says string) error { return fault.New(ErrInvalid, says) }
@@ -58,7 +56,9 @@ func (p Profile) check() error {
 	}); err != nil {
 		return err
 	}
-	if err := checkValues(reflect.ValueOf(p), ""); err != nil {
+	if err := eachValue(reflect.ValueOf(p), "", func(at string, from From, held any) error {
+		return fault.Below(checkValue(from, held), at)
+	}); err != nil {
 		return err
 	}
 	l, s := p.Listener, p.Sessions
@@ -86,7 +86,7 @@ func (p Profile) check() error {
 			return invalid("/sessions/" + a.key + "/value/status: " + badStatus)
 		}
 	}
-	if _, err := redfish.Members([]byte(s.Collection.V)); err != nil {
+	if _, err := jsondoc.Members([]byte(s.Collection.V)); err != nil {
 		return invalid("/sessions/collection/value: a session collection that is not one JSON object")
 	}
 	return fault.Below(s.Token.V.check(), "/sessions/token/value")
@@ -101,12 +101,34 @@ func memberTypes(e Errors) error {
 	})
 }
 
-// checkValues checks each value that v holds, a part of a profile at at, by the kind of what it holds: all but those of
-// IPMI, which checks its own.
-func checkValues(v reflect.Value, at string) error {
+// Messages gives f each message id that p answers with, with its place in p.
+func (p Profile) Messages(f func(at, id string)) {
+	_ = eachValue(reflect.ValueOf(p), "", func(at string, _ From, held any) error {
+		var r Refusal
+		switch v := held.(type) {
+		case Refusal:
+			r = v
+		case Rule:
+			at, r = at+"/refusal", v.Refusal
+		case Expansion:
+			at, r = at+"/refusal", v.Refusal
+		}
+		if r.Message != "" {
+			f(at+"/messageId", r.Message)
+		}
+		return nil
+	})
+	if id := p.Errors.NotAllowed.V; id != "" {
+		f("/errors/notAllowedMessageId/value", id)
+	}
+}
+
+// eachValue gives do each value that v holds, a part of a profile at at, in order of its keys: all but those of IPMI, which
+// checks its own. It stops at the first error.
+func eachValue(v reflect.Value, at string, do func(at string, from From, held any) error) error {
 	if value, ok := v.Interface().(sourcedValue); ok {
 		from, held := value.origin()
-		return fault.Below(checkValue(from, held), at+"/value")
+		return do(at+"/value", from, held)
 	}
 	switch v.Kind() {
 	case reflect.Map:
@@ -117,7 +139,7 @@ func checkValues(v reflect.Value, at string) error {
 			if s, ok := k.Interface().(Surface); ok && s == Report && v.Type().Elem() == reflect.TypeFor[Value[Invalid]]() {
 				return invalid(at + ": an invalid form for the reports, or a status word that is not one")
 			}
-			if err := checkValues(v.MapIndex(k), at); err != nil {
+			if err := eachValue(v.MapIndex(k), at, do); err != nil {
 				return err
 			}
 		}
@@ -127,7 +149,7 @@ func checkValues(v reflect.Value, at string) error {
 			if v.Type().Field(i).Type == ipmiType {
 				continue
 			}
-			if err := checkValues(v.Field(i), at+"/"+key); err != nil {
+			if err := eachValue(v.Field(i), at+"/"+key, do); err != nil {
 				return err
 			}
 		}
@@ -179,7 +201,7 @@ func (r Refusal) check() error {
 	switch {
 	case r.Status != 0 && !final(r.Status):
 		return invalid("/status: " + badStatus)
-	case strings.ContainsAny(r.Location, "\r\n\x00"):
+	case !wire.Writable("Location", r.Location):
 		return invalid("/location: " + badHeader)
 	}
 	return nil
@@ -264,7 +286,7 @@ func checkHead(head [][]string) error {
 
 // headerOK says whether h is the name and the value of a header, on one line.
 func headerOK(h []string) bool {
-	return len(h) == 2 && headerName.MatchString(h[0]) && !strings.ContainsAny(h[1], "\r\n\x00")
+	return len(h) == 2 && wire.Writable(h[0], h[1])
 }
 
 // final reports whether n is a final HTTP status.

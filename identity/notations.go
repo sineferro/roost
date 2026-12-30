@@ -5,9 +5,7 @@ package identity
 import (
 	"crypto/sha256"
 	"crypto/x509"
-	"encoding/base64"
 	"encoding/hex"
-	"encoding/json/jsontext"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -15,7 +13,8 @@ import (
 	"strings"
 )
 
-// Notations returns each form value is written in for its class.
+// Notations returns each form that value is written in for its class. A secret has its own alone, as the encoders that may spell
+// it otherwise are for package credential of libhootl to know.
 func Notations(c Class, value string) ([]string, error) {
 	if value == "" {
 		return nil, errors.New("identity: empty value")
@@ -102,23 +101,6 @@ func certNotations(value string) ([]string, error) {
 		pairs[i] = bare[2*i : 2*i+2]
 	}
 	return []string{value, strings.ToUpper(strings.Join(pairs, ":")), bare}, nil
-}
-
-func secretNotations(value string) ([]string, error) {
-	quoted, err := jsontext.AppendQuote(nil, value)
-	if err != nil {
-		return nil, errNotOfClass
-	}
-	var percent strings.Builder
-	for _, b := range []byte(value) {
-		if b >= 'A' && b <= 'Z' || b >= 'a' && b <= 'z' || b >= '0' && b <= '9' || strings.IndexByte("-._~", b) >= 0 {
-			percent.WriteByte(b)
-		} else {
-			fmt.Fprintf(&percent, "%%%02X", b)
-		}
-	}
-	encoded := base64.StdEncoding.EncodeToString([]byte(value))
-	return []string{value, string(quoted[1 : len(quoted)-1]), percent.String(), encoded}, nil
 }
 
 // Unpad is a dotted quad of decimal octets, each of one to three digits, with the zeros that pad them removed.

@@ -130,9 +130,9 @@ pinned, and then refuses `ca`.
 - `--rules NAMES`: more rule files, comma-separated, each built in or in the roost's `sanitizer/` directory.
   `base` is always applied. A file is read before anything is sent, so a bad one exits 2.
 - `--out DIR`: write the sanitized capture there instead of into the roost. It must be new.
-- `--auth basic`: use Basic auth instead of a session. It is also the way where the BMC names the session that a login made by
-  another host or port than `--target` has, as one behind a forwarded port may: the run takes no such session, exits 11 and
-  says that one may be left on the BMC. Else give as `--target` the name or address that the BMC uses.
+- `--auth basic`: use Basic auth instead of a session. A session works behind a forwarded port too: the BMC may name the one that
+  a login made by its own host and port, or in the answer's body alone, and the run takes the path and deletes it at `--target`.
+  A name that is no direct child of the session collection it does not take: it exits 11 and says that one may be left on the BMC.
 - `--max-requests`, `--max-runtime`: the caps that are flags. A run that reaches one exits 10 and can be resumed.
 - `--no-probes`, `--pass2 default|all|none`, `--controller`, `--note`.
 - `--state a,b`: the named states the unit was in, which only the operator at the chassis knows, such as `psu2-pulled`: at
@@ -171,11 +171,13 @@ leftover, which holds nothing to resume: capture again, and remove it if it is i
 
 ## Check before you share
 
-Read the report. It lists counts, what was dropped, what was kept in place, and any findings, by location and never by
-value. Its `kept` does show text: each string of the output, up to a bound, that no rule knows and that is no setting, link or
-component's name, by the member, header or label that holds it. The run's last words say how many there are. Look in it for your
-hosts, places, people and customers; put what you find in a rule file or a denylist, and sanitize the raw capture again. A
-clean run says that nothing known is left, not that nothing is. Then run the residual scan alone and read its exit code:
+Read the report. It lists counts, what was dropped, what was kept in place, and any findings, by location and never by value.
+Its `kept` does show text: each string of the output that no rule knows and that is no setting, link or component's name, by the
+member, header or label that holds it, the suspicious ones first. What it has no room for is a `not-shown` finding,
+which says how many of the texts may hold a secret; a waiver of it gives that number as its `length`. The run's
+last words say how many there are. Look in it for your hosts, places, people and customers; put what you find in a rule file or
+a denylist, and sanitize the raw capture again. A clean run says that nothing known is left, not that nothing is. Then run the
+residual scan alone and read its exit code:
 
 ```
 roost capture verify --in ~/roosts/lab/captures/sanitized/lab1-20261208T130052Z
@@ -238,7 +240,7 @@ that times out twice is not sent again, whatever `retries` says.
 - **10**: a cap, the [load contract](#how-a-run-spares-the-bmc), a signal or a write error stopped the run. Nothing is
   sanitized. Resume it, but for a stop of `max-bodies` or `max-line` in `capture.json`: the capture passed a bound no run
   raises, and it ends. After a write error, such as a full disk, make room first: the log says `the output could not be
-  written`, and `capture.json` may name no stop. The first SIGINT (Ctrl-C) or SIGTERM stops the run, which then logs out. A
+  written`, and `capture.json` may name no stop. The first SIGINT (Ctrl-C), SIGTERM or SIGHUP stops the run, which then logs out. A
   second gives up on the logout, so a session may be left on the BMC, and a third ends the process at once. A resume deletes
   the sessions left.
 - **11**: the BMC refused the credentials: a login answered 401 or 403, which is never sent again, or a resource the
@@ -296,7 +298,7 @@ as a capture run's does. `--roost` is ignored when `--out` is given, but for fin
 The report goes beside the output unless `--report` names it, at a path that git must ignore inside a git work tree. The
 exit codes are 0 clean, 1 findings (the output stays marked), 2 usage or stopped, 5 internal.
 
-Stop a run with Ctrl-C (SIGINT) or SIGTERM: it exits 2 and takes back what it wrote, the output, the report and the identity
+Stop a run with Ctrl-C (SIGINT), SIGTERM or by closing its terminal (SIGHUP): it exits 2 and takes back what it wrote, the output, the report and the identity
 map. One whose output is whole by then ends as it would have. A second signal ends the process at once and leaves what is
 written, which is raw data: remove it.
 
@@ -368,7 +370,7 @@ a version, a family or a locator, and of any other field each that holds more th
 to three digits. Look in it for serial numbers, hosts, places and owners, and search the output for the names that you know. A
 clean run says that nothing known was found, and not that nothing is left. `kept` does not hold all of the output:
 
-- It is absent while a finding is not waived.
+- It is absent while a finding is not waived, unless all of these are of the kind `notice`.
 - It stops at 1000 texts of a file or 1 MiB of them, and counts the rest.
 - It leaves out the registers that `lspci` prints below a capability, whatever a line says, and what is held to a form or a
   list of words: places on a bus and the names in `sys-devices`. Look through those for a name that is yours. [The
@@ -393,7 +395,8 @@ clean run says that nothing known was found, and not that nothing is left. `kept
 
 The rules name the schemas' properties that hold an identifier, a place, a person or a host. A member that no rule names, as in a
 vendor's `Oem`, is classed by the last words of its name: `ChassisSN`, `serial_number`, `BMCHostName`, `LastLoginUser`,
-`SysContact` and `AdminPin` are replaced, and `SerialConsole` or `HostPowerState` are not. There a value of the schemas'
+`SysContact` and `AdminPin` are replaced, and `SerialConsole` or `HostPowerState` are not. A `License` or `ActivationCode` is a
+secret where it is a key of five groups (`XXXXX-XXXXX-XXXXX-XXXXX-XXXXX`). There a value of the schemas'
 vocabulary, a word such as `true` or `Enabled`, a date, a small number and a link of the tree stay. So it goes with a header and
 with a metric's label. The number that a proxy or server gave a request is redacted, and the hosts in `Via`, `X-Served-By` and
 `X-Forwarded-For` are replaced. Where such a header has several words, as `node bmc-r07 rack R12`, those are replaced that are
@@ -428,16 +431,56 @@ made from. Then each is replaced, in whatever spelling either is written, and [t
 of decimal digits alone, which may be a serial number, only in the spellings that were found, unless the address tells it. roost v0.4.0 and earlier left those with colons as well, and told of them in the report's `kept`
 alone: verify such an output with this release, and where that finds one, sanitize the raw capture again.
 
-A value a rule classes as a secret is redacted where it stands and swept from the rest of the capture. When the value
-is an ordinary word, a member name or enum value of the DMTF schemas, or a string a vocabulary rule's member such as
-`Manufacturer` holds alone that no rule also gives as a name, it is redacted where the rule classed it and replaced
-wherever it stands inside a longer string, in its percent-encoded and base64 forms too. Where a string holds the word
-whole, as an enum value or an `Id` does, it is kept, since replacing it would rewrite every schema and resource that
-uses the word, and each such place is listed for review. Member names keep it as well, and so does a URL or a pointer
-where the word is a whole segment of its path, a place also listed for review; text after a URL or a file's path is
-swept as any text is. Default passwords such as `admin` or `password` are such words, so read those places before you
-share the capture. A password in a URL is swept the same way, unless it is such a word or has three characters or fewer:
-then it is redacted in the URL alone.
+A value a rule classes as a secret is redacted where it stands and swept from the rest of the capture. When the value is an
+ordinary word, a member name or enum value of the DMTF schemas, or a string a vocabulary rule's member such as `Manufacturer`
+holds alone that no rule also gives as a name, it is redacted where the rule classed it and replaced wherever it stands inside
+a longer string. Where a string holds the word whole, as an enum value or an `Id` does, it is kept, since replacing it would
+rewrite every schema and resource that uses the word, and each such place is listed for review. Member names keep it as well,
+and so does a URL or a pointer where the word is a whole segment of its path, a place also listed for review; text after a URL
+or a file's path is swept as any text is. Default passwords such as `admin` or `password` are such words, so read those places
+before you share the capture. A password in a URL is swept the same way, unless it is such a word or has three characters or
+fewer: then it is redacted in the URL alone.
+
+A BMC may repeat a secret in another spelling: `&` as `&amp;`, `%26` or `\u0026`. The sweep finds a secret of four bytes or
+more in the usual escapes of HTML, XML, JSON, URLs and program text, also in two of these, one within the other, and in hex or
+base64, as in the base64 of `user:password`. It replaces the secret inside a longer word too, unless the secret is common:
+shorter than 8 bytes, or shorter than 16 and all letters or all digits. A common one it replaces only where it stands as a
+word of its own.
+
+A text may tell of a secret by a name beside it, as `password=...`, `"Token": "..."`, `<Secret>...</Secret>`, `--password ...`
+or `ipmitool -P ...`. The value is redacted there, and looked for elsewhere if it looks like a secret. A value in quotes,
+escaped or not, or in brackets ends with them. A token or a key ends at a blank or one of ``, ; & | " ' ( ) [ ] { } < > \``. A
+password, a community or another word that a person chooses may hold any of these, so where it has no closing quote or bracket
+all is redacted up to the next `name=` or `name: ` after a blank or one of `, ; & |`, or else to the end of the line. In `set
+password=tall fence failed, user=x` that takes `failed` too, and the length that the redaction gives counts it. Some values
+stay, as they are rarely secrets: a plain word after a colon with more words after it, as in `password: the user must set it`,
+a word such as `none`, a number of fewer than four digits, and a word in angle brackets. So does a password that no such sign
+tells of, as in `password changed to tall`: look for these in the report's `kept`.
+
+A secret, a serial number or any other original goes too where a text spells it by the numbers of its bytes: four or more in
+hex or in decimal, with nothing, blanks, commas, colons, dashes, dots or a line's end between them, with `0x` or `\x` before
+each or not, one byte a character or two, or in a dump with its offsets and its column of text. So does one in base64 or hex
+that line breaks split, and a serial number in base64 of 12 characters or more. The run of numbers is redacted whole. In an
+array of JSON whose elements are such bytes, in rows too, each number becomes 0, and the report's `review` lists the first.
+Where the elements are lines of a dump, those that the original stands on are redacted. A name or an address in base64 stays,
+as does a name of letters alone in any of these.
+
+A MAC address, a UUID and an IPv6 address go also where the numbers are its own bytes, as `11 02 00 5e 5a 7e 91` in an answer
+of IPMI, a UUID in the byte orders of IPMI and of SMBIOS too. An IPv4 address has only four bytes, which other numbers may
+equal by chance: it goes only where they stand alone or after one more byte, and only if three of them are 10 or more. So `0
+10 44 17 93` goes, and `10 0 0 1` stays, as does an address in the middle of longer raw data. Nothing tells of these, so
+search a dump for them yourself. Bytes written in reverse, in words with their last byte first, in octal, or one a member of
+an object are not read either.
+
+It does not replace a secret that is escaped and then in base64 or hex, or that is in another character set, compressed or
+hashed. As a check, the run decodes what it wrote, up to three codings deep, and looks for each secret again. One it finds is a
+`kept-secret` finding, and the run exits 1. A common secret counts there only where it is the password of a `user:password` in
+hex or base64. The check knows only the secrets that the run found. `roost capture verify` knows none: it looks for what has the
+shape or the place of a secret, so it cannot find a password that a BMC repeats in plain text.
+
+A capture run removes the password it logs in with before it writes a body, in the same spellings. The JSON of the body counts
+as one of the two escapes. So the password can stay in a string that holds JSON which holds it escaped again, and nothing
+tells you: the sanitizer does not know that password. Use an account made for the capture, and change its password after it.
 
 A BIOS setting under a name that reads as a credential's is no `credential` finding when the attribute registry the `Bios`
 resource names, held in the capture, declares that attribute an enumeration and lists the value: it is one of a fixed set of

@@ -12,10 +12,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/capture"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/program/config"
-	"github.com/sineferro/roost/wire"
 )
 
 // Nothing a capture at the capture tool's defaults can make passes the bounds the sanitizer reads it under by

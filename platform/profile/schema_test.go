@@ -3,18 +3,16 @@
 package profile
 
 import (
-	"flag"
 	"maps"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/testing/update"
 	"github.com/sineferro/roost/testing/tagdump"
 	"github.com/sineferro/roost/yamlfile"
 )
-
-var update = flag.Bool("update", false, "rewrite testdata/roost-schema.txt")
 
 const schemaGolden = "testdata/roost-schema.txt"
 
@@ -66,7 +64,7 @@ func TestRoostSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := tagdump.Golden(schemaGolden, out, *update); err != nil {
+	if err := tagdump.Golden(schemaGolden, out, update.Asked()); err != nil {
 		t.Error(err)
 	}
 }

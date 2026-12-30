@@ -71,7 +71,7 @@ func (pr *paired) write(j *job, s *settings) (*scanResult, *written, error) {
 		}
 		j.undo = append(j.undo, removing(dir.Path))
 		if err := writeTraceOut(j.plan, w, j.c, pr.t, dir.Path); err != nil {
-			if errors.Is(err, errTraceChanged) || errors.Is(err, errTraceLimit) {
+			if errors.Is(err, errTraceChanged) || errors.Is(err, errTraceLimit) || errors.Is(err, errTraceSecrets) {
 				return nil, nil, err
 			}
 			return nil, nil, refusal(exit.Internal, "the trace could not be written")

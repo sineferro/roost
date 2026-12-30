@@ -46,7 +46,7 @@ func TracePlant(authority string) *Plant {
 		jsonType = "application/json"
 	)
 	q := strconv.Quote
-	pw, _ := identity.Notations(identity.Secret, TracePassword)
+	pw, _ := Notations(identity.Secret, TracePassword)
 	escaped, percent, encoded := pw[1], pw[2], pw[3]
 	basic := "Basic " + base64.StdEncoding.EncodeToString([]byte(TraceBasic))
 	ct := func(t string) [2]string { return [2]string{"Content-Type", t} }
@@ -57,7 +57,7 @@ func TracePlant(authority string) *Plant {
 	for _, s := range []string{TracePassword, TraceToken, TraceBearer, TraceCookie, TraceVendor, TraceSessionH,
 		TraceAuthKey, TraceBasic} {
 		p.Values = append(p.Values, Value{Class: identity.Secret, Value: s})
-		notations, _ := identity.Notations(identity.Secret, s)
+		notations, _ := Notations(identity.Secret, s)
 		for _, n := range notations {
 			echoes.WriteString("echo " + n + "\n")
 		}

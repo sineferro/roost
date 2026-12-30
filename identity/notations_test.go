@@ -92,7 +92,7 @@ func TestNotations(t *testing.T) {
 	t.Run("every other class gives the value as given", func(t *testing.T) {
 		for _, c := range []identity.Class{
 			identity.Serial, identity.IP, identity.Name, identity.Account,
-			identity.Freetext, identity.Timestamp, identity.Session,
+			identity.Freetext, identity.Timestamp, identity.Session, identity.Secret,
 		} {
 			for _, v := range []string{"S-PLANTED-0001", "02:00:00:A1:B2:C3", " Mixed Case, spaced "} {
 				got, err := identity.Notations(c, v)
@@ -100,21 +100,6 @@ func TestNotations(t *testing.T) {
 					t.Errorf("Notations(%s, %q) = %q, %v; want just the value", c, v, got, err)
 				}
 			}
-		}
-	})
-	t.Run("a secret gives itself raw, JSON-escaped, percent-encoded and base64", func(t *testing.T) {
-		for _, c := range []struct{ secret, percent, base64 string }{
-			{"Pl@nted\"pa/ss+wd\\x\n~", "Pl%40nted%22pa%2Fss%2Bwd%5Cx%0A~", "UGxAbnRlZCJwYS9zcyt3ZFx4Cn4="},
-			{"pa55~~~", "pa55~~~", "cGE1NX5+fg=="},
-			{"a b-._*\u00e9", "a%20b-._%2A%C3%A9", "YSBiLS5fKsOp"},
-			{"<a&b>\t\x01\u00e9\u2028", "%3Ca%26b%3E%09%01%C3%A9%E2%80%A8", "PGEmYj4JAcOp4oCo"},
-		} {
-			got, err := identity.Notations(identity.Secret, c.secret)
-			if err != nil || len(got) != 4 || got[0] != c.secret || got[2] != c.percent || got[3] != c.base64 {
-				t.Errorf("Notations(secret, %q) = %q, %v; want it raw, %q and %q", c.secret, got, err, c.percent, c.base64)
-				continue
-			}
-			checkEscaped(t, c.secret, got[1])
 		}
 	})
 	t.Run("the class names", func(t *testing.T) {
@@ -161,7 +146,6 @@ func TestNotations(t *testing.T) {
 		"no PEM at all":                                   {identity.Cert, "MIIB"},
 		"an empty serial":                                 {identity.Serial, ""},
 		"an empty secret":                                 {identity.Secret, ""},
-		"a secret that is not valid UTF-8":                {identity.Secret, "pw\xff"},
 		"an unset class":                                  {identity.Class(""), "S-PLANTED-0001"},
 		"an unknown class":                                {identity.Class("serials"), "S-PLANTED-0001"},
 		"a class in another case":                         {identity.Class("Serial"), "S-PLANTED-0001"},

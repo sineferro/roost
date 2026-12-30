@@ -30,6 +30,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/redfish/redfishtest"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/scan"
@@ -41,8 +42,8 @@ import (
 	"github.com/sineferro/roost/testing/testkit"
 )
 
-// mockup, the own-findings paths, vocabularyPath and rulesDir are made absolute before the tests leave the package directory.
-var mockup = "../../testing/testdata/dmtf/public-rackmount1"
+// The own-findings paths and rulesDir are made absolute before the tests leave the package directory.
+var mockup = redfishtest.Path(redfishtest.Rackmount)
 
 const (
 	plantedSerial = "S-PLANTED-0001"
@@ -666,7 +667,7 @@ func awayFromRepo(m *testing.M) int {
 	} else if wd, werr := os.Getwd(); werr == nil {
 		os.Setenv(packageDir, wd)
 	}
-	for _, p := range []*string{&mockup, &pinnedPath, &slimPinnedPath, &vocabularyPath, &rulesDir, &accountSecurity, &testdata} {
+	for _, p := range []*string{&pinnedPath, &slimPinnedPath, &rulesDir, &testdata} {
 		if err == nil {
 			*p, err = filepath.Abs(*p)
 		}
@@ -757,7 +758,7 @@ func quotesInput(text string) bool {
 	lower := strings.ToLower(text)
 	words := []string{canary}
 	for _, v := range fixtures.Default().Values {
-		if n, err := identity.Notations(v.Class, v.Value); err == nil && v.Class != identity.Timestamp {
+		if n, err := fixtures.Notations(v.Class, v.Value); err == nil && v.Class != identity.Timestamp {
 			words = append(words, n...)
 		}
 	}

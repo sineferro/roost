@@ -16,12 +16,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/format/marker"
 	"github.com/sineferro/roost/internal/record"
 	"github.com/sineferro/roost/internal/trace"
 	"github.com/sineferro/roost/testing/stubbmc"
 	"github.com/sineferro/roost/testing/testkit"
-	"github.com/sineferro/roost/wire"
 )
 
 // lineKeys are the fields every request line of a local trace carries, whatever the request.

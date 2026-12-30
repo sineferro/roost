@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/sineferro/libhootl/redfish/dmtf"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/rules"
@@ -185,6 +186,11 @@ func (s *scanner) scanBody(file, url string, status int, headers [][2]string, ob
 		if page {
 			s.opts.passed.tell(file, "body", string(data))
 		}
+		if set != nil && !verb {
+			if err := s.pairs(where{file: file}, string(data), func(n int) int { return n }); err != nil {
+				return err
+			}
+		}
 		return s.text(where{file: file}, string(data), textOpts{shapes: true, path: verb, unruled: verb})
 	}
 	// No rule reads a verbatim JSON document, a trace's too: only the originals found elsewhere are replaced in it.
@@ -277,14 +283,8 @@ func liveFields(live map[string]bool, d *capdir.Dir) error {
 }
 
 func newScanner(opts scanOptions) (*scanner, error) {
-	vocab, err := rules.Shipped()
-	if err != nil {
-		return nil, err
-	}
-	props, err := rules.ShippedProperties()
-	if err != nil {
-		return nil, err
-	}
+	vocab := dmtf.Words()
+	props := dmtf.Properties()
 	s := &scanner{opts: opts, vocab: vocab, props: props, prints: map[string]bool{}, live: map[string]bool{},
 		oem: map[string]bool{}, seen: map[rawKey]bool{}, guards: newGuards(), budget: newBudget(),
 		attrIndex: newAttrIndex()}
@@ -328,7 +328,18 @@ const moreNote = "and more places of the same original, counted in this finding"
 
 // done adds the originals the output keeps and the places of its words, and tells the findings' places apart.
 func (s *scanner) done() (*scanResult, error) {
+	secrets := map[string][]int{} // the offsets of those that the sweep left, by their strings
 	for _, k := range s.opts.kept {
+		if !k.checked && k.class == string(identity.Secret) {
+			secrets[k.file+"\x00"+pointerOf(k.path)] = append(secrets[k.file+"\x00"+pointerOf(k.path)], k.offset)
+		}
+	}
+	for _, k := range s.opts.kept {
+		if k.checked && slices.ContainsFunc(secrets[k.file+"\x00"+pointerOf(k.path)], func(at int) bool {
+			return k.offset <= at && at < k.offset+k.length
+		}) {
+			continue
+		}
 		from := len(s.raw)
 		note := hidden
 		if k.class == string(identity.Secret) {

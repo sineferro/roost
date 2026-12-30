@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/format/capdir"
-	"github.com/sineferro/roost/wire"
 )
 
 // headsOf is the headers hs, each formed, of a body of the length given.

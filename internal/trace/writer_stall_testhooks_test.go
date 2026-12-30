@@ -9,14 +9,13 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
-	"time"
 
+	"github.com/sineferro/libhootl/testing/await"
 	"github.com/sineferro/roost/internal/trace"
+	"github.com/sineferro/roost/testing/testkit"
 )
-
-// failsafe bounds every wait on an event, so a writer that never delivers fails rather than hangs.
-const failsafe = 10 * time.Second
 
 // stall holds each write to a file whose name starts with prefix until the test ends or release is called,
 // reporting each one held.
@@ -49,23 +48,7 @@ func onStall(t *testing.T, prefix string) *stall {
 
 func (s *stall) await(t *testing.T) {
 	t.Helper()
-	select {
-	case <-s.held:
-	case <-time.After(failsafe):
-		t.Fatal("no write was held")
-	}
-}
-
-func within[T any](t *testing.T, ch <-chan T, what string) T {
-	t.Helper()
-	select {
-	case v := <-ch:
-		return v
-	case <-time.After(failsafe):
-		t.Fatalf("%s never came", what)
-		var zero T
-		return zero
-	}
+	await.Within(t, s.held, "a held write")
 }
 
 func TestStalledTrace(t *testing.T) {
@@ -93,7 +76,7 @@ func TestStalledTrace(t *testing.T) {
 			b, err := side.Close()
 			done <- made{b, err}
 		}()
-		got := within(t, done, "the sidecar made and closed while the line's write is held")
+		got := await.Within(t, done, "the sidecar made and closed while the line's write is held")
 		if got.err != nil || got.b.Stored != 6 || got.b.Truncated {
 			t.Errorf("the sidecar: %+v (%v), want its 6 bytes stored", got.b, got.err)
 		}
@@ -101,7 +84,7 @@ func TestStalledTrace(t *testing.T) {
 			t.Error("the held line reached the trace before the disk let it")
 		}
 		s.release()
-		if err := within(t, added, "the held line"); err != nil {
+		if err := await.Within(t, added, "the held line"); err != nil {
 			t.Fatal(err)
 		}
 		if err := w.Close(); err != nil {
@@ -123,11 +106,11 @@ func TestStalledTrace(t *testing.T) {
 		s.await(t)
 		closed := make(chan error, 1)
 		go func() { closed <- w.Close() }()
-		if err := within(t, closed, "Close with a write held"); err != nil {
+		if err := await.Within(t, closed, "Close with a write held"); err != nil {
 			t.Errorf("Close: %v", err)
 		}
 		s.release()
-		if err := within(t, added, "the held line"); err == nil {
+		if err := await.Within(t, added, "the held line"); err == nil {
 			t.Error("the line held across Close was taken")
 		}
 		tr := read(t, filepath.Join(dir, trace.File))
@@ -200,6 +183,51 @@ func TestSidecarBacklog(t *testing.T) {
 			if b.Stored != want || b.Truncated != (want < perBody) {
 				t.Errorf("body %d: stored %d, truncated %v; want %d", i+1, b.Stored, b.Truncated, want)
 			}
+		}
+	})
+	t.Run("a chunk that finds no place among those waiting takes nothing of the trace's limit", func(t *testing.T) {
+		w := create(t, newDir(t))
+		w.Limit(trace.Limits{Lines: 100, Bytes: perBody + int64(len(chunk)) + 64<<10, Cost: 1 << 30})
+		s := onStall(t, "bodies/")
+		full, err := w.Sidecar("bodies/1.resp", 1<<30)
+		testkit.Must(t, err)
+		fill(t, full, perBody+len(chunk))
+		s.release()
+		closed(t, full)
+		next, err := w.Sidecar("bodies/2.resp", 1<<30)
+		testkit.Must(t, err)
+		fill(t, next, len(chunk))
+		if b := closed(t, next); b.Truncated {
+			t.Errorf("stored %d bytes of the next body's %d", b.Stored, b.Len)
+		}
+	})
+	t.Run("what waits when a write fails makes room again for later bodies", func(t *testing.T) {
+		w := create(t, newDir(t))
+		filled := make(chan struct{})
+		trace.OnWrite(func(file string, n int) (int, error) {
+			if strings.HasPrefix(file, "bodies/") {
+				<-filled
+				return 0, syscall.ENOSPC
+			}
+			return n, nil
+		})
+		t.Cleanup(func() { trace.OnWrite(nil) })
+		for i := range total/(perBody-len(chunk)) + 1 {
+			side, err := w.Sidecar(bodyName(i+1, "resp"), 1<<30)
+			testkit.Must(t, err)
+			fill(t, side, perBody)
+			filled <- struct{}{}
+			if b := closed(t, side); b.Stored != 0 {
+				t.Fatalf("a failed write stored %d bytes", b.Stored)
+			}
+		}
+		s := onStall(t, "bodies/")
+		side, err := w.Sidecar(bodyName(99, "resp"), 1<<30)
+		testkit.Must(t, err)
+		fill(t, side, perBody)
+		s.release()
+		if b := closed(t, side); b.Truncated {
+			t.Errorf("stored %d bytes of %d once writes go through again", b.Stored, b.Len)
 		}
 	})
 }

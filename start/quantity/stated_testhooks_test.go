@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/sineferro/roost/platform"
+	"github.com/sineferro/roost/platform/binding"
 	"github.com/sineferro/roost/start/quantity"
 )
 
@@ -140,7 +141,7 @@ func TestStatedPlacesBounded(t *testing.T) {
 		}
 		quantity.SetStatedBounds(1, 1<<20)
 		if _, err := quantity.Expand(rs, row); !errors.Is(err, quantity.ErrManyPlaces) ||
-			!errors.Is(err, quantity.ErrTooLarge) || indexed.MatchString(err.Error()) {
+			!errors.Is(err, binding.ErrTooLarge) || indexed.MatchString(err.Error()) {
 			t.Errorf("two places at a bound of one: %v, want the rows over the bound on places", err)
 		}
 		// A row whose place is literal is tried at its own path and pointer alone, so rows of one place each cost a try

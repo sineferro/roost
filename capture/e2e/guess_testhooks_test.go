@@ -5,7 +5,6 @@
 package e2e_test
 
 import (
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"maps"
@@ -14,7 +13,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/sineferro/roost/internal/credential"
+	"github.com/sineferro/libhootl/redact/credential"
 )
 
 // TestJournalConfirmsNoGuess pins that a journal's digests hold a length and a MAC and nothing else, a token's padded
@@ -22,10 +21,6 @@ import (
 // journal alone; and that the MACs are the forms' under the run's key.
 func TestJournalConfirmsNoGuess(t *testing.T) {
 	const token = "tokGuessPad7f3a0Q" // 17 bytes: its base64 is padded
-	b64 := base64.StdEncoding.EncodeToString([]byte(token))
-	if b64[len(b64)-1] != '=' {
-		t.Fatalf("%s's base64 %s is not padded", token, b64)
-	}
 	dir := killRun(t, killable(t, scriptedRoot(t, rootLinking(), issuing("7", token)...)), "journal", 2)
 	raw, err := os.ReadFile(filepath.Join(dir, "journal"))
 	if err != nil {
@@ -57,13 +52,8 @@ func TestJournalConfirmsNoGuess(t *testing.T) {
 		mac, _ := hex.DecodeString(v.MAC)
 		ds = append(ds, credential.Digest{Len: v.Len, MAC: [16]byte(mac)})
 	}
-	padded := slices.IndexFunc(ds, func(d credential.Digest) bool { return d.Len == len(b64) })
-	unpadded := slices.IndexFunc(ds, func(d credential.Digest) bool { return d.Len == len(b64)-1 })
-	if padded < 0 || unpadded < 0 {
-		t.Fatalf("the digests %v hold no padded and unpadded base64 pair", ds)
-	}
-	if key := credential.NewKey(password, salt); !key.Matches(ds[padded], b64) || !key.Matches(ds[unpadded], b64[:len(b64)-1]) {
-		t.Error("the digests are not of the token's base64 under the run's key")
+	if key := credential.NewKey(password, salt); len(ds) != 1 || !key.Matches(ds[0], token) {
+		t.Errorf("the digests %v are not the token's alone, under the run's key", ds)
 	}
 }
 

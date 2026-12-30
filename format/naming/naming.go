@@ -19,6 +19,12 @@ func Valid(s string) bool { return len(s) <= 128 && form.MatchString(s) }
 // at most 64 characters.
 func ValidShort(s string) bool { return len(s) <= 64 && form.MatchString(s) }
 
+var sanitizerForm = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
+
+// ValidSanitizer says whether s names a file of a sanitizer's rules: at most 64 lower case letters, digits, underscores and
+// hyphens.
+func ValidSanitizer(s string) bool { return sanitizerForm.MatchString(s) }
+
 // ValidFile says whether file is a valid name and the extension of a YAML file.
 func ValidFile(file string) bool {
 	name, ok := strings.CutSuffix(file, ".yaml")

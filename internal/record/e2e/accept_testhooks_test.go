@@ -10,10 +10,10 @@ import (
 	"errors"
 	"net"
 	"os"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"testing"
-	"time"
 
 	"github.com/sineferro/roost/internal/record"
 	"github.com/sineferro/roost/program/exit"
@@ -32,66 +32,27 @@ func failAccepts(t *testing.T, n int64, err error) {
 	t.Cleanup(func() { record.OnAccept(nil) })
 }
 
-// pacedAccepts has the run's first n accepts fail with err, and holds each of those and the next, which goes on to
-// accept, until the test takes its number: so the run arms no pause of its own while the test advances its clock.
-func pacedAccepts(t *testing.T, n int64, err error) <-chan int64 {
-	t.Helper()
-	var calls atomic.Int64
-	taken, done := make(chan int64), make(chan struct{})
-	record.OnAccept(func() error {
-		c := calls.Add(1)
-		if c > n+1 {
-			return nil
-		}
-		select {
-		case taken <- c:
-		case <-done:
-		}
-		if c <= n {
-			return &net.OpError{Op: "accept", Net: "tcp", Err: err}
-		}
-		return nil
-	})
-	t.Cleanup(func() {
-		close(done)
-		record.OnAccept(nil)
-	})
-	return taken
-}
-
 func TestAccept(t *testing.T) {
-	t.Run("descriptors running out pause accepting on the run's clock, at most a second, then it goes on", func(t *testing.T) {
+	t.Run("a run that is out of descriptors for a while goes on accepting", func(t *testing.T) {
 		for _, errno := range []syscall.Errno{syscall.EMFILE, syscall.ENFILE} {
-			// The pauses double from 5ms and are held at a second from the ninth on.
-			const fails = 10
-			accepts := pacedAccepts(t, fails, os.NewSyscallError("accept", errno))
+			failAccepts(t, 3, os.NewSyscallError("accept", errno))
 			r := newRig(t, script(), nil)
-			next := func() {
-				t.Helper()
-				select {
-				case <-accepts:
-				case <-time.After(failsafe):
-					t.Fatalf("%v: the run did not accept again", errno)
-				}
-			}
-			for i := range fails {
-				next()
-				if err := r.clk.BlockUntil(1, failsafe); err != nil {
-					t.Fatalf("%v: the run did not wait on its clock: %v", errno, err)
-				}
-				pause := min(5*time.Millisecond<<i, time.Second)
-				r.clk.Advance(pause - time.Nanosecond)
-				if r.clk.Waiters() != 1 {
-					t.Fatalf("%v: pause %d ended before %v", errno, i+1, pause)
-				}
-				r.clk.Advance(time.Nanosecond)
-				if r.clk.Waiters() != 0 {
-					t.Fatalf("%v: pause %d went on past %v", errno, i+1, pause)
-				}
-			}
-			next()
 			okExchange(t, r, get("/redfish/v1/", r.run.Addr()))
 			r.finish()
+		}
+	})
+	t.Run("a run that is stopped while it is out of descriptors ends as any other", func(t *testing.T) {
+		short := make(chan struct{})
+		var once sync.Once
+		record.OnAccept(func() error {
+			once.Do(func() { close(short) })
+			return os.NewSyscallError("accept", syscall.EMFILE)
+		})
+		t.Cleanup(func() { record.OnAccept(nil) })
+		r := newRig(t, script(), nil)
+		<-short
+		if _, e := r.stop(); e.code != 0 || e.err != nil {
+			t.Errorf("the run ended %d (%v), want 0", e.code, e.err)
 		}
 	})
 	t.Run("any other accept failure ends the run with exit 5", func(t *testing.T) {

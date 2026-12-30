@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/format/roostdir"
 	"github.com/sineferro/roost/identity"
-	"github.com/sineferro/roost/internal/credential"
 	"github.com/sineferro/roost/testing/fixtures"
 )
 

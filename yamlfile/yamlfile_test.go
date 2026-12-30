@@ -629,11 +629,13 @@ func TestKnownFields(t *testing.T) {
 	}
 }
 
-// A number written as a fraction is refused where a whole one is read, as the decoder would cut it.
+// A number written as a fraction is refused where a whole one is read, as the decoder would cut it, and so is one past what 64
+// bits hold, which the decoder would read as another.
 func TestCutNumbers(t *testing.T) {
 	type doc struct {
 		Int   int
 		Byte  *uint8
+		Big   uint64
 		List  []int64
 		Table map[string]struct{ A int }
 		Part  float64
@@ -643,9 +645,15 @@ func TestCutNumbers(t *testing.T) {
 		"int: 4.9": "line 1: /int", "int: -4.9": "line 1: /int", "int: 1e-1": "line 1: /int", "byte: 4.9": "line 1: /byte",
 		"text: a\nlist: [4, 4.9]": "line 2: /list/1", "table: {k: {a: 0.5}}": "line 1: /table/k/a",
 		"int: 4.0": "line 1: /int", "int: 1e1": "line 1: /int", "int: -4": "", "part: 4.9": "", "text: 4.9": "",
+		"big: 18446744073709551615": "", "big: 18446744073709551616": "line 1: /big: a number past what this key takes",
+		"list: [-9223372036854775808]": "", "part: 18446744073709551616": "",
+		"list: [-9223372036854775809]": "line 1: /list/0: a number past what this key takes",
 	} {
+		if want != "" && !strings.HasSuffix(want, "takes") {
+			want += ": a number, where a whole number is read"
+		}
 		if want != "" {
-			want = "has a value of the wrong type: " + want + ": a number, where a whole number is read"
+			want = "has a value of the wrong type: " + want
 		}
 		for name, err := range map[string]error{
 			"Decode":     yamlfile.Decode(parsed(t, text), new(doc)),

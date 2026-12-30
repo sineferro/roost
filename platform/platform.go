@@ -6,7 +6,9 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"strings"
 
+	"github.com/sineferro/roost/platform/profile"
 	"github.com/sineferro/roost/platform/statekey"
 )
 
@@ -51,8 +53,11 @@ func TreeNodes() int { return maxNodes }
 // FileNodes is the most YAML nodes a file of a tree may hold, as counted before it is parsed.
 func FileNodes() int { return maxFileNodes }
 
-// maxEntries is the most entries a tree holds, its directories included and its dotfiles not.
-var maxEntries = 4096
+// MaxEntries is the most entries a tree holds, its directories included and its dotfiles not.
+const MaxEntries = 4096
+
+// maxEntries is MaxEntries, which a test lowers.
+var maxEntries = MaxEntries
 
 // Selection picks what one node runs: a bundle, by file name without its extension.
 type Selection struct {
@@ -93,6 +98,35 @@ func (p *Platform) ServesIPMI(controller string) bool { return len(p.ipmi[contro
 // IPMISets are the sets of controller that serve IPMI over LAN, by the name of the bundle that selects each: of every bundle
 // where the tree was loaded whole, and else of the selected one.
 func (p *Platform) IPMISets(controller string) map[string]*Set { return maps.Clone(p.ipmi[controller]) }
+
+// UsersError is how the bundles of a tree that serve IPMI differ in whose its users are.
+type UsersError struct{ bundles []string }
+
+// Error is each of the bundles, by name, with what its family says.
+func (e *UsersError) Error() string { return strings.Join(e.bundles, ", ") }
+
+// IPMIUsers is whose the users of controller's IPMI are, as the profiles served at its bundles that serve IPMI say. Nothing says
+// how a controller turns one form into the other as a node moves between two, so bundles that differ are a *UsersError. It is
+// zero where none serves IPMI.
+func (p *Platform) IPMIUsers(controller string, table profile.Table) (profile.IPMIUsers, error) {
+	var users profile.IPMIUsers
+	var said []string
+	differ := false
+	for _, b := range slices.Sorted(maps.Keys(p.ipmi[controller])) {
+		key := profile.Key{Family: p.Topology.Controllers[controller].Family}
+		if k := p.ipmi[controller][b].ReferenceKey; k != nil {
+			key.Line, key.Channel, key.Version = k.Image.Line, k.Image.Channel, k.Image.Version
+		}
+		at, _ := table.Select(key)
+		differ = differ || said != nil && at.IPMI.Users.V != users
+		users = at.IPMI.Users.V
+		said = append(said, b+" "+users.String())
+	}
+	if differ {
+		return 0, &UsersError{said}
+	}
+	return users, nil
+}
 
 // Set is one selected controller set.
 type Set struct {

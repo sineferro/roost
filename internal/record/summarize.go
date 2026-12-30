@@ -201,7 +201,7 @@ func summarize(dir string) (sum *summary, torn bool, err error) {
 		return nil, false, err
 	}
 	defer root.Close()
-	f, err := atrest.OpenRegular(root, trace.File, os.O_RDONLY)
+	f, err := atrest.OpenRegular(root, trace.File)
 	if err != nil {
 		return nil, false, err
 	}

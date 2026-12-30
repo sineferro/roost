@@ -32,7 +32,7 @@ func ReadMarker(dir string) ([]byte, error) {
 
 // ReadMarkerIn is ReadMarker for the directory root is open on.
 func ReadMarkerIn(root *os.Root) ([]byte, error) {
-	f, err := atrest.OpenRegular(root, marker.Name, os.O_RDONLY)
+	f, err := atrest.OpenRegular(root, marker.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -113,7 +113,7 @@ func later(err error, tool string) error {
 
 // EachLink calls f with each link, in order, read from links.jsonl a line at a time, each at most MaxLine bytes.
 func (d *Dir) EachLink(f func(Link) error) error {
-	file, err := atrest.OpenRegular(d.root, "links.jsonl", os.O_RDONLY)
+	file, err := atrest.OpenRegular(d.root, "links.jsonl")
 	if err != nil {
 		return in("links.jsonl", err)
 	}
@@ -220,7 +220,7 @@ func (d *Dir) sized(name string, most int64) (int64, error) {
 // decoded once one line fails. A file that grows past the size charged for it is refused.
 func (d *Dir) readRequests() ([]Request, error) {
 	const name = "requests.jsonl"
-	f, err := atrest.OpenRegular(d.root, name, os.O_RDONLY)
+	f, err := atrest.OpenRegular(d.root, name)
 	if err != nil {
 		return nil, err
 	}
@@ -354,7 +354,7 @@ func readBody(root *os.Root, b Body) ([]byte, error) {
 	if b.Len > MaxBody {
 		return nil, fmt.Errorf("capdir: a body over %d bytes: %w", MaxBody, ErrLimit)
 	}
-	f, err := atrest.OpenRegular(root, b.File, os.O_RDONLY)
+	f, err := atrest.OpenRegular(root, b.File)
 	if err != nil {
 		return nil, err
 	}
@@ -391,7 +391,7 @@ var errBodyRecord = errors.New("capdir: a body differs from its record")
 // sizedRegular checks name under root is a regular file with one link, of at most most bytes, reading none, and
 // returns its size.
 func sizedRegular(root *os.Root, name string, most int64) (int64, error) {
-	f, err := atrest.OpenRegular(root, name, os.O_RDONLY)
+	f, err := atrest.OpenRegular(root, name)
 	if err != nil {
 		return 0, err
 	}

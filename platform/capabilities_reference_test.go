@@ -18,6 +18,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/sineferro/libhootl/testing/update"
 )
 
 const capabilityPage = "../docs/reference/capabilities.md"
@@ -506,7 +508,7 @@ func TestCapabilityReference(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if *update {
+	if update.Asked() {
 		if err := os.WriteFile(capabilityPage, got, 0o600); err != nil {
 			t.Fatal(err)
 		}

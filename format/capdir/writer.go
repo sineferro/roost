@@ -166,7 +166,7 @@ func empty(dir string) error {
 // never holds part of a line. It refuses a line that would take the file past most bytes with ErrFull.
 func (w *Writer) appendLine(name string, line []byte, most int64) error {
 	return w.in(func(root *os.Root) error {
-		f, err := atrest.OpenRegular(root, name, os.O_WRONLY|os.O_APPEND)
+		f, err := atrest.OpenToWrite(root, name, os.O_WRONLY|os.O_APPEND)
 		if err != nil {
 			return err
 		}

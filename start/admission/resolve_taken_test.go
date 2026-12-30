@@ -15,15 +15,16 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/libhootl/redfish/redfishtest"
 	"github.com/sineferro/roost/capture"
-	"github.com/sineferro/roost/clock"
 	"github.com/sineferro/roost/sanitize"
 	"github.com/sineferro/roost/start/admission"
 	"github.com/sineferro/roost/start/importer"
 	"github.com/sineferro/roost/testing/admitted"
 	"github.com/sineferro/roost/testing/machines"
 	"github.com/sineferro/roost/testing/stubbmc"
-	"github.com/sineferro/roost/wire"
 )
 
 // stubbed answers GET path with body, in gzip if zipped.
@@ -56,7 +57,7 @@ func TestCaptureIntoRoost(t *testing.T) {
 	if err := os.WriteFile(key, bytes.Repeat([]byte{0x5a}, 32), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	b := stubbmc.New(&stubbmc.Script{Tree: "../../testing/testdata/dmtf/public-rackmount1",
+	b := stubbmc.New(&stubbmc.Script{Tree: redfishtest.Path(redfishtest.Rackmount),
 		Auth:     &stubbmc.Auth{User: user, Password: password},
 		Sessions: &stubbmc.Sessions{Location: stubbmc.LocationPath, Delete: stubbmc.DeleteOK},
 		Rules: []stubbmc.Rule{stubbed(t, "/redfish/v1/", `{"@odata.id":"/redfish/v1/"}`, false),

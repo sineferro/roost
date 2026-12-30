@@ -49,6 +49,6 @@ workspace, so they need the release. Land the change here first; tyto takes it w
 
 - `testing/gates.txt` lists the case ids, such as `T-CAP-042`, that name subtests. The next free number in a suite:
   `git grep -ohE 'T-CAP-[0-9]+' -- testing/gates.txt '*.go' | sort -t- -k3n -u | tail -1`. After an edit, `make gate`.
-- Time comes from `clock`. In tests use `clock.NewDriven(epoch)`, and `BlockUntil` before `Advance`: advancing first is the
-  classic flake. Fix a flake, and prove the fix with `-count=500 -run '^TestName$'`.
+- Time comes from libhootl's `clock`. In tests use `clock.NewDriven(epoch)`, and `BlockUntil` before `Advance`: advancing first
+  is the classic flake. Fix a flake, and prove the fix with `-count=500 -run '^TestName$'`.
 - Keep `TMPDIR` short: some tests open a unix socket under `t.TempDir()`.

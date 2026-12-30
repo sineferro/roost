@@ -8,8 +8,8 @@ import (
 	"io"
 	"strings"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
 	"github.com/sineferro/roost/internal/trace"
-	"github.com/sineferro/roost/redfish"
 )
 
 // AccountsPath is the collection the role read starts from.
@@ -29,7 +29,7 @@ func topLevel(r io.Reader) (obj map[string]json.RawMessage, ok bool) {
 	if err != nil || len(body) > MaxRoleBody {
 		return nil, false
 	}
-	if redfish.Strict(body, MaxRoleBody, &obj) != nil || obj == nil {
+	if jsondoc.Decode(body, &obj) != nil || obj == nil {
 		return nil, false
 	}
 	return obj, true
@@ -48,14 +48,14 @@ func AccountMembers(r io.Reader) (links []string, ok bool) {
 		return nil, false
 	}
 	var members []json.RawMessage
-	if redfish.Strict(raw, len(raw), &members) != nil {
+	if jsondoc.Decode(raw, &members) != nil {
 		return nil, false
 	}
 	for _, m := range members {
 		var member struct {
 			ID string `json:"@odata.id"`
 		}
-		if redfish.Strict(m, len(m), &member) != nil || !isMember(member.ID) {
+		if jsondoc.Decode(m, &member) != nil || !isMember(member.ID) {
 			continue
 		}
 		if links = append(links, member.ID); len(links) == MaxRoleMembers {
@@ -73,10 +73,10 @@ func AccountRole(r io.Reader, user string) (role string, match bool) {
 		return "", false
 	}
 	var name string
-	if redfish.Strict(obj["UserName"], len(obj["UserName"]), &name) != nil || name != user {
+	if jsondoc.Decode(obj["UserName"], &name) != nil || name != user {
 		return "", false
 	}
-	if redfish.Strict(obj["RoleId"], len(obj["RoleId"]), &role) != nil || !trace.ValidRole(role) {
+	if jsondoc.Decode(obj["RoleId"], &role) != nil || !trace.ValidRole(role) {
 		return trace.RoleUnknown, true
 	}
 	return role, true

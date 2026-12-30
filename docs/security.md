@@ -76,9 +76,11 @@ not.
 5. Search the output for your own site's names, domains and hostnames, which no generic rule can know; give the sanitizer
    a denylist of them.
 6. Read the free text yourself, the output's `note` and `platformId` among it. The sanitizer knows a credential by the
-   member that holds it, by a name paired with it in an object, or by its own shape. One written in a log's message, in a
-   command line, in a `name=value` text or in a list of arguments such as `MessageArgs` is not found, unless the same value
-   also stands where it is known. In a trace such a text is read too, for a credential's name right beside its value.
+   member that holds it, by a name paired with it in an object, by a name right beside it in a text (`password=...`,
+   `X-Auth-Token: ...`), or by its own shape, and a serial number in a text by its label (`S/N`, `SN`,
+   `serial number`, `service tag`). One in
+   prose, or in a list of arguments such as `MessageArgs` apart from its name, is not found, unless the same value also stands
+   where it is known.
 7. Share only what you have reviewed. A clean run means that what the rules name, what a member's name says is an identifier,
    and every known shape is replaced. It does not mean that nothing is left: a name in a sentence, in a resource's `Id` or in a
    vendor's own field is known to nobody but you.

@@ -7,10 +7,12 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
+	"github.com/sineferro/libhootl/redact/credential"
+	"github.com/sineferro/libhootl/redfish/dmtf"
 	"github.com/sineferro/roost/identity"
-	"github.com/sineferro/roost/internal/credential"
 	"github.com/sineferro/roost/internal/facts"
 	"github.com/sineferro/roost/internal/rules"
 	"github.com/sineferro/roost/internal/scan"
@@ -39,7 +41,7 @@ type collector struct {
 	fallbacks map[string]bool
 	bytes     int
 	names     names
-	vocab     *rules.Vocabulary
+	vocab     *dmtf.Names
 	values    map[string]bool // lower-case strings that members of the vocabulary hold alone
 	vendors   map[string]bool // lower-case OEM namespace names and Model values
 	live      map[string]bool // the input's shapes outside its registries and schemas, by shapeKey
@@ -120,7 +122,7 @@ func (c *collector) about(i int) collected {
 // maxClassedBy bounds the rules a kept secret's finding names.
 const maxClassedBy = 4
 
-func newCollector(set *rules.Set, vocab *rules.Vocabulary) *collector {
+func newCollector(set *rules.Set, vocab *dmtf.Names) *collector {
 	return &collector{set: set, vocab: vocab, values: map[string]bool{}, vendors: map[string]bool{}, live: map[string]bool{},
 		oem: map[string]bool{}, named: map[string]bool{}, guessed: map[identity.Original]bool{}, keptValues: map[string]bool{},
 		products: map[string]bool{}, skuSeen: map[identity.Original]bool{},
@@ -140,10 +142,22 @@ func (c *collector) secret(v string) { c.secretIf(v, strong(v, c.vocab)) }
 
 // secretIf takes v as a secret when take says so.
 func (c *collector) secretIf(v string, take bool) {
-	if take && !credential.Marked(v) && !c.found[v] {
-		c.found[v] = true
-		c.secrets = append(c.secrets, v)
+	for _, v := range []string{v, unpaddedSecret(v)} {
+		if take && v != "" && !credential.Marked(v) && !c.found[v] {
+			c.found[v] = true
+			c.secrets = append(c.secrets, v)
+		}
 	}
+}
+
+// unpaddedSecret is the secret v without its padding, as other texts may hold it, looked for besides v, whose own the padding may
+// be. One blank or byte 0xFF is taken for a part of the secret, and gives nothing.
+func unpaddedSecret(v string) string {
+	core := rules.Unpadded(v)
+	if utf8.RuneCountInString(v)-utf8.RuneCountInString(core) == 1 && !strings.ContainsFunc(v, unicode.IsControl) {
+		return ""
+	}
+	return core
 }
 
 // protect records a string a credential may not be swept as.

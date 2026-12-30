@@ -13,8 +13,8 @@ import (
 	"testing/iotest"
 	"unicode/utf8"
 
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/internal/trace"
-	"github.com/sineferro/roost/wire"
 )
 
 // fzUnreserved says whether s is one or more of the characters a URI never escapes, and no dot segment.
@@ -297,7 +297,7 @@ func TestCredentialsOfRepeatedLines(t *testing.T) {
 		}
 		return &wire.Incoming{Head: &wire.Response{Status: 201, Headers: hs}}
 	}
-	x := &exch{req: &wire.Request{Method: "POST", Target: sessionPath}, path: sessionPath}
+	x := &exch{req: &wire.IncomingRequest{Method: "POST", Target: sessionPath}, path: sessionPath}
 	for name, c := range map[string]struct {
 		in   *wire.Incoming
 		want string
@@ -321,7 +321,7 @@ func TestCredentialsOfRepeatedLines(t *testing.T) {
 		"two lines":  {[]wire.Header{line("Authorization", basic), line("authorization", basic)}, ""},
 		"with token": {[]wire.Header{line("Authorization", basic), line("X-Auth-Token", "t")}, ""},
 	} {
-		y.req = &wire.Request{Method: "GET", Target: y.path, Headers: c.lines}
+		y.req = &wire.IncomingRequest{Method: "GET", Target: y.path, Headers: c.lines}
 		got, ok := y.credentials(&wire.Incoming{Head: &wire.Response{Status: 200}})
 		if !ok || got.value != c.want {
 			t.Errorf("%s: credentials = %+v, %v; want value %q", name, got, ok, c.want)

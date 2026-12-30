@@ -25,7 +25,7 @@ failures:
 resources:
   - path: /redfish/v1
     style: c
-    body: {Id: r, Name: null, On: true, Real: 1.50, Big: 9007199254740993, List: [a, {b: [1]}]}
+    body: {Id: r, Name: null, On: true, Real: 1.50, Big: 9007199254740993, Huge: 1e400, Text: "1e400", List: [a, {b: [1]}]}
   - {path: /redfish/v1/Small, when: [small, "!big"], style: c, text: x}
   - {path: /redfish/v1/Big, when: [big], style: c, collection: {type: Things, name: Big, members: [/redfish/v1/Small]}}
 `
@@ -54,7 +54,8 @@ resources:
 			t.Errorf("switches %v: %v, %d failures, %d edits; want %v, %d and %d", c.on, paths, len(x.Failures),
 				len(x.Edits), c.paths, c.failures, c.edits)
 		}
-		if want := `{"Id":"r","Name":null,"On":true,"Real":1.50,"Big":9007199254740993,"List":["a",{"b":[1]}]}`; jsonOf(
+		if want := `{"Id":"r","Name":null,"On":true,"Real":1.50,"Big":9007199254740993,"Huge":1e400,` +
+			`"Text":"1e400","List":["a",{"b":[1]}]}`; jsonOf(
 			x.Resources[0].Body) != want {
 			t.Errorf("the root's body %s, want %s", jsonOf(x.Resources[0].Body), want)
 		}

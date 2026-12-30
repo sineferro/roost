@@ -182,7 +182,8 @@ func (s *partSplitter) isFile() bool {
 		}
 		disp, params, err := mime.ParseMediaType(string(f.Value))
 		_, named := params["filename"]
-		_, ext := params["filename*"]
+		// ParseMediaType leaves out a filename* that it cannot decode, so the value itself is asked.
+		ext := bytes.Contains(bytes.ToLower([]byte(f.Value)), []byte("filename*"))
 		return err != nil || disp != "form-data" || named || ext
 	}
 	return true

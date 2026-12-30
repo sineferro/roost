@@ -10,7 +10,7 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/sineferro/roost/clock"
+	"github.com/sineferro/libhootl/clock"
 	"github.com/sineferro/roost/internal/atrest"
 )
 

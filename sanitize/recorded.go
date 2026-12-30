@@ -14,6 +14,7 @@ import (
 	"slices"
 	"syscall"
 
+	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/rules"
 	"github.com/sineferro/roost/program/exit"
@@ -165,7 +166,7 @@ func plausible(files []rules.Info) bool {
 		return false
 	}
 	for i, f := range files {
-		if !rules.ValidName(f.Name) || f.Version < 1 || !hexSum.MatchString(f.SHA256) ||
+		if !naming.ValidSanitizer(f.Name) || f.Version < 1 || !hexSum.MatchString(f.SHA256) ||
 			slices.ContainsFunc(files[:i], func(o rules.Info) bool { return o.Name == f.Name }) {
 			return false
 		}

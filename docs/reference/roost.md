@@ -78,10 +78,12 @@ directories are optional; a roost without one has none of its kind. `roost check
   `gpu`; a signal that is shown in another unit than its [`kind`](#hardwareyaml) has; thresholds of a sensor that are out of order;
   a member of a machine's `collection` that is no resource of the machine; a
   `version` with no `build`;
-  a `messageId` that the DMTF Base registry does not have; an update's refusal with more or fewer `messageArgs` than its
-  message has places for, where that registry has it; a path of `divergences.yaml` or
+  a `messageId` that the DMTF Base registry does not have, in a machine, a family or an update's refusal; such a refusal with
+  more or fewer `messageArgs` than its message has places for, or a machine's error with fewer `args`; a path of `divergences.yaml` or
   `placement.yaml` that no machine of the tree has, where the tree lists no sanitized capture; a scenario that no machine can
-  run; and what a scenario gives under `machines` to one that does not run it.
+  run; what a scenario gives under `machines` to one that does not run it; and in `captures/sanitized`, a capture that carries
+  the marker `UNSANITIZED`, one whose `capture.json` does not read, captures without the sanitizer's stamp, and one that a set
+  lists and that is not there.
 - Errors name the file and a fixed reason, at most with an id the file declares, such as a controller's. They never
   quote a value.
 
@@ -573,9 +575,9 @@ One account policy, the one that the account service shows, says for both what a
 A user made over IPMI has a level and no role, so `roles` has no say in it.
 
 Whose the users are is one fact of a platform, as its bundles that serve IPMI have it. Nothing says how a controller turns
-one form into the other, so a tree where two of them differ is refused, by `tyto roost check` and by a start at any of its
-bundles, each bundle named with its form: `platforms/<tree> is refused: the tree's bundles that serve IPMI differ in the
-ipmi.users of their family: b1 joined, b2 split`. What the family says for a bundle without IPMI counts for nothing: a
+one form into the other, so a tree where two of them differ is refused, by `roost check` and by a start at any of its
+bundles, each bundle named with its form: `platforms/<tree> has bundles that serve IPMI and differ in the ipmi.users of their
+family: b1 joined, b2 split`. What the family says for a bundle without IPMI counts for nothing: a
 controller there carries the users along in the platform's form. A restore of a snapshot taken with the other form is refused.
 
 <!-- keys profile.IPMIDevice -->
@@ -1591,6 +1593,12 @@ rows name, answered as another controller's, the rows are not skipped and the st
 | `words` | what it shows for words of the machine, by the word, as `{off: Paused}` of a computer's power; a word left out is shown as in any row. Only a source with a list of words has any: a power, a health, whether a boot request is enabled, or a choice's `active` or `pending`, whose words are its values, as `{"true": Enabled, "false": Disabled}`. Two words that would show one text are refused |
 | `while` | a guard, in the form of a chart's, as `mirror(card.key.active) == true`: while it does not hold, the row shows `else`, whatever its source holds. So a row can show that a choice is in effect only beside another |
 | `else` | what it shows then: one of the texts it shows for a word of its source. A capture that shows it is read as that word |
+
+A place may stand for several. `{i}` in a segment of its path or its pointer is a hole, which takes whatever text is there, and
+`{i:Name="CPU1 Temp"}` as a whole segment of the pointer is the index of the array member whose `Name` is that text. A hole's
+name is a lower-case letter and up to 15 more lower-case letters or digits, a segment has at most one hole and a place at most
+eight. The source may use the holes of its place, as `q:cpu{i}.temp`. A place or a source out of this form, one longer than 1 KiB,
+and a source without holes that is no key, are refused as the tree is read, since no node could start from them.
 
 #### The identity of a part
 

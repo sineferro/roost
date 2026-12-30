@@ -23,9 +23,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/libhootl/testing/await"
 	"github.com/sineferro/roost/internal/trace"
 	"github.com/sineferro/roost/testing/testkit"
-	"github.com/sineferro/roost/wire"
 )
 
 // hostileBMC is an upstream that does what a test says. Each connection is handed to serve once a request
@@ -125,18 +126,6 @@ func (g *gated) Close() error {
 	return g.Conn.Close()
 }
 
-func await[T any](t *testing.T, ch <-chan T, what string) T {
-	t.Helper()
-	select {
-	case v := <-ch:
-		return v
-	case <-time.After(failsafe):
-		t.Fatalf("waited %v for %s", failsafe, what)
-	}
-	var zero T
-	return zero
-}
-
 // hostileRig is a run in front of h.
 func hostileRig(t *testing.T, h *hostileBMC) *rig {
 	t.Helper()
@@ -185,7 +174,7 @@ func stalledPost(t *testing.T) (*hostileBMC, *rig, net.Conn) {
 	})
 	r := hostileRig(t, h)
 	c := r.sent("POST /x HTTP/1.1\r\nHost: " + r.run.Addr() + "\r\nContent-Length: 5\r\n\r\n")
-	await(t, stalling, "the upstream to stall")
+	await.Within(t, stalling, "the upstream to stall")
 	return h, r, c
 }
 
@@ -205,9 +194,9 @@ func TestClientDeparture(t *testing.T) {
 	t.Run("an upstream that takes the connection and never speaks TLS is closed when the client leaves", func(t *testing.T) {
 		h, r := hostileRun(t, nil)
 		c := r.sent(keptGet("/x", r.run.Addr()))
-		await(t, h.heard, "the proxy's handshake")
+		await.Within(t, h.heard, "the proxy's handshake")
 		c.Close()
-		await(t, h.ends, "the upstream connection to close")
+		await.Within(t, h.ends, "the upstream connection to close")
 		tr, e := r.stop()
 		wantStatus(t, tr, "GET", "/x", trace.Status{Failure: trace.Timeout})
 		if e.code != 3 {
@@ -225,9 +214,9 @@ func TestClientDeparture(t *testing.T) {
 		}
 		r.start()
 		c := r.sent(keptGet("/x", r.run.Addr()))
-		await(t, dialing, "the proxy's dial")
+		await.Within(t, dialing, "the proxy's dial")
 		c.Close()
-		await(t, cancelled, "the dial to be given up")
+		await.Within(t, cancelled, "the dial to be given up")
 		tr, _ := r.stop()
 		wantStatus(t, tr, "GET", "/x", trace.Status{Failure: trace.Timeout})
 	})
@@ -238,7 +227,7 @@ func TestClientDeparture(t *testing.T) {
 			testkit.Must(t, c.SetReadDeadline(time.Now().Add(failsafe)))
 			wantOK(t, bufio.NewReader(c), "POST")
 			c.Close()
-			await(t, h.ends, "the upstream connection to close")
+			await.Within(t, h.ends, "the upstream connection to close")
 			tr, _ := r.stop()
 			wantStatus(t, tr, "POST", "/x", trace.Status{Code: 200})
 		})
@@ -265,7 +254,7 @@ func TestClientDeparture(t *testing.T) {
 		go func() { _, _ = io.WriteString(c, "hello"+strings.Repeat(keptGet("/y", r.run.Addr()), 4000)) }()
 		wantOK(t, bufio.NewReader(c), "POST")
 		closedOn(t, c, "a full read-ahead while the last write is stalled")
-		await(t, h.ends, "the upstream connection to close")
+		await.Within(t, h.ends, "the upstream connection to close")
 		tr, _ := r.stop()
 		if l := lineFor(t, tr, "POST", "/x"); l.Status != (trace.Status{Code: 200}) || len(tr.Lines) != 1 {
 			t.Errorf("recorded with status %+v among %d lines, want the answer's 200 alone", l.Status, len(tr.Lines))
@@ -275,9 +264,9 @@ func TestClientDeparture(t *testing.T) {
 		for _, extra := range []string{"", "G"} {
 			h, r := hostileRun(t, func(net.Conn, *bufio.Reader, int) {})
 			c := r.sent(keptGet("/x", r.run.Addr()) + extra)
-			await(t, h.heads, "the request at the upstream")
+			await.Within(t, h.heads, "the request at the upstream")
 			c.Close()
-			await(t, h.ends, "the upstream connection to close")
+			await.Within(t, h.ends, "the upstream connection to close")
 			tr, _ := r.stop()
 			wantStatus(t, tr, "GET", "/x", trace.Status{Failure: trace.Timeout})
 		}
@@ -288,14 +277,14 @@ func TestClientDeparture(t *testing.T) {
 			c := r.dial()
 			head := "POST /x HTTP/1.1\r\nHost: " + r.run.Addr() + "\r\nContent-Length: 100000\r\n\r\n"
 			send(t, c, head)
-			await(t, h.heads, "the request at the upstream")
+			await.Within(t, h.heads, "the request at the upstream")
 			// Stalled before any of the body is sent, so its first write upstream is held, however late the
 			// upstream's own goroutine runs.
 			h.stall.Store(true)
 			send(t, c, strings.Repeat("b", 50000))
-			await(t, h.stalled, "the proxy's write to stall")
+			await.Within(t, h.stalled, "the proxy's write to stall")
 			c.Close()
-			await(t, h.ends, "the upstream connection to close")
+			await.Within(t, h.ends, "the upstream connection to close")
 			tr, _ := r.stop()
 			l := lineFor(t, tr, "POST", "/x")
 			if l.Status != (trace.Status{Failure: trace.Timeout}) {
@@ -329,14 +318,14 @@ func TestClientDeparture(t *testing.T) {
 					strconv.Itoa(size)+"\r\n\r\n"+string(body))
 				wrote <- err
 			}()
-			await(t, h.stalled, "the proxy's write to stall")
+			await.Within(t, h.stalled, "the proxy's write to stall")
 			select {
 			case <-wrote:
 				t.Error("the client wrote the whole body while the upstream took none of it")
 			default:
 			}
 			close(h.release)
-			testkit.Must(t, await(t, wrote, "the client's write"))
+			testkit.Must(t, await.Within(t, wrote, "the client's write"))
 			got := frameOne(t, bufio.NewReader(c), "POST")
 			if want := sum(body); !bytes.HasSuffix(got, []byte(want)) {
 				t.Errorf("the upstream got a body of hash %q, want %s", got, want)
@@ -351,7 +340,7 @@ func TestClientDeparture(t *testing.T) {
 		c := r.sent(keptGet("/x", r.run.Addr()))
 		wantOK(t, bufio.NewReader(c), "GET")
 		c.Close()
-		await(t, h.ends, "the upstream connection to close")
+		await.Within(t, h.ends, "the upstream connection to close")
 		r.finish()
 	})
 }
@@ -378,7 +367,7 @@ func TestUpstreamEnds(t *testing.T) {
 		c := r.sent(keptGet("/a", r.run.Addr()))
 		wantOK(t, bufio.NewReader(c), "GET")
 		closedOn(t, c, "stray bytes")
-		await(t, h.ends, "the upstream connection to close")
+		await.Within(t, h.ends, "the upstream connection to close")
 		r.finish()
 	})
 	t.Run("an answer that says Connection: close ends the client's connection, the next request never sent", func(t *testing.T) {
@@ -389,7 +378,7 @@ func TestUpstreamEnds(t *testing.T) {
 		br := bufio.NewReader(c)
 		frameOne(t, br, "GET")
 		closedOn(t, c, "Connection: close")
-		await(t, h.ends, "the upstream connection to close")
+		await.Within(t, h.ends, "the upstream connection to close")
 		if n := len(h.heads); n != 1 {
 			t.Errorf("the upstream read %d request heads, want the first alone", n)
 		}
@@ -438,7 +427,7 @@ func TestUpstreamEnds(t *testing.T) {
 		if _, err := io.ReadAll(br); errors.Is(err, os.ErrDeadlineExceeded) {
 			t.Error("the client's connection was kept after the early answer")
 		}
-		if b := await(t, rest, "the upstream connection to close"); bytes.Contains(b, []byte("/second")) {
+		if b := await.Within(t, rest, "the upstream connection to close"); bytes.Contains(b, []byte("/second")) {
 			t.Error("the request after the early answer reached the upstream")
 		}
 		tr := r.finish()
@@ -600,7 +589,7 @@ func TestEarlyAnswerDeparture(t *testing.T) {
 			upTo(t, bufio.NewReader(c), "nope")
 			send(t, c, strings.Repeat("b", 1000))
 			c.Close()
-			await(t, upClosed, "the upstream closed once the client left")
+			await.Within(t, upClosed, "the upstream closed once the client left")
 			r.finish()
 		})
 	t.Run("a client that stays gets the early answer whole, its upstream kept until the answer is done", func(t *testing.T) {
@@ -613,7 +602,7 @@ func TestEarlyAnswerDeparture(t *testing.T) {
 		close(more)
 		upTo(t, br, "-nope!")
 		closedOn(t, c, "the early answer done")
-		await(t, upClosed, "the upstream closed once the answer was done")
+		await.Within(t, upClosed, "the upstream closed once the answer was done")
 		r.finish()
 	})
 }

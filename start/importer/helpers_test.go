@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/redfish/redfishtest"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/marker"
 	"github.com/sineferro/roost/platform/answerer"
@@ -159,28 +160,9 @@ func baseCapture(s dirSpec) capdir.Capture {
 // testKey is the one sanitizer key every test input is sanitized with.
 var testKey = bytes.Repeat([]byte{0x5a}, 32)
 
-// sanitizeInput runs the sanitizer over the marked capture directory in, writing its output
-// at out; it reports whether the run was clean, which is the only way an input loses its marker. The run is made
-// from dir, so the staging it makes beside the working directory is not the repository's own.
-func sanitizeInput(dir, in, out string) (err error) {
-	if in, err = filepath.Abs(in); err != nil {
-		return err
-	}
-	if out, err = filepath.Abs(out); err != nil {
-		return err
-	}
-	wd, err := os.Getwd()
-	if err != nil {
-		return err
-	}
-	if err := os.Chdir(dir); err != nil {
-		return err
-	}
-	defer func() {
-		if cerr := os.Chdir(wd); cerr != nil {
-			err = errors.Join(err, cerr)
-		}
-	}()
+// sanitizeInput runs the sanitizer over the marked capture directory in, writing its output at out; it reports whether the
+// run was clean, which is the only way an input loses its marker. The key is kept in dir.
+func sanitizeInput(dir, in, out string) error {
 	key := filepath.Join(dir, "sanitize.key")
 	if err := os.WriteFile(key, testKey, 0o600); err != nil {
 		return err
@@ -303,7 +285,7 @@ func crawlOf(t testing.TB, label, family string, recs ...rec) string {
 }
 
 // dmtfDir is the DMTF tree the synthetic captures are built from.
-const dmtfDir = "../../testing/testdata/dmtf/public-rackmount1"
+var dmtfDir = redfishtest.Path(redfishtest.Rackmount)
 
 // twinDir is the capture directory of the tree as the capture tool's crawl leaves it: the crawl alone, no marker.
 func twinDir(t *testing.T) string {

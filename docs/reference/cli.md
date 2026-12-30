@@ -127,8 +127,8 @@ ignored when --out is given. A --metrics-out output is marked by the file beside
 added, which comes off with the output's marker. Inside a git work tree --out, --report, --trace-out and
 --metrics-out must be paths git ignores, or the run is refused.
 
-SIGINT (Ctrl-C) or SIGTERM stops a run before its output is whole, exit 2, and the run takes back all that it wrote; a second
-signal ends it at once, and what it wrote stays: remove it.
+SIGINT (Ctrl-C), SIGTERM or SIGHUP stops a run before its output is whole, exit 2, and the run takes back all that it wrote;
+a second signal ends it at once, and what it wrote stays: remove it.
 
 A flag can also be set under its name in the --config YAML file, and a flag beats the file; ROOST_KEY and ROOST_ROOST
 name the key file and the roost as --key and --roost do. These settings are keys of the file alone, with no flag: waivers, keep-logs, replace-oui, time-shift, drop-etags, max-input, max-body.
@@ -562,7 +562,7 @@ Flags:
 Record a Redfish client's traffic to a BMC, passed through unchanged.
 
 Listens on loopback with a certificate made for the run, whose fingerprint is logged on standard error at
-start, and relays to --upstream. SIGINT or SIGTERM stops accepting and gives what is in flight --drain to
+start, and relays to --upstream. SIGINT, SIGTERM or SIGHUP stops accepting and gives what is in flight --drain to
 finish; a second signal cuts it at once, and a third ends the run without waiting for the trace's writes.
 
 A flag can also be set under its name in the --config YAML file, and a flag beats the file. These settings are keys of the
@@ -643,8 +643,8 @@ metrics output is one file, marked by the file beside it named for it with .UNSA
 only when it finds nothing: a run with findings leaves both. Inside a git work tree each output, and a --report, must be a
 path git ignores, or the run is refused.
 
-SIGINT (Ctrl-C) or SIGTERM stops a run before its output is whole, exit 2, and the run takes back all that it wrote; a second
-signal ends it at once, and what it wrote stays: remove it.
+SIGINT (Ctrl-C), SIGTERM or SIGHUP stops a run before its output is whole, exit 2, and the run takes back all that it wrote;
+a second signal ends it at once, and what it wrote stays: remove it.
 
 A flag can also be set under its name in the --config YAML file, and a flag beats the file; ROOST_KEY and ROOST_ROOST name
 the key file and the roost as --key and --roost do. The roost is read for the rule files --rules names only. These
@@ -754,13 +754,14 @@ a capture that lacks it. What is written, as new files under platforms/<platform
                                   always for want of a boot to wait on, and the level of each dark controller
   states.yaml                     the states the capture records, when it records any
 
-With --machine, machines/<machine>.yaml too: one style for each controller that answered, drawn from the head of its first
-answer, and each answered resource as plain data under its style. Its set lists the capture first, which compare holds
-the tree to, and the machine beside it, which scenarios start. A collection that came in pages is written whole, with no
-link to a next page, since the family says how it is paged. One the capture does not hold all of, for a page it lacks, is
-written with the members it has, and is said on standard error, as is one whose count is higher than what its pages
-give. The file holds what the capture shows and no more: the answers to what is missing, and the failures, are for the
-characteriser. A capture too large for a machine file, or one the roost's machines have no room left for, is refused.
+With --machine, machines/<machine>.yaml too: one style for each controller that answered, drawn from the head of its
+first answer, and each answered resource as plain data under its style. Its set lists the capture first, which compare
+holds the tree to, and the machine beside it, which scenarios start. A collection that came in pages is written whole,
+with no link to a next page, since the family says how it is paged. One the capture does not hold all of, for a page it
+lacks, is written with the members it has, and is said on standard error, as is one whose count is higher than what its
+pages give. A resource whose path no machine may hold is left out, and is said there too. The file holds what the
+capture shows and no more: the answers to what is missing, and the failures, are for the characteriser. A capture too
+large for a machine file, or one the roost's machines have no room left for, is refused.
 
 Each relayed controller written is said on standard error, "relay <id> at <level>:", and whether its level is the one
 its answer gives, as the family's key reads it, or a stand-in level, as it answered nothing. A body of the capture
@@ -771,7 +772,7 @@ capture is refused where the family's key does not read its BMC's image, or the 
 answered, and where it relays a controller the profile of its image does not. A value the capture cannot give is left
 unstated, and a node served on the files lists it as a stand-in. A platform tree that is there already is never
 written into: if it, or any file to write, is there, nothing is written.
-A run that fails part way, or that SIGINT or SIGTERM ends, removes what it wrote, and says so where it could not.
+A run that fails part way, or that SIGINT, SIGTERM or SIGHUP ends, removes what it wrote, and says so where it could not.
 Where standard output cannot be written, what was written stays, and each file is named on standard error as
 "wrote <file>".
 roost check exits 0 on what is written.

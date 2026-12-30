@@ -10,13 +10,14 @@ import (
 	"slices"
 	"time"
 
+	"github.com/sineferro/libhootl/files/bounded"
+	"github.com/sineferro/libhootl/files/dirlock"
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/marker"
-	"github.com/sineferro/roost/internal/dirlock"
 	"github.com/sineferro/roost/internal/journal"
 	"github.com/sineferro/roost/program/exit"
 	"github.com/sineferro/roost/program/version"
-	"github.com/sineferro/roost/wire"
 )
 
 // maxRuns is the most runs a capture may have: the first and 100 resumes.
@@ -97,7 +98,7 @@ func (r *Run) Check() error {
 // the one the run's settings came from.
 func (s *state) locked() error {
 	dir := s.r.Out.Path
-	f, err := dirlock.Lock(s.r.Clock, dir, true)
+	f, err := dirlock.Lock(dir)
 	if err != nil {
 		return exit.Usagef("the capture is locked by another run, or cannot be opened")
 	}
@@ -121,7 +122,7 @@ func (r *Run) anchored() error {
 
 // begun starts a first run: the lock, the directory and its first journal.
 func (s *state) begun() error {
-	f, err := dirlock.Lock(s.r.Clock, s.r.Out.Path, true)
+	f, err := dirlock.Lock(s.r.Out.Path)
 	if err != nil {
 		return err
 	}
@@ -270,7 +271,7 @@ func (s *state) anchor(root reply) {
 func (s *state) rooted(root reply) *stop {
 	root = s.planRoot(root)
 	var err error
-	if errors.Is(root.err, wire.ErrBodyOver) {
+	if errors.Is(root.err, bounded.ErrTooLong) {
 		return stopped(capdir.StopPolicy)
 	}
 	if s.collection, s.systems, err = rootLinks(root.resp.Body); err != nil {

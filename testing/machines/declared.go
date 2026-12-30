@@ -17,11 +17,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/redfish"
+	"github.com/sineferro/roost/crawl"
 	"github.com/sineferro/roost/format/machinefile"
 	"github.com/sineferro/roost/format/roostdir"
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/platform/profile"
-	"github.com/sineferro/roost/redfish"
 	"github.com/sineferro/roost/testing/fixtures"
 )
 
@@ -415,7 +416,7 @@ func (m *M) Unreached(t testing.TB) []string {
 	}
 	var out []string
 	for _, s := range m.Expanded(t).Resources {
-		if !fetched[s.Path] && !redfish.SessionChild(s.Path, "/redfish/v1/SessionService/Sessions") {
+		if !fetched[s.Path] && !crawl.SessionChild(s.Path, "/redfish/v1/SessionService/Sessions") {
 			out = append(out, s.Path)
 		}
 	}

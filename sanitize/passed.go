@@ -4,38 +4,44 @@ package sanitize
 
 import (
 	"crypto/sha256"
+	"maps"
 	"net/netip"
 	"regexp"
 	"slices"
 	"strings"
 	"unicode"
 
+	"github.com/sineferro/libhootl/redact/credential"
+	"github.com/sineferro/libhootl/redfish/dmtf"
 	"github.com/sineferro/roost/identity"
-	"github.com/sineferro/roost/internal/credential"
 	"github.com/sineferro/roost/internal/rules"
 )
 
 const (
-	// maxPassed is the most kept texts a report tells of each file of a capture's output, and maxPassedOf of one field.
-	maxPassed   = 1000
-	maxPassedOf = 100
+	// maxPassed is the most kept texts a report tells of each file of a capture's output, and maxPassedOf of one field: a
+	// machine may well have a thousand sensors.
+	maxPassed   = 20000
+	maxPassedOf = 5000
 	// maxPassedBytes bounds the bytes of all of them, and maxPassedField those of a field's name.
 	maxPassedBytes = 1 << 20
 	maxPassedField = 160
+	// maxPast is the most texts past the bounds that are told apart by their hashes. Of more, each time that one is met counts.
+	maxPast = 1 << 20
 )
 
 // passing gathers the free texts that an output holds and no rule knows, for its report's kept. A nil one gathers none.
 type passing struct {
-	list  []passedText
+	held  []heldText
 	at    map[passedKey]int
-	files map[string]int    // how many a file has, the bodies counting as one
-	of    map[[2]string]int // and a field of one
-	bytes int
+	rooms [outright + 1]room // what each degree of suspicion holds: more than a report shows needs no place
+	over  map[[2]string]int  // by file and field, or by file alone, how many texts no room took
+	past  map[passedKey]bool
+	// doubts are, by file, how many of the texts that no room took may be secrets, and hidden how many of those not shown.
+	doubts, hidden map[string]int
 
-	paths     []pathName // in the order met, and by name in inPaths; pathsOver counts those past the bound
+	paths     []pathName // in the order met, and by name in inPaths; those past the bound are in over
 	inPaths   map[string]int
 	pathBytes int
-	pathsOver int
 }
 
 type passedKey struct {
@@ -43,8 +49,52 @@ type passedKey struct {
 	sum         [sha256.Size]byte
 }
 
+// suspicion is how much a text looks like one that must not leave, the most first in a report.
+type suspicion uint8
+
+const (
+	plain    suspicion = iota
+	numbers            // it holds what may be a serial number
+	likely             // it or its field has a word that a credential's name may have, or it alone looks like one
+	outright           // it or its field has a word that little but a credential is called by
+)
+
+type heldText struct {
+	passedText
+	by suspicion
+}
+
+// room is what is taken of a report's bounds.
+type room struct {
+	files map[string]int    // the texts of a file, the bodies counting as one
+	of    map[[2]string]int // and of a field of one
+	bytes int
+}
+
+func newRoom() room { return room{files: map[string]int{}, of: map[[2]string]int{}} }
+
+// take takes a place for t. Where none is left it says whose bound that is: the field's, or with none named the file's.
+func (r *room) take(t passedText) (full [2]string, ok bool) {
+	of := [2]string{t.File, t.Field}
+	if r.of[of] >= maxPassedOf {
+		return of, false
+	}
+	if r.files[t.File] >= maxPassed || r.bytes+len(t.Text) > maxPassedBytes {
+		return [2]string{t.File}, false
+	}
+	r.files[t.File]++
+	r.of[of]++
+	r.bytes += len(t.Text)
+	return of, true
+}
+
 func newPassing() *passing {
-	return &passing{at: map[passedKey]int{}, files: map[string]int{}, of: map[[2]string]int{}, inPaths: map[string]int{}}
+	p := &passing{at: map[passedKey]int{}, over: map[[2]string]int{}, past: map[passedKey]bool{}, inPaths: map[string]int{},
+		doubts: map[string]int{}}
+	for i := range p.rooms {
+		p.rooms[i] = newRoom()
+	}
+	return p
 }
 
 // tell takes the text v under a field of file, unless it is no free text.
@@ -55,32 +105,85 @@ func (p *passing) tellOf(file, field, v string, n int) {
 	if p == nil || !freeForm(v) {
 		return
 	}
+	k := passedKey{fileGroup(file), clip(field), sha256.Sum256([]byte(v))}
+	if i, met := p.at[k]; met {
+		p.held[i].Count += n
+		return
+	}
+	t := passedText{k.file, k.field, strings.ToValidUTF8(v, "?"), len(v), n}
+	by := suspicionOf(field, v)
+	if full, ok := p.rooms[by].take(t); !ok {
+		p.leave(full, k, by)
+		return
+	}
+	p.at[k] = len(p.held)
+	p.held = append(p.held, heldText{t, by})
+}
+
+// leave counts a text, once, that finds no place, under the field or the file whose bound is full.
+func (p *passing) leave(full [2]string, k passedKey, by suspicion) {
+	if p.past[k] {
+		return
+	}
+	if len(p.past) < maxPast {
+		p.past[k] = true
+	}
+	p.over[full]++
+	if by >= likely {
+		p.doubts[k.file]++
+	}
+}
+
+// fileGroup is the name that a report gives the file of a text: one for all bodies.
+func fileGroup(file string) string {
 	if strings.HasPrefix(file, "bodies/") {
-		file = "bodies"
+		return "bodies"
 	} else if strings.HasPrefix(file, "trace/bodies/") {
-		file = "trace/bodies"
+		return "trace/bodies"
 	}
-	k := passedKey{file, clip(field), sha256.Sum256([]byte(v))}
-	text, length := strings.ToValidUTF8(v, "?"), len(v)
-	_, met := p.at[k]
-	if of := [2]string{k.file, k.field}; !met {
-		// Past a bound one entry with no text counts the rest of the field, and one with no field the rest of the file.
-		if p.of[of] >= maxPassedOf {
-			k.sum, text, length = [sha256.Size]byte{}, "", 0
-		}
-		if _, met = p.at[k]; !met && (p.files[file] >= maxPassed || p.bytes+len(text) > maxPassedBytes) {
-			k, text, length = passedKey{file: file}, "", 0
-			_, met = p.at[k]
-		}
-		if !met {
-			p.files[file]++
-			p.of[of]++
-			p.bytes += len(text)
-			p.at[k] = len(p.list)
-			p.list = append(p.list, passedText{k.file, k.field, text, length, 0})
+	return file
+}
+
+// kept is what a report shows of the texts, the most suspicious first and each kind in the order met, and how many there are
+// with those not shown. Of these a last entry of each field, with no text, or of a file, with no field, gives the number.
+func (p *passing) kept() (list []passedText, all int) {
+	shown, over := newRoom(), maps.Clone(p.over)
+	p.hidden = maps.Clone(p.doubts)
+	held := slices.Clone(p.held)
+	slices.SortStableFunc(held, func(a, b heldText) int { return int(b.by) - int(a.by) })
+	for _, t := range held {
+		if full, ok := shown.take(t.passedText); ok {
+			list = append(list, t.passedText)
+		} else {
+			over[full]++
+			if t.by >= likely {
+				p.hidden[t.File]++
+			}
 		}
 	}
-	p.list[p.at[k]].Count += n
+	all = len(list)
+	for _, of := range slices.SortedFunc(maps.Keys(over), func(a, b [2]string) int { return slices.Compare(a[:], b[:]) }) {
+		list = append(list, passedText{File: of[0], Field: of[1], Count: over[of]})
+		all += over[of]
+	}
+	return list, all
+}
+
+// outrightWords are those of pairWords that are part of no common word: passed and key slot tell of no secret.
+var outrightWords = []string{"password", "passwd", "passphrase", "passcode", "pwd", "secret", "community", "credential", "psk"}
+
+// suspicionOf says how much the text v, under field, looks like a credential or a serial number.
+func suspicionOf(field, v string) suspicion {
+	one := !strings.ContainsAny(strings.TrimSpace(v), blanks)
+	switch {
+	case hasFold(v, outrightWords...), hasFold(field, outrightWords...):
+		return outright
+	case hasFold(v, pairWords...), hasFold(field, pairWords...), one && looksSecret(v, dmtf.Words()) && !numbered(v):
+		return likely
+	case numbered(v):
+		return numbers
+	}
+	return plain
 }
 
 // clip is the first bytes of a field's name, no rune cut.

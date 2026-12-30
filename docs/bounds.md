@@ -28,7 +28,7 @@ file that passes is held to the bound exactly once parsed.
 
 ### Messages
 
-Package `wire` reads each HTTP message under its own bounds:
+Package `wire` of [libhootl](https://github.com/sineferro/libhootl) reads each HTTP message under its own bounds:
 
 - One header line: 64 KiB (`wire.maxLine`).
 - A whole head: 1 MiB (`wire.maxHead`).
@@ -141,15 +141,22 @@ The sanitizer then bounds its own work:
 
 - Identifiers collected: 1048576 values (`sanitize.maxValues`) and 16 MiB of them (`sanitize.maxValueBytes`), the parent domains
   of names and the other spellings of GUIDs included. Three GUIDs are looked for besides for each MAC address among them.
+- Secrets that are looked for in other spellings than their own: 1 MiB of them (`sanitize.maxSpelledBytes`), as each byte
+  takes up to some 200 bytes of memory. A secret of fewer than 4 bytes or more than 64 KiB is looked for only as it is. Past it,
+  exit 2: "the input's secrets are more than 1 MiB together, too many to look for in other spellings".
+  The secrets of one request of a trace have the same bound of their own: "the secrets of one of the trace's requests are more
+  than 1 MiB together".
 - Times that a `time-shift` moves and whose copies it looks for: 1048576 (`sanitize.maxValues`), one with a zone as two.
 - Distinct member names: 1048576 (`sanitize.maxMembers`).
 
-  Past any, exit 2: "the input holds too many identifiers".
+  Past any of the others, exit 2: "the input holds too many identifiers".
 - Coded bodies: each decoded to at most 64 MiB (`sanitize.maxDecoded`), 1 GiB in all per run (`sanitize.maxInput`).
   A body past either stays coded, unswept, and the report gives an `encoded` notice for it. A trace's is redacted whole.
 - Residual findings: 1048576 (`sanitize.maxFindings`). Past it, exit 2: "the input holds too many residual findings".
 - Kept places of one collected original glued inside longer text: 64 (`sanitize.maxKeptOf`), each its own finding;
   the 65th is one finding that counts the rest, and the places after it are not held.
+- The check for secrets in a coding: three codings deep (`sanitize.maxLayers`), and 16 bytes decoded for each byte of a text
+  (`sanitize.maxUndone`). What lies past either is not checked.
 - A denylist or a waiver file: 1 MiB (`sanitize.maxList`). Past it, exit 2: the file "cannot be read".
 - An identity map read with `--map-in`: 64 MiB (`sanitize.maxMap`).
 - An IPMI dump file: 16 MiB (`sanitize.maxIPMIFile`).
@@ -157,14 +164,17 @@ The sanitizer then bounds its own work:
   (`sanitize.maxDevices`). A run reads at most one file of each of the five tools. Past either, exit 2: the tool's file is
   "too large".
 - What a report tells of a file of in-band output: 1000 kinds of unread text (`inband.maxUnread`), and 1000 kept texts
-  (`inband.maxKept`), each whole, of 1 MiB together (`inband.maxKeptBytes`). One more entry counts the rest.
+  (`inband.maxKept`), each whole, of 1 MiB together (`inband.maxKeptBytes`). One more entry counts the rest, and a `not-shown`
+  finding says that there is one.
 - A BIOS attribute registry's `Id`, as each value that it gives of an attribute is read under it: 256 bytes
   (`sanitize.maxGivenID`). A longer one is read as none.
-- What a report tells of the free texts of a capture that no rule knows: 1000 texts of each of its files, the bodies counting
-  as one (`sanitize.maxPassed`), 100 of one field (`sanitize.maxPassedOf`), each whole, of 1 MiB together (`sanitize.maxPassedBytes`).
-  One more entry counts the rest. A field's name is cut to 160 bytes (`sanitize.maxPassedField`).
+- What a report tells of the free texts of a capture that no rule knows: 20000 texts of each of its files, the bodies counting
+  as one (`sanitize.maxPassed`), 5000 of one field (`sanitize.maxPassedOf`), each whole, of 1 MiB together
+  (`sanitize.maxPassedBytes`), those that look like a secret or a serial number first. One more entry gives the number of the
+  others, and a finding, `not-shown`, says how many of them may hold a secret. Past 1048576 of them
+  (`sanitize.maxPast`) one met twice counts twice. A field's name is cut to 160 bytes (`sanitize.maxPassedField`).
 - The names in paths that a run weighs for those texts: 10000 (`sanitize.maxPassedPaths`), of 1 MiB together, and 32 parts of each
-  searched for pseudonyms (`sanitize.maxNameParts`). One more entry counts the rest.
+  searched for pseudonyms (`sanitize.maxNameParts`). The others count as not shown.
 - A metrics file: 64 MiB (`sanitize.maxMetrics`). Past it, exit 2: "the metrics file passes a limit".
 
 ## Importing a capture

@@ -57,6 +57,9 @@ func TestCaptureStamp(t *testing.T) {
 	if z := openCapture(t, found).Capture.Sanitized; z != nil {
 		t.Errorf("a run with findings left the stamp %+v", z)
 	}
+	if v := runVerify(t, "--in", found); strings.Contains(v.stderr, capdir.Unstamped) {
+		t.Errorf("verify of a capture with the marker says that it has no stamp: %q", v.stderr)
+	}
 }
 
 // Verify names the build that wrote an output of a later release, as the file says it.

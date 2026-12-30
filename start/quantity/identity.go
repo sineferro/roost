@@ -10,11 +10,12 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/redfish"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/platform"
+	"github.com/sineferro/roost/platform/binding"
 	"github.com/sineferro/roost/platform/statekey"
-	"github.com/sineferro/roost/redfish"
-	"github.com/sineferro/roost/redfish/rfbody"
 )
 
 // fact is what a text says of a part or of a port.
@@ -102,12 +103,12 @@ func (s Shown) Bytes() int {
 func ShownIn(rs []Resource) Shown {
 	var out Shown
 	for _, r := range rs {
-		typ := rfbody.TypeNamespace(r.Body)
+		typ := redfish.ResourceTypeOf(r.Body)
 		if !parts[typ] && portFacts[typ] == nil {
 			continue
 		}
 		var of []shown
-		err := rfbody.VisitScalars(r.Body, maxScalars, func(p []byte, kind byte, at redfish.Span) error {
+		err := jsondoc.VisitScalars(r.Body, maxScalars, func(p []byte, kind byte, at jsondoc.Span) error {
 			f := factAt(typ, string(p))
 			if f == noFact || kind != '"' {
 				return nil
@@ -214,7 +215,7 @@ func NamesPart(rows []platform.StatedRow, has func(part string) bool) bool {
 		k, _ := Source(r.Source).Key()
 		part, f, _ := k.Identity()
 		return f != statekey.NoNumber && has(part) ||
-			strings.HasPrefix(r.Source, quantityPrefix) && strings.Contains(r.Source, "{")
+			strings.HasPrefix(r.Source, binding.QuantityPrefix) && strings.Contains(r.Source, "{")
 	})
 }
 

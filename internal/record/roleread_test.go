@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sineferro/roost/clock"
+	"github.com/sineferro/libhootl/clock"
 )
 
 // A read that is not sent, past the auth-failure limit or with the run stopping, takes no number of the trace's,

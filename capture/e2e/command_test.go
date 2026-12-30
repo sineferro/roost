@@ -26,6 +26,7 @@ import (
 	"testing"
 	"time"
 
+	_ "github.com/sineferro/libhootl/redact/credential/credentialtest" // keys at a low cost
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/marker"
 	"github.com/sineferro/roost/program/cli"

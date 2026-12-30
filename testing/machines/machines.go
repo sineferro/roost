@@ -3,8 +3,8 @@
 // Package machines runs a case on every one of a module's artificial machines that has what it needs. A machine is
 // built from its file alone, never from the simulator's copy of a fact, so it stays an independent oracle.
 //
-// The machines are those of the module under test, which holds a test roost in testing/roost and the DMTF mockup in
-// testing/testdata/dmtf, both tracked by git. tyto's test roost is roost's files with some of its own beside them, so the names
+// The machines are those of the module under test, which holds a test roost in testing/roost, tracked by git; the DMTF mockup is
+// that of libhootl's package redfishtest. tyto's test roost is roost's files with some of its own beside them, so the names
 // this package exports of a test roost's contents hold in both.
 package machines
 
@@ -20,9 +20,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sineferro/roost/errobj"
 	"github.com/sineferro/roost/format/machinefile"
 	"github.com/sineferro/roost/format/roostdir"
+	"github.com/sineferro/roost/internal/errobj"
 	"github.com/sineferro/roost/platform/answerer"
 	"github.com/sineferro/roost/platform/profile"
 	"github.com/sineferro/roost/testing/build"

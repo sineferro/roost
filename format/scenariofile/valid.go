@@ -11,12 +11,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
 	"github.com/sineferro/roost/format/machinefile"
 	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/format/toolfile"
 	"github.com/sineferro/roost/internal/fault"
 	"github.com/sineferro/roost/platform"
-	"github.com/sineferro/roost/redfish"
 )
 
 // name is what a role, a parameter and a saved name are; stepName a step's name.
@@ -449,7 +449,7 @@ func (c *checker) arg(a string, token, tool bool) error {
 
 // pointer checks a JSON Pointer: at most so many bytes and segments, with no control byte or brace.
 func pointer(p string) error {
-	tokens, ok := redfish.Tokens(p)
+	tokens, ok := jsondoc.Tokens(p)
 	return cmp.Or(refuse(!ok, "", "a pointer that is no JSON Pointer"), refuse(len(p) > maxPointer, "", "a pointer over 1 KiB"),
 		refuse(len(tokens) > maxSegments, "", "a pointer of more than 32 segments"),
 		refuse(controlled(p) || strings.ContainsAny(p, "{}"), "", "a pointer with a control byte or a brace"))

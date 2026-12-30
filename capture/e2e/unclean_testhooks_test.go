@@ -11,10 +11,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/capture"
-	"github.com/sineferro/roost/internal/credential"
 	"github.com/sineferro/roost/testing/stubbmc"
-	"github.com/sineferro/roost/wire"
 )
 
 // TestUncleanEnds pins that a body ending uncleanly within a secret, cut short or at the cap, as it is read or as it

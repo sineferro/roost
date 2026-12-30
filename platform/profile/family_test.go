@@ -19,7 +19,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/sineferro/roost/internal/rules"
+	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/platform/profile"
 	"github.com/sineferro/roost/testing/testkit"
 )
@@ -539,6 +539,7 @@ func TestFamilyBounds(t *testing.T) {
 		refusedAs(t, err, "is over the byte limit")
 	})
 	t.Run("256 files load; 257 are refused", func(t *testing.T) {
+		t.Parallel()
 		files := map[string]string{}
 		for i := range 257 {
 			files[fmt.Sprintf("f%03d.yaml", i)] = head
@@ -555,6 +556,7 @@ func TestFamilyBounds(t *testing.T) {
 		}
 	})
 	t.Run("files of 16 MiB in all load; a byte more is refused", func(t *testing.T) {
+		t.Parallel()
 		files := map[string]string{}
 		for i := range 42 {
 			files[fmt.Sprintf("f%02d.yaml", i)] = pad(head, 384<<10)
@@ -938,7 +940,7 @@ func FuzzFamily(f *testing.F) {
 		}
 		names := table.Rules["fam"].Sanitizer
 		for i, n := range names {
-			if len(names) > 16 || !rules.ValidName(n) || n == "base" || slices.Contains(names[:i], n) {
+			if len(names) > 16 || !naming.ValidSanitizer(n) || n == "base" || slices.Contains(names[:i], n) {
 				t.Fatalf("loaded the rule file names %q", names)
 			}
 		}

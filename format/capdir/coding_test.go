@@ -11,8 +11,8 @@ import (
 	"io"
 	"testing"
 
+	"github.com/sineferro/libhootl/files/bounded"
 	"github.com/sineferro/roost/format/capdir"
-	"github.com/sineferro/roost/wire"
 )
 
 const plain = `{"a":"fake-pass"}`
@@ -45,7 +45,7 @@ func TestDecoder(t *testing.T) {
 		{"deflate in zlib", "deflate", zl, most, plain, nil, nil},
 		{"deflate raw", "deflate", raw, most, plain, nil, nil},
 		{"no bytes", "gzip", nil, most, "", nil, nil},
-		{"one byte past the bound", "deflate", zl, most - 1, plain[:most-1], wire.ErrBodyOver, wire.ErrBodyOver},
+		{"one byte past the bound", "deflate", zl, most - 1, plain[:most-1], bounded.ErrTooLong, bounded.ErrTooLong},
 		{"cut off", "deflate", raw[:len(raw)-4], most, "", capdir.ErrCoding, capdir.ErrCoding},
 		{"zlib of a bad sum is not tried as raw", "deflate", bad, most, plain, capdir.ErrCoding, capdir.ErrCoding},
 		{"not gzip", "gzip", raw, most, "", capdir.ErrCoding, capdir.ErrCoding},
@@ -112,7 +112,7 @@ func FuzzDecoded(f *testing.F) {
 			t.Fatalf("the read ended with %v, but for %v", err, d.Err)
 		case int64(len(got)) > limit:
 			t.Fatalf("it read %d bytes past a bound of %d", len(got), limit)
-		case err != nil && !errors.Is(err, capdir.ErrCoding) && !errors.Is(err, wire.ErrBodyOver):
+		case err != nil && !errors.Is(err, capdir.ErrCoding) && !errors.Is(err, bounded.ErrTooLong):
 			t.Fatalf("it ended for %v", err)
 		}
 		one, oneErr := io.ReadAll(capdir.NewDecoder(coding, bytes.NewReader(body), limit, true))

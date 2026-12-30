@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/testing/await"
 	"github.com/sineferro/roost/program/exit"
 	"github.com/sineferro/roost/testing/stubbmc"
 	"github.com/sineferro/roost/testing/testkit"
@@ -182,13 +183,8 @@ func (c *commandChild) signal(t *testing.T, sig syscall.Signal) {
 
 func (c *commandChild) exited(t *testing.T) int {
 	t.Helper()
-	select {
-	case <-c.done:
-		return c.cmd.ProcessState.ExitCode()
-	case <-time.After(failsafe):
-		t.Fatal("the command did not end")
-	}
-	return 0
+	await.Within(t, c.done, "the command's end")
+	return c.cmd.ProcessState.ExitCode()
 }
 
 // commandCut runs tyto record: a TERM drains, a second TERM cuts the held request, exit 13, the stop line names it;

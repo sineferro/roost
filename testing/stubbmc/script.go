@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sineferro/roost/wire"
+	"github.com/sineferro/libhootl/net/wire"
 )
 
 func checkDuration(d time.Duration) error {

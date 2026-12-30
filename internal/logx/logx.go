@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sineferro/roost/clock"
-	"github.com/sineferro/roost/wire"
+	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/net/wire"
 )
 
 const redacted = "[redacted]"
@@ -117,7 +117,7 @@ func (r redactor) value(key string, v reflect.Value, depth int) any {
 	case t == headerType:
 		h := v.Interface().(wire.Header)
 		if r.secret(h.Name) {
-			h.Value, h.Raw = redacted, h.Name+": "+redacted
+			h.Value, h.Raw = redacted, ""
 		}
 		return map[string]any{"Name": h.Name, "Value": h.Value, "Raw": h.Raw}
 	case t == timeType:

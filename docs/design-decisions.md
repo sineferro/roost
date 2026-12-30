@@ -173,7 +173,7 @@ foreign formats are converted outside roost or recaptured.
 
 ## Determinism
 
-**No logic reads the wall clock.** Time comes through the `clock` package. A test drives a `clock.Driven` and advances
+**No logic reads the wall clock.** Time comes through libhootl's `clock`. A test drives a `clock.Driven` and advances
 it only once the code under test is waiting, so tests wait on events, never on time, and do not flake. The
 `testing/synctest` bubble is used only to bound timers that cannot take an injected clock.
 
@@ -211,9 +211,13 @@ See [development](development.md) for how these run.
 
 **The standard library first, then the de facto library for the job.** Cobra for the command line, the de facto YAML
 library under one strict reader, `os.Root` for confined file access. A dependency is less code to own. Custom code needs
-a stated reason, and the few there are say so in their package comment: `wire` exists because `net/http` canonicalises
-headers that must be recorded byte for byte; the sanitizer reads Prometheus metrics text with its own bounded reader so
-that there is one parse path and a short module list.
+a stated reason, and the few there are say so in their package comment: libhootl's `wire` exists because `net/http`
+canonicalises headers that must be recorded byte for byte; the sanitizer reads Prometheus metrics text with its own
+bounded reader so that there is one parse path and a short module list.
+
+**What describes no hardware and other projects need too is in [libhootl](https://github.com/sineferro/libhootl).**
+The clock, HTTP kept byte for byte, the removal of known secrets and the like are changed there, once, and not copied here.
+What describes hardware is here, and libhootl never imports it.
 
 **roost's interfaces are the command line and the formats.** Each is versioned on its own. A change one cannot absorb
 takes a new version; none is promised forever. The Go packages are public because tyto needs them, and they change with

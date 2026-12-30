@@ -14,10 +14,11 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/libhootl/testing/await"
 	"github.com/sineferro/roost/internal/record"
 	"github.com/sineferro/roost/internal/trace"
 	"github.com/sineferro/roost/testing/testkit"
-	"github.com/sineferro/roost/wire"
 )
 
 // holdWrites holds every write to a file of the trace whose name starts with prefix, once armed, until the test
@@ -91,7 +92,7 @@ func heldLineNextAnswer(t *testing.T) {
 	testkit.Must(t, err)
 	hold.arm()
 	answered(t, r, get("/redfish/v1/", r.run.Addr()), 200)
-	await(t, hold.held, "the first line's write held")
+	await.Within(t, hold.held, "the first line's write held")
 	got := okExchange(t, r, get("/redfish/v1/Big", r.run.Addr()))
 	if !bytes.HasSuffix(got, []byte(body)) {
 		t.Errorf("the answer behind the held line: %d bytes, want the stub's %d-byte body whole", len(got), len(body))

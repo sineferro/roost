@@ -3,6 +3,9 @@
 package admission_test
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/sineferro/roost/start/admission"
@@ -60,6 +63,36 @@ func TestResolveEntries(t *testing.T) {
 				if _, err := started(t, req, farGone(second)...); err != nil {
 					t.Errorf("an entry that is %s: Resolve = %v, want the primary served", name, err)
 				}
+			}
+		})
+		t.Run("a capture over whose run the host's power changed is a primary's alone", func(t *testing.T) {
+			moved := func(name string) machines.Change {
+				return func(dir string) error {
+					at := filepath.Join(dir, "captures", "sanitized", name, "capture.json")
+					data, err := os.ReadFile(at)
+					if err != nil {
+						return err
+					}
+					c := map[string]any{}
+					if err := json.Unmarshal(data, &c); err != nil {
+						return err
+					}
+					on := map[string]any{"start": map[string]any{"1": "On"}, "end": map[string]any{"1": "Off"}, "changed": true}
+					c["hostState"] = on
+					if data, err = json.Marshal(c); err != nil {
+						return err
+					}
+					return os.WriteFile(at, data, 0o600)
+				}
+			}
+			named := req
+			named.Capture = &admission.Capture{Sanitized: "pairfull"}
+			_, err := started(t, named, append(farGone(fullEntry), moved("pairfull"))...)
+			wantKind(t, "an entry that is no primary", err, admission.KindTags, pairSet)
+			dir := heldRoost(t)
+			testkitMust(t, moved(capName)(dir))
+			if _, err := resolveBounded(t, dir, admission.Request{Platform: "stage"}); err != nil {
+				t.Errorf("a primary: Resolve = %v, want it served", err)
 			}
 		})
 		t.Run("a start that names a directory beside a listed capture is no start of the entry", func(t *testing.T) {

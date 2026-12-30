@@ -13,7 +13,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/sineferro/roost/redfish"
+	"github.com/sineferro/libhootl/files/jsondoc"
 	"github.com/sineferro/roost/sanitize"
 	"github.com/sineferro/roost/start/importer"
 	"github.com/sineferro/roost/testing/authortest"
@@ -59,7 +59,7 @@ func TestDeclaredDefects(t *testing.T) {
 		write(t, dir, "platforms/scaf/controllers/bmc/L1.yaml", declared)
 		t.Run("each set naming the capture is listed and proposed the declaration, counting the answers it covers",
 			func(t *testing.T) {
-				us := []importer.Undeclared{{At: dup, Breaks: redfish.DuplicateName, Answers: 3}}
+				us := []importer.Undeclared{{At: dup, Breaks: jsondoc.DuplicateName, Answers: 3}}
 				sets := bound{names: []held{{file: "a.yaml", index: 1}, {file: "b.yaml", index: 4}}}
 				var l lister
 				l.defects(us, sets)

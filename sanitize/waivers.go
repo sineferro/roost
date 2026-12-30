@@ -17,7 +17,8 @@ const maxList = 1 << 20
 
 // Waiver is one entry of a waiver file: the finding it waives, by its place (file, pointer, offset in the value and
 // matcher), and why. A credential finding's waiver also gives the member name the value is under and its length,
-// and waives only a value that matches both.
+// and waives only a value that matches both. That of the texts that a report does not show gives as its length how many of them
+// may hold a secret, and waives no more.
 type Waiver struct {
 	File    string `json:"file"`
 	Pointer string `json:"pointer"`
@@ -58,7 +59,8 @@ func ParseWaivers(data []byte) ([]Waiver, error) {
 			continue
 		}
 		var w Waiver
-		if err := decodeStrict(line, &w); err != nil || w.Matcher != credMatcher && (w.Name != "" || w.Length != 0) {
+		if err := decodeStrict(line, &w); err != nil ||
+			w.Matcher != credMatcher && (w.Name != "" || w.Length != 0 && w.Matcher != unseenMatcher) {
 			return nil, errList
 		}
 		out = append(out, w)

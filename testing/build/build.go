@@ -13,8 +13,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/redfish"
 	"github.com/sineferro/roost/format/machinefile"
-	"github.com/sineferro/roost/redfish"
 )
 
 // Tree is a machine's resources as its BMC holds them: each body as its controller writes it, and the failures it
@@ -118,7 +119,7 @@ func set(v any, pointer string, to any) (any, error) {
 		return nil, errors.New("build: a host-off edit at a pointer that is not one")
 	}
 	step, rest, deeper := strings.Cut(pointer[1:], "/")
-	step = redfish.Unescape(step)
+	step = jsondoc.Unescape(step)
 	if deeper {
 		rest = "/" + rest
 	}

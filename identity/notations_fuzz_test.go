@@ -4,15 +4,11 @@ package identity_test
 
 import (
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
 	"encoding/pem"
-	"net/url"
 	"slices"
 	"strings"
 	"testing"
-	"unicode/utf8"
 
 	"github.com/sineferro/roost/identity"
 )
@@ -44,7 +40,7 @@ func FuzzNotations(f *testing.F) {
 		if value == "" || !slices.Contains(fuzzClasses[:len(fuzzClasses)-2], c) {
 			t.Fatalf("Notations(%q, %q) = %q; an empty value and an unknown class are refused", c, value, got)
 		}
-		count := map[identity.Class]int{identity.MAC: 8, identity.UUID: 6, identity.Cert: 3, identity.Secret: 4}[c]
+		count := map[identity.Class]int{identity.MAC: 8, identity.UUID: 6, identity.Cert: 3}[c]
 		if count == 0 {
 			count = 1
 		}
@@ -64,22 +60,6 @@ func FuzzNotations(f *testing.F) {
 			bare := hex.EncodeToString(sum[:])
 			if got[0] != value || got[2] != bare || strings.ReplaceAll(strings.ToLower(got[1]), ":", "") != bare {
 				t.Fatalf("Notations(cert) = %q; want the PEM and its SHA-256 %s", got, bare)
-			}
-		case identity.Secret:
-			raw, err := base64.StdEncoding.DecodeString(got[3])
-			if got[0] != value || err != nil || string(raw) != value {
-				t.Fatalf("secret %q: raw %q, base64 %q", value, got[0], got[3])
-			}
-			if s, err := url.PathUnescape(got[2]); err != nil || s != value || strings.ContainsFunc(got[2], func(r rune) bool {
-				return !strings.ContainsRune("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~%", r)
-			}) {
-				t.Fatalf("secret %q: percent-encoded %q", value, got[2])
-			}
-			var s string
-			if utf8.ValidString(value) {
-				if err := json.Unmarshal([]byte(`"`+got[1]+`"`), &s); err != nil || s != value {
-					t.Fatalf("secret %q: JSON-escaped %q decodes to %q, %v", value, got[1], s, err)
-				}
 			}
 		default:
 			if got[0] != value {

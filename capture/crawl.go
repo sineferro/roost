@@ -9,15 +9,16 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/libhootl/redfish"
+	"github.com/sineferro/roost/crawl"
 	"github.com/sineferro/roost/format/capdir"
-	"github.com/sineferro/roost/redfish"
-	"github.com/sineferro/roost/wire"
 )
 
 // begin starts the crawl at the root, which step 1 sent: the seeds after it, then what the root links.
 func (s *state) begin(root reply) *stop {
 	root = s.planRoot(root)
-	c, rootItem := newCrawler(s.collection, slices.Concat(redfish.Seeds, s.r.Family))
+	c, rootItem := newCrawler(s.collection, slices.Concat(crawl.Seeds, s.r.Family))
 	s.cr, s.root = c, rootItem
 	s.keep(rootItem, root)
 	var err error
@@ -115,15 +116,15 @@ func mediaType(resp *wire.Response) string {
 }
 
 // collects says whether doc is a collection, and does not say it is empty.
-func collects(doc redfish.Doc) bool {
+func collects(doc redfish.Resource) bool {
 	if doc.Count != nil {
 		return *doc.Count != 0 || doc.Members > 0
 	}
-	return !doc.EmptyMembers && (doc.Members > 0 || strings.Contains(doc.Type, "Collection."))
+	return !doc.EmptyMembers && (doc.Members > 0 || strings.Contains(doc.ODataType, "Collection."))
 }
 
 // names says whether doc links anything but itself.
-func names(doc redfish.Doc) bool {
+func names(doc redfish.Resource) bool {
 	return slices.ContainsFunc(doc.Links, func(l redfish.Link) bool { return l.Pointer != "/@odata.id" })
 }
 

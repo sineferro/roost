@@ -48,7 +48,8 @@ func lower(b byte) byte {
 	return b
 }
 
-func wordRune(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
+// wordRune says whether r is of a word. U+00FF is a letter, but where it touches a value a firmware padded that with 0xFF.
+func wordRune(r rune) bool { return (unicode.IsLetter(r) || unicode.IsDigit(r)) && r != '\u00ff' }
 
 // freeBefore says whether no letter or digit ends right before offset i of t.
 func freeBefore(t string, i int) bool {

@@ -6,7 +6,8 @@ import (
 	"encoding/json"
 	"strconv"
 
-	"github.com/sineferro/roost/redfish"
+	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/redfish"
 )
 
 // Paged is a collection over all the pages that a store holds of it.
@@ -102,7 +103,7 @@ func listingOf(body []byte) (listing, bool) {
 		Next    json.RawMessage `json:"Members@odata.nextLink"`
 	}
 	out := listing{}
-	if redfish.Strict(body, len(body), &b) != nil || json.Unmarshal(b.Members, &out.members) != nil || out.members == nil {
+	if jsondoc.Decode(body, &b) != nil || json.Unmarshal(b.Members, &out.members) != nil || out.members == nil {
 		return listing{}, false
 	}
 	out.id, out.next = text(b.ID), text(b.Next)

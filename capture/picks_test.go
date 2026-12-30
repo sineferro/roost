@@ -5,12 +5,14 @@ package capture
 import (
 	"testing"
 
-	"github.com/sineferro/roost/redfish"
+	"github.com/sineferro/libhootl/redfish"
 )
 
 func TestPicks(t *testing.T) {
 	gpu := []byte(`{"ProcessorType":"GPU"}`)
-	doc := func(typ string, links ...redfish.Link) redfish.Doc { return redfish.Doc{Type: typ, Links: links} }
+	doc := func(typ string, links ...redfish.Link) redfish.Resource {
+		return redfish.Resource{ODataType: typ, Links: links}
+	}
 	ports := redfish.Link{Pointer: "/Ports/@odata.id", Raw: "/p"}
 	t.Run("the first GPU and its ports, and the relay's apart", func(t *testing.T) {
 		p := picked{relays: []string{"/redfish/v1/Systems/R/"}}
@@ -46,11 +48,11 @@ func TestPicks(t *testing.T) {
 	}
 	t.Run("a collection of sensors, and the first of many and of one member", func(t *testing.T) {
 		var p picked
-		p.consider("/s", redfish.Doc{Type: "#SensorCollection.SensorCollection"}, nil)
-		p.consider("/one", redfish.Doc{Members: 1}, nil)
-		p.consider("/many", redfish.Doc{Members: 3}, nil)
-		p.consider("/many2", redfish.Doc{Members: 2}, nil)
-		p.consider("/none", redfish.Doc{Members: 0}, nil)
+		p.consider("/s", redfish.Resource{ODataType: "#SensorCollection.SensorCollection"}, nil)
+		p.consider("/one", redfish.Resource{Members: 1}, nil)
+		p.consider("/many", redfish.Resource{Members: 3}, nil)
+		p.consider("/many2", redfish.Resource{Members: 2}, nil)
+		p.consider("/none", redfish.Resource{Members: 0}, nil)
 		if p.sensors != "/s" || p.one != "/one" || p.many != "/many" {
 			t.Errorf("picked %+v", p)
 		}

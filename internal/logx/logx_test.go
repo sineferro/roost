@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sineferro/roost/clock"
+	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/program/config"
 	"github.com/sineferro/roost/program/exit"
-	"github.com/sineferro/roost/wire"
 )
 
 // A non-UTC zone, so a logger that skips the UTC conversion is caught.

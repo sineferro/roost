@@ -3,6 +3,7 @@
 package sanitize
 
 import (
+	"crypto/sha256"
 	"net/url"
 	"strings"
 
@@ -84,7 +85,7 @@ func (p *passing) pathName(file, field, name string) {
 	switch {
 	case met:
 	case len(p.paths) >= maxPassedPaths || p.pathBytes+len(name) > maxPassedBytes:
-		p.pathsOver++
+		p.leave([2]string{fileGroup(file)}, passedKey{file: fileGroup(file), sum: sha256.Sum256([]byte(name))}, plain)
 		return
 	default:
 		i = len(p.paths)
@@ -98,11 +99,11 @@ func (p *passing) pathName(file, field, name string) {
 // settle tells of the names of paths, once the run has met them all: of those that are no pseudonym of drawn, nor told of
 // already where a member holds one.
 func (p *passing) settle(drawn []string) {
-	made, told := make(map[string]bool, len(drawn)), make(map[string]bool, len(p.list))
+	made, told := make(map[string]bool, len(drawn)), make(map[string]bool, len(p.held))
 	for _, d := range drawn {
 		made[strings.ToLower(d)] = true
 	}
-	for _, t := range p.list {
+	for _, t := range p.held {
 		told[t.Text] = true
 	}
 	for _, n := range p.paths {
@@ -110,9 +111,6 @@ func (p *passing) settle(drawn []string) {
 			continue
 		}
 		p.tellOf(n.file, n.field, n.text, n.count)
-	}
-	if p.pathsOver > 0 {
-		p.list = append(p.list, passedText{File: p.paths[0].file, Count: p.pathsOver})
 	}
 }
 

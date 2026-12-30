@@ -335,6 +335,7 @@ func TestToolLayout(t *testing.T) {
 }
 
 func TestToolDirectoryLimits(t *testing.T) {
+	t.Parallel()
 	names := func(n int) map[string]string {
 		out := map[string]string{}
 		for i := range n {
@@ -379,6 +380,7 @@ func TestToolDirectoryLimits(t *testing.T) {
 }
 
 func TestToolSourceLimits(t *testing.T) {
+	t.Parallel()
 	files := func(n int) func(string) {
 		return func(dir string) {
 			for i := range n {
@@ -532,7 +534,8 @@ func tlUsing(t *testing.T, step string, tools ...string) error {
 	for _, gone := range tools {
 		delete(all, gone+".yaml")
 	}
-	return checks(tlRoost(t, all, map[string]string{"scenarios/s.yaml": scSteps("  - client: " + step + "\n")}))
+	steps := scSteps("  - client: {tool: x, auth: basic, args: [x]}\n  - client: " + step + "\n")
+	return checks(tlRoost(t, all, map[string]string{"scenarios/s.yaml": steps}))
 }
 
 func TestToolUse(t *testing.T) {
@@ -593,7 +596,7 @@ func TestToolUse(t *testing.T) {
 	})
 	t.Run("the error names the scenario and quotes nothing", func(t *testing.T) {
 		err := tlUsing(t, "{tool: HUNTER2, auth: basic, args: [x]}")
-		if want := "roost: scenarios/s.yaml names a tool the roost does not have"; err == nil ||
+		if want := "roost: scenarios/s.yaml names a tool the roost does not have: /steps/1/client"; err == nil ||
 			!testkit.Says(err.Error(), want) {
 			t.Errorf("Check = %v, want %q", err, want)
 		}

@@ -7,15 +7,13 @@ to, and wins where the two differ.
 
 ## Time: the clock
 
-**Guarantee.** No logic reads the wall clock. An advance of a test's `Driven` clock steps through every instant a timer
-falls due on its way. See [package clock](../clock/doc.go).
+**Guarantee.** No logic reads the wall clock. Time comes from [package
+clock](https://github.com/sineferro/libhootl/blob/main/clock/doc.go) of libhootl, and an advance of a test's `Driven` steps
+through every instant a timer falls due on its way.
 
-**Why.** Stepping makes an outcome independent of how finely time is advanced. Jumping straight to the target would fire
-late timers at the wrong instant.
-
-**Trap.** A test that advances before the code under test has armed its timer flakes; it waits with `Driven.BlockUntil`
-first. `BlockUntil(n)` counts every pending timer, whoever armed it, so when another goroutine re-arms in reaction to a
-fire, one `BlockUntil` and one `Advance` over several deadlines races: advance one deadline at a time.
+Why it steps, and how a test waits before it advances, are in libhootl's
+[notes](https://github.com/sineferro/libhootl/blob/main/docs/implementation-notes.md#a-clock-that-is-advanced-clock) and its
+[guide to such tests](https://github.com/sineferro/libhootl/blob/main/docs/guides/tests.md).
 
 ## Waiting on events, and the testhooks tag
 
@@ -35,21 +33,21 @@ vet. See
 
 ## Wire bytes: wire
 
-**Guarantee.** Capture and record speak HTTP/1.1 through [wire](../wire/doc.go), byte for byte and bounded.
+**Guarantee.** Capture and record speak HTTP/1.1 through libhootl's
+[wire](https://github.com/sineferro/libhootl/blob/main/net/wire/doc.go), byte for byte and bounded.
 
-**Why.** `net/http` canonicalises header names, loses their order and adds headers of its own, so it cannot record a
-BMC's bytes. The custom code is the price of a byte-exact record. tyto serves with it too.
+**Why.** `net/http` changes the case and the order of headers and adds some, so it cannot record a BMC's bytes. tyto serves with
+wire too.
 
-**Trap.** Swapping in `net/http` "for simplicity" silently changes every recorded header. Two details are easy to lose:
-the answer to a HEAD has no body whatever its `Content-Length` says, so a client that read one would hang or misframe
-the next answer; and a chunked request is refused rather than half understood, since misframing it desynchronises the
-connection.
+**Trap.** Swapping in `net/http` "for simplicity" silently changes every recorded header. What else is easy to get wrong is in
+[libhootl's notes](https://github.com/sineferro/libhootl/blob/main/docs/implementation-notes.md#http-as-it-was-sent-netwire).
 
 ## One bounded parse path per input
 
 **Guarantee.** Each kind of input has one reader, bounded by bytes and by count: hand-written YAML through
-[yamlfile](../yamlfile/doc.go); BMC bodies through the decoders of
-[redfish](../redfish/doc.go); a capture directory's own JSON through [internal/strictjson](../internal/strictjson/strictjson.go).
+[yamlfile](../yamlfile/doc.go); BMC bodies through the decoders of libhootl's
+[redfish](https://github.com/sineferro/libhootl/blob/main/redfish/redfish.go); a capture directory's own JSON through
+[internal/strictjson](../internal/strictjson/strictjson.go).
 
 **Why.** A bound is only as good as the path that skips it. The second reader is the one nobody fuzzes, and the one a
 malfunctioning BMC's endless body finds.
@@ -134,9 +132,9 @@ and so are `roost gaps` and `tyto roost gaps`, but that tyto gives the second th
 
 ## Test layout
 
-**Guarantee.** `x_test.go` and `x_<aspect>_test.go` test `x.go`. Composition and end-to-end tests live in a test-only `<package>/e2e`, named for
-the behaviour they pin (`capture/e2e`, `internal/record/e2e`, `sanitize/e2e`). Helpers that several packages need are under
-`testing/`.
+**Guarantee.** `x_test.go` and `x_<aspect>_test.go` test `x.go`. Composition and end-to-end tests live in a test-only
+`<package>/e2e`, named for the behaviour they pin (`capture/e2e`, `internal/record/e2e`, `sanitize/e2e`). Helpers that several
+packages need are under `testing/`.
 
 **Why.** A reader looking for what pins `x.go` finds it beside it, and a composition test sees only the exported API, as
 a user does.

@@ -23,7 +23,8 @@ import (
 	dto "github.com/prometheus/client_model/go"
 	"github.com/prometheus/common/expfmt"
 
-	"github.com/sineferro/roost/clock"
+	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/marker"
 	"github.com/sineferro/roost/identity"
@@ -31,7 +32,6 @@ import (
 	proxy "github.com/sineferro/roost/internal/record"
 	"github.com/sineferro/roost/internal/trace"
 	"github.com/sineferro/roost/testing/testkit"
-	"github.com/sineferro/roost/wire"
 )
 
 // The paired form's parts, by their path in its output.
@@ -251,7 +251,7 @@ func roleRead(file string) error {
 
 // send writes x and reads its answer through.
 func send(c net.Conn, br *bufio.Reader, x sent) error {
-	req := &wire.Request{Method: x.method, Target: x.path, Proto: "HTTP/1.1", Headers: wireOf(x.headers)}
+	req := &wire.Request{Method: x.method, Target: x.path, Headers: wireOf(x.headers)}
 	if err := wire.WriteRequestHead(c, req); err != nil {
 		return err
 	}

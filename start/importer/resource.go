@@ -7,9 +7,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/platform/answerer"
-	"github.com/sineferro/roost/redfish"
 )
 
 // Header is one response header as the input holds it.
@@ -50,7 +50,7 @@ type Resource struct {
 	Controller answerer.ID
 	// Defect is the fault of a body declared to be captured as strict JSON refuses it: it is served as captured, and
 	// nothing reads it as JSON. It is empty for every other body.
-	Defect    redfish.Fault
+	Defect    jsondoc.Fault
 	Generated bool           // a BMC answer the BMC made itself for a tree it relays, not relayed
 	Truncated bool           // a log entry collection whose Members@odata.count exceeds the members present
 	Form      BodyClass      // failures only

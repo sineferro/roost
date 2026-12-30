@@ -8,7 +8,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/sineferro/roost/redfish"
+	"github.com/sineferro/libhootl/files/jsondoc"
 	"github.com/sineferro/roost/yamlfile"
 )
 
@@ -24,7 +24,7 @@ func nodeAt(n *yaml.Node, pointer string) *yaml.Node {
 		return n
 	}
 	for _, seg := range strings.Split(pointer, "/")[1:] {
-		seg = redfish.Unescape(seg)
+		seg = jsondoc.Unescape(seg)
 		switch n.Kind {
 		case yaml.MappingNode:
 			var next *yaml.Node
@@ -69,7 +69,7 @@ func applied(doc *yaml.Node, f Fragment) *yaml.Node {
 	cur := doc.Content[0]
 	segs := strings.Split(f.At, "/")[1:]
 	for i, seg := range segs {
-		key := redfish.Unescape(seg)
+		key := jsondoc.Unescape(seg)
 		if n, err := strconv.Atoi(key); err == nil && cur.Kind == yaml.SequenceNode {
 			// A gap's pointer names an entry of a list the file holds already.
 			if n < 0 || n >= len(cur.Content) {

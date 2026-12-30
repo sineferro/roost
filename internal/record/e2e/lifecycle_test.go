@@ -23,6 +23,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/testing/await"
 	"github.com/sineferro/roost/internal/record"
 	"github.com/sineferro/roost/internal/trace"
 	"github.com/sineferro/roost/testing/stubbmc"
@@ -349,11 +350,11 @@ func TestLifecycle(t *testing.T) {
 					done <- struct{}{}
 				}()
 			}
-			await(t, arrived, "the first dial")
-			await(t, arrived, "the second dial")
+			await.Within(t, arrived, "the first dial")
+			await.Within(t, arrived, "the second dial")
 			close(release)
-			await(t, done, "the first client's end")
-			await(t, done, "the second client's end")
+			await.Within(t, done, "the first client's end")
+			await.Within(t, done, "the second client's end")
 			tr, e := r.stop()
 			if served := int64(len(r.bmc.Log())) + heads.Load(); served > 1 {
 				t.Errorf("%d requests were served across two leaves, want at most one", served)

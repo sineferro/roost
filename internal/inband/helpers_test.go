@@ -4,7 +4,6 @@ package inband
 
 import (
 	"encoding/hex"
-	"flag"
 	"os"
 	"path/filepath"
 	"slices"
@@ -13,8 +12,6 @@ import (
 
 	"github.com/sineferro/roost/identity"
 )
-
-var update = flag.Bool("update", false, "write the wanted outputs")
 
 // planted is every identifier of the files in testdata/in, each invented. A shape is given by its digits.
 var planted = struct{ words, numbers []string }{

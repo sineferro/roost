@@ -9,9 +9,8 @@ import (
 	"errors"
 	"strconv"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
 	"github.com/sineferro/roost/platform/profile"
-	"github.com/sineferro/roost/redfish"
-	"github.com/sineferro/roost/redfish/rfbody"
 )
 
 // maxDepth is the deepest a body may nest.
@@ -28,8 +27,8 @@ func object(body []byte) (Map, bool) {
 // valueIn is the JSON value of text, read as object reads one, that stands below depth levels of a body, and whether it is one.
 func valueIn(text []byte, depth int) (any, bool) {
 	o := ordered{depth: depth}
-	err := redfish.Strict(text, maxMachineBytes, &o)
-	return o.v, err == nil
+	ok := len(text) <= maxMachineBytes && jsondoc.Decode(text, &o) == nil
+	return o.v, ok
 }
 
 // ordered is a JSON value as the emitter writes it: an object as a Map in the order written, and a number as written.
@@ -119,12 +118,11 @@ func memberOf(m Map, name string) any {
 
 // textAt is the string a JSON body holds at pointer, and whether it holds one.
 func textAt(body []byte, pointer string) (string, bool) {
-	at, err := rfbody.Locate(body, pointer)
-	var text string
-	if err != nil || body[at.Start] != '"' || redfish.Strict(body[at.Start:at.End], at.End-at.Start, &text) != nil {
+	var text *string // a null is no text
+	if jsondoc.Get(body, pointer, &text) != nil || text == nil {
 		return "", false
 	}
-	return text, true
+	return *text, true
 }
 
 // imageBytes is the longest name of an image a key's pattern cuts.

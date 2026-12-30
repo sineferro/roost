@@ -11,10 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sineferro/roost/clock"
+	"github.com/sineferro/libhootl/files/dirlock"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/roostdir"
-	"github.com/sineferro/roost/internal/dirlock"
 	"github.com/sineferro/roost/program/cli"
 	"github.com/sineferro/roost/program/commands"
 	"github.com/sineferro/roost/program/exit"
@@ -205,7 +204,7 @@ func TestPlanHeld(t *testing.T) {
 	t.Run("a run told the input is held takes no lock of its own, though a capture holds it", func(t *testing.T) {
 		r := aRoost(t)
 		in, _ := rawIn(t, r, "unit-1")
-		lock, err := dirlock.Lock(clock.Real(), in, true)
+		lock, err := dirlock.Lock(in)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -218,7 +217,7 @@ func TestPlanHeld(t *testing.T) {
 	t.Run("a run not told so is refused while a capture holds the input, and makes nothing", func(t *testing.T) {
 		r := aRoost(t)
 		in, _ := rawIn(t, r, "unit-1")
-		lock, err := dirlock.Lock(clock.Real(), in, true)
+		lock, err := dirlock.Lock(in)
 		if err != nil {
 			t.Fatal(err)
 		}

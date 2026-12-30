@@ -25,3 +25,18 @@ func TestEntryMap(t *testing.T) {
 		}
 	}
 }
+
+// Every system shows the one power of the host, so each row of it but the first says that it is shared.
+func TestSharedPower(t *testing.T) {
+	sh := shape{systems: []system{{path: "/a", controller: "bmc"}, {path: "/b", controller: "bmc"},
+		{path: "/c", controller: "far"}}}
+	shared := Member{"shared", true}
+	row := func(at string, more ...Member) Map {
+		return append(Map{{"at", at + "#/PowerState"}, {"source", "host.power"}}, more...)
+	}
+	for id, want := range map[string]List{"bmc": {row("/a"), row("/b", shared)}, "far": {row("/c", shared)}} {
+		if got := sh.rows(id); !reflect.DeepEqual(got, want) {
+			t.Errorf("the rows of %s are %v, want %v", id, got, want)
+		}
+	}
+}

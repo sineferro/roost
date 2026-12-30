@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/redfish/dmtf"
 	"github.com/sineferro/roost/internal/rules"
 )
 
@@ -25,10 +26,7 @@ func TestURLValueBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	vocab, err := rules.Shipped()
-	if err != nil {
-		t.Fatal(err)
-	}
+	vocab := dmtf.Words()
 	was := valueByteLimit
 	valueByteLimit = 4 * each * 9 / 10
 	defer func() { valueByteLimit = was }()

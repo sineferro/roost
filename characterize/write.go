@@ -41,15 +41,15 @@ func store(ctx context.Context, root *os.Root, files []file) (err error) {
 		}
 		out, err := root.OpenFile(f.path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o640)
 		if err != nil {
-			return ErrWrite
+			return writing(f.path)
 		}
 		made = append(made, f.path)
 		if _, err := out.Write(f.data); err != nil {
 			out.Close()
-			return ErrWrite
+			return writing(f.path)
 		}
 		if err := out.Close(); err != nil {
-			return ErrWrite
+			return writing(f.path)
 		}
 	}
 	whole = true
@@ -64,15 +64,18 @@ func mkdirs(root *os.Root, dir string, made *[]string) error {
 		switch fi, err := root.Lstat(at); {
 		case err == nil && fi.IsDir():
 		case err == nil:
-			return ErrWrite
+			return writing(at)
 		case !errors.Is(err, fs.ErrNotExist):
-			return ErrWrite
+			return writing(at)
 		default:
 			if err := root.Mkdir(at, 0o750); err != nil {
-				return ErrWrite
+				return writing(at)
 			}
 			*made = append(*made, at)
 		}
 	}
 	return nil
 }
+
+// writing is ErrWrite for the file or directory at, a name the operator chose.
+func writing(at string) error { return fmt.Errorf("%w: %s", ErrWrite, at) }

@@ -7,8 +7,8 @@ package capture
 import (
 	"sync/atomic"
 
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/format/capdir"
-	"github.com/sineferro/roost/wire"
 )
 
 // OnKill calls f at each point capture names where a kill would leave its directory as it

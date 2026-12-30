@@ -10,10 +10,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/sineferro/libhootl/redfish/dmtf"
 	"github.com/sineferro/roost/format/machinefile"
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/platform/profile"
-	"github.com/sineferro/roost/platform/registry"
 )
 
 // treeNotices are what of the trees is allowed and is probably a mistake: a set that no bundle uses, a set
@@ -61,10 +61,45 @@ func treeNotices(table profile.Table, names []string, trees map[string]*loaded) 
 	return notices
 }
 
+// noMessage is said of an id that no error can be made of.
+const noMessage = ": no message of the Base registry, so no error is made of it"
+
+// familyNotices are the ids in the families' answers that are no message's. One that an image takes from its family's defaults
+// is told there.
+func familyNotices(table profile.Table) (notices []string) {
+	said := map[string]string{}
+	for _, p := range familyParts(table) {
+		p.Messages(func(at, id string) {
+			if _, ok := dmtf.BaseMessage(id); ok || said[p.family+at] == id {
+				return
+			}
+			if p.at == atDefaults {
+				said[p.family+at] = id
+			}
+			notices = append(notices, families+"/"+p.family+".yaml: "+p.at+at+noMessage)
+		})
+	}
+	return notices
+}
+
 var argument = regexp.MustCompile(`%[1-9][0-9]*`)
 
-// misfilled are the answers of p's sets that refuse an update by a message of the Base registry and give it more or fewer
-// arguments than it has places.
+// argumentsOf is how many arguments m has places for.
+func argumentsOf(m dmtf.Message) int {
+	places := map[string]bool{}
+	for _, at := range argument.FindAllString(m.Text, -1) {
+		places[at] = true
+	}
+	return len(places)
+}
+
+// misfill says that a message is given so many arguments and has places for others.
+func misfill(given, places int) string {
+	return fmt.Sprintf(": are %d, where the message has places for %d", given, places)
+}
+
+// misfilled are the answers of p's sets that refuse an update by an id that is no message of the Base registry, or give the
+// message more or fewer arguments than it has places.
 func misfilled(p *platform.Platform) (doubts []string) {
 	for _, c := range slices.Sorted(maps.Keys(p.Sets)) {
 		set := p.Sets[c]
@@ -74,17 +109,16 @@ func misfilled(p *platform.Platform) (doubts []string) {
 		}
 		for _, name := range slices.Sorted(maps.Keys(u.Refusals)) {
 			now := u.Refusals[name].Now
-			if now == nil || now.MessageArgs == nil {
+			if now == nil || now.Message == "" {
 				continue
 			}
-			places := map[string]bool{}
-			m, known := registry.Lookup(now.Message)
-			for _, at := range argument.FindAllString(m.Text, -1) {
-				places[at] = true
-			}
-			if known && len(now.MessageArgs) != len(places) {
-				doubts = append(doubts, fmt.Sprintf("controllers/%s.yaml: /capabilities/firmware-update/refusals/%s/now/"+
-					"messageArgs: are %d, where the message has places for %d", set.ID, name, len(now.MessageArgs), len(places)))
+			at := fmt.Sprintf("controllers/%s.yaml: /capabilities/firmware-update/refusals/%s/now/", set.ID, name)
+			m, known := dmtf.BaseMessage(now.Message)
+			switch given, places := len(now.MessageArgs), argumentsOf(m); {
+			case !known:
+				doubts = append(doubts, at+"messageId"+noMessage)
+			case now.MessageArgs != nil && given != places:
+				doubts = append(doubts, at+"messageArgs"+misfill(given, places))
 			}
 		}
 	}
@@ -141,8 +175,13 @@ func (w *places) of(name string, m *machinefile.Machine) {
 		if e == nil {
 			return
 		}
-		if _, ok := registry.Lookup(e.MessageID); !ok {
-			tell(at + "/error/messageId: no message of the Base registry, so no error is made of it")
+		m, ok := dmtf.BaseMessage(e.MessageID)
+		// More than the places are no mistake: a controller may list them beside a message that shows none.
+		switch given, places := len(e.Args), argumentsOf(m); {
+		case !ok:
+			tell(at + "/error/messageId" + noMessage)
+		case given < places:
+			tell(at + "/error/args" + misfill(given, places))
 		}
 	}
 	for i, f := range m.Failures {

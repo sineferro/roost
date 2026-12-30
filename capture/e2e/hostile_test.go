@@ -34,11 +34,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/capture"
-	"github.com/sineferro/roost/clock"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/testing/stubbmc"
-	"github.com/sineferro/roost/wire"
 )
 
 // scripted serves logins from rules rather than the stub's session service: each login answers
@@ -282,12 +282,11 @@ func TestHostileBMC(t *testing.T) {
 		}
 	})
 
-	t.Run("a session Location that is not a direct child of the collection on the target ends the run", func(t *testing.T) {
+	t.Run("a session Location that is not a direct child of the collection ends the run", func(t *testing.T) {
 		// The run's target is 127.0.0.1:4443, which its dial takes to the stub.
 		const target = "127.0.0.1:4443"
 		for _, location := range []string{session1 + "?x", session1 + "#x", session1 + "/x", coll, coll + "/..", "Sessions/1",
-			"https://127.0.0.1:1" + session1, "http://" + target + session1, "https://admin@" + target + session1,
-			"https:" + target + session1} {
+			"https://bmc.example/other" + session1, "https://admin@" + target + session1, "https:" + target + session1} {
 			t.Run(location, func(t *testing.T) {
 				b := serve(t, addRules(loggedIn(coll, location)))
 				r, _ := newRun(t, b)
@@ -306,29 +305,43 @@ func TestHostileBMC(t *testing.T) {
 				}
 			})
 		}
-		t.Run("the same session on the target, absolute, is taken", func(t *testing.T) {
-			b := serve(t, addRules(loggedIn(coll, "https://"+target+session1)))
-			r, _ := newRun(t, b)
-			r.Target.Host = target
-			r.Dial = func(ctx context.Context, network, _ string) (net.Conn, error) {
-				return (&net.Dialer{}).DialContext(ctx, network, b.Addr())
-			}
-			complete(t, r)
-			if !sent("DELETE", session1)(b.Log()) {
-				t.Fatalf("the session was not deleted: %+v", b.Log())
-			}
-		})
+		for what, c := range map[string]struct{ location, body string }{
+			"the target's":               {"https://" + target + session1, "{}"},
+			"the BMC's own port":         {"https://127.0.0.1" + session1, "{}"},
+			"another scheme":             {"http://" + target + session1, "{}"},
+			"a path with no slash":       {session1[1:], "{}"},
+			"none, the body names it":    {"", `{"@odata.id": "` + session1 + `"}`},
+			"no path, the body names it": {"Sessions/1", `{"@odata.id": "` + session1 + `"}`},
+			"a query, the body names it": {session1 + "?x", `{"@odata.id": "https://bmc.example` + session1 + `"}`},
+		} {
+			t.Run("taken: "+what, func(t *testing.T) {
+				b := serve(t, addRules(answer("POST", coll, 0, 201, []wire.Header{
+					{Name: "X-Auth-Token", Value: "stub-session-token-x"}, {Name: "Location", Value: c.location},
+					{Name: "Content-Type", Value: "application/json"},
+					{Name: "Content-Length", Value: strconv.Itoa(len(c.body))}},
+					c.body)))
+				r, _ := newRun(t, b)
+				r.Target.Host = target
+				r.Dial = func(ctx context.Context, network, addr string) (net.Conn, error) {
+					if addr != target {
+						return nil, fmt.Errorf("dial %s: not the target", addr)
+					}
+					return (&net.Dialer{}).DialContext(ctx, network, b.Addr())
+				}
+				complete(t, r)
+				if !sent("DELETE", session1)(b.Log()) {
+					t.Fatalf("the session was not deleted: %+v", b.Log())
+				}
+			})
+		}
 	})
 
-	t.Run("443 is https's port, whether the target or the Location names it", func(t *testing.T) {
-		for name, c := range map[string]struct {
-			target, location string
-			code             int
-		}{
-			"the Location names it":           {"https://127.0.0.1", "https://127.0.0.1:443" + session1, 0},
-			"the target names it":             {"https://127.0.0.1:443", "https://127.0.0.1" + session1, 0},
-			"neither, the scheme in capitals": {"https://127.0.0.1", "HTTPS://127.0.0.1" + session1, 0},
-			"another port":                    {"https://127.0.0.1", "https://127.0.0.1:8443" + session1, 11},
+	t.Run("443 is https's port, whatever port the Location names", func(t *testing.T) {
+		for name, c := range map[string]struct{ target, location string }{
+			"the Location names it":           {"https://127.0.0.1", "https://127.0.0.1:443" + session1},
+			"the target names it":             {"https://127.0.0.1:443", "https://127.0.0.1" + session1},
+			"neither, the scheme in capitals": {"https://127.0.0.1", "HTTPS://127.0.0.1" + session1},
+			"another port":                    {"https://127.0.0.1", "https://127.0.0.1:8443" + session1},
 		} {
 			t.Run(name, func(t *testing.T) {
 				b := serve(t, scripted(c.location))
@@ -345,11 +358,8 @@ func TestHostileBMC(t *testing.T) {
 					return (&net.Dialer{}).DialContext(ctx, network, b.Addr())
 				}
 				res := complete(t, r)
-				if res.sum.Exit != c.code {
-					t.Fatalf("run = %v; want exit %d", res, c.code)
-				}
-				if deleted := sent("DELETE", session1)(b.Log()); deleted != (c.code == 0) {
-					t.Fatalf("session deleted %v, want %v: %+v", deleted, c.code == 0, b.Log())
+				if res.sum.Exit != 0 || !sent("DELETE", session1)(b.Log()) {
+					t.Fatalf("run = %v; want exit 0 and the session deleted: %+v", res, b.Log())
 				}
 			})
 		}

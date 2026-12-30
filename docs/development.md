@@ -30,7 +30,7 @@ Formats, those of the files of a roost or a capture under `format/`:
 - `format/roostdir`: a roost's layout, its goldens and its digest, and the check of all that one holds.
 - `format/machinefile`, `format/scenariofile`, `format/toolfile`: a machine, a scenario and a tool as their files hold
   them, and what each means.
-- `platform`: a platform tree, with `platform/profile` for a family, `platform/registry` for the DMTF's message registry,
+- `platform`: a platform tree, with `platform/profile` for a family,
   `platform/statekey` for the names of a machine's state, `platform/signal` for the expressions its signals are defined by
   and `platform/literal` for how a number is written.
 - `format/naming`: the one grammar of the names in a roost and a capture.
@@ -41,14 +41,20 @@ Formats, those of the files of a roost or a capture under `format/`:
 Underneath:
 
 - `pci`: the PCI functions of a server as its operating system lists them, and the tree they form.
-- `redfish/rfbody`: what is done with Redfish bodies: values located, `$expand`, queries and writes.
-- `wire`, `redfish`, `ipmi`: HTTP/1.1 kept byte for byte, Redfish bodies as bytes, and the numbers of IPMI.
+- `crawl`: which links of a Redfish service a capture follows.
+- `ipmi`: the numbers of IPMI.
 - `yamlfile`, `internal/strictjson`: the one reader of hand-written YAML, and the JSON of a capture directory.
 - `internal/fault`: the refusal of a hand-written file, by its place and one cause.
-- `internal/atrest`, `internal/dirlock`, `format/marker`: files protected at rest, the lock on a directory, and the `UNSANITIZED`
-  marker.
-- `identity`, `internal/scan`, `internal/credential`: what identifies a machine, how it is found, and what is a secret.
-- `clock`: time.
+- `internal/atrest`, `format/marker`: files protected at rest, and the `UNSANITIZED` marker.
+- `identity`, `internal/scan`: what identifies a machine, and how it is found.
+
+From [libhootl](https://github.com/sineferro/libhootl), which other projects share:
+
+- `clock`: time, and `clock/clocktest` clocks for tests.
+- `wire`: HTTP/1.1 kept byte for byte.
+- `credential`: what is a secret, and how it is taken out of what is written.
+- `rmcp`: the cipher suites and privilege levels of IPMI.
+- `dirlock`, `tlscert`: the lock on a directory, and a certificate that exists only in memory.
 
 A package outside `internal/` is there because tyto imports it or, as `pci`, because one that tyto imports has its types. One
 that only this module needs goes under `internal/`.
@@ -60,7 +66,7 @@ Test support, under `testing/`:
   sanitizer must find them. A seed fixes the output, so a failure reproduces. Nothing it builds is committed.
 - `authortest`, `admitted`: roosts of captures the authoring aids' tests read, and starts already admitted.
 - `machines`, `build`: the machines of the test roost, and the Redfish tree one describes.
-- `testkit`, `clocktest`: helpers, and what a clock must pass.
+- `testkit`: helpers.
 - `tagdump`: the format a package decodes as text, which a golden beside its schema test holds it to.
 - `roost`: the test roost, whose machines, families and scenarios are artificial.
 
@@ -70,7 +76,7 @@ change that is not released.
 ## Make targets
 
 `make help` lists them. `make build` writes `./roost`; `make test` runs every test with the testhooks tag and then those that
-only the release build has; `make race` runs the race detector; `make lint spdx` checks style and license headers; `make gate`
+only the release build has; `make race` runs the race detector; `make lint` checks style; `make gate`
 judges the cases that `testing/gates.txt` lists.
 
 ## CI and releases
@@ -126,9 +132,9 @@ without the tag. So a change is tested and vetted both ways.
 
 ## The driven clock
 
-No logic reads the wall clock. A test passes `clock.NewDriven(epoch)`, which moves only when the test calls `Advance`.
-Before advancing, the test waits for the code under test to arm its timer with `BlockUntil`; advancing first is the classic
-flake.
+No logic reads the wall clock. Time comes through libhootl's `clock`. A test passes `clock.NewDriven(epoch)`, which moves only
+when the test calls `Advance`. Before advancing, the test waits for the code under test to arm its timer with `BlockUntil`;
+advancing first is the classic flake.
 
 ## Generated files
 

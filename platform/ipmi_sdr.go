@@ -12,6 +12,7 @@ import (
 
 	"github.com/sineferro/roost/ipmi"
 	"github.com/sineferro/roost/ipmi/records"
+	"github.com/sineferro/roost/platform/binding"
 	"github.com/sineferro/roost/yamlfile"
 )
 
@@ -68,7 +69,7 @@ type IPMIReading struct {
 const MaxSDRs, maxSDR = 1024, 5 + 255
 
 // quantityPrefix begins a source that is a signal's quantity.
-const quantityPrefix = "q:"
+const quantityPrefix = binding.QuantityPrefix
 
 // allStates are the states that a reading has bits for.
 const allStates = 0x7fff

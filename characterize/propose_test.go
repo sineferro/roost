@@ -10,8 +10,8 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/start/importer"
-	"github.com/sineferro/roost/wire"
 )
 
 func TestFamilyReadParts(t *testing.T) {
@@ -135,12 +135,13 @@ func TestFamilyReadParts(t *testing.T) {
 				t.Errorf("%d ids kept, want %d", len(b.ids), maxIDs)
 			}
 		})
-		t.Run("a header stated twice keeps each value in turn, and each header kept is named", func(t *testing.T) {
-			hs := headsOf([]wire.Header{{Name: "X-A", Value: "lab"}, {Name: "X-A", Value: "lab"}, {Name: "Date", Value: "x"}}, 0)
-			got, notes, _ := stating(hs, [][]string{{"X-A", "1"}, {"Date", "lab"}, {"X-A", "2"}}, false, 0)
-			want := List{List{"X-A", "1"}, List{"X-A", "2"}, List{"Date", "lab"}}
+		t.Run("a header stated many times keeps each value in turn, and each header kept is named", func(t *testing.T) {
+			a := wire.Header{Name: "X-A", Value: "lab"}
+			hs := headsOf([]wire.Header{a, a, a, {Name: "Date", Value: "x"}}, 0)
+			got, notes, _ := stating(hs, [][]string{{"X-A", "1"}, {"Date", "lab"}, {"X-A", "2"}, {"X-A", "3"}}, false, 0)
+			want := List{List{"X-A", "1"}, List{"X-A", "2"}, List{"X-A", "3"}, List{"Date", "lab"}}
 			if fmt.Sprint(got) != fmt.Sprint(want) || !slices.Contains(notes,
-				"no known form, so kept as the family states them: X-A, X-A, Date") {
+				"no known form, so kept as the family states them: X-A, X-A, X-A, Date") {
 				t.Errorf("stating = %v, %v; want %v, each kept named", got, notes, want)
 			}
 		})

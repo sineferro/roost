@@ -121,9 +121,11 @@ func takeInventory(t *testing.T, path, relayName string) inventory {
 // drop rules, and each answer under the relayed controller's name is labelled by the Pragma mark its family's fingerprint
 // gives: the relayed controller's when it carries it, the BMC's when it does not.
 func TestReferenceCapture(t *testing.T) {
+	t.Parallel()
 	t.Run("T-REPLAY-011", func(t *testing.T) {
 		machines.Each(t, nil, func(t *testing.T, m *machines.M) {
-			dir := fixtures.SanitizedTree(t, fixtures.CaptureDir, m.Tree(t), fixtures.Tree{Seed: 1, Now: when}).Dir
+			t.Parallel()
+			dir := m.Sanitized(t, fixtures.CaptureDir)
 			table := m.Families(t)
 			s, _, err := importer.Import(dir, importer.Options{Family: m.Machine.Family, Families: table})
 			if err != nil || s == nil {

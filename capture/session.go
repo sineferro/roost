@@ -14,10 +14,11 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/files/bounded"
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/libhootl/redfish"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/internal/journal"
-	"github.com/sineferro/roost/redfish"
-	"github.com/sineferro/roost/wire"
 )
 
 // login creates the session and makes it the run's. A login that never went out ends the run as
@@ -29,8 +30,7 @@ func (s *state) login(ctx context.Context) *stop {
 	// Before there is a session: without the key no resume could know its token
 	s.secrets.key.Make()
 	body, _ := json.Marshal(map[string]string{"UserName": s.r.Auth.User, "Password": s.r.Auth.Password}) // strings always encode
-	rep, st := s.do(ctx, call{phase: capdir.PhaseSession, method: "POST", target: s.collection, body: body,
-		once: true})
+	rep, st := s.do(ctx, call{phase: capdir.PhaseSession, method: "POST", target: s.collection, body: body, keep: true})
 	refused := stopped(capdir.StopAuth)
 	head := cmp.Or(rep.resp, rep.partial)
 	switch {
@@ -49,14 +49,17 @@ func (s *state) login(ctx context.Context) *stop {
 	case head.Status < 200 || head.Status > 299:
 		return cmp.Or(st, stopped(capdir.StopUnreachable)) // a busy or failing BMC, which a resume can wait out
 	}
-	token, _ := wire.Get(rep.fields, "X-Auth-Token") // never a trailer's
+	token, _ := wire.Get(rep.fields, "X-Auth-Token")
 	location, _ := wire.Get(rep.fields, "Location")
 	path := s.sessionPath(location)
+	if path == "" && rep.resp != nil {
+		path = s.namedSession(rep.resp.Body)
+	}
 	switch {
 	case token == "":
 		return s.left(cmp.Or(st, refused), "its answer carries no token")
 	case s.tc.Guard.Created(path) != nil:
-		return s.left(cmp.Or(st, refused), "its Location names no session in the collection on the target")
+		return s.left(cmp.Or(st, refused), "its answer names no session in the collection")
 	}
 	s.token, s.session = token, path
 	s.took(path)
@@ -94,9 +97,9 @@ func (s *state) left(st *stop, why string) *stop {
 	return st
 }
 
-// sessionPath is the path a login's Location names: the Location itself when it is a path, else the
-// path of an absolute URL on the target's scheme, host and port. A query or a fragment names none,
-// nor does any other Location, and none is empty.
+// sessionPath is the path that a login's Location names, whatever scheme, host and port it gives before it: a BMC behind a
+// forwarded port gives its own, and the DELETE goes to the target anyway. A path may lack its first slash. A Location with
+// a user, a query or a fragment names none, nor does one that is no path or URL, and none is empty.
 func (s *state) sessionPath(location string) string {
 	if strings.ContainsAny(location, "?#") {
 		return ""
@@ -104,13 +107,22 @@ func (s *state) sessionPath(location string) string {
 	if strings.HasPrefix(location, "/") {
 		return location
 	}
+	if strings.HasPrefix(location, strings.TrimPrefix(serviceRoot, "/")) {
+		return "/" + location
+	}
 	u, err := url.Parse(location)
-	t := s.r.Target
-	if err != nil || u.User != nil || u.Opaque != "" || !strings.EqualFold(u.Scheme, t.Scheme) ||
-		!strings.EqualFold(u.Hostname(), t.Hostname()) || port(u) != port(t) {
+	if err != nil || u.User != nil || u.Host == "" {
 		return ""
 	}
 	return u.EscapedPath()
+}
+
+// namedSession is the path that the body of a login's answer gives the session, for an answer whose Location names none.
+func (s *state) namedSession(body []byte) string {
+	doc := readStrict[struct {
+		ID string `json:"@odata.id"`
+	}](body)
+	return s.sessionPath(doc.ID)
 }
 
 // relogin replaces the session. Once another is taken the old one is deleted, whatever stopped the
@@ -166,17 +178,21 @@ func (s *state) logout() (string, *stop, error) {
 func (s *state) deleteStale() *stop {
 	outcomes := []string{}
 	defer func() { s.j.Runs[len(s.j.Runs)-1].StaleLogout = outcomes }()
-	found, st := s.unhide()
+	found, cut, st := s.unhide()
 	if st != nil {
 		return st
 	}
 	if n := len(s.secrets.hidden) - len(found); n > 0 {
-		// Unseen is not gone: the listing may be paged, capped, or no collection at all.
+		// Unseen is not gone: the listing may be paged, cut, or no collection at all.
+		where := "the session listing"
+		if cut {
+			where = "what the link limits leave of the session listing"
+		}
 		for range n {
 			outcomes = append(outcomes, "failed")
 		}
 		s.staleErr = errors.Join(s.staleErr, fmt.Errorf("%d sessions of earlier runs possibly left: known by digest, "+
-			"not found in the session listing", n))
+			"not found in %s", n, where))
 	}
 	for _, path := range append(slices.Clone(s.stale), slices.Sorted(maps.Keys(found))...) {
 		if path == s.session {
@@ -206,26 +222,27 @@ func (s *state) deleteStale() *stop {
 }
 
 // unhide finds the sessions earlier runs left that the journal knows by digest alone, listing the collection: it
-// returns the members matched, each with its digest. A digest no member matches is kept, for a later resume.
-func (s *state) unhide() (found map[string]journal.Digest, st *stop) {
+// returns the members matched, each with its digest, and whether the link limits cut the listing. A digest no
+// member matches is kept, for a later resume.
+func (s *state) unhide() (found map[string]journal.Digest, cut bool, st *stop) {
 	if len(s.secrets.hidden) == 0 {
-		return nil, nil
+		return nil, false, nil
 	}
 	rep, st := s.get(s.final, call{phase: capdir.PhaseSession, target: s.collection, keep: true})
 	if st != nil || rep.resp == nil || rep.resp.Status != http.StatusOK {
-		return nil, st
+		return nil, false, st
 	}
-	_, _, ids := collection(rep.resp.Body, s.r.Limits)
+	l := collection(rep.resp.Body, s.r.Limits)
 	found = map[string]journal.Digest{}
 	for _, d := range s.secrets.hidden {
-		for _, id := range ids {
+		for _, id := range l.ids {
 			if p := s.secrets.hiddenPath(d, id); p != "" {
 				found[p] = d
 				break
 			}
 		}
 	}
-	return found, nil
+	return found, l.cut, nil
 }
 
 // deleteOne sends the DELETE of an earlier run's session, and says how it went and why not well, with the
@@ -253,32 +270,39 @@ func (s *state) deleted(rep reply) (outcome, why string) {
 	return "ok", ""
 }
 
-// collection reads a collection, holding no more links than the crawl does: the count it reports,
-// if any, how many members it lists, and the ids of those whose links it holds, in order. A member
-// whose id is given twice has the last.
-func collection(body []byte, lim Limits) (*int, int, []string) {
-	doc, err := redfish.Parse(body, lim.MaxLinks, lim.MaxLinkBytes)
+// listing is what a collection says: the count it reports, if any, how many members it lists, and the ids of those whose
+// links it holds, in order. cut says that the link limits left some out.
+type listing struct {
+	count   *int
+	members int
+	ids     []string
+	cut     bool
+}
+
+// collection reads a collection, holding no more links than the crawl does. A member whose id is given twice has the last.
+func collection(body []byte, lim Limits) listing {
+	doc, err := redfish.ReadResource(body, lim.MaxLinks, lim.MaxLinkBytes)
 	if err != nil {
-		return nil, 0, nil // a body that is not a collection lists none
+		return listing{} // a body that is not a collection lists none
 	}
-	var ids []string
+	out := listing{count: doc.Count, members: doc.Members, cut: doc.Cut}
 	last := ""
 	for _, l := range doc.Links {
 		switch {
-		case !redfish.Member(l.Pointer):
+		case !redfish.IsMember(l.Pointer):
 		case l.Pointer == last:
-			ids[len(ids)-1] = l.Raw
+			out.ids[len(out.ids)-1] = l.Raw
 		default:
-			ids, last = append(ids, l.Raw), l.Pointer
+			out.ids, last = append(out.ids, l.Raw), l.Pointer
 		}
 	}
-	return doc.Count, doc.Members, ids
+	return out
 }
 
 // readBack says whether rep is a 200 whose body a resume reads back as the run read it: a body past --max-body is
 // kept to it, cut where the run may have read it whole, so neither reads it.
 func readBack(rep reply) bool {
-	return rep.resp != nil && rep.resp.Status == http.StatusOK && !errors.Is(rep.err, wire.ErrBodyOver)
+	return rep.resp != nil && rep.resp.Status == http.StatusOK && !errors.Is(rep.err, bounded.ErrTooLong)
 }
 
 // snapshot reads the session collection: the count it reports, or the members it lists, and

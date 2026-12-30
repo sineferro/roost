@@ -8,7 +8,6 @@ import (
 	"crypto/sha256"
 	"crypto/sha512"
 	"crypto/x509"
-	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/pem"
@@ -236,7 +235,7 @@ const (
 	sweepName              // as sweepText, and the parts of the name, which are drawn to match its own
 	sweepHex               // each notation of its digits
 	sweepAddress           // as written, and an IPv4 address with its padded forms
-	sweepSecret            // each notation, but the percent-encoded, which the sweep's unescaping reads
+	sweepSecret            // as written, and in the spellings of a secrets
 	sweepTime              // by the times that a shift moves, in whatever form
 	sweepCert              // by the plan's own certificate rules
 	sweepNone              // nowhere: the value stands in other values
@@ -425,8 +424,10 @@ func (p *plan) register(d draft, values []identity.Original, drawn []string) err
 		}
 	}
 	var digits hexForms
+	spelled := &secrets{}
 	for i, v := range values {
 		r, listed := drawn[i], i < len(d.list)
+		p.sw.raw.add(v.Class, v.Value)
 		switch sweeps[v.Class] {
 		case sweepText, sweepSession:
 			if sweeps[v.Class] == sweepText && listed && d.isWord(v) {
@@ -448,7 +449,14 @@ func (p *plan) register(d draft, values []identity.Original, drawn []string) err
 		case sweepAddress:
 			p.address(v, r)
 		case sweepSecret:
-			p.secret(v, r, d.isWord(v), d.classedBy[v])
+			word := d.isWord(v)
+			if word {
+				p.words[v] = r
+			}
+			p.sw.add(v.Value, pattern{repl: constant(r), class: string(v.Class), whole: word, by: d.classedBy[v]})
+			if err := spelled.add(v.Value, word); err != nil {
+				return err
+			}
 		case sweepTime:
 			if _, ok := instant.Shift(v.Value, d.opts.TimeShift); !ok {
 				p.unshifted[v] = true
@@ -459,6 +467,7 @@ func (p *plan) register(d draft, values []identity.Original, drawn []string) err
 		}
 	}
 	digits.register(p.sw)
+	p.sw.addSpelled(spelled)
 	domains := map[string]string{}
 	for i, v := range values {
 		if v.Class == identity.Name && v.Domain {
@@ -483,33 +492,6 @@ func (p *plan) address(v identity.Original, r string) {
 	if kind == 4 {
 		for _, f := range paddedForms(v.Value) {
 			p.sw.add(f, pattern{repl: padded(r), ip: kind, class: string(v.Class)})
-		}
-	}
-}
-
-// secret registers a secret, which the rules by classed; word says it is an ordinary word too.
-func (p *plan) secret(v identity.Original, r string, word bool, by []rules.Origin) {
-	if word {
-		p.words[v] = r
-	}
-	// The percent-encoded form is left to the sweep's unescaping, which reads every class so. A value too long to take
-	// its class is swept as written alone, so its matcher stays the size of the value.
-	forms := []string{v.Value}
-	if len(v.Value) <= rules.MaxValue {
-		all, err := identity.Notations(identity.Secret, v.Value)
-		if err != nil {
-			// A value that is no valid text is written only as its bytes or as their base64.
-			forms = append(forms, base64.StdEncoding.EncodeToString([]byte(v.Value)))
-		} else {
-			// A form writes a space as a plus, which unescaping leaves.
-			read := func(f string) bool { return f != v.Value && decoded(f) == v.Value }
-			forms = append(slices.DeleteFunc(all, read), strings.ReplaceAll(v.Value, " ", "+"))
-		}
-	}
-	for k, f := range forms {
-		if !slices.Contains(forms[:k], f) {
-			// Only the word as written is one; its other notations are never words.
-			p.sw.add(f, pattern{repl: constant(r), class: string(v.Class), whole: word && k == 0, by: by})
 		}
 	}
 }

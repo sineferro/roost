@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/identity"
-	"github.com/sineferro/roost/internal/credential"
 )
 
 // ipmiTables are the dumps whose lines are rows of a table, columns between bars, not fields.

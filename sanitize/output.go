@@ -11,10 +11,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/marker"
 	"github.com/sineferro/roost/identity"
-	"github.com/sineferro/roost/internal/credential"
 	"github.com/sineferro/roost/internal/rules"
 )
 
@@ -94,6 +94,8 @@ type keptText struct {
 	by             []rules.Origin
 	// more says the finding counts the places of its original past maxKeptOf, this the first of them.
 	more bool
+	// checked says that the check of what the run wrote found it, by decoding the text from offset on.
+	checked bool
 }
 
 // keptPlace is where a kept finding stands, as the scan tells findings apart.
@@ -131,9 +133,9 @@ func (w *written) note(file string, path []string, index []bool, left []leftover
 }
 
 // field is s swept, what the sweep kept or left noted at file and path, and a word in a URL, or a version's quad
-// outside a version member, listed there.
+// outside a version member, listed there. A credential that s tells by a name beside it is redacted.
 func (p *plan) field(w *written, file string, path []string, s string, pointer bool) string {
-	r := p.text(w, file, path, s, pointer)
+	r := p.told(w, file, path, s, pointer)
 	if w != nil {
 		at := placeRef{file: file, path: path}
 		if path == nil {
@@ -156,8 +158,21 @@ func lastName(path []string, index []bool) string {
 
 // text is field, the times aside that the text still holds.
 func (p *plan) text(w *written, file string, path []string, s string, pointer bool) swept {
-	at := placeRef{file, slices.Clone(path), nil}
+	return p.noted(w, file, path, s, p.sw.sweep(s, pointer))
+}
+
+// told is text, the credentials aside that names in s tell of. A JSON pointer has none.
+func (p *plan) told(w *written, file string, path []string, s string, pointer bool) swept {
 	r := p.sw.sweep(s, pointer)
+	if !pointer {
+		r = r.withoutPairs()
+	}
+	return p.noted(w, file, path, s, r)
+}
+
+// noted is r, what the sweep made of s, with what it kept or left noted at file and path.
+func (p *plan) noted(w *written, file string, path []string, s string, r swept) swept {
+	at := placeRef{file, slices.Clone(path), nil}
 	if w != nil {
 		w.swept(r, at)
 		if n := len(path); n > 0 && p.versionQuad(path[n-1], s) { //nolint:gosec // n is above 0
@@ -188,7 +203,7 @@ func (p *plan) rawField(w *written, file string, path []string, header, s string
 	if escaped = escaped && ok; escaped {
 		s = raw
 	}
-	r := p.text(w, file, path, s, false)
+	r := p.told(w, file, path, s, false)
 	p.dates(w, placeRef{file: file, path: path}, header, r.text, r.pseudo, header != "")
 	if !escaped {
 		return r.text, false
@@ -421,6 +436,8 @@ type docSweep struct {
 	given     map[int]collected // what is told of the values it gives of attributes, by offset
 	// only is the offset of the one value to sweep, 0 for all.
 	only int
+	// pairs says that a credential which a string tells by a name beside it is redacted. A trace's go once its lines' own are.
+	pairs bool
 }
 
 // sweepDoc is a JSON body with every string value and number swept. The body's member names and the type
@@ -428,7 +445,7 @@ type docSweep struct {
 // a member, or left after the sweep, is noted. A number swept to what is no number stays, and is noted; so does
 // every number of a verbatim document, which is never rewritten. An original inside a longer number is noted
 // as one glued in a string is. A word is replaced where a rule classed it alone, a number too
-// short to draw by 0, and a string that holds JSON, two
+// short to draw by 0, as each element of an array of bytes that spells an original is, and a string that holds JSON, two
 // documents deep, is swept value by value and name by name.
 func (p *plan) sweepDoc(w *written, d docSweep, body []byte) ([]byte, int, error) {
 	// A hit comes before the string it is at, so the last one read is the only one a string can have.
@@ -460,6 +477,10 @@ func (p *plan) sweepDoc(w *written, d docSweep, body []byte) ([]byte, int, error
 	var values map[int]givenValue
 	if d.depth == 0 {
 		values = givenValues(body)
+	}
+	var spelled, first map[int]bool
+	if !d.verbatim {
+		spelled, first = p.sw.byteArrays(body)
 	}
 	return rewriteStrings(body, read, hit, func(v string, path []string, index []bool, at int, num bool) string {
 		if d.only > 0 && at != d.only {
@@ -511,6 +532,16 @@ func (p *plan) sweepDoc(w *written, d docSweep, body []byte) ([]byte, int, error
 			w.words = append(w.words, placeRef{d.file, slices.Clone(path), slices.Clone(index)})
 		}
 		here := placeRef{d.file, path, index}
+		if spelled[at] {
+			if first[at] {
+				w.redacted++
+				w.words = append(w.words, placeRef{d.file, slices.Clone(path), slices.Clone(index)})
+			}
+			if num {
+				return "0"
+			}
+			return redaction(len(v))
+		}
 		if at == unshiftedAt {
 			w.time(here, member, 1)
 		}
@@ -536,7 +567,7 @@ func (p *plan) sweepDoc(w *written, d docSweep, body []byte) ([]byte, int, error
 				// document spells it as it is.
 				in := &written{}
 				if out, _, err := p.sweepDoc(in, docSweep{set: d.set, file: d.file, depth: d.depth + 1, outer: path,
-					outerIndex: index}, inner); err == nil {
+					outerIndex: index, pairs: d.pairs}, inner); err == nil {
 					settled := p.sw.settle()
 					r := p.sw.sweep(string(out), false)
 					settled()
@@ -567,6 +598,9 @@ func (p *plan) sweepDoc(w *written, d docSweep, body []byte) ([]byte, int, error
 			return v
 		}
 		r := p.sw.sweepIn(v, false, !num, d.registry && d.depth == 0 && !num && staticText(path, index))
+		if d.pairs && !num {
+			r = r.withoutPairs()
+		}
 		w.redacted += r.redacted
 		if num && r.text != v && (d.verbatim || !number.MatchString(r.text)) {
 			w.note(d.file, path, index, []leftover{{v, string(identity.Serial), 0, nil}})
@@ -682,7 +716,11 @@ func (p *plan) sweptBody(res *written, c *collector, i int, r capdir.Request, da
 	case ob.opaque:
 		return body, ob, nil
 	case !validJSON(body):
-		t := p.text(res, r.Body.File, nil, string(body), false)
+		take := p.told
+		if told.verbatim {
+			take = p.text
+		}
+		t := take(res, r.Body.File, nil, string(body), false)
 		p.dates(res, placeRef{file: r.Body.File}, "", t.text, t.pseudo, true)
 		return []byte(t.text), ob, nil
 	}
@@ -693,7 +731,7 @@ func (p *plan) sweptBody(res *written, c *collector, i int, r capdir.Request, da
 	set := c.set.For(r.URL, c.oem)
 	nb, changed, err := p.sweepDoc(res, docSweep{set: set, file: r.Body.File, verbatim: told.verbatim,
 		registry: told.verbatim && verbatimURL(r.URL), placed: told.placed, passwords: told.passwords,
-		given: told.given}, b)
+		given: told.given, pairs: !told.verbatim}, b)
 	if err != nil {
 		return nil, ob, err
 	}

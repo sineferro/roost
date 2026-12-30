@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/testing/await"
 	"github.com/sineferro/roost/internal/record"
 	"github.com/sineferro/roost/internal/trace"
 	"github.com/sineferro/roost/testing/stubbmc"
@@ -207,7 +208,7 @@ func TestAuthStop(t *testing.T) {
 			}
 			r.clk.Advance(time.Minute)
 			for range logins {
-				if got := await(t, done, "a held create"); !bytes.HasPrefix(got, []byte("HTTP/1.1 401 ")) {
+				if got := await.Within(t, done, "a held create"); !bytes.HasPrefix(got, []byte("HTTP/1.1 401 ")) {
 					t.Errorf("a create in flight at the limit: %.40q, want the stub's 401", got)
 				}
 			}

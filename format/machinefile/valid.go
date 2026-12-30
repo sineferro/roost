@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/fault"
@@ -93,9 +94,19 @@ func headers(key string, hs [][]string, most int, fills []string) error {
 			return invalid("/0", "a header of no name")
 		case strings.Contains(h[1], "${") && !slices.Contains(fills, h[1]):
 			return invalid("/1", "a fill that has no value here")
+		case !wire.Writable(h[0], h[1]):
+			return invalid("", "a header that is not a name and a value on one line")
 		}
 		return cmp.Or(short("/0", h[0]), short("/1", h[1]), short("/2", append(h, "")[2]))
 	})
+}
+
+// sent refuses the text at at where it is over maxShort bytes or no header can hold it.
+func sent(at, s string) error {
+	if !wire.Writable("X", s) {
+		return invalid(at, "a text that is no header's value on one line")
+	}
+	return short(at, s)
 }
 
 // forms checks the answer forms: how each style and each error kind writes an answer, and the error object's codes.
@@ -130,7 +141,7 @@ func (c AnswerStyle) valid() error {
 			return invalid("/etag/weak", "a weak ETag that is not quoted")
 		}
 	}
-	return cmp.Or(short("/contentType", c.ContentType), headers("headers", c.Headers, 3, fillsOf(c)))
+	return cmp.Or(sent("/contentType", c.ContentType), headers("headers", c.Headers, 3, fillsOf(c)))
 }
 
 func seconds(at string, d yamlfile.Duration) error {
@@ -197,8 +208,8 @@ func (m *Machine) style(name string) error {
 
 func (m *Machine) resource(r Resource) error {
 	if err := cmp.Or(m.when(r.When), fault.Under(m.style(r.Style), "style"),
-		fault.Under(pathOK(r.Path), "path"), short("/allow", r.Allow),
-		short("/contentType", r.ContentType)); err != nil {
+		fault.Under(pathOK(r.Path), "path"), sent("/allow", r.Allow),
+		sent("/contentType", r.ContentType)); err != nil {
 		return err
 	}
 	switch {

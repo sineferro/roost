@@ -10,9 +10,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/sineferro/roost/internal/credential"
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/program/exit"
-	"github.com/sineferro/roost/wire"
 )
 
 // guard is the method allowlist. Its zero value allows GET alone.
@@ -128,7 +128,7 @@ func (c *guardedClient) Do(ctx context.Context, r *wire.Request, sink func(*wire
 	return c.Wire.Do(ctx, r, sink)
 }
 
-// Probe sends r at most once, as Do does but for its headers: a GET alone, with If-None-Match and one
+// Probe sends r once, on a new connection, as Do does but for its headers: a GET alone, with If-None-Match and one
 // X-Auth-Token of any value allowed.
 func (c *guardedClient) Probe(ctx context.Context, r *wire.Request, sink func(*wire.Response, io.Reader) error) (
 	*wire.Response, wire.Exchange, error) {
@@ -136,9 +136,8 @@ func (c *guardedClient) Probe(ctx context.Context, r *wire.Request, sink func(*w
 	if r.Method != "GET" || len(wire.Values(r.Headers, "X-Auth-Token")) > 1 || raw {
 		return nil, wire.Exchange{}, refusal(r.Method, r.Target)
 	}
-	once := *r
-	once.Once = true
-	return c.Wire.Do(ctx, &once, sink)
+	_ = c.Wire.Close() // on a new connection, wire never sends a request twice
+	return c.Wire.Do(ctx, r, sink)
 }
 
 // recordHeaders returns headers as the [name, value] pairs written to disk, in order, each secret value
@@ -146,13 +145,7 @@ func (c *guardedClient) Probe(ctx context.Context, r *wire.Request, sink func(*w
 func recordHeaders(headers []wire.Header) [][2]string {
 	out := make([][2]string, len(headers))
 	for i, h := range headers {
-		out[i] = [2]string{h.Name, h.Value}
-		switch {
-		case credential.Header(h.Name, nil):
-			out[i][1] = credential.Redaction(len(h.Value))
-		case credential.Challenge(h.Name):
-			out[i][1], _, _ = credential.RedactChallenge(h.Name, h.Value)
-		}
+		out[i] = [2]string{h.Name, credential.RedactHeader(h.Name, h.Value, nil)}
 	}
 	return out
 }

@@ -10,6 +10,7 @@ import (
 
 // Every slip of a hand in a file of a roost is refused by the file, the line, the place in it and what is wrong there.
 func TestRefusedByPlace(t *testing.T) {
+	t.Parallel()
 	const machine, tool, family = "machines/relay.yaml", "tools/probe.yaml", "families/relayed.yaml"
 	const hardware, topology = "platforms/relay/hardware.yaml", "platforms/relay/topology.yaml"
 	const set, scenario = "platforms/counted/controllers/bmc/L1.yaml", "scenarios/boot-override.yaml"
@@ -101,8 +102,14 @@ func TestRefusedByPlace(t *testing.T) {
 		"an OEM command's act": {machines.Replace("families/host.yaml", "    solNotices:",
 			"    oem:\n      value: [{netFn: 0x2e, group: 0x0a0b0c, command: 2, level: operator, act: host-rest}]\n"+
 				"      from: manual\n    solNotices:"),
-			"roost: families/host.yaml has an OEM command of an act that no reset does: /ipmi/oem/value/0/act: none of on, " +
-				"off, shutdown, restart, nmi, button, host-reset, dc-cycle, ac-cycle, dc-cycle-forced, dc-cycle-or-skip"},
+			"roost: families/host.yaml has an OEM command of an act that no reset does: /defaults/ipmi/oem/value/0/act: none " +
+				"of on, off, shutdown, restart, nmi, button, host-reset, dc-cycle, ac-cycle, dc-cycle-forced, dc-cycle-or-skip"},
+		"an OEM command's act of an image": {machines.Replace("families/levels.yaml", "    version: L2\n    profile:\n",
+			"    version: L2\n    profile:\n      ipmi: {oem: {value: [{netFn: 0x2e, group: 0x0a0b0c, command: 2, "+
+				"level: operator, act: reseat}], from: manual}}\n"),
+			"roost: families/levels.yaml has an OEM command of an act that no reset does: " +
+				"/images/1/profile/ipmi/oem/value/0/act: none of on, off, shutdown, restart, nmi, button, host-reset, " +
+				"dc-cycle, ac-cycle, dc-cycle-forced, dc-cycle-or-skip"},
 		"an ETag of more digits than there are": {machines.Replace(machine, "digits: 16", "digits: 1600"),
 			"roost: machines/relay.yaml is not a valid machine: line 18: /styles/bmc/etag/digits: a number of digits " +
 				"outside 1 to 64"},
@@ -114,6 +121,7 @@ func TestRefusedByPlace(t *testing.T) {
 				"the wrong type: a text, where a mapping of keys to values is read"},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			if err := checks(machines.Crafted(t, c.change)); err == nil || err.Error() != c.want {
 				t.Errorf("Checked = %v\nwant %s", err, c.want)
 			}

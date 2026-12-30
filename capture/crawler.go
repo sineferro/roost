@@ -9,8 +9,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/redfish"
+	"github.com/sineferro/roost/crawl"
 	"github.com/sineferro/roost/format/capdir"
-	"github.com/sineferro/roost/redfish"
 )
 
 // item is one resource the crawl requests: the URL as first written, and the resource whose body
@@ -61,7 +62,7 @@ func newCrawler(collection string, seeds []string) (*crawler, *item) {
 		held: map[string][]int{}, named: map[string]bool{}, paged: map[string]bool{}}
 	root := c.add(&item{url: serviceRoot, sent: true})
 	for _, seed := range seeds {
-		if _, rule := redfish.Skip(redfish.Link{Raw: seed}, collection); capdir.Rule(rule) != capdir.RuleSession {
+		if _, rule := crawl.Skip(redfish.Link{Raw: seed}, collection); capdir.Rule(rule) != capdir.RuleSession {
 			c.add(&item{url: seed, seed: true})
 		}
 	}
@@ -83,10 +84,10 @@ func (c *crawler) pop() *item {
 // errLinks says a link would pass a bound on the links held; the body's links past that one are never kept.
 var errLinks = errors.New("capture: the crawl holds more links than the limits allow")
 
-// record keeps the links of doc, the answer to it, and queues those to fetch. It returns errLinks when a link
-// would pass a bound on the links held.
-func (c *crawler) record(lim Limits, it *item, doc redfish.Doc) error {
-	if it.log == nil && logEntries("", doc.Type) {
+// record keeps the links of doc, the answer to it read within the bounds, and queues those to fetch. It returns errLinks when a
+// link would pass a bound on the links held.
+func (c *crawler) record(lim Limits, it *item, doc redfish.Resource) error {
+	if it.log == nil && logEntries("", doc.ODataType) {
 		c.reach(it)
 	}
 	if it.log == nil && it.coll == nil && doc.Members > 0 {
@@ -102,7 +103,7 @@ func (c *crawler) record(lim Limits, it *item, doc redfish.Doc) error {
 	for _, l := range doc.Links {
 		ref := redfish.ParseRef(l.Raw)
 		n := int64(len(l.Pointer) + len(l.Raw) + len(ref.Key))
-		if len(c.links) >= lim.MaxLinks || n > lim.MaxLinkBytes-c.bytes {
+		if n > lim.MaxLinkBytes-c.bytes {
 			return errLinks
 		}
 		c.bytes += n
@@ -112,6 +113,9 @@ func (c *crawler) record(lim Limits, it *item, doc redfish.Doc) error {
 		rec := capdir.Link{From: it.url, Pointer: l.Pointer, Raw: l.Raw, Key: ref.Key}
 		rec.Action, rec.Rule = c.outcome(lim, it, doc.EmptyMembers, l, ref)
 		c.links = append(c.links, rec)
+	}
+	if doc.Cut {
+		return errLinks
 	}
 	return nil
 }
@@ -178,10 +182,10 @@ func (c *crawler) reach(it *item) {
 // is skipped with the taint's rule, and not queued.
 func (c *crawler) outcome(lim Limits, from *item, empty bool, l redfish.Link, ref redfish.Ref) (
 	action capdir.Action, rule capdir.Rule) {
-	if a, r := redfish.Skip(l, c.collection); a != "" {
+	if a, r := crawl.Skip(l, c.collection); a != "" {
 		action, rule = capdir.Action(a), capdir.Rule(r)
 		// A key longer than any link fetched is no target and is not held, since no link to it is fetched.
-		if action == capdir.ActionSkipped && kept(rule) && len(ref.Key) <= redfish.MaxLink {
+		if action == capdir.ActionSkipped && kept(rule) && len(ref.Key) <= crawl.MaxLink {
 			c.taint(ref.Key, rule)
 		}
 		return action, rule
@@ -260,13 +264,13 @@ func (c *crawler) taint(key string, rule capdir.Rule) {
 func (c *crawler) cap(lim Limits, from *item, page bool, pointer string) (counter *int, limit int) {
 	log := from.log
 	switch {
-	case log == nil && from.coll != nil && redfish.Member(pointer):
+	case log == nil && from.coll != nil && redfish.IsMember(pointer):
 		return &from.coll.entries, from.coll.most
 	case log == nil:
 		return nil, 0
 	case page:
 		return &log.pages, lim.LogPages
-	case redfish.Member(pointer):
+	case redfish.IsMember(pointer):
 		return &log.entries, lim.LogEntries
 	}
 	return nil, 0
@@ -292,7 +296,7 @@ func (c *crawler) fetchable(path string) bool {
 	if !c.eligible(path) {
 		return false
 	}
-	if action, _ := redfish.Skip(redfish.Link{Raw: path}, c.collection); action != "" {
+	if action, _ := crawl.Skip(redfish.Link{Raw: path}, c.collection); action != "" {
 		return false
 	}
 	return !c.named[redfish.ParseRef(path).Key]
@@ -313,7 +317,7 @@ func (c *crawler) eligible(path string) bool {
 // intake records the links of the body read for it, and the pick it may be for a probe. It returns errLinks when a
 // bound on the links is met.
 func (c *crawler) intake(lim Limits, it *item, body []byte) error {
-	doc, err := redfish.Parse(body, min(lim.MaxLinks-len(c.links), math.MaxInt-1)+1, lim.MaxLinkBytes-c.bytes)
+	doc, err := redfish.ReadResource(body, lim.MaxLinks-len(c.links), lim.MaxLinkBytes-c.bytes)
 	if err != nil {
 		it.silent = true
 		return nil

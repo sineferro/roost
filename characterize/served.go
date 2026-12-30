@@ -47,7 +47,7 @@ func (p *proposer) bundles(tree string) []bundleOf {
 	}
 	var out []bundleOf
 	es, err := p.names(tree + "/bundles")
-	if err != nil && !errors.Is(err, fs.ErrNotExist) || len(es) > 64 {
+	if err != nil && !errors.Is(err, fs.ErrNotExist) || len(es) > roostdir.MaxBundles {
 		p.err = cmp.Or(p.err, ErrSets)
 	}
 	for _, name := range es {

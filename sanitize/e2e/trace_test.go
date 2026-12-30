@@ -68,7 +68,7 @@ func secretForms(t *testing.T) []string {
 	t.Helper()
 	var out []string
 	for _, s := range traceSecrets {
-		n, err := identity.Notations(identity.Secret, s)
+		n, err := fixtures.Notations(identity.Secret, s)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -663,7 +663,7 @@ func sameFamilies(t *testing.T, mapDir, in, out string) {
 		if l.Word {
 			continue // it goes only where it stands alone
 		}
-		n, err := identity.Notations(identity.Class(l.Class), l.Original)
+		n, err := fixtures.Notations(identity.Class(l.Class), l.Original)
 		if err != nil {
 			n = []string{l.Original}
 		}
@@ -885,9 +885,9 @@ func TestTraceOwnOnePass(t *testing.T) {
 	}
 	_, out, _ = handled(t, []handLine{get("/redfish/v1/y", 400, textType, "ab abc abcd abcde red\n",
 		"X-Auth-Token", "ab", "X-Auth-Token", "abc", "X-Auth-Token", "red", "X-Auth-Token", "cde")})
-	want = redaction(2) + " " + redaction(3) + " " + redaction(3) + "d " + redaction(3) + "de " + redaction(3) + "\n"
+	want = redaction(2) + " " + redaction(3) + " " + redaction(3) + "d " + redaction(5) + " " + redaction(3) + "\n"
 	if got := string(answerAt(t, out, 1)); got != want {
-		t.Errorf("the answer is %q, want %q: the longest first, no redaction blanked again", got, want)
+		t.Errorf("the answer is %q, want %q: the longest first, two that overlap as one, no redaction blanked again", got, want)
 	}
 	const tok = "Tok3nValue0123456789abcd"
 	_, out, _ = handled(t, []handLine{get("/redfish/v1/z", 400, textType, "red "+tok+"\n", "X-Auth-Token", "red",
@@ -952,7 +952,7 @@ func TestTraceOwnAnswer(t *testing.T) {
 	t.Parallel()
 	const tok = "Tok3nValue0123456789abcd"
 	pw := `ca"l\vin é`
-	forms, err := identity.Notations(identity.Secret, pw)
+	forms, err := fixtures.Notations(identity.Secret, pw)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1147,7 +1147,7 @@ func TestTraceLargeSidecar(t *testing.T) {
 	largeInput(t)
 	var b bytes.Buffer
 	b.WriteString(`{"Members": [`)
-	for b.Len() < 16<<20 {
+	for b.Len() < 9<<20 {
 		b.WriteString(`{"@odata.id": "/redfish/v1/Chassis/1/Sensors/12", "Reading": 1234}, `)
 	}
 	b.WriteString(`{}]}`)

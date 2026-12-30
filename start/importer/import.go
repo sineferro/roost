@@ -14,10 +14,10 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/marker"
 	"github.com/sineferro/roost/platform/profile"
-	"github.com/sineferro/roost/redfish"
 )
 
 // input is the path an import was given, made absolute, and the real path the operator's own symlinks lead to.
@@ -377,7 +377,7 @@ type Options struct {
 	// path covers every answer at it, bare or with a query, and one whose path carries a query covers that answer
 	// alone. Each answer covered is strict or broken the declared way, and a broken one is kept as captured and
 	// marked Resource.Defect; a declaration no answer breaks so is refused.
-	Defects map[string]redfish.Fault
+	Defects map[string]jsondoc.Fault
 	// Undeclared keeps a body strict JSON refuses that no declaration covers as a declaration of its one fault would,
 	// and reports that declaration, for an aid that lists what a capture holds. Serving leaves it unset: a capture
 	// is served only once its defects are declared.

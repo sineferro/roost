@@ -16,6 +16,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -26,11 +27,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/capture"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/marker"
 	"github.com/sineferro/roost/testing/stubbmc"
-	"github.com/sineferro/roost/wire"
 )
 
 func TestSafety(t *testing.T) {
@@ -242,8 +243,11 @@ func TestSessions(t *testing.T) {
 			lastIs(t, b, "DELETE", session1)
 			loggedOut(t, b, r.Out.Path)
 		})
-		for _, sig := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM} {
+		for _, sig := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP} {
 			t.Run(sig.String(), func(t *testing.T) {
+				if signal.Ignored(sig) {
+					t.Skip("the tests run under nohup")
+				}
 				b := serve(t, addRules(fault("GET", "/redfish/v1/odata", 0, stubbmc.FaultHang)))
 				code, out := signalled(t, b, sig)
 				if code != 10 {
@@ -569,16 +573,13 @@ func TestSessions(t *testing.T) {
 		}
 	})
 
-	t.Run("a session Location on another host ends the run, exit 11, nothing deleted there or here", func(t *testing.T) {
-		b := serve(t, addRules(loggedIn(coll, "https://bmc.example"+session1)))
+	t.Run("a session Location on another host is deleted on the target, and no other host is dialled", func(t *testing.T) {
+		b := serve(t, scripted("https://bmc.example"+session1))
 		r, d := newRun(t, b)
-		res := complete(t, r)
-		wantEnded(t, res, r.Out.Path, 11, "auth")
-		if logout := captureOf(t, r.Out.Path).Logout; logout != "failed" || res.sum.Logout == nil {
-			t.Errorf("capture.json logout %q, summary %v; want the session left behind reported", logout, res.sum.Logout)
-		}
-		if err := stubbmc.NoneMatched(b.Log(), stubbmc.Match{Method: "DELETE"}); err != nil {
-			t.Fatal(err)
+		wantClean(t, complete(t, r))
+		lastIs(t, b, "DELETE", session1)
+		if logout := captureOf(t, r.Out.Path).Logout; logout != "ok" {
+			t.Errorf("capture.json logout %q, want ok", logout)
 		}
 		if addrs := d.addrs(); slices.ContainsFunc(addrs, func(a string) bool { return a != b.Addr() }) {
 			t.Fatalf("dialled %v, want the target %s alone", addrs, b.Addr())

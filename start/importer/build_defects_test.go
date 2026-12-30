@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sineferro/roost/redfish"
-	"github.com/sineferro/roost/redfish/rfbody"
+	"github.com/sineferro/libhootl/files/jsondoc"
+
 	"github.com/sineferro/roost/start/importer"
 )
 
@@ -23,8 +23,8 @@ const (
 	bothBody  = "{\"Name\":\"a\xff\",\"Name\":\"b\"}"
 )
 
-func declared(path string, f redfish.Fault) importer.Options {
-	return importer.Options{Defects: map[string]redfish.Fault{path: f}}
+func declared(path string, f jsondoc.Fault) importer.Options {
+	return importer.Options{Defects: map[string]jsondoc.Fault{path: f}}
 }
 
 // A body the capture declares broken is kept as captured and marked, and any other that strict JSON refuses refuses the
@@ -37,20 +37,20 @@ func TestDefects(t *testing.T) {
 		opts importer.Options
 		want error
 	}{
-		{"a name given twice, declared", dupBody, declared(dupPath, redfish.DuplicateName), nil},
-		{"text that is not UTF-8, declared", textBody, declared(dupPath, redfish.InvalidText), nil},
-		{"a lone surrogate, declared", surrogate, declared(dupPath, redfish.InvalidText), nil},
+		{"a name given twice, declared", dupBody, declared(dupPath, jsondoc.DuplicateName), nil},
+		{"text that is not UTF-8, declared", textBody, declared(dupPath, jsondoc.InvalidText), nil},
+		{"a lone surrogate, declared", surrogate, declared(dupPath, jsondoc.InvalidText), nil},
 		{"a name given twice, undeclared", dupBody, importer.Options{}, importer.ErrMalformed},
-		{"a name given twice, another path declared", dupBody, declared(root+"/Systems", redfish.DuplicateName),
+		{"a name given twice, another path declared", dupBody, declared(root+"/Systems", jsondoc.DuplicateName),
 			importer.ErrMalformed},
-		{"a name given twice, declared as bad text", dupBody, declared(dupPath, redfish.InvalidText), importer.ErrDefect},
-		{"bad text, declared as a repeated name", textBody, declared(dupPath, redfish.DuplicateName), importer.ErrDefect},
-		{"both faults, declared as a repeated name", bothBody, declared(dupPath, redfish.DuplicateName), importer.ErrDefect},
-		{"both faults, declared as bad text", bothBody, declared(dupPath, redfish.InvalidText), importer.ErrDefect},
+		{"a name given twice, declared as bad text", dupBody, declared(dupPath, jsondoc.InvalidText), importer.ErrDefect},
+		{"bad text, declared as a repeated name", textBody, declared(dupPath, jsondoc.DuplicateName), importer.ErrDefect},
+		{"both faults, declared as a repeated name", bothBody, declared(dupPath, jsondoc.DuplicateName), importer.ErrDefect},
+		{"both faults, declared as bad text", bothBody, declared(dupPath, jsondoc.InvalidText), importer.ErrDefect},
 		{"both faults, undeclared", bothBody, importer.Options{}, importer.ErrMalformed},
-		{"a strict body, declared", `{"Name":"a"}`, declared(dupPath, redfish.DuplicateName), importer.ErrDefect},
-		{"a body that is no JSON, declared", `<html>502</html>`, declared(dupPath, redfish.InvalidText), importer.ErrDefect},
-		{"a truncated body, declared", `{"Name":"a","Name":`, declared(dupPath, redfish.DuplicateName), importer.ErrDefect},
+		{"a strict body, declared", `{"Name":"a"}`, declared(dupPath, jsondoc.DuplicateName), importer.ErrDefect},
+		{"a body that is no JSON, declared", `<html>502</html>`, declared(dupPath, jsondoc.InvalidText), importer.ErrDefect},
+		{"a truncated body, declared", `{"Name":"a","Name":`, declared(dupPath, jsondoc.DuplicateName), importer.ErrDefect},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			recs := append(slices.Clone(base), native(dupPath, c.body))
@@ -72,14 +72,14 @@ func TestDefects(t *testing.T) {
 		})
 	}
 	t.Run("a path the capture lacks, declared", func(t *testing.T) {
-		_, _, err := importer.ImportRecords(recordsFrom(base), withTable(declared(dupPath, redfish.DuplicateName)))
+		_, _, err := importer.ImportRecords(recordsFrom(base), withTable(declared(dupPath, jsondoc.DuplicateName)))
 		if !errors.Is(err, importer.ErrDefect) {
 			t.Errorf("ImportRecords = %v, want a declaration that does not hold", err)
 		}
 	})
 	t.Run("a declared path answers a defect, and another that is undeclared still refuses", func(t *testing.T) {
 		recs := append(slices.Clone(base), native(dupPath, dupBody), native(root+"/Other", dupBody))
-		_, _, err := importer.ImportRecords(recordsFrom(recs), withTable(declared(dupPath, redfish.DuplicateName)))
+		_, _, err := importer.ImportRecords(recordsFrom(recs), withTable(declared(dupPath, jsondoc.DuplicateName)))
 		if !errors.Is(err, importer.ErrMalformed) {
 			t.Errorf("ImportRecords = %v, want the undeclared body refused", err)
 		}
@@ -87,8 +87,8 @@ func TestDefects(t *testing.T) {
 	t.Run("a declared defect is kept in a capture directory, and its fault is not read as a fact", func(t *testing.T) {
 		recs := append(slices.Clone(base), native(root+"/Systems/1", `{"PowerState":"On","PowerState":"Off"}`))
 		dir := crawlOf(t, "", markedFamily, recs...)
-		s, _ := imported(t, dir, declared(root+"/Systems/1", redfish.DuplicateName))
-		if r, ok := s.Resource(root + "/Systems/1"); !ok || r.Defect != redfish.DuplicateName {
+		s, _ := imported(t, dir, declared(root+"/Systems/1", jsondoc.DuplicateName))
+		if r, ok := s.Resource(root + "/Systems/1"); !ok || r.Defect != jsondoc.DuplicateName {
 			t.Errorf("the declared resource is %+v, %v", r, ok)
 		}
 		if got := s.HostState(); len(got) != 0 {
@@ -104,9 +104,9 @@ func TestDefects(t *testing.T) {
 				opts importer.Options
 				want error
 			}{
-				"declared":             {declared(root, redfish.DuplicateName), importer.ErrRoot},
+				"declared":             {declared(root, jsondoc.DuplicateName), importer.ErrRoot},
 				"undeclared, listed":   {importer.Options{Undeclared: true}, importer.ErrRoot},
-				"declared as bad text": {declared(root, redfish.InvalidText), importer.ErrDefect},
+				"declared as bad text": {declared(root, jsondoc.InvalidText), importer.ErrDefect},
 				"undeclared":           {importer.Options{}, importer.ErrStrict},
 			} {
 				_, _, err := importer.ImportRecords(recordsFrom(recs), withTable(c.opts))
@@ -125,7 +125,7 @@ func TestDefects(t *testing.T) {
 				native(root+"/Systems", `{}`), native(named, body), native(named+"/a1", `{"Id": "a1"}`)}
 			opts := withTable(importer.Options{})
 			if kept {
-				opts = withTable(declared(named, redfish.DuplicateName))
+				opts = withTable(declared(named, jsondoc.DuplicateName))
 			}
 			s, _, err := importer.ImportRecords(recordsFrom(recs), opts)
 			if err != nil {
@@ -140,7 +140,7 @@ func TestDefects(t *testing.T) {
 		const system = root + "/Systems/1"
 		for body, want := range map[string]int{`{"PowerState":"On"}`: 1, `{"PowerState":"On","Name":"a","Name":"b"}`: 0} {
 			recs := append(slices.Clone(base), native(system, body))
-			s, _, err := importer.ImportRecords(recordsFrom(recs), withTable(declared(system, redfish.DuplicateName)))
+			s, _, err := importer.ImportRecords(recordsFrom(recs), withTable(declared(system, jsondoc.DuplicateName)))
 			if body == `{"PowerState":"On"}` {
 				if !errors.Is(err, importer.ErrDefect) {
 					t.Fatalf("a strict body declared: %v", err)
@@ -163,40 +163,40 @@ func TestDefectAnswers(t *testing.T) {
 	inlined := `{"Members":[{"Name":"a","Name":"b"}]}`
 	type defect struct {
 		path, query string
-		fault       redfish.Fault
+		fault       jsondoc.Fault
 	}
 	for _, c := range []struct {
 		name     string
 		recs     []rec
-		declared map[string]redfish.Fault
+		declared map[string]jsondoc.Fault
 		want     error
 		defects  []defect // the answers kept as defects, by path and query
 	}{
 		{"a paged collection with one broken page", []rec{native(dupPath, strictPage), native(dupPath+"?$skip=1", dupBody)},
-			map[string]redfish.Fault{dupPath: redfish.DuplicateName}, nil,
-			[]defect{{dupPath, "$skip=1", redfish.DuplicateName}}},
+			map[string]jsondoc.Fault{dupPath: jsondoc.DuplicateName}, nil,
+			[]defect{{dupPath, "$skip=1", jsondoc.DuplicateName}}},
 		{"a strict select beside the declared bare answer",
 			[]rec{native(dupPath, dupBody), native(dupPath+"?$select=Name", `{"Name":"b"}`)},
-			map[string]redfish.Fault{dupPath: redfish.DuplicateName}, nil, []defect{{dupPath, "", redfish.DuplicateName}}},
+			map[string]jsondoc.Fault{dupPath: jsondoc.DuplicateName}, nil, []defect{{dupPath, "", jsondoc.DuplicateName}}},
 		{"an expand of a parent, declared by its query",
 			[]rec{native(parent, `{"Members":[]}`), native(parent+"?$expand=.", inlined)},
-			map[string]redfish.Fault{parent + "?$expand=.": redfish.DuplicateName}, nil,
-			[]defect{{parent, "$expand=.", redfish.DuplicateName}}},
+			map[string]jsondoc.Fault{parent + "?$expand=.": jsondoc.DuplicateName}, nil,
+			[]defect{{parent, "$expand=.", jsondoc.DuplicateName}}},
 		{"an expand of a parent, undeclared", []rec{native(parent, `{"Members":[]}`), native(parent+"?$expand=.", inlined)},
 			nil, importer.ErrMalformed, nil},
 		{"an expand of a parent, its member declared alone",
 			[]rec{native(dupPath, dupBody), native(parent+"?$expand=.", inlined)},
-			map[string]redfish.Fault{dupPath: redfish.DuplicateName}, importer.ErrMalformed, nil},
+			map[string]jsondoc.Fault{dupPath: jsondoc.DuplicateName}, importer.ErrMalformed, nil},
 		{"a query declaration whose answer is strict",
 			[]rec{native(parent, `{"Members":[]}`), native(parent+"?$expand=.", `{"Members":[]}`)},
-			map[string]redfish.Fault{parent + "?$expand=.": redfish.DuplicateName}, importer.ErrDefect, nil},
+			map[string]jsondoc.Fault{parent + "?$expand=.": jsondoc.DuplicateName}, importer.ErrDefect, nil},
 		{"a query declaration the capture lacks", []rec{native(parent, `{"Members":[]}`)},
-			map[string]redfish.Fault{parent + "?$expand=.": redfish.DuplicateName}, importer.ErrDefect, nil},
+			map[string]jsondoc.Fault{parent + "?$expand=.": jsondoc.DuplicateName}, importer.ErrDefect, nil},
 		{"a declaration whose answers all pass strictly",
 			[]rec{native(dupPath, strictPage), native(dupPath+"?$skip=1", strictPage)},
-			map[string]redfish.Fault{dupPath: redfish.DuplicateName}, importer.ErrDefect, nil},
+			map[string]jsondoc.Fault{dupPath: jsondoc.DuplicateName}, importer.ErrDefect, nil},
 		{"a page broken another way than declared", []rec{native(dupPath, dupBody), native(dupPath+"?$skip=1", textBody)},
-			map[string]redfish.Fault{dupPath: redfish.DuplicateName}, importer.ErrDefect, nil},
+			map[string]jsondoc.Fault{dupPath: jsondoc.DuplicateName}, importer.ErrDefect, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			s, _, err := importer.ImportRecords(recordsFrom(append(slices.Clone(base), c.recs...)),
@@ -228,22 +228,22 @@ func TestDefectAnswers(t *testing.T) {
 func FuzzStrictBody(f *testing.F) {
 	for _, s := range []string{dupBody, textBody, surrogate, bothBody, `{"Name":"a"}`, `<html>`, ``, `{"a":`, `[1,1]`,
 		`{"a":{"b":1,"b":2}}`} {
-		f.Add(s, string(redfish.DuplicateName), "$skip=1")
-		f.Add(s, string(redfish.InvalidText), "")
+		f.Add(s, string(jsondoc.DuplicateName), "$skip=1")
+		f.Add(s, string(jsondoc.InvalidText), "")
 		f.Add(s, "", "$expand=.")
 	}
 	f.Fuzz(func(t *testing.T, body, fault, query string) {
-		defect, err := importer.StrictBody([]byte(body), redfish.Fault(fault), 1<<12)
-		got, held := rfbody.StrictFault([]byte(body), 1<<12)
+		defect, err := importer.StrictBody([]byte(body), jsondoc.Fault(fault), 1<<12)
+		got, held := jsondoc.FaultOf([]byte(body), 1<<12)
 		switch {
 		case err != nil && !errors.Is(err, importer.ErrMalformed) && !errors.Is(err, importer.ErrDefect):
 			t.Fatalf("refused with %v", err)
-		case defect != "" && (err != nil || fault == "" || !held || got != redfish.Fault(fault) || defect != got):
+		case defect != "" && (err != nil || fault == "" || !held || got != jsondoc.Fault(fault) || defect != got):
 			t.Fatalf("a defect kept of %q declared %q: %v", body, fault, err)
-		case err == nil && defect == "" && redfish.Refused([]byte(body)):
+		case err == nil && defect == "" && jsondoc.Faulty([]byte(body)):
 			t.Fatalf("a body strict JSON refuses was taken: %q", body)
 		}
-		declared := map[string]redfish.Fault{dupPath: redfish.DuplicateName, dupPath + "?" + query: redfish.InvalidText}
+		declared := map[string]jsondoc.Fault{dupPath: jsondoc.DuplicateName, dupPath + "?" + query: jsondoc.InvalidText}
 		at, ok := importer.Covering(dupPath, query, declared)
 		want := dupPath
 		if query != "" {
@@ -272,21 +272,21 @@ func TestUndeclared(t *testing.T) {
 		err  error
 	}{
 		{"a name given twice", []rec{native(dupPath, dupBody), native(dupPath+"?$skip=1", dupBody)}, importer.Options{},
-			[]importer.Undeclared{{At: dupPath, Breaks: redfish.DuplicateName, Answers: 2}}, nil},
+			[]importer.Undeclared{{At: dupPath, Breaks: jsondoc.DuplicateName, Answers: 2}}, nil},
 		{"bad text, and an expand broken alone", []rec{native(dupPath, textBody), native(expand, dupBody)}, importer.Options{},
-			[]importer.Undeclared{{At: dupPath, Breaks: redfish.InvalidText, Answers: 1},
-				{At: expand, Breaks: redfish.DuplicateName, Answers: 1}}, nil},
+			[]importer.Undeclared{{At: dupPath, Breaks: jsondoc.InvalidText, Answers: 1},
+				{At: expand, Breaks: jsondoc.DuplicateName, Answers: 1}}, nil},
 		{"a declared defect beside one undeclared", []rec{native(dupPath, dupBody), native(root+"/Other", dupBody)},
-			declared(dupPath, redfish.DuplicateName),
-			[]importer.Undeclared{{At: root + "/Other", Breaks: redfish.DuplicateName, Answers: 1}}, nil},
+			declared(dupPath, jsondoc.DuplicateName),
+			[]importer.Undeclared{{At: root + "/Other", Breaks: jsondoc.DuplicateName, Answers: 1}}, nil},
 		{"a strict capture", nil, importer.Options{}, nil, nil},
 		{"both faults", []rec{native(dupPath, bothBody)}, importer.Options{}, nil, importer.ErrStrict},
-		{"a declaration of the other fault", []rec{native(dupPath, dupBody)}, declared(dupPath, redfish.InvalidText), nil,
+		{"a declaration of the other fault", []rec{native(dupPath, dupBody)}, declared(dupPath, jsondoc.InvalidText), nil,
 			importer.ErrDefect},
 		{"two answers at a path broken two ways: a declaration each", []rec{native(dupPath, dupBody),
 			native(dupPath+"?$skip=1", textBody)}, importer.Options{},
-			[]importer.Undeclared{{At: dupPath, Breaks: redfish.DuplicateName, Answers: 1},
-				{At: dupPath + "?$skip=1", Breaks: redfish.InvalidText, Answers: 1}}, nil},
+			[]importer.Undeclared{{At: dupPath, Breaks: jsondoc.DuplicateName, Answers: 1},
+				{At: dupPath + "?$skip=1", Breaks: jsondoc.InvalidText, Answers: 1}}, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			c.opts.Families, c.opts.Undeclared = markedTable, true

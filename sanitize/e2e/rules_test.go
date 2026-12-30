@@ -3,7 +3,6 @@
 package e2e_test
 
 import (
-	"bufio"
 	"bytes"
 	"compress/gzip"
 	"crypto/md5"
@@ -24,6 +23,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/redfish/dmtf"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/marker"
 	"github.com/sineferro/roost/testing/testkit"
@@ -133,7 +133,7 @@ func schemaBodies(t *testing.T) {
 			t.Errorf("text a verbatim body's rule-named member holds was collected: %q", g)
 		}
 		file := fileOf(t, out, plainURL)
-		if got := string(bodyFor(t, out, plainURL)); got != plain || noticeIn(report, file, "schema") {
+		if got := string(bodyFor(t, out, plainURL)); got != plain || noticed(report, file, "schema") {
 			t.Errorf("%s, verbatim, became %q, or was noticed", plainURL, got)
 		}
 		if !findingIn(report, file, func(f reportFinding) bool { return f.Kind == "kept" }) {
@@ -144,7 +144,7 @@ func schemaBodies(t *testing.T) {
 		}
 		for u, body := range rooted {
 			got := string(bodyFor(t, out, u))
-			if got == body || strings.Contains(got, "The unit serial text") || !noticeIn(report, fileOf(t, out, u), "schema") {
+			if got == body || strings.Contains(got, "The unit serial text") || !noticed(report, fileOf(t, out, u), "schema") {
 				t.Errorf("%s became %q; want it swept as a resource, with a notice", u, got)
 			}
 		}
@@ -368,7 +368,7 @@ func freeTextForms(t *testing.T) {
 // embeddedDepth holds how far embedded JSON is read and what it gives the string holding it.
 func embeddedDepth(t *testing.T) {
 	t.Run("embedded JSON is read two deep, gives its identifiers alone, and a word at its place", func(t *testing.T) {
-		three := jsonText(t, map[string]string{"SerialNumber": "RVSER21803"})
+		three := jsonText(t, map[string]string{"SerialNumber": "RVSER21803", "AssetTag": "RVTAG21804"})
 		two := jsonText(t, map[string]string{"SerialNumber": "RVSER21802", "Inner": three})
 		one := jsonText(t, map[string]string{"Next": two, "UserName": "Power"})
 		blob := jsonText(t, map[string]string{"Hash": strings.Repeat("9f86d081", 8)})
@@ -384,8 +384,12 @@ func embeddedDepth(t *testing.T) {
 		if g := stringAt(t, ltwo, "/SerialNumber"); g == "RVSER21802" || !sameShape("RVSER21802", g) {
 			t.Errorf("a serial two deep became %q, want a pseudonym", g)
 		}
-		if g := stringAt(t, decoded(t, []byte(stringAt(t, ltwo, "/Inner"))), "/SerialNumber"); g != "RVSER21803" {
-			t.Errorf("a serial three deep became %q; embedded JSON is read two deep", g)
+		lthree := decoded(t, []byte(stringAt(t, ltwo, "/Inner")))
+		if g := stringAt(t, lthree, "/AssetTag"); g != "RVTAG21804" {
+			t.Errorf("an asset tag three deep became %q; embedded JSON is read two deep", g)
+		}
+		if g := stringAt(t, lthree, "/SerialNumber"); g == "RVSER21803" {
+			t.Error("a serial three deep stands, though the text names it as one")
 		}
 		if f := placesIn(reportOf(t, out), fileOf(t, out, sys), "/Oem/<match>"); len(f) == 0 {
 			t.Error("a hash in a string holding JSON is exempt: a keep member inside it exempts nothing outside")
@@ -825,56 +829,18 @@ func everySegment(t *testing.T) {
 	})
 }
 
-// The shipped DMTF vocabulary's file; the tests leave the package directory, so it is made absolute first.
-var vocabularyPath = "../../internal/rules/files/dmtf-vocabulary.txt"
-
-// The release and checksum of the vocabulary's names, set when it is vendored. The checksum is set anew when
-// the release's enum values join its member names; an empty one fails.
-const (
-	vocabularyRelease = "2026.2"
-	vocabularySHA256  = "2dd477c4248900a724fd0e1139235591ff39f4e6fea37460c1a7a0f13599c1c2"
-)
-
-// vocabulary reads the shipped file: a "# DSP8010 <release>" line, a "# sha256 <hex of the name lines>" line,
-// then one member name a line.
-func vocabulary(t *testing.T) (release, sum string, names map[string]bool) {
-	t.Helper()
-	data, err := os.ReadFile(vocabularyPath)
-	if err != nil {
-		t.Fatalf("the shipped vocabulary cannot be read: %v", err)
-	}
-	head, body, _ := bytes.Cut(data, []byte("\n"))
-	second, rest, _ := bytes.Cut(body, []byte("\n"))
-	release, _ = strings.CutPrefix(string(head), "# DSP8010 ")
-	sum, _ = strings.CutPrefix(string(second), "# sha256 ")
-	got := sha256.Sum256(rest)
-	if hex.EncodeToString(got[:]) != sum {
-		t.Errorf("the vocabulary's names hash to %x, its header says %s", got, sum)
-	}
-	names = map[string]bool{}
-	sc := bufio.NewScanner(bytes.NewReader(rest))
-	for sc.Scan() {
-		names[sc.Text()] = true
-	}
-	return release, sum, names
-}
-
-// vocabularyPinned holds the shipped vocabulary to its pinned release and checksum, with the names the tests
-// rely on and none of theirs.
+// vocabularyPinned holds that the DMTF vocabulary has the names the tests rely on and none of theirs.
 func vocabularyPinned(t *testing.T) {
-	t.Run("the shipped vocabulary is the pinned DMTF release", func(t *testing.T) {
-		release, sum, names := vocabulary(t)
-		if vocabularyRelease == "" || vocabularySHA256 == "" || release != vocabularyRelease || sum != vocabularySHA256 {
-			t.Errorf("release %q and checksum %q; want the pinned %q and %q", release, sum, vocabularyRelease, vocabularySHA256)
-		}
+	t.Run("the vocabulary has the names of the DMTF and none of these tests", func(t *testing.T) {
+		names := dmtf.Words()
 		for _, n := range []string{"MessageArgs", "Description", "Status", "Health", "Oem", "Members", "UserName", "HostName",
 			"ProcessorSummary", "AccountLockoutThreshold", "Thermal", "Power", "Storage", "Systems", "@odata.id"} {
-			if !names[n] {
+			if !names.Has(n) {
 				t.Errorf("the vocabulary lacks the DMTF name %s", n)
 			}
 		}
 		for _, n := range []string{"RvExtra", "RvVendor", "TraySlot", "sha256", "Planted"} {
-			if names[n] {
+			if names.Has(n) {
 				t.Errorf("the vocabulary holds %s, no DMTF name", n)
 			}
 		}
@@ -885,7 +851,6 @@ func vocabularyPinned(t *testing.T) {
 // pointer segment <match>, <match>#n, an index, a DMTF annotation or action, or a vocabulary name.
 func ownFindingsShape(t *testing.T) {
 	t.Run("the fixture's pinned findings show only what the vocabulary allows", func(t *testing.T) {
-		_, _, names := vocabulary(t)
 		data, err := os.ReadFile(pinnedPath)
 		if err != nil {
 			t.Fatal(err)
@@ -908,7 +873,7 @@ func ownFindingsShape(t *testing.T) {
 				continue
 			}
 			for _, seg := range strings.Split(ptr[1:], "/") {
-				if !segmentShown(names, seg) {
+				if !segmentShown(seg) {
 					t.Errorf("%s shows the segment %q", file, seg)
 				}
 			}
@@ -920,8 +885,8 @@ var maskedSegment = regexp.MustCompile(`^(<match>(#[0-9]+)?|[0-9]+)$`)
 
 // segmentShown says whether a pointer segment may be displayed: masked, an index, or a vocabulary name, an action
 // or annotation among them only as listed whole.
-func segmentShown(names map[string]bool, seg string) bool {
-	return maskedSegment.MatchString(seg) || names[seg]
+func segmentShown(seg string) bool {
+	return maskedSegment.MatchString(seg) || dmtf.Words().Has(seg)
 }
 
 // shownOutside are the displayed texts of a run: the report, what it printed, and a waiver file of its findings.
@@ -1013,7 +978,7 @@ func lateAnnotations(t *testing.T) {
 		report := reportOf(t, out)
 		for _, m := range []map[string]string{live, schemas} {
 			for u := range m {
-				if got, want := noticeIn(report, fileOf(t, out, u), "schema"), m[u] == schemas[u]; got != want {
+				if got, want := noticed(report, fileOf(t, out, u), "schema"), m[u] == schemas[u]; got != want {
 					t.Errorf("%s: schema notice %v, want %v", u, got, want)
 				}
 			}

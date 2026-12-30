@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/internal/atrest"
 	"github.com/sineferro/roost/internal/rules"
 	"github.com/sineferro/roost/program/exit"
@@ -70,7 +71,7 @@ func namedFiles(names []string, roostPath string) ([]rules.File, error) {
 	var files []rules.File
 	for i, n := range names {
 		switch {
-		case !rules.ValidName(n):
+		case !naming.ValidSanitizer(n):
 			return nil, exit.Usagef("a rule file is unknown")
 		case n == "base":
 			return nil, exit.Usagef("rule file base is always applied and cannot be named")

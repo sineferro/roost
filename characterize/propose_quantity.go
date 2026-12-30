@@ -11,8 +11,8 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
 	"github.com/sineferro/roost/platform/answerer"
-	"github.com/sineferro/roost/redfish"
 	"github.com/sineferro/roost/start/quantity"
 	"github.com/sineferro/roost/yamlfile"
 )
@@ -179,11 +179,11 @@ func (p *proposer) ownSignal(m measure) {
 	})
 	if !free {
 		first, _ := signalName(m.q.ID(), func(string) bool { return false })
-		p.judge(m.g.fragment(m.hw, "/signals/"+redfish.Escape(first)), "a row of the counter table takes every name the gauge "+
+		p.judge(m.g.fragment(m.hw, "/signals/"+jsondoc.Escape(first)), "a row of the counter table takes every name the gauge "+
 			"could have: narrow its pattern, or name the signal by hand")
 		return
 	}
-	sig := m.g.fragment(m.hw, "/signals/"+redfish.Escape(id))
+	sig := m.g.fragment(m.hw, "/signals/"+jsondoc.Escape(id))
 	if counter {
 		sig.Value = definition("counter(0)", m.q.Signal)
 		sig.Judgements = []string{"one capture shows no rate: give the counter the rate it counts at"}
@@ -223,7 +223,7 @@ func (p *proposer) ownSignal(m measure) {
 
 // signalHeld says whether the hardware file hw holds the signal id, or the run proposes it.
 func (p *proposer) signalHeld(hw, id string) bool {
-	return p.run().signals[hw+" "+id] || nodeAt(p.now(hw), "/signals/"+redfish.Escape(id)) != nil
+	return p.run().signals[hw+" "+id] || nodeAt(p.now(hw), "/signals/"+jsondoc.Escape(id)) != nil
 }
 
 // listedIn is the set that binds the measure at place, of the set the run lists the capture in, as gaps would name it
@@ -387,8 +387,8 @@ func (p *proposer) states(g Gap) {
 		return
 	}
 	for _, st := range names {
-		if nodeAt(p.doc(file), "/entries/"+redfish.Escape(st)) == nil {
-			state := g.fragment(file, "/entries/"+redfish.Escape(st))
+		if nodeAt(p.doc(file), "/entries/"+jsondoc.Escape(st)) == nil {
+			state := g.fragment(file, "/entries/"+jsondoc.Escape(st))
 			state.Value = stateWhat()
 			p.judge(state, "say what each state is")
 		}

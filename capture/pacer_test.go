@@ -4,13 +4,15 @@ package capture
 
 import (
 	"errors"
+	"io"
 	"math"
 	"net/http"
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/files/bounded"
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/format/capdir"
-	"github.com/sineferro/roost/wire"
 )
 
 var origin = time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -254,16 +256,19 @@ func TestPacerSettle(t *testing.T) {
 			reps:  []reply{answered(500, nil), answered(401, nil), answered(500, nil)},
 			fires: []bool{false, false, false}, fails: 4, errRn: 2},
 		{name: "a 5xx event stream or over the body cap leaves the run alone",
-			reps: []reply{answered(500, nil), answered(500, errEventStream), answered(500, wire.ErrBodyOver),
+			reps: []reply{answered(500, nil), answered(500, errEventStream), answered(500, bounded.ErrTooLong),
 				answered(500, nil)},
 			fires: []bool{false, false, false, false}, fails: 4, errRn: 2},
 		{name: "a 200 event stream or over the body cap starts the run over",
 			reps: []reply{answered(500, nil), answered(200, errEventStream), answered(500, nil),
-				answered(200, wire.ErrBodyOver)},
+				answered(200, bounded.ErrTooLong)},
 			fires: []bool{false, false, false, false}},
 		{name: "a 3xx cut short and a malformed answer with no status line count",
 			reps:  []reply{partial(302, cut), {sent: true, err: wire.ErrMalformed}, answered(500, nil)},
 			fires: []bool{false, false, true}, fails: 4},
+		{name: "a request that cannot be written, which the BMC never saw, leaves the run alone",
+			reps: []reply{answered(500, nil), {err: wire.ErrInvalid}, answered(500, nil)}, fires: []bool{false, false, false},
+			fails: 4, errRn: 2},
 		{name: "a body that could not be written is no error answer",
 			reps: []reply{answered(500, nil)}, unwritten: true, fires: []bool{false}, fails: 4},
 	} {
@@ -281,6 +286,17 @@ func TestPacerSettle(t *testing.T) {
 				t.Errorf("failures in a row %d, want %d", p.fails, tc.fails)
 			}
 		})
+	}
+}
+
+func TestFailure(t *testing.T) {
+	for _, c := range []struct {
+		err  error
+		want bool
+	}{{io.ErrUnexpectedEOF, true}, {wire.ErrTimeout, true}, {wire.ErrMalformed, false}, {wire.ErrInvalid, false}} {
+		if got := failure(reply{err: c.err}); got != c.want {
+			t.Errorf("no head, for %v: a failure %v, want %v", c.err, got, c.want)
+		}
 	}
 }
 

@@ -16,10 +16,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/libhootl/testing/await"
 	"github.com/sineferro/roost/internal/record"
 	"github.com/sineferro/roost/internal/trace"
 	"github.com/sineferro/roost/testing/stubbmc"
-	"github.com/sineferro/roost/wire"
 )
 
 const (
@@ -355,7 +356,7 @@ func TestRoleRead(t *testing.T) {
 					written <- total
 				})
 				answered(t, r, get(system, r.run.Addr(), basic(acctUser, acctPassword)), 200)
-				if got := await(t, written, name+": the endless answer cut"); got > record.MaxRoleBody+32<<20 {
+				if got := await.Within(t, written, name+": the endless answer cut"); got > record.MaxRoleBody+32<<20 {
 					t.Errorf("%s: the upstream wrote %d bytes before the read stopped", name, got)
 				}
 				tr := r.finish()
@@ -383,8 +384,8 @@ func TestRoleRead(t *testing.T) {
 					asked <- struct{}{}
 				})
 				answered(t, r, get(system, r.run.Addr(), basic(acctUser, acctPassword)), 200)
-				await(t, h.ends, name+": the client's connection to end")
-				await(t, asked, name+": the role read")
+				await.Within(t, h.ends, name+": the client's connection to end")
+				await.Within(t, asked, name+": the role read")
 				r.clk.Advance(record.RoleReadTime - 1)
 				select {
 				case <-h.ends:
@@ -392,7 +393,7 @@ func TestRoleRead(t *testing.T) {
 				default:
 				}
 				r.clk.Advance(1)
-				await(t, h.ends, name+": the role read's connection to end")
+				await.Within(t, h.ends, name+": the role read's connection to end")
 				answered(t, r, get(system, r.run.Addr(), basic(acctUser, acctPassword)), 200)
 				tr := r.finish()
 				own := proxyLines(tr)
@@ -464,7 +465,7 @@ func TestRoleRead(t *testing.T) {
 		}
 		r.clk.Advance(time.Minute)
 		for range logins {
-			if err := await(t, done, "a held login"); err != nil {
+			if err := await.Within(t, done, "a held login"); err != nil {
 				t.Error(err)
 			}
 		}

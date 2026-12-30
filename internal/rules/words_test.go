@@ -48,6 +48,9 @@ func TestNamesClassTheirValues(t *testing.T) {
 		{"LoginName", `"10.77.3.11"`, identity.IP}, {"NodeName", `"00000000-0000-0000-0000-000000000000"`, none},
 		{"UserLabel", `"Rv label"`, identity.Name}, {"UserLabel", `"` + uuid + `"`, identity.UUID},
 		{"AdminPin", `"4711"`, identity.Secret}, {"Pin", `"4711"`, identity.Secret}, {"PeerMac", `"` + mac + `"`, identity.MAC},
+		{"License", `"RVKE1-RVKE2-RVKE3-RVKE4-RVKE5"`, identity.Secret},
+		{"License", `"RVKE1-RVKE2-RVKE3-RVKE4-RVKE5\u0000"`, identity.Secret},
+		{"FeatureLicenses", `["RVK1-RVK2-RVK3-RVK4-RVK5"]`, identity.Secret},
 		{"BoardSerial", `12345678`, identity.Serial}, {"AssetLocation", `"Row 4 rack 12"`, identity.Name},
 		{"AssetLocation", `"B12"`, identity.Name}, {"AssetLocation", `"node 12"`, identity.Name},
 		{"AssetLocation", `"GPU 1"`, none},
@@ -92,6 +95,10 @@ func TestNamesClassTheirValues(t *testing.T) {
 		{"Description", `"RVB1234"`, none}, {"SpinPinout", `"4711"`, none}, {"PinName", `"A14_x"`, none},
 		{"ConfigPin", `"GPIO7"`, none}, {"NodeOwner", `"Enabled"`, none}, {"NodeOwner", `"true"`, none},
 		{"NodeOwner", `"/redfish/v1/Systems/1"`, none}, {"BoardSerial", `12`, none}, {"HostUser", `{"Level": "RVB1234"}`, none},
+		{"License", `"Enterprise"`, none}, {"License", `"Rvdata-Center-Basic-Trial-Extra"`, none},
+		{"License", `"RVKE-RVKF-RVKG-RVKH-RVKI"`, none}, // no digit
+		{"License", `"BSD-3-Clause"`, none}, {"License", `"` + uuid + `"`, none}, {"License", `"2026-01-02"`, none},
+		{"License", `12345678`, none}, {"LicenseType", `"RVKE1-RVKE2-RVKE3-RVKE4-RVKE5"`, none},
 		{"@Vendor.BoardSerial", `"RVB1234"`, none}, {"NodeOwner", `"2026-01-02T03:04:05Z"`, none},
 	} {
 		var got []identity.Class

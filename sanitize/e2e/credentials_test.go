@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/sineferro/roost/sanitize"
+	"github.com/sineferro/roost/testing/testkit"
 )
 
 const (
@@ -236,6 +237,43 @@ func TestTypedPasswords(t *testing.T) {
 			}
 		})
 	})
+}
+
+// A password that a request's text gives, with no sign of where it ends, goes from a later answer too.
+func TestTraceLoosePassword(t *testing.T) {
+	t.Parallel()
+	set := sent("POST", "/redfish/v1/Systems/RV1/Oem/Run", "text/plain", "login pass=rvPlanted81Qz, then wait",
+		200, jsonType, `{}`)
+	later := get("/redfish/v1/Systems/RV1", 200, jsonType, `{"Note":"heard rvPlanted81Qz aloud"}`)
+	_, out, _ := handled(t, []handLine{set, later})
+	if got := string(answerAt(t, out, 2)); !strings.Contains(got, "heard <redacted:13> aloud") {
+		t.Errorf("the answer is %s", got)
+	}
+}
+
+// What a redaction leaves of a request is read again, for it may tell of a password that the first reading did not.
+func TestTraceRequestReadAgain(t *testing.T) {
+	t.Parallel()
+	_, out, _ := handled(t, []handLine{sent("POST", "/redfish/v1/Systems/RV1/Oem/Run", "text/plain",
+		"password=>tall7, password=", 200, jsonType, `{}`)})
+	if got := string(readFile(t, filepath.Join(out, "bodies", "1.req"))); got != "password=<redacted:14>" {
+		t.Errorf("the request became %q", got)
+	}
+}
+
+// The scan of a trace finds what sanitizing would have taken: a password that a text answer tells by its name.
+func TestTraceScanTellsPairs(t *testing.T) {
+	t.Parallel()
+	findings := func(body string) int {
+		dir := handTrace(t, handHost, []handLine{get("/redfish/v1/Systems/RV1/Oem/Run", 200, "text/plain", body)}, "", nil)
+		ts, err := sanitize.ScanTrace(t.Context(), dir, "", "", nil)
+		testkit.Must(t, err)
+		testkit.Must(t, ts.Close())
+		return len(ts.Findings)
+	}
+	if with, without := findings("password=rvsesame"), findings("nothing of note"); with != without+1 {
+		t.Errorf("a text answer has %d findings with a password and %d with none", with, without)
+	}
 }
 
 // A trace sanitized alone, with no capture, knows a password's attribute by a registry it holds, wherever it was served.

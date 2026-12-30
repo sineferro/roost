@@ -7,10 +7,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
 	"github.com/sineferro/roost/format/roostdir"
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/platform/answerer"
-	"github.com/sineferro/roost/redfish"
 	"github.com/sineferro/roost/start/admission"
 	"github.com/sineferro/roost/start/importer"
 )
@@ -197,7 +197,7 @@ func (p *proposer) treeOf(tree string) (*platform.Platform, error) {
 		return nil, ErrSets
 	}
 	defer root.Close()
-	bundles, err := listing(root, "bundles", 64)
+	bundles, err := listing(root, "bundles", roostdir.MaxBundles)
 	if err != nil || len(bundles) == 0 {
 		return nil, ErrSets
 	}
@@ -214,7 +214,7 @@ func (p *proposer) fitting() []capSet {
 	var out []capSet
 	for _, c := range p.o.sets.lists {
 		topology := p.doc("platforms/" + c.tree + "/topology.yaml")
-		if text(nodeAt(topology, "/controllers/"+redfish.Escape(c.controller)+"/family")) != s.Family() {
+		if text(nodeAt(topology, "/controllers/"+jsondoc.Escape(c.controller)+"/family")) != s.Family() {
 			continue
 		}
 		k := c.set.Key

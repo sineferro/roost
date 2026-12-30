@@ -6,7 +6,7 @@ import (
 	"bytes"
 	"time"
 
-	"github.com/sineferro/roost/wire"
+	"github.com/sineferro/libhootl/net/wire"
 )
 
 // send writes the answer to c. It returns the side that ended the connection, or "" when the

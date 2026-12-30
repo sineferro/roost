@@ -7,7 +7,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/sineferro/roost/redfish"
+	"github.com/sineferro/libhootl/files/jsondoc"
 )
 
 // errRoot is a service root that a tolerant reader takes for JSON and the strict one refuses: a name given twice
@@ -19,7 +19,7 @@ var errRoot = errors.New("the service root is not strictly JSON")
 // one when it names none, or when root is no JSON at all, which names nothing. A Systems link the run would not
 // read counts as none. A root that is JSON only to a tolerant reader is errRoot.
 func rootLinks(root []byte) (collection, systems string, err error) {
-	if redfish.Refused(root) {
+	if jsondoc.Faulty(root) {
 		return "", "", errRoot
 	}
 	doc := readStrict[struct {
@@ -42,10 +42,10 @@ func rootLinks(root []byte) (collection, systems string, err error) {
 	return collection, systems, nil
 }
 
-// readStrict is body read as redfish.Strict reads it into a T, which is empty when the body is refused, whole.
+// readStrict is body read as jsondoc.Decode reads it into a T, which is empty when the body is refused, whole.
 func readStrict[T any](body []byte) T {
 	var v T
-	if redfish.Strict(body, len(body), &v) != nil {
+	if jsondoc.Decode(body, &v) != nil {
 		var none T
 		return none
 	}
@@ -66,14 +66,14 @@ func readable(id string) bool {
 // A root that is not read strictly names neither, and a member that is no link names none.
 func rootCollections(body []byte) (systems, chassis string) {
 	var top struct{ Systems, Chassis jsontext.Value }
-	if redfish.Strict(body, len(body), &top) != nil {
+	if jsondoc.Decode(body, &top) != nil {
 		return "", ""
 	}
 	id := func(v jsontext.Value) string {
 		var link struct {
 			ID string `json:"@odata.id"`
 		}
-		if redfish.Strict(v, len(v), &link) != nil {
+		if jsondoc.Decode(v, &link) != nil {
 			return ""
 		}
 		return link.ID

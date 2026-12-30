@@ -534,10 +534,7 @@ func TestDefaultCapture(t *testing.T) {
 			t.Fatal("the run reached no sanitize phase")
 		}
 		raw, _ := rawIn(t, r)
-		var during error
-		pastLockWait(sanitize.OnClock, func() {
-			during = sanitize.Run(t.Context(), raw, sanitize.Settings{Out: filepath.Join(t.TempDir(), "during"), Key: key})
-		})
+		during := sanitize.Run(t.Context(), raw, sanitize.Settings{Out: filepath.Join(t.TempDir(), "during"), Key: key})
 		close(release)
 		if exit.Code(during) != 2 || !strings.Contains(during.Error(), "a capture holds it") {
 			t.Errorf("a sanitize of the raw output during the phase: %v; want 2, the input held", during)

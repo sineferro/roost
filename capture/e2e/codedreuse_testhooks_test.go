@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/testing/stubbmc"
-	"github.com/sineferro/roost/wire"
 )
 
 // TestCodedBodiesKeepTheConnection pins that a run whose every answer is coded reads them all over one connection.

@@ -10,10 +10,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/internal/fault"
-	"github.com/sineferro/roost/redfish"
 )
 
 // Covered reports whether each exposing controller's primary capture was taken in the selected combination: it names every
@@ -182,7 +182,7 @@ func (p *Platform) checkCapture(controller string, c Capture) error {
 			twice := paths[d.Path]
 			paths[d.Path] = true
 			return cmp.Or(refuse(d.Path == "", "/path", "left out"), refuse(twice, "/path", repeated),
-				word("/breaks", d.Breaks, []redfish.Fault{redfish.DuplicateName, redfish.InvalidText}))
+				word("/breaks", d.Breaks, []jsondoc.Fault{jsondoc.DuplicateName, jsondoc.InvalidText}))
 		}),
 		fault.Each("on", c.On, func(sw string) error { return refuse(!naming.Valid(sw), "", "a switch that is not an id") }),
 		once("on", c.On),

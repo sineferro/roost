@@ -12,11 +12,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/libhootl/testing/await"
 	"github.com/sineferro/roost/internal/record"
 	"github.com/sineferro/roost/internal/trace"
 	"github.com/sineferro/roost/testing/stubbmc"
 	"github.com/sineferro/roost/testing/testkit"
-	"github.com/sineferro/roost/wire"
 )
 
 // closing is a rule's answer with the stub hanging up after it.
@@ -226,7 +227,7 @@ func TestRoleReadGuards(t *testing.T) {
 				answered(t, r, get(system, r.run.Addr(), basic(acctUser, "wrong")), 401)
 			}
 			r.clk.Advance(time.Hour)
-			testkit.Must(t, await(t, done, "the held create"))
+			testkit.Must(t, await.Within(t, done, "the held create"))
 			if !limit {
 				r.bmc.roleDone(t)
 			}
@@ -253,7 +254,7 @@ func TestRoleReadGuards(t *testing.T) {
 		r.cancel()
 		armed(t, timers, time.Hour)
 		r.clk.Advance(time.Minute)
-		testkit.Must(t, await(t, done, "the held GET"))
+		testkit.Must(t, await.Within(t, done, "the held GET"))
 		tr, e := r.runEnded()
 		if got := reads(r.bmc.Log()); len(got) != 0 || len(proxyLines(tr)) != 0 || tr.Role != trace.RoleUnknown || e.code != 0 {
 			t.Errorf("read %q, %d lines of the proxy's after the stop, exit %d; want none, role unknown and 0", got,

@@ -2,6 +2,8 @@
 
 package ipmi
 
+import "github.com/sineferro/libhootl/net/rmcp"
+
 // The limits of what a managed system may be configured with, which the view that serves it and the reader of its
 // configuration both hold to.
 const (
@@ -14,17 +16,5 @@ const (
 // The channel and its limit where the configuration states none.
 const (
 	DefaultChannel uint8 = 1
-	DefaultLimit         = PrivilegeAdministrator
-)
-
-// Privilege is a privilege level. Zero asks an Open Session Request for the highest its algorithms are offered at.
-type Privilege uint8
-
-// The privilege levels.
-const (
-	PrivilegeCallback      Privilege = 0x01
-	PrivilegeUser          Privilege = 0x02
-	PrivilegeOperator      Privilege = 0x03
-	PrivilegeAdministrator Privilege = 0x04
-	PrivilegeOEM           Privilege = 0x05
+	DefaultLimit         = rmcp.PrivilegeAdministrator
 )

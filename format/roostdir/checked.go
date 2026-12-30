@@ -4,6 +4,7 @@ package roostdir
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"maps"
 	"slices"
@@ -27,7 +28,7 @@ var (
 	ErrUnusedState  = errors.New("declares a state that no capture of the tree names")
 )
 
-// maxVariants bounds the variants of all the machines a check takes.
+// maxVariants bounds the starts that a check makes, and the captures that it lists, each by itself.
 var maxVariants = 1 << 10
 
 // Launch is one start of a machine: the platform tree it is modelled on at a bundle, and the switches of its capture turned
@@ -219,13 +220,16 @@ func checkCaptures(trees []string, loads map[string]*loaded, ms []*seen) ([]Laun
 			}
 		}
 		for _, h := range order {
-			for _, c := range holders[h] {
+			for n, c := range holders[h] {
 				if c.Sanitized == "" {
+					at := fmt.Sprintf("controllers/%s.yaml: /captures/%d", h, n)
 					i := slices.IndexFunc(ms, func(m *seen) bool { return m.name == c.Machine })
-					if i < 0 || ms[i].platform != tree || slices.ContainsFunc(c.On, func(sw string) bool {
-						return !slices.Contains(ms[i].switches, sw)
-					}) {
-						return nil, refused(platforms+"/"+tree, ErrReference)
+					if i < 0 || ms[i].platform != tree {
+						return nil, refused(platforms+"/"+tree, placed(ErrReference, "%s/machine", at))
+					}
+					sw := slices.IndexFunc(c.On, func(sw string) bool { return !slices.Contains(ms[i].switches, sw) })
+					if sw >= 0 {
+						return nil, refused(platforms+"/"+tree, placed(ErrReference, "%s/on/%d", at, sw))
 					}
 					named[c.Machine] = true
 				}
@@ -241,7 +245,7 @@ func checkCaptures(trees []string, loads map[string]*loaded, ms []*seen) ([]Laun
 		}
 		for _, st := range slices.Sorted(maps.Keys(l.platforms[0].States.Entries)) {
 			if !states[st] {
-				return nil, refused(platforms+"/"+tree+"/states.yaml", ErrUnusedState)
+				return nil, refused(platforms+"/"+tree+"/states.yaml", placed(ErrUnusedState, "/entries/%s", st))
 			}
 		}
 		for _, h := range order {
@@ -252,7 +256,7 @@ func checkCaptures(trees []string, loads map[string]*loaded, ms []*seen) ([]Laun
 				at := starting(l.platforms, h, c)
 				switch {
 				case at < 0:
-					return nil, refused(platforms+"/"+tree, ErrUnreachable)
+					return nil, refused(platforms+"/"+tree, placed(ErrUnreachable, "controllers/%s.yaml: /captures/%d", h, i))
 				case i > 0:
 					entries = append(entries, Launch{Tree: tree, Bundle: l.bundles[at], Machine: c.Machine,
 						On: slices.Clone(c.On), Sanitized: c.Sanitized})

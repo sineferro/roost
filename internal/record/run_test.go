@@ -13,13 +13,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sineferro/roost/clock"
+	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/internal/atrest"
-	"github.com/sineferro/roost/internal/credential"
 	"github.com/sineferro/roost/internal/logx"
 	"github.com/sineferro/roost/internal/trace"
 	"github.com/sineferro/roost/testing/testkit"
-	"github.com/sineferro/roost/wire"
 )
 
 func TestExitOrder(t *testing.T) {
@@ -118,8 +118,7 @@ func TestStopCut(t *testing.T) {
 
 // A header a trace redacts is one the run's log never carries either: both read the one list in credential.
 func TestLogRedactsEveryCredentialHeader(t *testing.T) {
-	names := append(append([]string{}, credential.Headers...), credential.Challenges...)
-	for _, name := range names {
+	for _, name := range append(credential.Headers(), credential.Challenges()...) {
 		var out bytes.Buffer
 		log := logx.New(&out, clock.Real(), "record", "local", "record", secrets)
 		log.Info("sent", "head", wire.Header{Name: name, Value: "PLANTED-VALUE"}, strings.ToLower(name), "PLANTED-VALUE")

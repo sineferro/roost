@@ -7,24 +7,24 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+
+	"github.com/sineferro/roost/platform/binding"
 )
 
-// Why a stated row is refused, in words that follow the row's. ErrQuantity, ErrReported and ErrWord are of rows that bind
-// their places, which a node refuses as it takes its machine's state from them; every other one is Expand's. Each error
-// wraps one of these and names a row by its index, never its text, or names the rows together where they pass a bound only
-// together.
+// Why a stated row is refused, in words that follow the row's, beside binding.ErrRow and binding.ErrTooLarge. ErrQuantity,
+// ErrReported and ErrWord are of rows that bind their places, which a node refuses as it takes its machine's state from
+// them; every other one is Expand's. Each error wraps one of these and names a row by its index, never its text, or names
+// the rows together where they pass a bound only together.
 var (
-	ErrRow      = errors.New("is not in the row grammar")
 	ErrUnplaced = errors.New("matches no captured place")
 	ErrConflict = errors.New("binds a place another stated row binds")
 	ErrQuantity = errors.New("names a quantity apart from its places")
 	ErrReported = errors.New("binds a firmware slot at a place another controller answers")
-	ErrTooLarge = errors.New("is over the bound")
 	ErrWord     = errors.New("holds a captured word the machine has no word for")
 )
 
-// The bounds stated rows pass only together, each ErrTooLarge too: the rows, the paths and pointers tried against them,
-// and the places they bind.
+// The bounds stated rows pass only together, each binding.ErrTooLarge too: the rows, the paths and pointers tried against
+// them, and the places they bind.
 var (
 	ErrManyRows   = errors.New("the stated rows are more than the bound")
 	ErrManyTries  = errors.New("the stated rows are tried at more paths and pointers than the bound")
@@ -36,7 +36,7 @@ type rowsOver struct{ bound error }
 
 func (r rowsOver) Error() string { return "quantity: " + r.bound.Error() }
 
-func (r rowsOver) Unwrap() []error { return []error{r.bound, ErrTooLarge} }
+func (r rowsOver) Unwrap() []error { return []error{r.bound, binding.ErrTooLarge} }
 
 // RowError is a stated row refused, by its index among the rows expanded.
 type RowError struct {
@@ -66,7 +66,7 @@ func (e *StatedError) Unwrap() error { return e.Err }
 // Words are the words of a refusal of stated rows: the row of a set and how it is refused, a row of no set, rows over a
 // bound only together, and none for a cause of no row.
 func Words(err error) string {
-	why := wordsOf(err, ErrRow, ErrUnplaced, ErrConflict, ErrQuantity, ErrReported, ErrTooLarge, ErrWord)
+	why := wordsOf(err, binding.ErrRow, ErrUnplaced, ErrConflict, ErrQuantity, ErrReported, binding.ErrTooLarge, ErrWord)
 	over := wordsOf(err, ErrManyRows, ErrManyTries, ErrManyPlaces)
 	at, ok := errors.AsType[*StatedError](err)
 	switch {
@@ -74,7 +74,7 @@ func Words(err error) string {
 		return fmt.Sprintf("row %d of controllers/%s.yaml %s", at.Row, at.Set, cmp.Or(why, "is refused"))
 	case over != "":
 		return over
-	case errors.Is(err, ErrTooLarge):
+	case errors.Is(err, binding.ErrTooLarge):
 		return "the stated rows are over a bound they are read within"
 	case why != "":
 		return "a row " + why

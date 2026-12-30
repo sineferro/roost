@@ -24,12 +24,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/sineferro/roost/clock"
+	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/net/listen"
+	"github.com/sineferro/libhootl/net/tlscert"
+	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/format/marker"
 	"github.com/sineferro/roost/internal/atrest"
-	"github.com/sineferro/roost/internal/credential"
 	"github.com/sineferro/roost/internal/logx"
-	"github.com/sineferro/roost/internal/tlscert"
 	"github.com/sineferro/roost/internal/trace"
 	"github.com/sineferro/roost/program/exit"
 )
@@ -50,7 +51,7 @@ const (
 )
 
 // secrets are what a log line of the run may never carry.
-var secrets = credential.Logged
+var secrets = credential.Logged()
 
 // Run is a proxy that has started.
 type Run struct {
@@ -284,30 +285,18 @@ func (s *server) serve(ctx context.Context) (int, error) {
 		}
 	}()
 	conf := &tls.Config{Certificates: []tls.Certificate{s.cert}, MinVersion: tls.VersionTLS12}
-	var pause time.Duration
 	for {
-		nc, err := accept(s.ln)
-		if err != nil && !s.isStopping() && transient(err) {
-			// Out of descriptors: wait for some to be freed, longer each time, rather than spin or stop.
-			pause = min(max(2*pause, 5*time.Millisecond), time.Second)
-			t := s.clk.NewTimer(pause)
-			select {
-			case <-t.C():
-			case <-ctx.Done():
-				t.Stop()
-			}
-			continue
-		}
+		// Out of descriptors, it waits for some to be freed rather than spin or stop.
+		nc, err := listen.Accept(ctx, func() (net.Conn, error) { return accept(s.ln) }, nil)
 		if err != nil {
-			if !s.isStopping() {
+			if ctx.Err() == nil && !s.isStopping() {
 				s.mu.Lock()
 				s.listenErr = true
 				s.mu.Unlock()
-				s.stop()
 			}
+			s.stop()
 			break
 		}
-		pause = 0
 		c, full := s.track(nc, conf)
 		if c == nil {
 			if full {
@@ -414,10 +403,6 @@ func (s *server) cutFlight() {
 	for c := range s.conns {
 		c.cancel(errDrain)
 	}
-}
-
-func transient(err error) bool {
-	return errors.Is(err, syscall.EMFILE) || errors.Is(err, syscall.ENFILE)
 }
 
 // track takes nc on as a connection of the run, nil when the run is stopping or, as full says, at its cap. Only a

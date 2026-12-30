@@ -4,6 +4,7 @@ package platform_test
 
 import (
 	"errors"
+	"github.com/sineferro/libhootl/net/rmcp"
 	"slices"
 	"strings"
 	"testing"
@@ -320,7 +321,7 @@ func FuzzIPMISet(f *testing.F) {
 				(*s.Accumulate < ipmi.SOLAccumulateUnit || *s.Accumulate > 255*ipmi.SOLAccumulateUnit) ||
 				s.SendThreshold != nil && (*s.SendThreshold < 1 || *s.SendThreshold > 255) ||
 				s.Retries != nil && *s.Retries > ipmi.MaxSOLRetries ||
-				s.Level != 0 && (s.Level.Privilege() < ipmi.PrivilegeUser || s.Level.Privilege() > ipmi.PrivilegeOEM) ||
+				s.Level != 0 && (s.Level.Privilege() < rmcp.PrivilegeUser || s.Level.Privilege() > rmcp.PrivilegeOEM) ||
 				s.Rate() != 0 && (s.Rate() < 6 || s.Rate() > 10) {
 				t.Fatalf("loaded serial over LAN as %+v at the rate %d", s, s.Rate())
 			}

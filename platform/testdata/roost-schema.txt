@@ -156,7 +156,7 @@ type platform.CounterRow
   signals []string
 
 type platform.Defect
-  breaks redfish.Fault
+  breaks jsondoc.Fault
   path string
 
 type platform.Desync

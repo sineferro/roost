@@ -85,9 +85,9 @@ func (r *Roost) checkGoldens() ([]string, error) {
 
 // checkGolden holds each client step of the scenario that names a golden to the goldens of the roost.
 func checkGolden(file string, s *scenariofile.Scenario, held []string) error {
-	for _, st := range s.Steps {
+	for i, st := range s.Steps {
 		if c := st.Client; c != nil && c.Expect != nil && c.Expect.Golden != "" && !slices.Contains(held, c.Expect.Golden) {
-			return refused(file, ErrNoGolden)
+			return refused(file, placed(ErrNoGolden, "/steps/%d/client/expect/golden", i))
 		}
 	}
 	return nil

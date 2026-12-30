@@ -12,7 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/sineferro/roost/internal/credential"
+	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/internal/rules"
 )
 
@@ -30,7 +30,8 @@ var (
 		"ipmi", "kvm", "ldap", "login", "mail", "operator", "priv", "proxy", "radius", "root", "service", "smtp", "snmp", "sql",
 		"ssh", "supervisor", "user", "vnc", "web", "wifi"}
 	// flagEnds end the names of members that say what kind of value they hold: a flag, a state, a setting.
-	flagEnds = []string{"status", "policy", "mode", "state", "type", "required", "enabled", "support", "layout"}
+	flagEnds = []string{"status", "policy", "mode", "state", "type", "required", "enabled", "support", "layout",
+		"complexity"}
 	// measureEnds end the names of numbers that measure or count, which no number of a credential's is.
 	measureEnds = []string{"length", "count", "days", "seconds", "minutes", "timeout", "port"}
 )

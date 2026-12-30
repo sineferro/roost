@@ -117,7 +117,7 @@ func TestCredentialShapes(t *testing.T) {
 // An identifier is found with a word joined to it, and what only resembles one is not.
 func TestGluedIdentifiers(t *testing.T) {
 	const uuid, mac, wwn = "3f2a9c1e-7b4d-4e6f-9a10-2b3c4d5e6f70", "0e:11:22:33:44:55", "5000c500a1b2c3d4"
-	dashed := strings.ReplaceAll(mac, ":", "-")
+	dashed, mixed := strings.ReplaceAll(mac, ":", "-"), strings.Repeat("aB3xY7zQ", 5)
 	for _, c := range []struct{ text, found, matcher string }{
 		{"urn:uuid:" + uuid, uuid, scan.UUID}, {"GPU-" + uuid, uuid, scan.UUID}, {uuid + "-0", uuid, scan.UUID},
 		{"nqn.2014-08.org.nvmexpress:uuid:" + uuid, uuid, scan.UUID},
@@ -140,6 +140,8 @@ func TestGluedIdentifiers(t *testing.T) {
 		{"506b:4b03:00a1:b2c5:1", "", ""}, {"1:506b:4b03:00a1:b2c5", "", ""}, {":506b:4b03:00a1:b2c5", "", ""},
 		{"506b:4b03:00a1:b2c5::", "506b:4b03:00a1:b2c5::", scan.IPv6},
 		{"::506b:4b03:00a1:b2c5", "::506b:4b03:00a1:b2c5", scan.IPv6},
+		{"at fd00::1 now", "fd00::1", scan.IPv6}, {"at 10:20 now", "", ""},
+		{"key " + mixed, mixed, scan.Base64}, {"key " + mixed[1:], "", ""},
 		{"fw10.77.3.11", "", ""}, {"v10.77.3.11", "", ""}, {"BMC10.77.3.11", "", ""},
 		{"part5.17.3.11", "", ""},
 	} {

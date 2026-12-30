@@ -11,8 +11,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/identity"
-	"github.com/sineferro/roost/internal/credential"
 	"github.com/sineferro/roost/internal/rules"
 	"github.com/sineferro/roost/internal/trace"
 )
@@ -72,7 +72,6 @@ func account(c *collector, user string) error {
 func collectHeader(c *collector, t *traceIn, k int, f trace.Field) error {
 	name, v := string(f.Name), string(f.Value)
 	if !secretHeader(c.set, name) {
-		c.pairs(v)
 		return c.header(name, v)
 	}
 	if credential.Marked(v) {
@@ -111,6 +110,13 @@ func (t *traceIn) credentials(c *collector, k int, fs []field) error {
 			err = c.echoes(f.value)
 		default:
 			err = t.note(c, k, f.name, f.value)
+			if f.loose {
+				for _, v := range candidates(f.value, true) {
+					if err == nil && strong(v, c.vocab) {
+						err = t.note(c, k, f.name, v)
+					}
+				}
+			}
 		}
 		if err != nil {
 			return err
@@ -140,14 +146,6 @@ func credService(raw, templated string) bool {
 		}
 	}
 	return false
-}
-
-// pairs notes the credentials that a text of a trace tells by the names beside them, each to be swept elsewhere when
-// strong.
-func (c *collector) pairs(s string) {
-	for _, p := range toldPairs(s) {
-		c.secret(p.value)
-	}
 }
 
 // typeOf is a body's media type: its Content-Type header, else the type its line records.
@@ -194,20 +192,19 @@ func collectSide(c *collector, set *rules.Set, t *traceIn, k int, l *trace.Line,
 		switch {
 		case pc.lost:
 		case pc.doc == nil:
-			in := string(data[pc.start:pc.end])
-			c.pairs(in)
-			err = c.field(in)
+			err = c.field(string(data[pc.start:pc.end]))
 		case sd.resp && verbatimBody(string(l.RawPath), pc.doc):
 			err = c.given(pieceKey(t.idx[sd.file], n), pc.doc, set)
 		default:
 			if err = c.body(pieceKey(t.idx[sd.file], n), pc.doc, set); err != nil {
 				return err
 			}
+			// The body's own reading passes over a string that a rule keeps, and over the names in one that is JSON.
 			err = eachJSONString(pc.doc, func(s rules.Leaf) error {
-				if !s.Name && !s.Number {
-					c.pairs(rules.Unquote(pc.doc[s.Start:s.End]))
+				if s.Name || s.Number {
+					return nil
 				}
-				return nil
+				return c.pairs(rules.Unquote(pc.doc[s.Start:s.End]))
 			})
 		}
 		if err != nil {
@@ -359,7 +356,6 @@ func collectTrace(c *collector, set *rules.Set, t *traceIn, dropLogs bool) error
 		}
 		texts, lists := lineTexts(l)
 		for _, s := range texts {
-			c.pairs(string(s))
 			if err := c.field(string(s)); err != nil {
 				return err
 			}
@@ -410,7 +406,6 @@ func secretsWin(c *collector, t *traceIn) error {
 			c.carriedAt[i] = -1
 		}
 	}
-	var swept []string
 	for _, v := range slices.Sorted(maps.Keys(secret)) {
 		if t.common[v] && !both[v] {
 			continue
@@ -420,11 +415,7 @@ func secretsWin(c *collector, t *traceIn) error {
 		if err := c.add(identity.Original{Class: identity.Secret, Value: v}); err != nil {
 			return err
 		}
-		if strong(v, c.vocab) {
-			swept = append(swept, v)
-		}
 	}
-	t.strong = notations(swept)
 	t.held = newMatcher(slices.Sorted(maps.Keys(t.common)), true)
 	return nil
 }

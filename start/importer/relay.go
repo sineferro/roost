@@ -6,9 +6,9 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/redfish"
 	"github.com/sineferro/roost/platform/answerer"
 	"github.com/sineferro/roost/platform/profile"
-	"github.com/sineferro/roost/redfish"
 )
 
 // Shown is how a capture shows a controller the BMC relays.

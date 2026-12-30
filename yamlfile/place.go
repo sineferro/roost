@@ -394,8 +394,9 @@ func Numbers(t reflect.Type, n *yaml.Node, at string) error {
 	return err
 }
 
-// cut refuses a number that is written as a fraction, 4.0 too, where a t that is read from n holds a whole one: the decoder
-// drops what is after the point. n may be a document, whose one value is read.
+// cut refuses a number that is written as a fraction, 4.0 too, or that no integer of 64 bits holds, where a t that is read from
+// n holds a whole one: the decoder drops what is after the point, and reads one just past the greatest as another number. n may
+// be a document, whose one value is read.
 func cut(t reflect.Type, n *yaml.Node) error {
 	// Most trees hold no fraction, and the place of every node costs more than a look.
 	if !fraction(n) {
@@ -420,11 +421,18 @@ func cut(t reflect.Type, n *yaml.Node) error {
 	return err
 }
 
-// fraction says whether a number at or below n is written as one: with a point or an exponent. A whole number too large for an
-// integer is of the same tag.
+// fraction says whether a number at or below n is written as one, with a point or an exponent, or is a whole one past 64 bits,
+// which has the same tag.
 func fraction(n *yaml.Node) bool {
-	return n.Kind == yaml.ScalarNode && n.ShortTag() == "!!float" && strings.ContainsAny(n.Value, ".eE") ||
+	return n.Kind == yaml.ScalarNode && n.ShortTag() == "!!float" && (strings.ContainsAny(n.Value, ".eE") || past(n.Value)) ||
 		slices.ContainsFunc(n.Content, fraction)
+}
+
+// past says whether the decimal digits v, after a sign or none, are of a number that neither integer of 64 bits holds.
+func past(v string) bool {
+	_, signed := strconv.ParseInt(v, 10, 64)
+	_, unsigned := strconv.ParseUint(v, 10, 64)
+	return errors.Is(signed, strconv.ErrRange) && unsigned != nil
 }
 
 // Parts gives f each node right below n, which a t is to be read from, with the type it is read as and its place under at,

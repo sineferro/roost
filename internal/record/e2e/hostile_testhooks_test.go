@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/testing/await"
 	"github.com/sineferro/roost/internal/record"
 	"github.com/sineferro/roost/internal/trace"
 )
@@ -67,14 +68,14 @@ func TestEarlyAnswer(t *testing.T) {
 		c := r.dial()
 		head := "POST /up HTTP/1.1\r\nHost: " + r.run.Addr() + "\r\nContent-Length: 100000\r\n\r\n"
 		send(t, c, head+strings.Repeat("a", sent))
-		await(t, heading, "the answer's head")
+		await.Within(t, heading, "the answer's head")
 		send(t, c, strings.Repeat("a", size-sent)+keptGet("/second", r.run.Addr()))
 		close(release)
 		if got := frameOne(t, bufio.NewReader(c), "POST"); !strings.HasPrefix(string(got), "HTTP/1.1 401") {
 			t.Fatalf("the early answer %q", got)
 		}
 		closedOn(t, c, "the early answer")
-		if b := await(t, rest, "the upstream connection to close"); len(b) != 0 {
+		if b := await.Within(t, rest, "the upstream connection to close"); len(b) != 0 {
 			t.Errorf("%d bytes reached the upstream after its answer began, the next request among them %v", len(b),
 				bytes.Contains(b, []byte("/second")))
 		}

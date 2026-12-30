@@ -11,9 +11,9 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/internal/trace"
-	"github.com/sineferro/roost/redfish"
-	"github.com/sineferro/roost/wire"
 )
 
 // errRoleTime is why the role read ends once its time is up.
@@ -49,7 +49,7 @@ func (x *exch) credentials(in *wire.Incoming) (cred, bool) {
 		var user string
 		if k := x.reqRec; k != nil && k.keep != nil && !k.keep.over {
 			var body struct{ UserName string }
-			if redfish.Strict(k.keep.b, len(k.keep.b), &body) == nil {
+			if jsondoc.Decode(k.keep.b, &body) == nil {
 				user = body.UserName
 			}
 		}
@@ -201,7 +201,7 @@ func (r *roleReader) get(path string) (body []byte, ok bool) {
 	}
 	l.Conn = r.id
 	u := r.up
-	if wire.WriteRequestHead(u.c, &wire.Request{Method: "GET", Target: path, Proto: "HTTP/1.1", Headers: headers}) != nil {
+	if wire.WriteRequestHead(u.c, &wire.Request{Method: "GET", Target: path, Headers: headers}) != nil {
 		return fail(trace.Reset)
 	}
 	first := s.clk.Now()

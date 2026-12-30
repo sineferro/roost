@@ -17,8 +17,9 @@ func (s *state) members(ctx context.Context, done *reply) ([]string, *stop) {
 	if st != nil || !readBack(rep) {
 		return nil, st
 	}
-	_, n, ids := collection(rep.resp.Body, s.r.Limits)
-	if len(ids) < n {
+	l := collection(rep.resp.Body, s.r.Limits)
+	ids := l.ids
+	if len(ids) < l.members {
 		ids = append(ids, "") // the members it holds no id for, one key with no state
 	}
 	had := len(ids)

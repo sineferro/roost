@@ -261,7 +261,7 @@ func checkEntries(t *testing.T, form fixtures.Form, m fixtures.Manifest) {
 		if want := defaultValues[i]; e.Class != want.class || (want.class != identity.Cert && e.Value != want.value) {
 			t.Errorf("form %d: entry %d is %s %q, want %s %q", form, i, e.Class, e.Value, want.class, want.value)
 		}
-		notations, err := identity.Notations(e.Class, e.Value)
+		notations, err := fixtures.Notations(e.Class, e.Value)
 		if err != nil || !slices.Equal(e.Notations, notations) {
 			t.Errorf("form %d: %q has notations %q, want %q (%v)", form, e.Value, e.Notations, notations, err)
 		}
@@ -637,7 +637,7 @@ func TestPlanting(t *testing.T) {
 		t.Parallel()
 		var all []string
 		for _, v := range defaultValues[:len(defaultValues)-1] {
-			n, err := identity.Notations(v.class, v.value)
+			n, err := fixtures.Notations(v.class, v.value)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -675,7 +675,7 @@ func TestPlanting(t *testing.T) {
 			all := heldIn(t, form, out)
 			for _, v := range defaultValues {
 				for _, o := range v.replaces {
-					ns, err := identity.Notations(v.class, o)
+					ns, err := fixtures.Notations(v.class, o)
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -1295,12 +1295,12 @@ func swapped(t *testing.T, subs []fixtures.Value, text string) string {
 	}
 	var found []match
 	for _, v := range subs {
-		to, err := identity.Notations(v.Class, v.Value)
+		to, err := fixtures.Notations(v.Class, v.Value)
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, o := range v.Replaces {
-			from, err := identity.Notations(v.Class, o)
+			from, err := fixtures.Notations(v.Class, o)
 			if err != nil {
 				t.Fatal(err)
 			}

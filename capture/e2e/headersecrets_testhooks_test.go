@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/testing/stubbmc"
-	"github.com/sineferro/roost/wire"
 )
 
 // TestHeaderCredentialsEchoed pins that a credential the BMC gives in a header, in the login's answer or in another's, is

@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/testing/stubbmc"
-	"github.com/sineferro/roost/wire"
 )
 
 // TestShortContentLength pins that the bytes a BMC sends past the length it stated are never the answer to the next

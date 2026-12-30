@@ -13,12 +13,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/redfish/redfishtest"
 	"github.com/sineferro/roost/format/machinefile"
 	"github.com/sineferro/roost/testing/machines"
 )
 
-// mockup is the vendored DMTF mockup the machine public-rackmount1 is generated from.
-var mockup = filepath.Join("..", "testdata", "dmtf", "public-rackmount1")
+// mockup is the DMTF mockup the machine public-rackmount1 is generated from.
+var mockup = redfishtest.Path(redfishtest.Rackmount)
 
 // drifts lists where the mockup at dir and the resources a machine serves disagree, both ways: a file with no resource, a
 // resource with no file, and a body that is not the file's. A JSON file is held to its resource by its compact form,

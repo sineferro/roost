@@ -13,11 +13,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/net/wire"
+	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/capture"
-	"github.com/sineferro/roost/internal/credential"
 	"github.com/sineferro/roost/internal/journal"
 	"github.com/sineferro/roost/testing/stubbmc"
-	"github.com/sineferro/roost/wire"
 )
 
 // TestResumeRecallsSecrets pins that a resume knows the tokens of the runs before it, which no file holds, and
@@ -234,10 +234,14 @@ func TestHiddenSessionsKept(t *testing.T) {
 		name string
 		list stubbmc.Rule
 		edit func(*capture.Run)
+		why  string
 	}{
-		{"missing from the listing", at(coll, listing(coll, coll+"/8")), nil},
-		{"in a listing that is no collection", at(coll, `{"@odata.id":"`+coll+`"}`), nil},
-		{"under a password since changed", at(coll, listing(coll, coll+"/"+first, coll+"/8")), rotated},
+		{"missing from the listing", at(coll, listing(coll, coll+"/8")), nil, "not found in the session listing"},
+		{"in a listing that is no collection", at(coll, `{"@odata.id":"`+coll+`"}`), nil, "not found in the session listing"},
+		{"under a password since changed", at(coll, listing(coll, coll+"/"+first, coll+"/8")), rotated,
+			"not found in the session listing"},
+		{"past the links that the limits leave of the listing", at(coll, listing(coll, coll+"/8", coll+"/"+first)),
+			func(r *capture.Run) { r.Limits.MaxLinks = 2 }, "not found in what the link limits leave"},
 	} {
 		t.Run(c.name+", it is kept and counted possibly left", inBubble(func(t *testing.T) {
 			b, dir := left(t, c.list, 0)
@@ -246,8 +250,9 @@ func TestHiddenSessionsKept(t *testing.T) {
 				t.Errorf("the journal after the listing hides %d sessions, want the earlier run's kept", len(j.HiddenSessions))
 			}
 			res := resumeIn(t, b, killed, c.edit)
-			if res.sum.Logout == nil || !strings.Contains(res.sum.Logout.Error(), "possibly left") {
-				t.Errorf("the resume = %v, want a session counted possibly left", res)
+			if res.sum.Logout == nil || !strings.Contains(res.sum.Logout.Error(), "possibly left") ||
+				!strings.Contains(res.sum.Logout.Error(), c.why) {
+				t.Errorf("the resume = %v, want a session counted possibly left, %s", res, c.why)
 			}
 			// The killed resume's own session, named, is deleted too.
 			if c := captureOf(t, killed); len(c.Runs) != 3 || !slices.Equal(c.Runs[2].StaleLogout, []string{"failed", "ok"}) {

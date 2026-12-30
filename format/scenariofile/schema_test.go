@@ -3,19 +3,17 @@
 package scenariofile
 
 import (
-	"flag"
 	"reflect"
 	"slices"
 	"testing"
 
+	"github.com/sineferro/libhootl/testing/update"
 	"github.com/sineferro/roost/format/machinefile"
 	"github.com/sineferro/roost/format/toolfile"
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/testing/tagdump"
 	"github.com/sineferro/roost/yamlfile"
 )
-
-var update = flag.Bool("update", false, "rewrite testdata/roost-schema.txt")
 
 func schemaLayout() tagdump.Layout {
 	return tagdump.Layout{
@@ -54,7 +52,7 @@ func TestRoostSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := tagdump.Golden("testdata/roost-schema.txt", out, *update); err != nil {
+	if err := tagdump.Golden("testdata/roost-schema.txt", out, update.Asked()); err != nil {
 		t.Error(err)
 	}
 }

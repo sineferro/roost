@@ -106,8 +106,9 @@ of a release up to v0.4.1, as below. And a GUID has another in an output of a re
 no MAC address is in it and it is written in a row and in lower case.
 
 A serial number keeps its shape, a letter for each letter and a digit for each digit, but for a GUID made from a MAC address, as
-below. One that is padded with blanks to a width, as some places write it, is drawn without them, so it has one pseudonym in
-every place. The blanks stay as they are around it, and the width with them, but where a letter beyond ASCII takes one of fewer
+below. One that is padded to a width, as some places write it, with blanks, control characters such as NUL, or 0xFF (`U+00FF`,
+`U+FFFD`), is drawn without them, so it has one pseudonym in every place, and so have a name, an address and the other
+identifiers. The padding stays as it is around it, and the width with it, but where a letter beyond ASCII takes one of fewer
 bytes. A value that a client reads as hex stays hex:
 
 - a GUID of 64 bits, as InfiniBand's are: 16 hex digits in a row, in four groups or in eight pairs, joined by colons or by

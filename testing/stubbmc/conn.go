@@ -14,7 +14,7 @@ import (
 	"sync"
 	"syscall"
 
-	"github.com/sineferro/roost/wire"
+	"github.com/sineferro/libhootl/net/wire"
 )
 
 type conn struct {
@@ -322,14 +322,14 @@ func (s *Server) receive(rt route, body io.Reader) ([]byte, bool) {
 
 // closesAfter applies HTTP's keep-alive rules: 1.1 keeps the connection unless asked to close, 1.0
 // closes it unless asked to keep it.
-func closesAfter(req *wire.Request) bool {
+func closesAfter(req *wire.IncomingRequest) bool {
 	if hasToken(req.Headers, "Connection", "close") {
 		return true
 	}
 	return req.Proto == "HTTP/1.0" && !hasToken(req.Headers, "Connection", "keep-alive")
 }
 
-func (s *Server) logMalformed(c *conn, req *wire.Request) {
+func (s *Server) logMalformed(c *conn, req *wire.IncomingRequest) {
 	e := Entry{ConnID: c.id, Arrived: s.clk.Now(), BodySHA256: hex.EncodeToString(sha256.New().Sum(nil))}
 	if req != nil {
 		e.Method, e.Target, e.Headers = req.Method, req.Target, req.Headers

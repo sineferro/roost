@@ -9,6 +9,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/sineferro/roost/testing/authortest"
@@ -100,7 +101,8 @@ func TestMachineBounds(t *testing.T) {
 		}
 		maxMachineBytes = wasMax
 		write(t, dir, "machines/there.yaml", "kept\n")
-		if err := scaffold("there"); !errors.Is(err, ErrExists) || calls != 0 {
+		err := scaffold("there")
+		if !errors.Is(err, ErrExists) || !strings.HasSuffix(err.Error(), ": machines/there.yaml") || calls != 0 {
 			t.Errorf("a machine file that is there: Scaffold = %v after %d decodes, want %v before any", err, calls, ErrExists)
 		}
 	})

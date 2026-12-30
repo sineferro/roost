@@ -3,21 +3,19 @@
 package platform
 
 import (
-	"flag"
 	"maps"
 	"reflect"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/testing/update"
 	"github.com/sineferro/roost/pci"
 	"github.com/sineferro/roost/platform/profile"
-	"github.com/sineferro/roost/redfish"
 	"github.com/sineferro/roost/testing/tagdump"
 	"github.com/sineferro/roost/yamlfile"
 )
-
-var update = flag.Bool("update", false, "rewrite testdata/roost-schema.txt and the capability reference")
 
 const schemaGolden = "testdata/roost-schema.txt"
 
@@ -68,7 +66,7 @@ func schemaLayout() tagdump.Layout {
 			"StatedRow source shapes":                    {"<owner>.<name>", "c:<part>", "q:<signal>"},
 			"PCIFunction unsaid[]":                       PCIFacts,
 			"PCIListing form":                            stringsOf(pci.Forms),
-			"Defect breaks":                              {string(redfish.DuplicateName), string(redfish.InvalidText)},
+			"Defect breaks":                              {string(jsondoc.DuplicateName), string(jsondoc.InvalidText)},
 			"Divergence from":                            fromWords,
 			"Hardware hosts.*.consolePort":               consolePorts,
 			"Hardware statechart.*.regions":              chartRegions,
@@ -115,7 +113,7 @@ func TestRoostSchema(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := tagdump.Golden(schemaGolden, out, *update); err != nil {
+	if err := tagdump.Golden(schemaGolden, out, update.Asked()); err != nil {
 		t.Error(err)
 	}
 }

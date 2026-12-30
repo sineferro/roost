@@ -17,6 +17,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/sineferro/libhootl/redfish/dmtf"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/facts"
 	"github.com/sineferro/roost/internal/rules"
@@ -226,7 +227,9 @@ type scanOptions struct {
 	deny    []string
 	waivers []Waiver
 	// originals are the spans of a text where the sweep would take an original, bounded or not as the sweep reads it.
-	originals   func(t string, bounded bool) [][2]int
+	originals func(t string, bounded bool) [][2]int
+	// coded are the secrets that a text holds in a coding, found by decoding it.
+	coded       func(t string) []leftover
 	regenerated map[string]bool
 	kept        []keptText
 	words       []placeRef
@@ -275,8 +278,8 @@ type scanner struct {
 	guards *guards
 	budget *budget
 	opts   scanOptions
-	vocab  *rules.Vocabulary
-	props  *rules.Vocabulary
+	vocab  *dmtf.Names
+	props  *dmtf.Names
 	deny   *matcher
 	prints map[string]bool
 	// live are the shapes the output holds outside its registries and schemas, by shapeKey.
@@ -432,10 +435,8 @@ func (s *scanner) result(waivers []Waiver) ([]finding, []bool) {
 		}
 		f := finding{File: r.file, Pointer: pointers[i], Offset: r.offset, Matcher: r.matcher, Kind: r.kind,
 			Context: r.context}
-		place := []string{f.File, f.Pointer, strconv.Itoa(r.offset), r.matcher, r.kind}
-		sum := sha256.Sum256([]byte(strings.Join(place, "\x00")))
-		f.SHA256 = hex.EncodeToString(sum[:])
 		k := Waiver{File: f.File, Pointer: f.Pointer, Offset: f.Offset, Matcher: f.Matcher}
+		f.SHA256 = placeSum(k, r.kind)
 		for _, n := range waived[k] {
 			if !used[n] && binds(waivers[n], r) {
 				used[n], f.Waived = true, true
@@ -583,6 +584,12 @@ func (s *scanner) text(w where, str string, o textOpts) error {
 	if v := unescapedView(str); v.off != nil {
 		views = append(views, v)
 	}
+	if s.opts.coded != nil {
+		for _, l := range s.opts.coded(str) {
+			s.opts.kept = append(s.opts.kept, keptText{placeRef: placeRef{w.file, slices.Clone(w.path), slices.Clone(w.index)},
+				offset: l.at, length: len(l.text), class: l.class, checked: true})
+		}
+	}
 	for _, v := range views {
 		var hits []scan.Found
 		if o.shapes {
@@ -646,4 +653,11 @@ func (s *scanner) text(w where, str string, o textOpts) error {
 		}
 	}
 	return nil
+}
+
+// placeSum is the hash that names the finding of a kind at a place.
+func placeSum(at Waiver, kind string) string {
+	place := []string{at.File, at.Pointer, strconv.Itoa(at.Offset), at.Matcher, kind}
+	sum := sha256.Sum256([]byte(strings.Join(place, "\x00")))
+	return hex.EncodeToString(sum[:])
 }

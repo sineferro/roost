@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sineferro/roost/errobj"
 	"github.com/sineferro/roost/format/machinefile"
+	"github.com/sineferro/roost/internal/errobj"
 )
 
 // served is the machine of two controllers, a and b, serving the resources, as they answer a read.

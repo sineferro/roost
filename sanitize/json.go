@@ -10,8 +10,8 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/sineferro/libhootl/files/jsondoc"
 	"github.com/sineferro/roost/internal/rules"
-	"github.com/sineferro/roost/redfish"
 )
 
 // decodeStrict reads one JSON object holding only v's fields, named exactly, each once.
@@ -77,7 +77,7 @@ func eachJSONString(body []byte, fs ...func(rules.Leaf) error) error {
 
 // pointerOf is the JSON pointer of path.
 func pointerOf(path []string) string {
-	return redfish.Pointer(path...)
+	return jsondoc.Pointer(path...)
 }
 
 func appendQuoted(dst []byte, s string) []byte {

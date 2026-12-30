@@ -9,6 +9,21 @@ import (
 	"github.com/sineferro/roost/internal/rules"
 )
 
+// shown is what a report shows of the texts of p.
+func shown(p *passing) []passedText {
+	list, _ := p.kept()
+	return list
+}
+
+// met are the texts that p holds, in the order that it met them.
+func met(p *passing) []passedText {
+	var out []passedText
+	for _, h := range p.held {
+		out = append(out, h.passedText)
+	}
+	return out
+}
+
 // keptBy are the texts that the scan of a body under base's rules tells of.
 func keptBy(t *testing.T, body string) []string {
 	t.Helper()
@@ -25,7 +40,7 @@ func keptBy(t *testing.T, body string) []string {
 		t.Errorf("%s: findings %+v", body, f)
 	}
 	var out []string
-	for _, k := range p.list {
+	for _, k := range met(p) {
 		out = append(out, k.Text)
 	}
 	return out

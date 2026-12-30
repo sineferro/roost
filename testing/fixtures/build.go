@@ -22,10 +22,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sineferro/libhootl/redfish"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/marker"
 	"github.com/sineferro/roost/internal/atrest"
-	"github.com/sineferro/roost/redfish"
 	"github.com/sineferro/roost/testing/build"
 )
 
@@ -277,11 +277,11 @@ func (b *builder) answer() error {
 			if slices.Contains(strings.Split(p, "/"), "Sensors") {
 				r = b.relayed(p, body)
 			}
-			doc, err := redfish.Parse(body, math.MaxInt, math.MaxInt64)
+			doc, err := redfish.ReadResource(body, math.MaxInt, math.MaxInt64)
 			if err != nil {
 				return fmt.Errorf("fixtures: %s: %w", p, err)
 			}
-			r.links, r.empty, r.kind, r.count = doc.Links, doc.EmptyMembers, doc.Type, doc.Count
+			r.links, r.empty, r.kind, r.count = doc.Links, doc.EmptyMembers, doc.ODataType, doc.Count
 		}
 		b.ownHeaders(r.headers)
 		for _, h := range b.headers {

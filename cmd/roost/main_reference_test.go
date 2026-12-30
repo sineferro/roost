@@ -5,7 +5,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -14,14 +13,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/testing/update"
 	"github.com/spf13/cobra"
 
 	"github.com/sineferro/roost/program/cli"
 	"github.com/sineferro/roost/program/config"
 	"github.com/sineferro/roost/program/exit"
 )
-
-var update = flag.Bool("update", false, "rewrite the generated references in docs/reference")
 
 const referenceDir = "../../docs/reference"
 
@@ -258,7 +256,7 @@ func TestReferences(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if *update {
+			if update.Asked() {
 				if err := os.WriteFile(path, []byte(got), 0o644); err != nil {
 					t.Fatal(err)
 				}

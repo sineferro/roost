@@ -45,7 +45,7 @@ var looseCases = []struct{ in, want string }{
 	{"SN0EX0A00", "SNserial-######-######"},
 	{"SVCTAGEX0ABCD", "SVCTAGserial-######-######"},
 	{"ServiceTagEX0ABCD", "ServiceTagserial-######-######"},
-	{"ASSET0000412", "ASSETserial-######-######"},
+	{"ASSET0000412", "ASSETserial-######-######"}, {"ASSET4ab01c2", "ASSETserial-######-######"},
 	{"Serial number is: EX0A0B0", "Serial number is: serial-######-######"},
 	{"SN is EX0A0B0", "SN is serial-######-######"},
 	{"SN no EX0A0B0", "SN no serial-######-######"},

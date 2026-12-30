@@ -65,6 +65,7 @@ func dirCause(corrupt func(t *testing.T, dir, c string) string) func(*testing.T,
 // and line of the directory, a request by its seq or a record by its index, and no other cause; the same fault in
 // other bytes reads alike, and the input without the fault imports.
 func TestRefusalCauses(t *testing.T) {
+	t.Parallel()
 	t.Run("T-REPLAY-223", func(t *testing.T) {
 		for _, c := range []struct {
 			name string
