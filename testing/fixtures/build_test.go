@@ -23,12 +23,12 @@ import (
 	"time"
 
 	"github.com/sineferro/libhootl/redfish"
+	"github.com/sineferro/libhootl/testing/isolate"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/marker"
 	"github.com/sineferro/roost/platform/answerer"
 	"github.com/sineferro/roost/testing/fixtures"
 	"github.com/sineferro/roost/testing/machines"
-	"github.com/sineferro/roost/testing/testkit"
 )
 
 type wantFailure struct {
@@ -689,6 +689,7 @@ func TestDeterminism(t *testing.T) {
 	})
 }
 
+// The cases that change the environment or count open files run by themselves, before the parallel ones go on.
 func TestRefusedInputs(t *testing.T) {
 	t.Run("T-STUB-215", func(t *testing.T) {
 		tmp := t.TempDir()
@@ -726,6 +727,7 @@ func TestRefusedInputs(t *testing.T) {
 			}, marker.Name},
 		} {
 			t.Run(name, func(t *testing.T) {
+				t.Parallel()
 				in := c.input()
 				for _, form := range forms {
 					out := filepath.Join(t.TempDir(), "out")
@@ -751,6 +753,7 @@ func TestRefusedInputs(t *testing.T) {
 			},
 		} {
 			t.Run(name, func(t *testing.T) {
+				t.Parallel()
 				in := input()
 				for _, form := range forms {
 					out := filepath.Join(t.TempDir(), "out")
@@ -777,6 +780,7 @@ func TestRefusedInputs(t *testing.T) {
 			}
 		})
 		t.Run("an output that exists", func(t *testing.T) {
+			t.Parallel()
 			for _, form := range forms {
 				file := filepath.Join(t.TempDir(), "taken")
 				if err := os.WriteFile(file, []byte("keep"), 0o600); err != nil {
@@ -842,6 +846,7 @@ func TestRefusedInputs(t *testing.T) {
 		}, "Leak"},
 	} {
 		t.Run("refuses "+name+", leaving nothing", func(t *testing.T) {
+			t.Parallel()
 			in := c.input()
 			for _, form := range forms {
 				out := filepath.Join(t.TempDir(), "out")
@@ -891,20 +896,16 @@ func TestRefusedInputs(t *testing.T) {
 		marked := copyMockup(t, filepath.Join(tmp, "fd-marked"))
 		plantMarker(t, marked)
 		rawFrom(t, mockup, 1)
-		before := testkit.OpenFiles(t)
-		for _, form := range forms {
-			if _, err := fixtures.Build(mockup, filepath.Join(t.TempDir(), "out"), form, 1, now, nil); err != nil {
-				t.Fatal(err)
+		isolate.LeavesNoFileOpen(t, func() {
+			for _, form := range forms {
+				if _, err := fixtures.Build(mockup, filepath.Join(t.TempDir(), "out"), form, 1, now, nil); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := fixtures.Build(marked, filepath.Join(t.TempDir(), "out"), form, 1, now, nil); err == nil {
+					t.Fatal("Build = nil, want a refusal")
+				}
 			}
-			if _, err := fixtures.Build(marked, filepath.Join(t.TempDir(), "out"), form, 1, now, nil); err == nil {
-				t.Fatal("Build = nil, want a refusal")
-			}
-		}
-		for fd, target := range testkit.OpenFiles(t) {
-			if before[fd] != target {
-				t.Errorf("%s is open after building, on descriptor %s", target, fd)
-			}
-		}
+		})
 	})
 	for name, c := range map[string]struct {
 		input func() string
@@ -944,6 +945,7 @@ func TestRefusedInputs(t *testing.T) {
 		}},
 	} {
 		t.Run("builds from "+name, func(t *testing.T) {
+			t.Parallel()
 			in := c.input()
 			d, _ := rawFrom(t, in, 1)
 			c.check(t, d)

@@ -161,6 +161,16 @@ func TestImageMember(t *testing.T) {
 			if f := key(); f.Value != nil || len(f.Judgements) != 1 || !strings.Contains(f.Judgements[0], "does not cut") {
 				t.Errorf("proposal %+v of a capture whose image the rule does not cut, want the key judged", f)
 			}
+			rule, err := profile.ImageSource{Source: profile.Source{Pointer: memberVersion, Pattern: versionPattern}}.Ready()
+			if err != nil {
+				t.Fatal(err)
+			}
+			at := imageMember{path: inventory + "BMC", pointer: memberVersion}
+			p.shapes[0].images, p.unlisted = []imageText{version("BMC", "4.1")}, true
+			if f := p.setKey(Gap{Class: ImageKey, Count: 1}, set, at, rule); f.Value == nil ||
+				!slices.Equal(f.Judgements, []string{readAlone}) {
+				t.Errorf("proposal %+v where the set's other captures are not read, want its key, judged so", f)
+			}
 		})
 		t.Run("a text longer than a key's pattern cuts names no image", func(t *testing.T) {
 			was := verifyReport

@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/sineferro/libhootl/cli/program"
 	"github.com/sineferro/libhootl/clock"
 	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/capture"
@@ -34,12 +35,13 @@ var captureExits = []exit.Row{
 	{Kind: exit.Findings, Words: "complete, but the sanitized output has residual findings: it stays marked, see the report"},
 	{Kind: exit.Usage, Words: "usage or configuration error; nothing sent"},
 	{Kind: exit.Unreachable,
-		Words: "target unreachable, a login answered with no 2xx, 401 or 403, or its leaf certificate not pinned or not trusted"},
+		Words: "target unreachable, a login answered with no 2xx, 401 or 403 or with a 2xx cut short, or its leaf certificate " +
+			"not pinned or not trusted"},
 	{Kind: exit.Policy, Words: "refused by policy: the safety guard tripped, a bug; or a --roost that is no roost"},
 	{Kind: exit.Internal, Words: "internal error"},
 	{Kind: capture.ExitPartial,
 		Words: "partial, not sanitized: stopped by the load contract, a request, runtime, log, body or line cap, a signal, " +
-			"or a write error"},
+			"a session the BMC dropped, or a write error"},
 	{Kind: capture.ExitAuth,
 		Words: "authentication failed: the login answered 401 or 403, a resource read before came to answer 401, " +
 			"or none could be read"},
@@ -54,8 +56,18 @@ func captureLog(env config.Env) *slog.Logger {
 	return logx.New(env.Stderr, clock.Real(), "capture", "local", "capture", credential.Logged())
 }
 
+// outliveReaders keeps the process alive when the reader of its log has gone, as head and an interrupted tee go: the next line
+// logged would else end it, a session left on the BMC or a client cut off. A log that is not the process's own has no such
+// reader, and a test that runs a command in a synctest bubble must not leave a channel of the bubble with the process's signals.
+func outliveReaders(env config.Env) {
+	if env.Stderr == os.Stderr {
+		program.OutliveReaders()
+	}
+}
+
 // runCapture is the capture command, given the flags set, by name. Its error carries the run's exit code (exit.Code).
 func runCapture(ctx context.Context, env config.Env, set map[string]string) error {
+	outliveReaders(env)
 	ctx, abandon, stop := signals(ctx)
 	defer stop()
 	log := captureLog(env)
@@ -84,8 +96,12 @@ func runCapture(ctx context.Context, env config.Env, set map[string]string) erro
 			"see that its disk has room, then resume the capture, or start again if it made no request")
 	}
 	if sum.Logout != nil {
-		log.Error("logout failed", "error", sum.Logout.Error(), "hint",
-			"the session may need deleting by hand: the capture's request log names it")
+		hint := "the session may need deleting by hand: the capture's request log names it"
+		if errors.Is(sum.Logout, capture.ErrUnnamed) {
+			hint = "no file of the capture names a session whose login had no answer: look for it in the BMC's own list of " +
+				"sessions, or wait until the BMC ends it; the request log names any other that is left"
+		}
+		log.Error("logout failed", "error", sum.Logout.Error(), "hint", hint)
 	}
 	if err != nil && exit.Code(err) == int(exit.Usage) {
 		return err

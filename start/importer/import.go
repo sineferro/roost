@@ -288,6 +288,9 @@ func importRoot(given string, root *os.Root, opts Options, lim Limits) (s *Store
 	if err != nil {
 		return nil, Report{Read: listed(root, lim)}, err
 	}
+	if c.Only != nil {
+		return nil, Report{Read: listed(root, lim)}, ErrPart
+	}
 	d, err := capdir.OpenRoot(root, dirBounds(c, lim))
 	if err != nil {
 		return nil, Report{Read: listed(root, lim)}, err

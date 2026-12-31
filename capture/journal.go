@@ -39,6 +39,15 @@ func (s *state) took(path string) {
 	s.undeleted = slices.Insert(slices.DeleteFunc(s.undeleted, func(p string) bool { return p == path }), 0, path)
 }
 
+// known takes n logins, whose outcomes tell what became of their sessions, off those that may have left one unnamed.
+func (s *state) known(n int) {
+	if s.held.on {
+		s.held.known = n // until its line is written, only the journal's count tells of it
+		return
+	}
+	s.j.UnnamedLogins -= n
+}
+
 // journal is the journal as the run stands.
 func (s *state) journal() journal.Journal {
 	j := s.j

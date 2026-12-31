@@ -32,6 +32,7 @@ type shape struct {
 	keyed      bool // the family's key reads the image, so the set states it
 	relays     []relay
 	systems    []system
+	unbound    []Odd // the systems that show a power state and that no row is written for
 	firmware   *firmware
 	signals    []ownSignal
 	states     []string // the named states the capture records, which its entry tags
@@ -63,7 +64,7 @@ type ownSignal struct {
 }
 
 var (
-	systemPath = regexp.MustCompile(`^/redfish/v1/Systems/[A-Za-z0-9][A-Za-z0-9._-]*$`)
+	systemPath = regexp.MustCompile(`^/redfish/v1/Systems/[^/]+/?$`)
 	slug       = regexp.MustCompile(`[^a-z0-9]+`)
 	// postStages are the boot progress states the Redfish schema names that a boot passes through before it ends.
 	postStages = []string{"PrimaryProcessorInitializationStarted", "BusInitializationStarted", "MemoryInitializationStarted",
@@ -92,7 +93,7 @@ func shapeOf(o *opened, req Request) (*shape, error) {
 		return nil, err
 	}
 	rs := quantity.Of(s.Lent())
-	sh.systems = systemsOf(rs)
+	sh.systems, sh.unbound = systemsOf(rs)
 	sh.firmware = firmwareOf(rules, rs)
 	sh.signals = signalsOf(rs, rules.Aliases)
 	sh.states, sh.unit = slices.Sorted(slices.Values(o.rep.States)), o.rep.Unit
@@ -148,15 +149,28 @@ func relaysOf(o *opened, answers []importer.Resource) ([]relay, error) {
 	return out, nil
 }
 
-// systemsOf are the computer systems the answers hold that give their power, the BMC's first.
-func systemsOf(rs []quantity.Resource) []system {
-	var out []system
+// systemsOf are the computer systems the answers hold that give their power, the BMC's first, each at the path that the capture
+// keeps, and those that show a power state that no row can bind.
+func systemsOf(rs []quantity.Resource) (out []system, unbound []Odd) {
+	held := map[string]bool{}
 	for _, r := range rs {
-		if !systemPath.MatchString(r.Path) {
+		held[r.Path] = true
+	}
+	for _, r := range rs {
+		// Where both forms of a path answered, the one without the slash is the one read.
+		if bare, slashed := strings.CutSuffix(r.Path, "/"); !systemPath.MatchString(r.Path) || slashed && held[bare] {
 			continue
 		}
-		power, _ := textAt(r.Body, "/PowerState")
+		power, shows := textAt(r.Body, "/PowerState")
+		if !shows {
+			continue
+		}
 		if power != "On" && power != "Off" {
+			unbound = append(unbound, Odd{shown(r.Path), "its power state is neither On nor Off"})
+			continue
+		}
+		if !quantity.Literal(platform.StatedRow{Stated: true, At: r.Path + "#/PowerState", Source: "host.power"}) {
+			unbound = append(unbound, Odd{shown(r.Path), "its path is one that no row can name"})
 			continue
 		}
 		sys := system{path: r.Path, controller: r.Controller}
@@ -177,21 +191,24 @@ func systemsOf(rs []quantity.Resource) []system {
 		}
 		return cmp.Or(cmp.Compare(rank(a), rank(b)), strings.Compare(a.path, b.path))
 	})
-	return out
+	return out, unbound
 }
 
 // firmwareOf is where the answers name the BMC's image, where the family's key reads one.
 func firmwareOf(rules profile.CaptureRules, rs []quantity.Resource) *firmware {
 	k := rules.Key.Image
-	if k.Pattern == "" {
+	at := rules.Roles[k.Role]
+	if k.Pattern == "" || at == "" || k.Pointer == "" {
 		return nil
 	}
 	bodies := map[string][]byte{}
 	for _, r := range rs {
 		bodies[r.Path] = r.Body
 	}
-	at := rules.Roles[k.Role]
-	if text, ok := imageTextAt(bodies[at], k.Pointer); ok && at != "" && k.Pointer != "" {
+	if _, ok := bodies[at]; !ok {
+		at = strings.TrimSuffix(at, "/") + "/" // the key reads its member in either form of its path
+	}
+	if text, ok := imageTextAt(bodies[at], k.Pointer); ok {
 		return &firmware{at: at + "#" + k.Pointer, text: text}
 	}
 	return nil

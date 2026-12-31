@@ -25,16 +25,18 @@ type item struct {
 	log            *collCap // the log entry collection it is a page of, or the one it is
 	coll           *collCap // the other collection it is a page of, or the one it is
 	entry          *collCap // the collection it is an entry or a member of
+	last           bool     // a page that ends its collection's paging: it brought nothing new, or the member cap is reached
 }
 
-// collCap is what the crawl took of one collection, which the caps hold to: of a log entry collection,
-// the pages after the first and the entries it queued; of another, the members it queued, at most most,
-// and whether one was left. And what it sent, the pages counted for a log alone.
+// collCap is what the crawl took of one collection, which the caps hold to: the pages after the first and the
+// entries or members it queued. Of one that is no log, also the most members it may queue, whether a member or a
+// page was left, and the members its pages listed. And what it sent, the pages counted for a log alone.
 type collCap struct {
 	first          *item
 	pages, entries int
 	most           int
 	cut            bool
+	seen           map[string]bool // by key, once a page names a next one
 	sent           capdir.Cap
 }
 
@@ -42,6 +44,7 @@ type collCap struct {
 // ends, since a key can be tainted after a link to it was read, and a queued request can go unsent.
 type crawler struct {
 	collection string // the session collection
+	scope      crawl.Scope
 	queue      []*item
 	next       int
 	byKey      map[string]*item
@@ -57,12 +60,13 @@ type crawler struct {
 }
 
 // newCrawler starts a crawl at the root, which is sent already, with the seeds queued after it.
-func newCrawler(collection string, seeds []string) (*crawler, *item) {
-	c := &crawler{collection: collection, byKey: map[string]*item{}, tainted: map[string]capdir.Rule{},
+func newCrawler(collection string, seeds []string, scope crawl.Scope) (*crawler, *item) {
+	c := &crawler{collection: collection, scope: scope, byKey: map[string]*item{}, tainted: map[string]capdir.Rule{},
 		held: map[string][]int{}, named: map[string]bool{}, paged: map[string]bool{}}
 	root := c.add(&item{url: serviceRoot, sent: true})
 	for _, seed := range seeds {
-		if _, rule := crawl.Skip(redfish.Link{Raw: seed}, collection); capdir.Rule(rule) != capdir.RuleSession {
+		if _, rule := crawl.Skip(redfish.Link{Raw: seed}, collection); capdir.Rule(rule) != capdir.RuleSession &&
+			scope.Holds(redfish.ParseRef(seed).Key) {
 			c.add(&item{url: seed, seed: true})
 		}
 	}
@@ -81,6 +85,10 @@ func (c *crawler) pop() *item {
 	return nil
 }
 
+// maxPages is the most pages after the first that the crawl follows of a collection that is no log. The member cap mostly
+// comes first: this ends a paging whose members count toward none, such as those of Registries or ones with no link.
+const maxPages = DefaultMaxMembers
+
 // errLinks says a link would pass a bound on the links held; the body's links past that one are never kept.
 var errLinks = errors.New("capture: the crawl holds more links than the limits allow")
 
@@ -90,7 +98,8 @@ func (c *crawler) record(lim Limits, it *item, doc redfish.Resource) error {
 	if it.log == nil && logEntries("", doc.ODataType) {
 		c.reach(it)
 	}
-	if it.log == nil && it.coll == nil && doc.Members > 0 {
+	paged := slices.ContainsFunc(doc.Links, func(l redfish.Link) bool { return page(l.Pointer) })
+	if it.log == nil && it.coll == nil && (doc.Members > 0 || paged) {
 		it.coll = &collCap{first: it, most: lim.MaxMembers, sent: capdir.Cap{Collection: it.key}}
 		if uncapped(it.key) {
 			it.coll.most = math.MaxInt
@@ -100,6 +109,7 @@ func (c *crawler) record(lim Limits, it *item, doc redfish.Resource) error {
 	if first := cmp.Or(it.log, it.coll); first != nil && first.first == it && doc.Count != nil && *doc.Count >= 0 {
 		first.sent.Count = doc.Count
 	}
+	it.last = paged && it.log == nil && c.ends(it, doc)
 	for _, l := range doc.Links {
 		ref := redfish.ParseRef(l.Raw)
 		n := int64(len(l.Pointer) + len(l.Raw) + len(ref.Key))
@@ -121,7 +131,7 @@ func (c *crawler) record(lim Limits, it *item, doc redfish.Resource) error {
 }
 
 // settle gives each link its final action and returns the links with the caps of the collections reached, each
-// log's and those of the others whose members were cut: a fetched link whose key was tainted since takes the
+// log's and those of the others whose members or pages were cut: a fetched link whose key was tainted since takes the
 // taint's rule, and one whose key was never requested is unfetched.
 func (c *crawler) settle() ([]capdir.Link, []capdir.Cap) {
 	caps := []capdir.Cap{}
@@ -178,6 +188,31 @@ func (c *crawler) reach(it *item) {
 	c.caps = append(c.caps, it.log)
 }
 
+// ends says whether the paging of it's collection, which is no log, ends at it, whose body is doc: a BMC whose paging has no
+// end lists the same members again, or new ones for ever. The links of a page come in any order, so all are looked at before
+// the first is followed. A member that another link queued is new to its collection all the same.
+func (c *crawler) ends(it *item, doc redfish.Resource) bool {
+	coll := it.coll
+	if coll.seen == nil {
+		coll.seen = map[string]bool{}
+	}
+	listed, fresh, takes := 0, false, coll.entries
+	for _, l := range doc.Links {
+		if !redfish.IsMember(l.Pointer) {
+			continue
+		}
+		listed++
+		if key := redfish.ParseRef(l.Raw).Key; !coll.seen[key] {
+			coll.seen[key], fresh = true, true
+			if _, queued := c.byKey[key]; !queued {
+				takes++
+			}
+		}
+	}
+	fresh = fresh || doc.Members > listed // a member with no link cannot be told from another
+	return takes >= coll.most || !fresh && it != coll.first
+}
+
 // outcome decides a link when it is read, in the order the crawl's rules give. A link to a tainted key
 // is skipped with the taint's rule, and not queued.
 func (c *crawler) outcome(lim Limits, from *item, empty bool, l redfish.Link, ref redfish.Ref) (
@@ -189,6 +224,9 @@ func (c *crawler) outcome(lim Limits, from *item, empty bool, l redfish.Link, re
 			c.taint(ref.Key, rule)
 		}
 		return action, rule
+	}
+	if !c.scope.Holds(ref.Key) {
+		return capdir.ActionSkipped, capdir.RuleScope
 	}
 	page := page(l.Pointer)
 	counter, limit := c.cap(lim, from, page, l.Pointer)
@@ -214,7 +252,7 @@ func (c *crawler) outcome(lim Limits, from *item, empty bool, l redfish.Link, re
 	}
 	if !queued {
 		if page && empty || over {
-			if counter != nil && from.log == nil {
+			if over && from.log == nil && (!page || !empty) {
 				from.coll.cut = true
 			}
 			return capdir.ActionCapped, ""
@@ -260,10 +298,14 @@ func (c *crawler) taint(key string, rule capdir.Rule) {
 
 // cap is the count that limits a link the body of from holds at pointer, and the most it may reach: in a
 // log entry collection's body, its pages, for a page, or its entries; in another collection's, its
-// members. It is nil for any other link.
+// pages or its members. It is nil for any other link.
 func (c *crawler) cap(lim Limits, from *item, page bool, pointer string) (counter *int, limit int) {
 	log := from.log
 	switch {
+	case log == nil && from.coll != nil && page && from.last:
+		return &from.coll.pages, 0
+	case log == nil && from.coll != nil && page:
+		return &from.coll.pages, maxPages
 	case log == nil && from.coll != nil && redfish.IsMember(pointer):
 		return &from.coll.entries, from.coll.most
 	case log == nil:

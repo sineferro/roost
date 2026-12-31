@@ -72,6 +72,18 @@ func TestSignals(t *testing.T) {
 	}
 }
 
+// A run that outlives the reader of its log leaves the programs it starts to end as they do.
+func TestChildrenKeepSIGPIPE(t *testing.T) {
+	if err := runCapture(t.Context(), config.Env{Stderr: os.Stderr}, nil); err == nil {
+		t.Fatal("a run of no target did not end in an error")
+	}
+	child := exec.Command("sh", "-c", "kill -s PIPE $$; exit 0")
+	_ = child.Run()
+	if ws := child.ProcessState.Sys().(syscall.WaitStatus); !ws.Signaled() || ws.Signal() != syscall.SIGPIPE {
+		t.Errorf("a child sent SIGPIPE ended with %v, want it ended by the signal", child.ProcessState)
+	}
+}
+
 // Of the settings that capture itself reads, the help of --resume names those a resume takes and no other.
 func TestResumeHelpNamesWhatAResumeTakes(t *testing.T) {
 	i := slices.IndexFunc(captureFlags, func(f config.Flag) bool { return f.Name == "resume" })

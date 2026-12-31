@@ -17,9 +17,9 @@ import (
 	"testing/iotest"
 	"time"
 
+	"github.com/sineferro/libhootl/testing/isolate"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/marker"
-	"github.com/sineferro/roost/testing/testkit"
 )
 
 func TestAdd(t *testing.T) {
@@ -198,29 +198,25 @@ func TestAdd(t *testing.T) {
 	}
 	t.Run("leaves no file open", func(t *testing.T) {
 		writeSample(t)
-		before := testkit.OpenFiles(t)
-		dir := writeSample(t)
-		d, err := capdir.Open(dir)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := d.Body(d.Requests[0]); err != nil {
-			t.Fatal(err)
-		}
-		if err := d.Close(); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Remove(filepath.Join(dir, "links.jsonl")); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := capdir.Open(dir); err == nil {
-			t.Fatal("Open = nil, want an error")
-		}
-		for fd, target := range testkit.OpenFiles(t) {
-			if before[fd] != target {
-				t.Errorf("%s is open after writing and reading a capture, on descriptor %s", target, fd)
+		isolate.LeavesNoFileOpen(t, func() {
+			dir := writeSample(t)
+			d, err := capdir.Open(dir)
+			if err != nil {
+				t.Fatal(err)
 			}
-		}
+			if _, err := d.Body(d.Requests[0]); err != nil {
+				t.Fatal(err)
+			}
+			if err := d.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Remove(filepath.Join(dir, "links.jsonl")); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := capdir.Open(dir); err == nil {
+				t.Fatal("Open = nil, want an error")
+			}
+		})
 	})
 }
 

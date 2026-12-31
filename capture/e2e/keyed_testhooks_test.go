@@ -20,6 +20,7 @@ import (
 // path than the BMC's, ends the run as a policy stop once the login is in, its session deleted; and that a secret
 // in no such path ends nothing.
 func TestSecretInKeyPath(t *testing.T) {
+	t.Parallel()
 	const other = "/redfish/v1/Other-" + password
 	loginIn := func(collection, id, token string) []stubbmc.Rule {
 		session := collection + "/" + id
@@ -145,6 +146,7 @@ func TestResumeLosesRedactedLinks(t *testing.T) {
 // deleted and the service root's and the login's bodies, held until the token was known, dropped unwritten; and
 // that one longer than a header line is never taken at all.
 func TestTokenLength(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		n       int
 		exit    int

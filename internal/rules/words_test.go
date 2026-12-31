@@ -15,7 +15,7 @@ func TestWords(t *testing.T) {
 		"SerialNumber": {"serial", "number"}, "ChassisSN": {"chassis", "sn"}, "serial_number": {"serial", "number"},
 		"BMCHostName": {"bmc", "host", "name"}, "AssociatedPortGUIDs": {"associated", "port", "guids"},
 		"Nic1MAC": {"nic", "1", "mac"}, "IPv4Address": {"ip", "address"}, "x-served-by": {"x", "served", "by"},
-		"GUIDsSeen": {"guids", "seen"}, "": nil,
+		"GUIDsSeen": {"guids", "seen"}, "DHCPv6": {"dhc", "pv", "6"}, "HostIPv6Address": {"host", "ip", "address"}, "": nil,
 	} {
 		if got := rules.Words(name); !slices.Equal(got, want) {
 			t.Errorf("%q: %q, want %q", name, got, want)

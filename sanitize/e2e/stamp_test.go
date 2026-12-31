@@ -3,6 +3,9 @@
 package e2e_test
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"path/filepath"
 	"strings"
@@ -130,4 +133,10 @@ func TestStampIsScanned(t *testing.T) {
 			t.Errorf("exit %d, %q; want 1 and the rule file's name found", r.code, r.stderr)
 		}
 	})
+}
+
+func wantKeyID(key []byte) string {
+	h := hmac.New(sha256.New, key)
+	h.Write([]byte("tyto-key-id"))
+	return hex.EncodeToString(h.Sum(nil))
 }

@@ -40,7 +40,7 @@ func TestRecordSanitize(t *testing.T) {
 		}
 		help := stdout.String()
 		for _, want := range []string{"--trace string ", "--trace-out string ", "--metrics string ", "--metrics-out string ",
-			"--key string ", "--report string ", "--emit-map string ", "--config string ", "TYTO_KEY", "--roost string ",
+			"--key string ", "--report string ", "--config string ", "TYTO_KEY", "--roost string ",
 			"TYTO_ROOST", "--rules string "} {
 			if !strings.Contains(help, want) {
 				t.Errorf("help lacks %q:\n%s", want, help)

@@ -275,6 +275,7 @@ var gpuCrawl = []string{"/redfish/v1/Systems", chassis, sys10, sys1, c1, relayCh
 	gpuA + "/Ports", cpuX + "/Ports", linkPorts, gpu2 + "/Ports"}
 
 func TestProbesSent(t *testing.T) {
+	t.Parallel()
 	t.Run("T-CAP-050", func(t *testing.T) {
 		t.Run("after a complete crawl and before the end host state, each once, in order, giving no links",
 			func(t *testing.T) {
@@ -1034,6 +1035,7 @@ func TestAtMostOnce(t *testing.T) {
 }
 
 func TestProbeRecorded(t *testing.T) {
+	t.Parallel()
 	t.Run("T-CAP-056", func(t *testing.T) {
 		t.Run("a probe's line meets every rule a crawl line does", probeLineRecorded)
 		t.Run("probes.jsonl that cannot be written stops the run as a write error, after the logout",
@@ -1260,6 +1262,7 @@ func targetRules(t *testing.T) {
 // A root that a tolerant reader reads and the strict one refuses may name another session collection to the BMC
 // than to the run, so the run ends at it, before it logs in or sends anything else.
 func TestRootNotStrict(t *testing.T) {
+	t.Parallel()
 	for name, root := range map[string]string{
 		"an unrelated name given twice": `{"@odata.id":"/redfish/v1/","Oem":{"X":1,"X":2},"Systems":` +
 			odata("/redfish/v1/Systems") + `}`,

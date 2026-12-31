@@ -80,9 +80,10 @@ func FuzzCapabilities(f *testing.F) {
 		"{certificates: {collections: [{collection: C, most: 17, answer: task}]}}",
 		"{attestation: {parts: [{part: gpu1, integrity: /x, shows: [{symptom: mismatch, at: '/x#/S', value: C}]}]}}",
 		"{attestation: {parts: [{part: gpu1, integrity: /x, shows: [{symptom: odd, at: '/x#', value: ''}]}]}}",
-		"{event-log: {logs: {s: {service: '{system}/L', capacity: 2, full: wrap, firmwareClears: true, entries: {e: {on: " +
-			"[{key: host.power, to: 'on'}, {event: controller-reset}], entryType: SEL, severity: OK, message: m, " +
-			"event: {generator: g, sensorType: t, sensorNumber: 1, eventType: 1, direction: assert, data: '00'}}}}}}}",
+		"{event-log: {logs: {s: {service: '{system}/L', capacity: 2, full: wrap, firmwareClears: true, unsent: true, " +
+			"entries: {e: {on: [{event: log-cleared}, {event: controller-reset}], entryType: SEL, severity: OK, " +
+			"message: m, event: {generator: g, sensorType: t, sensorNumber: 1, eventType: 1, direction: assert, " +
+			"data: '00'}}}}}}}",
 		"{event-log: {logs: {s: {service: '{system}/L', capacity: 2, full: wrap, entries: {e: {entryType: SEL, severity: OK, " +
 			"message: m, event: {generator: g, sensorType: t, sensorNumber: 010, eventType: 0x1f, direction: assert, " +
 			"data: '00'}}}}}}}",

@@ -71,13 +71,13 @@ func TestFamilyApart(t *testing.T) {
 	// a digest of it, and the letters of the tags of one case or the other.
 	counted := func(version string, tags, tested, bodies int, letters string) shapes {
 		s, tally := seen(version), newTally()
-		tally.digits[16], tally.tested[16], tally.bodies[16] = tags, tested, bodies
-		tally.lower, tally.upper = letters == "a", letters == "A"
+		tally.digits[16] = &tagCount{tags: tags, tested: tested, bodies: bodies, lower: letters == "a", upper: letters == "A"}
 		s.tags = map[string]*tagTally{"bmc": tally, "far": tally}
 		return s
 	}
 	repeating := func(s shapes) shapes {
-		s.tags["bmc"].repeats, s.tags["bmc"].asHead = 3, 3
+		c := s.tags["bmc"].of(16)
+		c.repeats, c.asHead = 3, 3
 		return s
 	}
 	// apart is the new entry that states the tags of the image of the version given.
@@ -303,10 +303,10 @@ func TestFamilyApart(t *testing.T) {
 				[]string{digits16, apart("L5", "digits: 16, seeded: true")}, "", nil, 0},
 			{"tags of one capture one of which is a digest, beside one of which none is", etag, "", []shapes{
 				counted("L3", 20, 20, 0, "a"), counted("L3", 20, 20, 1, "a")},
-				[]string{etag + " {value: {digits: 16, seeded: true}, from: capture}"}, "of 40 tags of 16 digits, 1 are", nil, 0},
-			{"tags of captures one of which shows no digest, one of each of the others' by chance", etag, "", []shapes{
+				[]string{etag + " {value: {digits: 16, seeded: true}, from: manual}"}, "of 40 tags of 16 digits, 1 are", nil, 0},
+			{"tags of captures one of which shows no digest, one of each of the others'", etag, "", []shapes{
 				counted("L3", 20, 20, 0, "a"), counted("L3", 20, 20, 1, "a"), counted("L3", 20, 20, 1, "a")},
-				[]string{etag + " {value: {digits: 16, seeded: true}, from: capture}"}, "of 60 tags of 16 digits, 2 are", nil, 0},
+				[]string{etag + " {value: {digits: 16, seeded: true}, from: manual}"}, "of 60 tags of 16 digits, 2 are", nil, 0},
 			{"tags with no body to test them by, of a count of digits of their own", etag, "", []shapes{
 				counted("L3", 12, 12, 12, "a"), counted("L4", 12, 12, 12, "a"), tagged("L5", `"abcd"`)},
 				[]string{digits16, owned("L5", "digits: 4, seeded: true")}, "", nil, 0},

@@ -122,32 +122,12 @@ func TestEphemeralKey(t *testing.T) {
 
 	t.Run("record sanitize with no key sanitizes the trace and the metrics with one mapping", func(t *testing.T) {
 		tin, tm := tracePlanted(t, hostAuthority)
-		mapDir := filepath.Join(t.TempDir(), "map")
-		out, r := unkeyedPair(t, tin, []string{partTrace, partMetrics}, "--emit-map", mapDir, "--keep-logs")
+		out, r := unkeyedPair(t, tin, []string{partTrace, partMetrics}, "--keep-logs")
 		for _, v := range [][2]string{{"serial", plantedSerial}, {"mac", plantedMAC}, {"name", plantedHost}} {
-			agrees(t, tm, outsOf(out, partTrace, partMetrics), mapDir, v[0], v[1])
+			agrees(t, tm, outsOf(out, partTrace, partMetrics), r, v[0], v[1])
 		}
 		if strings.Count(r.stderr, ownKey) != 1 {
 			t.Errorf("stderr %q does not say, once, that the run sanitizes with a key of its own", r.stderr)
-		}
-	})
-
-	t.Run("--map-in with no key is refused as a usage error, in fixed words", func(t *testing.T) {
-		mapDir := filepath.Join(t.TempDir(), "map")
-		sanitized(t, in, testKey, "--keep-logs", "--emit-map", mapDir)
-		const want = "tyto capture sanitize: --map-in requires --key\n"
-		if r := runSanitize(t, "--in", in, "--out", filepath.Join(t.TempDir(), "o"), "--map-in", mapDir); r.code != 2 ||
-			r.stderr != want {
-			t.Errorf("exited %d (stderr %q), want 2 and %q", r.code, r.stderr, want)
-		}
-		const wantRecord = "tyto record sanitize: --map-in requires --key\n"
-		if r := runCommand(t, "--trace", t.TempDir(), "--trace-out", filepath.Join(t.TempDir(), "o"), "--map-in",
-			mapDir); r.code != 2 || r.stderr != wantRecord {
-			t.Errorf("record sanitize exited %d (stderr %q), want 2 and %q", r.code, r.stderr, wantRecord)
-		}
-		if r := runSanitize(t, "--in", in, "--out", filepath.Join(t.TempDir(), "o"), "--map-in", mapDir, "--key",
-			keyFile(t, testKey)); r.code != 0 && r.code != 1 {
-			t.Errorf("--map-in with a key exited %d (stderr %q)", r.code, r.stderr)
 		}
 	})
 }

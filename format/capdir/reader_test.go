@@ -426,6 +426,25 @@ func TestBodyChargedOnce(t *testing.T) {
 	}
 }
 
+// The lines may take all that is left of the budget, and not a byte more: what comes after them is what is refused then.
+func TestLinesAtTheBudget(t *testing.T) {
+	dir := writeSample(t)
+	var most int64
+	for _, name := range []string{"capture.json", "requests.jsonl"} {
+		info, err := os.Stat(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		most += info.Size()
+	}
+	for most, want := range map[int64]string{most: "links.jsonl", most - 1: "requests.jsonl"} {
+		_, err := openBytes(t, dir, most)
+		if at, ok := errors.AsType[*capdir.Place](err); !ok || at.File != want || !errors.Is(err, capdir.ErrLimit) {
+			t.Errorf("%d bytes: %v, want %s refused as over the limit", most, err, want)
+		}
+	}
+}
+
 // Lines that name one body file each pay for it, so a body named over and over is read no more than the total allows.
 func TestBodyNamedAgain(t *testing.T) {
 	dir := writeSample(t)

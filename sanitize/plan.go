@@ -8,20 +8,17 @@ import (
 	"crypto/sha256"
 	"crypto/sha512"
 	"crypto/x509"
-	"encoding/binary"
 	"encoding/hex"
 	"encoding/pem"
-	"fmt"
-	"net/netip"
 	"slices"
 	"strings"
 	"time"
 
-	"github.com/sineferro/libhootl/hwid"
+	"github.com/sineferro/libhootl/redact/replace"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/instant"
 	"github.com/sineferro/roost/internal/rules"
-	"github.com/sineferro/roost/internal/scan"
+	"github.com/sineferro/roost/internal/variables"
 )
 
 // plan is what the draws settled: the sweep, and what capture.json takes from them.
@@ -78,51 +75,9 @@ func colons(bare string) string {
 	return b.String()
 }
 
-func constant(r string) func(string) string { return func(string) string { return r } }
-
-// styled writes r in the case a found text is written in: all lower or all upper case follows it, anything else
-// takes r as drawn.
-func styled(value, r string) func(string) string {
-	return func(found string) string {
-		low, up := strings.ToLower(found), strings.ToUpper(found)
-		switch {
-		case found == value:
-			return r
-		case found == low && found != up:
-			return strings.ToLower(r)
-		case found == up && found != low:
-			return strings.ToUpper(r)
-		}
-		return r
-	}
-}
-
-// respell is styled for a GUID r, but that the 0x of a found GUID says nothing of its case. A text that is none, whose
-// pseudonym came to look like one, has not the digits to write r by.
-func respell(value, r string) func(string) string {
-	digits, other := hwid.Read(r), styled(value, r)
-	return func(found string) string {
-		if found == value || guidIn(found) == "" {
-			return other(found)
-		}
-		return digits.WriteAs(found)
-	}
-}
-
-// hexCase writes up where the digits found are in upper case, and lo elsewhere.
-func hexCase(lo, up string) func(string) string {
-	return func(found string) string {
-		if found != strings.ToLower(found) && found == strings.ToUpper(found) {
-			return up
-		}
-		return lo
-	}
-}
-
 func (p *plan) prints(oldHex, newHex string) {
-	for _, form := range [][2]string{{oldHex, newHex}, {colons(oldHex), colons(newHex)}} {
-		p.sw.add(form[0], pattern{repl: hexCase(form[1], strings.ToUpper(form[1])), class: string(identity.Cert)})
-	}
+	p.sw.text(identity.Cert, newHex, oldHex)
+	p.sw.text(identity.Cert, colons(newHex), colons(oldHex))
 }
 
 func sums(b []byte) [][]byte {
@@ -136,7 +91,7 @@ func (p *plan) cert(oldPEM, newPEM, leaf string) {
 	if ob == nil || nb == nil {
 		return
 	}
-	p.sw.add(oldPEM, pattern{repl: constant(newPEM), class: string(identity.Cert)})
+	p.sw.text(identity.Cert, newPEM, oldPEM)
 	o, n := sums(ob.Bytes), sums(nb.Bytes)
 	p.regenerated[hex.EncodeToString(n[1])] = true
 	for i := range o {
@@ -148,21 +103,6 @@ func (p *plan) cert(oldPEM, newPEM, leaf string) {
 			p.subject, p.issuer = c.Subject.String(), c.Issuer.String()
 		}
 	}
-}
-
-func v6Forms(a netip.Addr) []string {
-	b := a.As16()
-	var padded, short []string
-	for i := 0; i < 16; i += 2 {
-		w := binary.BigEndian.Uint16(b[i : i+2])
-		padded, short = append(padded, fmt.Sprintf("%04x", w)), append(short, fmt.Sprintf("%x", w))
-	}
-	return []string{a.String(), strings.Join(padded, ":"), strings.Join(short, ":")}
-}
-
-type hexForm struct {
-	class identity.Class
-	pair  [2]string
 }
 
 // parents is each parent domain of a name of two or more labels, the longest first, never a top-level domain and
@@ -179,24 +119,40 @@ func parents(name string) []string {
 	}
 }
 
+// domainInDN is a domain as a distinguished name writes it, with one of dnSeparators.
+func domainInDN(domain, sep string) string { return variables.InDN(domain, sep) }
+
+var dnSeparators = []string{",", ", "}
+
 // nameParts registers the parts of a name with pseudonyms consistent with its own, r: its first label, each parent
 // domain, and an e-mail's local part and domain off the public namespaces; a part that is a word or too short to
 // draw is none. domains holds each parent domain's pseudonym. A URL has no parts of its own: its host is an original too.
 func (p *plan) nameParts(v identity.Original, r string, domains map[string]string, skip func(string) bool,
 	word func(string) bool) {
+	named := func(part, pseudo string) {
+		p.sw.text(identity.Name, pseudo, part)
+		if strings.Contains(part, ".") {
+			for _, sep := range dnSeparators {
+				p.sw.text(identity.Name, domainInDN(pseudo, sep), domainInDN(part, sep))
+			}
+		}
+	}
 	add := func(part, pseudo string) {
 		switch {
 		case part == "" || pseudo == "" || skip(part) || rules.PublicHost(part):
 		case word(part):
 			p.wordParts[v] = true
 		default:
-			p.sw.add(part, pattern{repl: styled(part, pseudo), class: string(identity.Name)})
+			named(part, pseudo)
 		}
 	}
 	if isURL(v.Value) {
 		return
 	}
 	value, r := strings.TrimSuffix(v.Value, "."), strings.TrimSuffix(r, ".")
+	if _, host := hostOriginal(value); host && p.words[v] == "" {
+		named(value, r)
+	}
 	var dom string
 	switch local, d, mail := strings.Cut(value, "@"); {
 	case mail && local != "":
@@ -231,12 +187,12 @@ type sweepForm int
 
 const (
 	_            sweepForm = iota
-	sweepText              // as written, with its aliases, in the case it was found in
+	sweepText              // as written, with its aliases, in the case it was found in, and a GUID by its digits
 	sweepSession           // as sweepText, but never as a word of the capture
 	sweepName              // as sweepText, and the parts of the name, which are drawn to match its own
-	sweepHex               // each notation of its digits
-	sweepAddress           // as written, and an IPv4 address with its padded forms
-	sweepSecret            // as written, and in the spellings of a secrets
+	sweepHex               // by its digits
+	sweepAddress           // as an IP address
+	sweepSecret            // hidden
 	sweepTime              // by the times that a shift moves, in whatever form
 	sweepCert              // by the plan's own certificate rules
 	sweepNone              // nowhere: the value stands in other values
@@ -263,7 +219,7 @@ type draft struct {
 	classedBy map[identity.Original][]rules.Origin
 	members   names // the capture's member names
 	times     *moments
-	room      int // the bytes the collected-bytes cap has left, which the parts of names and the spellings of GUIDs take from
+	room      int // the bytes the collected-bytes cap has left, which the parts of names and the digits of GUIDs take from
 }
 
 // buildPlan draws every pseudonym and builds the sweep.
@@ -272,22 +228,16 @@ func buildPlan(d draft) (*plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Last, so that no other pseudonym moves for them.
-	made := madeGUIDs(d.list)
-	drawn, err := identity.Pseudonyms(d.key, append(drawnFor(values), made...), d.opts)
+	drawn, err := identity.Pseudonyms(d.key, drawnFor(values), d.opts)
 	if err != nil {
 		return nil, err
 	}
-	drawn, own := drawn[:len(values)], drawn[len(values):]
 	p := d.plan(drawn[:len(d.list)])
 	p.guids = guidsOf(drawn)
 	if err := p.register(d, values, drawn); err != nil {
 		return nil, err
 	}
-	p.sw.addMade(made, own)
-	p.sw.addTimes(d.times)
-	p.sw.build()
-	return p, nil
+	return p, p.sw.build()
 }
 
 func isURL(name string) bool { return strings.Contains(name, "://") }
@@ -306,8 +256,8 @@ func drawnFor(values []identity.Original) []identity.Original {
 	return out
 }
 
-// values are the originals to draw for: the list, then the other spellings of its addresses, digits and GUIDs and the parent
-// domains of its names, each drawn to match.
+// values are the originals to draw for: the list, then the digits of its GUIDs and the parent domains of its names, each drawn to
+// match.
 func (d draft) values() ([]identity.Original, error) {
 	values, room := slices.Clone(d.list), d.room
 	seen := map[identity.Original]bool{}
@@ -326,28 +276,11 @@ func (d draft) values() ([]identity.Original, error) {
 			if d.isWord(v) {
 				continue
 			}
-			for _, o := range respelled(v) {
+			if o, ok := digitsOf(v); ok {
 				if room -= len(o.Value); room < 0 {
 					return nil, errTooMany
 				}
 				aux(o)
-			}
-		case sweepHex:
-			if forms, err := identity.Notations(v.Class, v.Value); err == nil {
-				for _, f := range forms {
-					aux(identity.Original{Class: v.Class, Value: f})
-				}
-			}
-		case sweepAddress:
-			text, _, _ := strings.Cut(v.Value, "/")
-			if a, err := netip.ParseAddr(text); err == nil && a.Zone() == "" && !a.Is4In6() {
-				if a.Is6() {
-					for _, f := range v6Forms(a) {
-						aux(identity.Original{Class: identity.IP, Value: f})
-					}
-				} else {
-					aux(identity.Original{Class: identity.IP, Value: text})
-				}
 			}
 		case sweepName:
 			if isURL(v.Value) {
@@ -378,7 +311,7 @@ func (d draft) plan(drawn []string) *plan {
 	p := &plan{regenerated: map[string]bool{}, words: map[identity.Original]string{}, wordParts: map[identity.Original]bool{},
 		unshifted: map[identity.Original]bool{}, numbers: map[string]bool{}, tokens: map[string]bool{}, set: d.set, drawn: drawn,
 		shift: d.opts.TimeShift}
-	p.sw = &sweeper{names: d.members, words: p.words}
+	p.sw = &sweeper{names: d.members, words: p.words, times: d.times}
 	if d.members.vendor != nil {
 		named := map[string]bool{}
 		for _, v := range d.list {
@@ -391,10 +324,12 @@ func (d draft) plan(drawn []string) *plan {
 	return p
 }
 
-func (d draft) isWord(v identity.Original) bool { return d.members.word != nil && d.members.word(v) }
+func (d draft) isWord(v identity.Original) bool {
+	return v.Class == identity.Secret && replace.Ordinary(v.Value) || d.members.word != nil && d.members.word(v)
+}
 
 // register gives the sweep each value with its pseudonym in drawn. Of two registrations of one text the first stands, so
-// the order is a rule: certificates, numbers, the values as collected, digits, then the parts of names.
+// the order is a rule: certificates, numbers, the values as collected, the digits of addresses and UUIDs, the parts of names.
 func (p *plan) register(d draft, values []identity.Original, drawn []string) error {
 	for i, v := range values {
 		if sweeps[v.Class] == sweepCert {
@@ -412,29 +347,20 @@ func (p *plan) register(d draft, values []identity.Original, drawn []string) err
 		}
 		if v.Number && drawn[i] != v.Value && sweeps[v.Class] != sweepTime {
 			p.numbers[v.Value] = true
-			p.sw.add(v.Value, pattern{repl: constant(drawn[i]), class: string(v.Class)})
+			p.sw.text(v.Class, drawn[i], v.Value)
 		}
 	}
-	written := func(v identity.Original, r string) {
-		repl := styled
-		if guidIn(r) != "" {
-			repl = respell
-		}
-		for _, f := range slices.Concat([]string{v.Value}, d.aliases[v]) {
-			p.sw.add(f, pattern{repl: repl(f, r), class: string(v.Class)})
-		}
-	}
-	var digits hexForms
-	spelled := &secrets{}
 	for i, v := range values {
 		r, listed := drawn[i], i < len(d.list)
-		p.sw.raw.add(v.Class, v.Value)
 		switch sweeps[v.Class] {
 		case sweepText, sweepSession:
-			if sweeps[v.Class] == sweepText && listed && d.isWord(v) {
+			_, isGUID := digitsOf(v)
+			switch {
+			case sweeps[v.Class] == sweepText && listed && d.isWord(v):
 				p.words[v] = r
-			} else if !v.Number {
-				written(v, r)
+			case v.Number || isGUID && p.sw.number(v.Class, v.Value, r):
+			default:
+				p.sw.text(v.Class, r, append([]string{v.Value}, d.aliases[v]...)...)
 			}
 		case sweepName:
 			// A parent domain drawn for a name's parts is registered with them, by the name.
@@ -443,21 +369,16 @@ func (p *plan) register(d draft, values []identity.Original, drawn []string) err
 			case d.isWord(v):
 				p.words[v] = r
 			default:
-				written(v, r)
+				p.sw.text(v.Class, r, append([]string{v.Value}, d.aliases[v]...)...)
 			}
-		case sweepHex:
-			digits.note(v, r)
 		case sweepAddress:
-			p.address(v, r)
+			p.sw.address(v.Value, r)
 		case sweepSecret:
 			word := d.isWord(v)
 			if word {
 				p.words[v] = r
 			}
-			p.sw.add(v.Value, pattern{repl: constant(r), class: string(v.Class), whole: word, by: d.classedBy[v]})
-			if err := spelled.add(v.Value, word); err != nil {
-				return err
-			}
+			p.sw.secret(v.Value, word, d.classedBy[v])
 		case sweepTime:
 			if _, ok := instant.Shift(v.Value, d.opts.TimeShift); !ok {
 				p.unshifted[v] = true
@@ -467,8 +388,11 @@ func (p *plan) register(d draft, values []identity.Original, drawn []string) err
 			}
 		}
 	}
-	digits.register(p.sw)
-	p.sw.addSpelled(spelled)
+	for i, v := range values {
+		if sweeps[v.Class] == sweepHex && !p.sw.number(v.Class, v.Value, drawn[i]) {
+			p.sw.text(v.Class, drawn[i], v.Value)
+		}
+	}
 	domains := map[string]string{}
 	for i, v := range values {
 		if v.Class == identity.Name && v.Domain {
@@ -484,113 +408,8 @@ func (p *plan) register(d draft, values []identity.Original, drawn []string) err
 	return nil
 }
 
-func (p *plan) address(v identity.Original, r string) {
-	kind := 4
-	if strings.Contains(v.Value, ":") {
-		kind = 6
-	}
-	p.sw.add(v.Value, pattern{repl: constant(r), ip: kind, class: string(v.Class)})
-	if kind == 4 {
-		for _, f := range paddedForms(v.Value) {
-			p.sw.add(f, pattern{repl: padded(r), ip: kind, class: string(v.Class)})
-		}
-	}
-}
-
-// hexForms are the values swept by their digits, in the order first noted, each with its pseudonym in lower and in
-// upper case.
-type hexForms struct {
-	order []string
-	forms map[string]*hexForm
-}
-
-func (h *hexForms) note(v identity.Original, r string) {
-	k := string(v.Class) + strings.ToLower(v.Value)
-	if h.forms[k] == nil {
-		if h.forms == nil {
-			h.forms = map[string]*hexForm{}
-		}
-		h.forms[k] = &hexForm{class: v.Class}
-		h.order = append(h.order, k)
-	}
-	if strings.ContainsAny(v.Value, "ABCDEF") && !strings.ContainsAny(v.Value, "abcdef") {
-		h.forms[k].pair[1] = r
-	} else {
-		h.forms[k].pair[0] = r
-	}
-}
-
-func (h *hexForms) register(sw *sweeper) {
-	for _, k := range h.order {
-		f := h.forms[k]
-		lo, up := f.pair[0], f.pair[1]
-		if lo == "" {
-			lo = strings.ToLower(up)
-		}
-		if up == "" {
-			up = strings.ToUpper(lo)
-		}
-		text := k[len(f.class):]
-		sw.add(text, pattern{class: string(f.class), repl: hexCase(lo, up)})
-		if f.class == identity.MAC && len(text) == 12 {
-			sw.add(scan.KernelName+text, pattern{class: string(f.class), repl: constant(scan.KernelName + lo)})
-		}
-	}
-}
-
 func hmacHex(key []byte, leaf string) string {
 	h := hmac.New(sha256.New, key)
 	h.Write(identity.Message("leaf", leaf))
 	return hex.EncodeToString(h.Sum(nil))
-}
-
-// paddedForms are the other ways a dotted quad, and any prefix length after it, is written with zeros before the
-// octets of fewer than three digits.
-func paddedForms(value string) []string {
-	quad, length, prefixed := strings.Cut(value, "/")
-	parts := strings.Split(quad, ".")
-	if len(parts) != 4 || slices.ContainsFunc(parts, func(o string) bool { return o == "" || len(o) > 3 }) {
-		return nil
-	}
-	forms := []string{""}
-	for _, o := range parts {
-		var next []string
-		for _, f := range forms {
-			for w := len(o); w <= 3; w++ {
-				next = append(next, f+"."+strings.Repeat("0", w-len(o))+o)
-			}
-		}
-		forms = next
-	}
-	for i := range forms {
-		forms[i] = forms[i][1:]
-		if prefixed {
-			forms[i] += "/" + length
-		}
-	}
-	return forms[1:]
-}
-
-// padded is r with every octet of three digits, the form of an address written with zeros before its octets; a
-// prefix length after it is kept.
-func padded(r string) func(string) string {
-	return func(found string) string {
-		quad, _, _ := strings.Cut(found, "/")
-		zeros := false
-		for _, o := range strings.Split(quad, ".") {
-			zeros = zeros || len(o) > 1 && o[0] == '0'
-		}
-		addr, length, prefixed := strings.Cut(r, "/")
-		parts := strings.Split(addr, ".")
-		if !zeros || len(parts) != 4 {
-			return r
-		}
-		for i, o := range parts {
-			parts[i] = strings.Repeat("0", max(0, 3-len(o))) + o
-		}
-		if prefixed {
-			return strings.Join(parts, ".") + "/" + length
-		}
-		return strings.Join(parts, ".")
-	}
 }

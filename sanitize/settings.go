@@ -29,9 +29,6 @@ type Settings struct {
 	// tool of each file: lspci, lspci-vvv, lshw.json, dmidecode or sys-devices. Without them an input is one when its files
 	// have those names.
 	Tools map[string]string
-	// EmitMap is a new directory for the identity map, which holds the originals, and MapIn one an earlier run with the
-	// same key wrote, whose originals join the sweep.
-	EmitMap, MapIn string
 	// Trace and Metrics are a recorded trace's directory and an exporter's metrics file, and TraceOut and MetricsOut the
 	// new paths of their outputs. Each is given with its output.
 	Trace, TraceOut, Metrics, MetricsOut string
@@ -68,9 +65,6 @@ func checked(st Settings) (*settings, error) {
 	lim, err := ceilings(st.MaxInput, st.MaxBody)
 	if err != nil {
 		return nil, err
-	}
-	if st.Key == "" && st.MapIn != "" {
-		return nil, exit.Usagef("--map-in requires --key")
 	}
 	if st.TimeShift%time.Second != 0 {
 		return nil, exit.Usagef("time-shift is not in whole seconds")

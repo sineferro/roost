@@ -64,6 +64,11 @@ func standing(e *Emulation) (*Topology, *Hardware) {
 				part(g.Of, g.Firmware)
 			}
 		}
+		for _, x := range r.ADC {
+			for _, in := range x.Channels {
+				h.Signals[in.Signal] = Signal{}
+			}
+		}
 		if r.ESPI != nil {
 			if r.ESPI.Temperature != "" {
 				h.Signals[r.ESPI.Temperature] = Signal{}

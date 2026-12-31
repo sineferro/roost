@@ -82,7 +82,11 @@ func TestRefusedResource(t *testing.T) {
 			b := tree(t, refusing(letters[0], 0), refusing(letters[1], 0), refusing(coll, 3))
 			r, _ := newRun(t, b)
 			r.Auth.Basic = basic
-			wantEnded(t, driven(t, r, b), r.Out.Path, 11, "auth")
+			code, stop := 10, capdir.Stop("session-dropped") // the session was taken after its login
+			if basic {
+				code, stop = 11, "auth"
+			}
+			wantEnded(t, driven(t, r, b), r.Out.Path, code, stop)
 			if n := countRequests(b.Log(), "GET", letters[2]); n != 0 {
 				t.Errorf("the run went on to %s", letters[2])
 			}

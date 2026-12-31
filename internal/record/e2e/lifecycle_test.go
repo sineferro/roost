@@ -589,6 +589,7 @@ func TestLifecycle(t *testing.T) {
 		t.Run("tyto record: TERM drains, a second TERM cuts the held request: exit 13, the stop line names it; the "+
 			"fingerprint on stderr is the one presented", commandCut)
 		t.Run("tyto record: TERM with nothing in flight ends at once, exit 0, a stop line that cuts nothing", commandStop)
+		t.Run("tyto record: a log whose reader has gone changes no exit code", commandReaderGone)
 		t.Run("with no drain given the deadline is the default", func(t *testing.T) {
 			d := startDraining(t, 0, time.Hour, nil)
 			d.cancel()

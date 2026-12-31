@@ -22,6 +22,7 @@ import (
 // ending cleanly in bytes that only begin the password keeps them; and that a held coded body nothing of which
 // decoded has no file.
 func TestUncleanEnds(t *testing.T) {
+	t.Parallel()
 	const echo, root = "/redfish/v1/Echo", "/redfish/v1/"
 	before := func(at string) string { return `{"@odata.id":"` + at + `","D":"` + strings.Repeat("x", 40) }
 	// lineOf runs on a BMC answering target with rule, and gives the error and body file of its line, nil for none.

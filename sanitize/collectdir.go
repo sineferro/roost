@@ -25,7 +25,7 @@ func (c *collector) collect(d *capdir.Dir, read func(capdir.Request) ([]byte, er
 			return err
 		}
 	}
-	fields := []string{cp.Note, cp.PlatformID, cp.Role, cp.Family}
+	fields := append([]string{cp.Note, cp.PlatformID, cp.Role, cp.Family}, cp.Only...)
 	for _, m := range []map[string]string{cp.HostState.Start, cp.HostState.End} {
 		for _, k := range slices.Sorted(maps.Keys(m)) {
 			fields = append(fields, k, m[k])

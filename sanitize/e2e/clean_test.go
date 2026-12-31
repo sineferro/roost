@@ -145,28 +145,26 @@ func fetched(from, pointer, raw string) capdir.Link {
 	return capdir.Link{From: from, Pointer: pointer, Raw: raw, Key: raw, Action: "fetched"}
 }
 
-// withMap sanitizes in with the identity map emitted, and reads the map back.
-func withMap(t *testing.T, in string, extra ...string) (string, ran, []mapLine) {
+// withDrawn sanitizes in, and gives what the run drew too.
+func withDrawn(t *testing.T, in string, extra ...string) (string, ran, []drawnFor) {
 	t.Helper()
-	dir := filepath.Join(t.TempDir(), "map")
-	out, r := sanitized(t, in, testKey, append([]string{"--emit-map", dir}, extra...)...)
-	_, lines := identityMapOf(t, dir)
-	return out, r, lines
+	out, r := sanitized(t, in, testKey, extra...)
+	return out, r, drawnIn(t, r)
 }
 
-// mapEntry is the map's line of class and original.
-func mapEntry(lines []mapLine, class, original string) (mapLine, bool) {
-	i := slices.IndexFunc(lines, func(l mapLine) bool { return l.Class == class && l.Original == original })
+// drawnEntry is what was drawn for the original of class.
+func drawnEntry(lines []drawnFor, class, original string) (drawnFor, bool) {
+	i := slices.IndexFunc(lines, func(l drawnFor) bool { return l.class == class && l.original == original })
 	if i < 0 {
-		return mapLine{}, false
+		return drawnFor{}, false
 	}
 	return lines[i], true
 }
 
-// holdsOriginal says whether a map line's original holds v, case aside.
-func holdsOriginal(lines []mapLine, v string) bool {
-	return slices.ContainsFunc(lines, func(l mapLine) bool {
-		return strings.Contains(strings.ToLower(l.Original), strings.ToLower(v))
+// holdsOriginal says whether an original of lines holds v, case aside.
+func holdsOriginal(lines []drawnFor, v string) bool {
+	return slices.ContainsFunc(lines, func(l drawnFor) bool {
+		return strings.Contains(strings.ToLower(l.original), strings.ToLower(v))
 	})
 }
 
@@ -351,14 +349,14 @@ func TestCleanCaptures(t *testing.T) {
 		doc := jsonText(t, map[string][]string{residueArray: second})
 		rs = append(rs, okJSON(shapeSchema, doc))
 		in := handmade(t, rs, links...)
-		out, r, lines := withMap(t, in, "--keep-logs")
+		out, r, lines := withDrawn(t, in, "--keep-logs")
 		d := openCapture(t, out)
 		pseudo := map[string]string{}
 		var all []string
 		for _, v := range slices.Concat(oem, inv, msg, args) {
 			all = append(all, v[1])
-			l, ok := mapEntry(lines, v[0], v[1])
-			p := l.Pseudonym
+			l, ok := drawnEntry(lines, v[0], v[1])
+			p := l.pseudonym
 			var form bool
 			switch v[0] {
 			case "ip":
@@ -458,7 +456,7 @@ func TestCleanCaptures(t *testing.T) {
 			jsonAt(bios, `{"@odata.type": "#Bios.v1_0_0.Bios", "Oem": {"Rv": {"BootOrder": "`+order+`"}}}`),
 			jsonAt(sys, classify("UUID", ruled)),
 			jsonAt(sys+"/Rv", `{"Oem": {"Rv": {"Order": "`+negative+`", "Nodes": "`+nodes+`"}}}`))
-		out, r, lines := withMap(t, in)
+		out, r, lines := withDrawn(t, in)
 		sameBodies(t, in, out, opt, bios)
 		for _, g := range []string{hw, media, msg} {
 			if holdsOriginal(lines, g) {
@@ -470,8 +468,8 @@ func TestCleanCaptures(t *testing.T) {
 		}
 		got := stringAt(t, decoded(t, bodyFor(t, out, sys+"/Rv")), "/Oem/Rv/Order")
 		for _, g := range []string{disk, glued, bare, ruled} {
-			l, ok := mapEntry(lines, "uuid", g)
-			if !ok || !markedHex(g, l.Pseudonym) || !strings.Contains(got, l.Pseudonym) {
+			l, ok := drawnEntry(lines, "uuid", g)
+			if !ok || !markedHex(g, l.pseudonym) || !strings.Contains(got, l.pseudonym) {
 				t.Errorf("%s outside a vendor node: %+v, the string %q; want it collected and replaced", g, l, got)
 			}
 		}
@@ -632,7 +630,7 @@ func TestCleanCaptures(t *testing.T) {
 				` "RegistryVersion": "`+attrVer+`"}`),
 			okJSON(sys+"/Rv2", `{"Oem": {"Rv": {"Bios": "bios `+bios+` ready", "Registries": "`+msgTail+` and `+attrVer+`"}}}`))
 		in := handmade(t, rs)
-		out, r, lines := withMap(t, in, "--keep-logs")
+		out, r, lines := withDrawn(t, in, "--keep-logs")
 		var urls []string
 		for _, x := range rs {
 			urls = append(urls, x.url)
@@ -649,9 +647,9 @@ func TestCleanCaptures(t *testing.T) {
 		t.Run("a quad one digit from a version is collected, and reported in a verbatim document", func(t *testing.T) {
 			nears := []string{near, "4.10.25.34", "4.10.25.35"}
 			in := handmade(t, versions(at(nears[0], nears[1], nears[2])...))
-			out, r, lines := withMap(t, in, "--keep-logs")
+			out, r, lines := withDrawn(t, in, "--keep-logs")
 			for _, q := range nears {
-				if l, ok := mapEntry(lines, "ip", q); !ok || !inReserved(l.Pseudonym) {
+				if l, ok := drawnEntry(lines, "ip", q); !ok || !inReserved(l.pseudonym) {
 					t.Errorf("%s: %+v; want it collected", q, l)
 				}
 			}
@@ -673,24 +671,24 @@ func TestCleanCaptures(t *testing.T) {
 						` "Id": "RvNest", "Messages": {"RvUp": {"Id": "RvNest.203.0.113.76"}}}`),
 					okJSON(logEntry, `{"@odata.type": "#LogEntry.v1_0_0.LogEntry", "Oem": {"Rv": {"RvVersion": "4.10.25.37"}}}`),
 					okJSON(sys+"/Rv", `{"Oem": {"Rv": {"Note": "at 4.10.25.36 203.0.113.76 4.10.25.37"}}}`)})
-				out, r, lines := withMap(t, in)
+				out, r, lines := withDrawn(t, in)
 				for _, q := range []string{"4.10.25.36", "203.0.113.76", "4.10.25.37"} {
-					if _, ok := mapEntry(lines, "ip", q); !ok {
+					if _, ok := drawnEntry(lines, "ip", q); !ok {
 						t.Errorf("%s is no version, so collected: map %+v", q, lines)
 					}
 				}
-				// The registry is verbatim, and its nested Id is no version tail: the scan reports it there alone.
+				// The registry's nested Id is no version tail, so the quad in it goes.
 				f := outside(reportOf(t, out), fileOf(t, out, "/redfish/v1/Registries/RvNest.json"))
-				if len(f) > 0 || r.code != 1 {
+				if len(f) > 0 || r.code != 0 {
 					t.Errorf("exited %d with %+v outside the registry; want each quad collected", r.code, f)
 				}
 			})
 		t.Run("a version equal to an address a rule collects is replaced everywhere", func(t *testing.T) {
 			eth := manager + "/EthernetInterfaces/1"
 			in := handmade(t, versions(okJSON(eth, `{"IPv4Addresses": [{"Address": "`+fw+`"}]}`)))
-			out, r, lines := withMap(t, in)
-			l, ok := mapEntry(lines, "ip", fw)
-			if !ok || stringAt(t, decoded(t, bodyFor(t, out, manager)), "/FirmwareVersion") != l.Pseudonym {
+			out, r, lines := withDrawn(t, in)
+			l, ok := drawnEntry(lines, "ip", fw)
+			if !ok || stringAt(t, decoded(t, bodyFor(t, out, manager)), "/FirmwareVersion") != l.pseudonym {
 				t.Errorf("the firmware version equal to a collected address became %s; want its pseudonym %+v",
 					bodyFor(t, out, manager), l)
 			}
@@ -730,16 +728,16 @@ func TestCleanCaptures(t *testing.T) {
 		other := `{"@odata.type": "#SoftwareInventory.v1_15_0.SoftwareInventory", "AdditionalVersions": {"Oem": {"Rv": ` +
 			set("41") + `}, "RvCustom": "0E:11:22:33:23:1A", "RvAddr": "203.0.113.43", "RvDeep": ` + set("44") + `},` +
 			` "Oem": {"Rv": ` + set("42") + `}}`
-		nout, nr, lines := withMap(t, small(t, nil, jsonAt(bmc, other)))
+		nout, nr, lines := withDrawn(t, small(t, nil, jsonAt(bmc, other)))
 		for _, c := range [][2]string{{"mac", "0E:11:22:33:23:1A"}, {"ip", "203.0.113.43"}} {
-			if _, ok := mapEntry(lines, c[0], c[1]); !ok {
+			if _, ok := drawnEntry(lines, c[0], c[1]); !ok {
 				t.Errorf("%s under a member the release does not define is not collected as %s", c[1], c[0])
 			}
 		}
 		for _, n := range []string{"41", "42", "44"} {
 			for _, c := range [][2]string{{"ip", "203.0.113." + n}, {"uuid", "6c1b0a3e-1f2d-4c5b-9a8e-7d6c5b4a22" + n},
 				{"serial", "0123456789abcdef0123456789ab22" + n}} {
-				if _, ok := mapEntry(lines, c[0], c[1]); !ok {
+				if _, ok := drawnEntry(lines, c[0], c[1]); !ok {
 					t.Errorf("%s under an Oem child or outside AdditionalVersions is not collected as %s", c[1], c[0])
 				}
 				if left := remaining(t, nout, nr, c[1]); len(left) > 0 {
@@ -835,12 +833,12 @@ func TestCleanCaptures(t *testing.T) {
 			okJSON(sys+"/Media", `{"@odata.type": "#VirtualMedia.v1_6_0.VirtualMedia", "Image": "rvmakers/boot7.img"}`),
 			okJSON(sys+"/Punct", `{"@odata.type": "#VirtualMedia.v1_6_0.VirtualMedia", "ImageName": "rvboot.abc_d"}`)},
 			capdir.Link{From: vm, Pointer: "/Image", Raw: image, Key: image, Action: "skipped", Rule: "image"})
-		out, r, lines := withMap(t, in)
+		out, r, lines := withDrawn(t, in)
 		if left := remaining(t, out, r, "rvinstall", "04_x86", "isos", "rv-media", "rvsitecode", "rvcustomerlongname",
 			"rvimg", "rvmakers", "boot7"); len(left) > 0 {
 			t.Errorf("parts of the image names and path remain: %q", left)
 		}
-		if m, ok := mapEntry(lines, "name", "rvmakers/boot7.img"); !ok || m.Word {
+		if m, ok := drawnEntry(lines, "name", "rvmakers/boot7.img"); !ok || m.word {
 			t.Errorf("an image a Manufacturer value equals: %+v; want a name original that is no word", m)
 		}
 		for u, o := range map[string]string{odd: "rvimg-2.4-rvsitecode", long: "rvboot.rvcustomerlongname",
@@ -849,20 +847,20 @@ func TestCleanCaptures(t *testing.T) {
 				t.Errorf("an image name with no extension became %q", g)
 			}
 		}
-		n, okName := mapEntry(lines, "name", name)
-		p, okPath := mapEntry(lines, "name", path)
+		n, okName := drawnEntry(lines, "name", name)
+		p, okPath := drawnEntry(lines, "name", path)
 		if !okPath {
-			p, okPath = mapEntry(lines, "name", strings.TrimPrefix(path, "/"))
+			p, okPath = drawnEntry(lines, "name", strings.TrimPrefix(path, "/"))
 		}
-		pathPseudo := "/" + strings.TrimPrefix(p.Pseudonym, "/")
-		if !okName || !okPath || n.Shape != "image" || p.Shape != "image" || !imageForm(name, n.Pseudonym) ||
+		pathPseudo := "/" + strings.TrimPrefix(p.pseudonym, "/")
+		if !okName || !okPath || !n.image || !p.image || !imageForm(name, n.pseudonym) ||
 			!imageForm(path, pathPseudo) {
 			t.Errorf("map lines %+v and %+v; want the image name and path name originals of shape image, drawn in it",
 				n, p)
 		}
 		doc := decoded(t, bodyFor(t, out, vm))
 		host, rest, _ := strings.Cut(strings.TrimPrefix(stringAt(t, doc, "/Image"), "https://"), "/")
-		if stringAt(t, doc, "/ImageName") != n.Pseudonym || !inReserved(host) || "/"+rest != pathPseudo {
+		if stringAt(t, doc, "/ImageName") != n.pseudonym || !inReserved(host) || "/"+rest != pathPseudo {
 			t.Errorf("the virtual media became %v; want the name and path their pseudonyms, the host an IP's", doc)
 		}
 		d := openCapture(t, out)
@@ -995,21 +993,21 @@ func TestCleanCaptures(t *testing.T) {
 		in := handmade(t, []reply{okJSON(vm, `{"@odata.type": "#VirtualMedia.v1_6_0.VirtualMedia", "Image": "`+image+`"}`),
 			okJSON(manager, classify("FirmwareVersion", addr))},
 			capdir.Link{From: vm, Pointer: "/Image", Raw: image, Key: image, Action: "skipped", Rule: "image"})
-		out, r, lines := withMap(t, in)
-		l, ok := mapEntry(lines, "ip", addr)
+		out, r, lines := withDrawn(t, in)
+		l, ok := drawnEntry(lines, "ip", addr)
 		got := stringAt(t, decoded(t, bodyFor(t, out, vm)), "/Image")
-		if !ok || !inReserved(l.Pseudonym) || !strings.HasPrefix(got, l.Pseudonym+"/") {
+		if !ok || !inReserved(l.pseudonym) || !strings.HasPrefix(got, l.pseudonym+"/") {
 			t.Errorf("the image became %q, the map %+v; want its address classed as its host, an ip original", got, l)
 		}
 		if d := openCapture(t, out); len(d.Links) != 1 || d.Links[0].Raw != got {
 			t.Errorf("links.jsonl %+v; want the image as its body has it", d.Links)
 		}
-		if g := stringAt(t, decoded(t, bodyFor(t, out, manager)), "/FirmwareVersion"); !ok || g != l.Pseudonym {
+		if g := stringAt(t, decoded(t, bodyFor(t, out, manager)), "/FirmwareVersion"); !ok || g != l.pseudonym {
 			t.Errorf("the version equal to the host became %q; want the host's pseudonym", g)
 		}
 		for _, m := range lines {
-			if m.Shape == "image" && strings.Contains(m.Original, addr) {
-				t.Errorf("the image path original holds the address: %d bytes", len(m.Original))
+			if m.image && strings.Contains(m.original, addr) {
+				t.Errorf("the image path original holds the address: %d bytes", len(m.original))
 			}
 		}
 		if left := remaining(t, out, r, addr); len(left) > 0 {
@@ -1021,17 +1019,17 @@ func TestCleanCaptures(t *testing.T) {
 		for i, v := range images {
 			rs = append(rs, okJSON(vm+strconv.Itoa(i), `{"@odata.type": "#VirtualMedia.v1_6_0.VirtualMedia", "Image": "`+v+`"}`))
 		}
-		_, _, none := withMap(t, handmade(t, rs))
+		_, _, none := withDrawn(t, handmade(t, rs))
 		var whole []string
 		for _, m := range none {
-			if m.Original == "bmc.small.example" {
+			if m.original == "bmc.small.example" {
 				continue // the capture's own target
 			}
-			if m.Shape != "image" {
-				t.Errorf("an image whose first segment names no host added a %s original: %d bytes", m.Class, len(m.Original))
+			if !m.image {
+				t.Errorf("an image whose first segment names no host added a %s original: %d bytes", m.class, len(m.original))
 				continue
 			}
-			whole = append(whole, m.Original)
+			whole = append(whole, m.original)
 		}
 		if slices.Sort(whole); !slices.Equal(whole, slices.Sorted(slices.Values(images))) {
 			t.Errorf("image originals %q; want each whole value", whole)
@@ -1053,16 +1051,16 @@ func TestCleanCaptures(t *testing.T) {
 		in := handmade(t, append(taskReplies(token), okJSON("/redfish/v1/TaskService/Tasks/8",
 			`{"@odata.type": "#Task.v1_7_0.Task", "Id": "8", "TaskMonitor": "`+dir+upper+`"}`)),
 			fetched(task, "/TaskMonitor", dir+token))
-		out, r, lines := withMap(t, in)
+		out, r, lines := withDrawn(t, in)
 		marked := regexp.MustCompile(`^5a5a5a5a[0-9a-f]{32}$`)
-		if u, ok := mapEntry(lines, "session", upper); !ok || !marked.MatchString(u.Pseudonym) {
+		if u, ok := drawnEntry(lines, "session", upper); !ok || !marked.MatchString(u.pseudonym) {
 			t.Errorf("an upper-case token: %+v; want its marked lower-case form", u)
 		}
-		l, ok := mapEntry(lines, "session", token)
-		if !ok || !regexp.MustCompile(`^5a5a5a5a[0-9a-f]{32}$`).MatchString(l.Pseudonym) {
+		l, ok := drawnEntry(lines, "session", token)
+		if !ok || !regexp.MustCompile(`^5a5a5a5a[0-9a-f]{32}$`).MatchString(l.pseudonym) {
 			t.Errorf("the task monitor's segment: %+v; want a session original, its marked lower-case hex form", l)
 		}
-		monitor := dir + l.Pseudonym
+		monitor := dir + l.pseudonym
 		d := openCapture(t, out)
 		ti := lineOf(t, d, task)
 		if g := stringAt(t, bodyAt(t, d, ti), "/TaskMonitor"); g != monitor ||
@@ -1099,9 +1097,9 @@ func TestCleanCaptures(t *testing.T) {
 				` "Count": "8"}}}`),
 		}
 		sin := handmade(t, short)
-		sout, _, slines := withMap(t, sin)
-		if i := slices.IndexFunc(slines, func(m mapLine) bool { return m.Class == "session" }); i >= 0 {
-			t.Errorf("a short, numeric or word segment is a session original: %d bytes", len(slines[i].Original))
+		sout, _, slines := withDrawn(t, sin)
+		if i := slices.IndexFunc(slines, func(m drawnFor) bool { return m.class == "session" }); i >= 0 {
+			t.Errorf("a short, numeric or word segment is a session original: %d bytes", len(slines[i].original))
 		}
 		var urls []string
 		for _, x := range short {
@@ -1312,7 +1310,7 @@ func TestCleanCaptures(t *testing.T) {
 		}
 		// A host name is read case aside.
 		in := handmade(t, hosted("www.w3.org", "redfish.dmtf.org", "REDFISH.DMTF.ORG", "DMTF.org"))
-		out, _, lines := withMap(t, in)
+		out, _, lines := withDrawn(t, in)
 		sameBodies(t, in, out, sys+"/404", sys)
 		d := openCapture(t, out)
 		g := header(d.Requests[lineOf(t, d, sys)].RespHeaders, "Link")
@@ -1329,9 +1327,9 @@ func TestCleanCaptures(t *testing.T) {
 		}
 		hosts := []string{"w3.org.example", "x.dmtf.org", "dmtf.org.example", "rvplanted.example"}
 		nin := handmade(t, hosted(hosts[0], hosts[1], hosts[2], hosts[3]))
-		nout, nr, nlines := withMap(t, nin)
+		nout, nr, nlines := withDrawn(t, nin)
 		for _, h := range hosts {
-			if _, ok := mapEntry(nlines, "name", h); !ok {
+			if _, ok := drawnEntry(nlines, "name", h); !ok {
 				t.Errorf("%s is not classed as a name original", h)
 			}
 		}
@@ -1605,9 +1603,9 @@ func monitorForms(t *testing.T) {
 				`{"@odata.type": "#Task.v1_7_0.Task", "Id": "`+strconv.Itoa(i)+`", "TaskMonitor": "`+u+`"}`))
 		}
 		rs = append(rs, okJSON(sys, `{"Oem": {"Rv": {"Note": "monitor `+strings.Join(tokens, " ")+` done"}}}`))
-		out, r, lines := withMap(t, handmade(t, rs))
+		out, r, lines := withDrawn(t, handmade(t, rs))
 		for _, tok := range tokens {
-			if _, ok := mapEntry(lines, "session", tok); !ok {
+			if _, ok := drawnEntry(lines, "session", tok); !ok {
 				t.Errorf("token %s is not a session original", tok)
 			}
 		}
@@ -1615,8 +1613,8 @@ func monitorForms(t *testing.T) {
 			t.Errorf("%q remain", left)
 		}
 		for _, l := range lines {
-			if l.Class == "session" && !strings.HasPrefix(l.Original, "rvtok") {
-				t.Errorf("a short segment became a session original: %d bytes", len(l.Original))
+			if l.class == "session" && !strings.HasPrefix(l.original, "rvtok") {
+				t.Errorf("a short segment became a session original: %d bytes", len(l.original))
 			}
 		}
 	})
@@ -1635,14 +1633,14 @@ func markedCase(t *testing.T) {
 			parts = append(parts, quoted(v))
 		}
 		in := small(t, nil, jsonAt(sys, `{"Oem": {"Rv": {"V": [`+strings.Join(parts, ", ")+`]}}}`))
-		out, r, lines := withMap(t, in)
+		out, r, lines := withDrawn(t, in)
 		if r.code != 0 {
 			t.Errorf("exited %d with findings %+v; want 0", r.code, reportOf(t, out).Findings)
 		}
 		for _, v := range append(values, "DEADBEEFdeadbeefDEADBEEFdeadbeef") {
-			l, ok := mapEntry(lines, "serial", v)
-			if !ok || !caseMarked(v, l.Pseudonym) || !strings.ContainsAny(l.Pseudonym, "ABCDEF") {
-				t.Errorf("%s became %q (%v); want the marked form in its case", v, l.Pseudonym, ok)
+			l, ok := drawnEntry(lines, "serial", v)
+			if !ok || !caseMarked(v, l.pseudonym) || !strings.ContainsAny(l.pseudonym, "ABCDEF") {
+				t.Errorf("%s became %q (%v); want the marked form in its case", v, l.pseudonym, ok)
 			}
 		}
 	})
@@ -1657,12 +1655,12 @@ func ruleForm(t *testing.T) {
 		var got []string
 		for _, rs := range [][]reply{{okJSON(sys, serial), okJSON(sys+"/a", note)},
 			{okJSON(sys+"/a", note), okJSON(sys, serial)}} {
-			_, r, lines := withMap(t, handmade(t, rs))
-			l, ok := mapEntry(lines, "serial", h)
-			if !ok || r.code != 0 || strings.HasPrefix(l.Pseudonym, "5a5a5a5a") || l.Shaped {
+			_, r, lines := withDrawn(t, handmade(t, rs))
+			l, ok := drawnEntry(lines, "serial", h)
+			if !ok || r.code != 0 || strings.HasPrefix(l.pseudonym, "5a5a5a5a") || l.shaped {
 				t.Errorf("exit %d, line %+v; want the rule's form", r.code, l)
 			}
-			got = append(got, l.Pseudonym)
+			got = append(got, l.pseudonym)
 		}
 		if got[0] != got[1] {
 			t.Errorf("pseudonyms %q depend on the order read", got)
@@ -1801,7 +1799,7 @@ func imageForms(t *testing.T) {
 			rs = append(rs, okJSON(vm+strconv.Itoa(i), `{`+vmT+`, "Image": "`+v+`"}`))
 		}
 		rs = append(rs, okJSON(manager, classify("FirmwareVersion", "10.20.30.50")))
-		out, r, lines := withMap(t, handmade(t, rs))
+		out, r, lines := withDrawn(t, handmade(t, rs))
 		if r.code != 0 {
 			t.Errorf("exited %d with findings %+v; want 0", r.code, reportOf(t, out).Findings)
 		}
@@ -1809,7 +1807,7 @@ func imageForms(t *testing.T) {
 			t.Errorf("%q remain", left)
 		}
 		for _, p := range []string{"rvdir3/rvc.iso", "rvdir7/rvg.iso"} {
-			if l, ok := mapEntry(lines, "name", p); !ok || l.Shape != "image" {
+			if l, ok := drawnEntry(lines, "name", p); !ok || !l.image {
 				t.Errorf("the path after the host is no image original: %+v", l)
 			}
 		}
@@ -1837,7 +1835,7 @@ func guidBoundary(t *testing.T) {
 		const g1, g2 = "5c3f9a1e-7d2b-4e8f-9a0c-1b2d3e4f5a63", "5c3f9a1e-7d2b-4e8f-9a0c-1b2d3e4f5a64"
 		in := ipmiDir(t, map[string]string{"sdr": "Boot Path        | PciRoot(0x0)/VenHw(" + g1 + ") | ok\n" +
 			"Boot Disk        | HD(1,GPT," + g2 + ") | ok\n"})
-		out, r, lines := withMap(t, in)
+		out, r, lines := withDrawn(t, in)
 		if holdsOriginal(lines, g1) || !holdsOriginal(lines, g2) {
 			t.Errorf("map %+v; want only the GUID outside the vendor node", lines)
 		}
@@ -1876,13 +1874,13 @@ func imageOutside(t *testing.T) {
 			okJSON("/redfish/v1/Managers/1/VirtualMedia/CD1", `{"@odata.type": "#VirtualMedia.v1_6_0.VirtualMedia", `+
 				`"Image": "rvimages/rvboot.iso"}`),
 		})
-		out, _, lines := withMap(t, in)
+		out, _, lines := withDrawn(t, in)
 		for _, l := range lines {
-			if l.Shape == "image" && l.Original != "rvimages/rvboot.iso" {
-				t.Errorf("an image original from outside VirtualMedia: %d bytes", len(l.Original))
+			if l.image && l.original != "rvimages/rvboot.iso" {
+				t.Errorf("an image original from outside VirtualMedia: %d bytes", len(l.original))
 			}
 		}
-		if _, ok := mapEntry(lines, "name", "rvimages/rvboot.iso"); !ok {
+		if _, ok := drawnEntry(lines, "name", "rvimages/rvboot.iso"); !ok {
 			t.Error("the VirtualMedia image is no original")
 		}
 		if g := stringAt(t, decoded(t, bodyFor(t, out, "/redfish/v1/Chassis/1")), "/Name"); g != "primary" {
@@ -1903,17 +1901,17 @@ func absoluteImages(t *testing.T) {
 		for i, v := range images {
 			rs = append(rs, okJSON(vm+string(rune('0'+i)), `{`+vmT+`, "Image": "`+v+`"}`))
 		}
-		out, r, lines := withMap(t, handmade(t, rs))
+		out, r, lines := withDrawn(t, handmade(t, rs))
 		if left := remaining(t, out, r, "rv.user9", "rvuser8", "rvuser7", "rvhost9", "rvhost8", "rvhost6",
 			"10.20.30.77", "rvdir9", "rvdir6"); r.code != 0 || len(left) > 0 {
 			t.Errorf("exit %d, %q remain; want users, hosts and paths replaced", r.code, left)
 		}
 		for _, p := range []string{"rvdir9/rvi.iso", "rvdir6/rvf.iso"} {
-			if l, ok := mapEntry(lines, "name", p); !ok || l.Shape != "image" {
+			if l, ok := drawnEntry(lines, "name", p); !ok || !l.image {
 				t.Errorf("the path after the host is no image original: %+v", l)
 			}
 		}
-		if _, ok := mapEntry(lines, "account", "rvuser8"); !ok {
+		if _, ok := drawnEntry(lines, "account", "rvuser8"); !ok {
 			t.Error("the user is no account original")
 		}
 	})
@@ -1942,8 +1940,8 @@ func monitorParameters(t *testing.T) {
 		const token = "rvtokenabcdefghijklmnopqrstuvwxyz1"
 		in := handmade(t, []reply{okJSON("/redfish/v1/TaskService/Tasks/1", `{"@odata.type": "#Task.v1_7_0.Task", "Id": "1", `+
 			`"TaskMonitor": "/redfish/v1/TaskService/TaskMonitors/`+token+`;jsessionid=rvsess1"}`)})
-		out, r, lines := withMap(t, in)
-		if _, ok := mapEntry(lines, "session", token); !ok || r.code != 0 || len(remaining(t, out, r, token)) > 0 {
+		out, r, lines := withDrawn(t, in)
+		if _, ok := drawnEntry(lines, "session", token); !ok || r.code != 0 || len(remaining(t, out, r, token)) > 0 {
 			t.Errorf("exit %d, map %+v; want the token a session original and replaced", r.code, lines)
 		}
 	})
@@ -1991,10 +1989,10 @@ func invalidMail(t *testing.T) {
 func gluedGUID(t *testing.T) {
 	t.Run("a GUID glued to a prefix in a boot order is no bare MAC", func(t *testing.T) {
 		const order = "Boot0001 x-9C1E5A37-2B4D-4F68-8A0B-3C5D7E9F2201 y"
-		_, _, lines := withMap(t, small(t, nil, jsonAt(sys, `{"Boot": {"BootOrder": ["`+order+`"]}}`)))
+		_, _, lines := withDrawn(t, small(t, nil, jsonAt(sys, `{"Boot": {"BootOrder": ["`+order+`"]}}`)))
 		for _, l := range lines {
-			if l.Class == "mac" {
-				t.Errorf("a MAC original from the GUID: %d bytes", len(l.Original))
+			if l.class == "mac" {
+				t.Errorf("a MAC original from the GUID: %d bytes", len(l.original))
 			}
 		}
 	})
@@ -2094,7 +2092,7 @@ func TestGluedOriginals(t *testing.T) {
 			decimal, host, word, v6     = "02:00:00:12:34:56", "rvgl.lab.example", "admin", "2001:db8:77::5"
 			short, letters, digits      = "Xy7k9", "hunterlemon", "8675309"
 			label, prefix, inner, part  = "rvquill", "rvquil", "rvmarlin", "vmarli"
-			six, sixDigits, escaped     = "public", "123456", "Wq5esc9"
+			six, sixDigits, escaped     = "rvteal", "123456", "Wq5esc9"
 			account, secretFirst, many  = "quietharbor", "stillmeadow", "Zq81fz"
 		)
 		type glued struct {

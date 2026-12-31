@@ -798,6 +798,60 @@ func TestCommandEnd(t *testing.T) {
 	})
 }
 
+// A log whose reader has gone, as head's has or tee's at a Ctrl-C that both get, does not end the run before its logout.
+func TestReaderGone(t *testing.T) {
+	const hold = time.Minute
+	noLinks := "{" // the run logs a warning of it
+	for _, c := range []struct {
+		name string
+		then func(t *testing.T, b *bmc, child *exec.Cmd)
+		code int
+		stop capdir.Stop
+	}{
+		{"the run goes on", func(_ *testing.T, b *bmc, _ *exec.Cmd) { b.clk.Advance(hold) }, 0, capdir.StopComplete},
+		{"an interrupt that ended the reader too", func(t *testing.T, _ *bmc, child *exec.Cmd) {
+			testkit.Must(t, child.Process.Signal(syscall.SIGINT))
+		}, 10, capdir.StopSignal},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			b := serve(t, func(sc *stubbmc.Script) {
+				held := jsonAnswer("GET", "/redfish/v1/odata", 0, noLinks)
+				held.Respond.Delay = hold
+				sc.Rules = append(sc.Rules, held)
+			})
+			log, stderr, err := os.Pipe()
+			testkit.Must(t, err)
+			defer log.Close()
+			child, done, out := started(t, b, stderr)
+			testkit.Must(t, stderr.Close())
+			until(t, b, done, "the held request", sent("GET", "/redfish/v1/odata"))
+			select {
+			case <-b.delays:
+			case err := <-done:
+				t.Fatalf("the command ended before the held answer: %v", err)
+			case <-time.After(wallLimit(t)):
+				t.Fatal("the stub held no answer")
+			}
+			testkit.Must(t, log.Close())
+			c.then(t, b, child)
+			select {
+			case <-done:
+			case <-time.After(wallLimit(t)):
+				t.Fatal("the command did not end")
+			}
+			if code := child.ProcessState.ExitCode(); code != c.code {
+				t.Errorf("the command ended %v, want exit %d", child.ProcessState, c.code)
+			}
+			if !sent("DELETE", session1)(b.Log()) {
+				t.Error("no logout was sent")
+			}
+			if got := captureOf(t, out); got.Stop != c.stop || got.Logout != "ok" {
+				t.Errorf("capture.json stop %q, logout %q; want %q, ok", got.Stop, got.Logout, c.stop)
+			}
+		})
+	}
+}
+
 // started runs the command in a child process against b, its standard error to stderr, and returns
 // it, a channel that yields when it ends, and its output directory.
 func started(t *testing.T, b *bmc, stderr io.Writer) (*exec.Cmd, <-chan error, string) {

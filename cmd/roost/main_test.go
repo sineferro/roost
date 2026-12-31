@@ -129,6 +129,7 @@ func TestTytosVariables(t *testing.T) {
 		"scaffold":         one,
 		"gaps":             one,
 		"pci":              one,
+		"layout":           one,
 		"record":           "",
 		"check":            one,
 	} {
@@ -206,6 +207,7 @@ func commandsOf(guide string) (out []guided) {
 
 // The guide builds a roost from nothing: each of its commands prints what the guide shows, and none fails unseen.
 func TestFirstRoostGuide(t *testing.T) {
+	t.Parallel()
 	guide, err := os.ReadFile("../../docs/guides/first-roost.md")
 	testkit.Must(t, err)
 	dir := t.TempDir()

@@ -135,6 +135,7 @@ type killPoint struct {
 func (k killPoint) String() string { return fmt.Sprintf("%s %d", k.event, k.seq) }
 
 func TestResumeAnywhere(t *testing.T) {
+	t.Parallel()
 	t.Run("T-CAP-077", func(t *testing.T) {
 		cert, _ := testCertificate(t)
 		tree := anywhereTree(t)
@@ -345,14 +346,20 @@ func killedAndResumed(t *testing.T, tree string, cert tls.Certificate, lines []c
 		stale = []string{killed.URL}
 	}
 	before := len(b.Log())
-	if res := resumedAt(t, b, out); res.sum.Exit != 0 || res.err != nil || res.sum.Logout != nil {
-		t.Fatalf("the resume = %v, want exit 0, nothing reported", res)
+	code := 0
+	answered := slices.ContainsFunc(got, func(l capdir.Request) bool { return l.Method == "POST" })
+	if !answered && countRequests(b.Log(), "POST", coll) > 0 {
+		code = 12 // its login went out, and no line tells of the session
+	}
+	if res := resumedAt(t, b, out); res.sum.Exit != code || res.err != nil || (res.sum.Logout != nil) != (code == 12) {
+		t.Fatalf("the resume = %v, want exit %d, a session reported only with 12", res, code)
 	}
 	interrupted := killed.Phase == "probe"
 	expect := want
 	if interrupted {
 		expect = interruptedAt(want, lost)
 	}
+	expect.capture.Exit = code
 	d := readOut(t, capture.Dir{Path: out})
 	view := projected(d)
 	if leaked {

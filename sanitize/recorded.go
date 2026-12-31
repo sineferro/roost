@@ -38,7 +38,7 @@ const (
 // ErrReportVersion is the refusal of a report of a version past those this build reads.
 var ErrReportVersion = errors.New("the report beside --in is of a version that this build does not read; a later release may")
 
-// ErrScheme is the refusal of a report, a stamp or an identity map whose pseudonyms were drawn by a scheme past this build's.
+// ErrScheme is the refusal of a report or a stamp whose pseudonyms were drawn by a scheme past this build's.
 var ErrScheme = errors.New("pseudonyms were drawn by a scheme that this build does not have; a later release may")
 
 // laterScheme is ErrScheme for what gives the scheme.
@@ -57,12 +57,13 @@ type recorded struct {
 	rules   []rules.Info
 	macs    []string
 	guids   []string
+	urls    []string
 	draw    identity.Draw
 }
 
-// recordedBeside is what the report beside the output at in tells, and whether there is one. An output made with its report
-// elsewhere has none beside it.
-func recordedBeside(in string) (recorded, bool, error) {
+// recordedBeside is what the report beside the output at in tells, where a fill gave the values given, and whether there is one.
+// An output made with its report elsewhere has none beside it.
+func recordedBeside(in string, given filledValues) (recorded, bool, error) {
 	abs, err := filepath.Abs(in)
 	if err != nil {
 		return recorded{}, false, errReport
@@ -78,12 +79,12 @@ func recordedBeside(in string) (recorded, bool, error) {
 	if info, err := f.Stat(); err != nil || !info.Mode().IsRegular() {
 		return recorded{}, false, errReport
 	}
-	rec, err := readRecorded(io.LimitReader(f, maxReport))
+	rec, err := readRecorded(io.LimitReader(f, maxReport), given)
 	return rec, err == nil, err
 }
 
 // readRecorded is what the report r holds, if it lists it as a run does.
-func readRecorded(r io.Reader) (recorded, error) {
+func readRecorded(r io.Reader, given filledValues) (recorded, error) {
 	rec, err := listed(json.NewDecoder(r))
 	if err == nil && rec.version > reportVersion {
 		return recorded{}, ErrReportVersion
@@ -92,15 +93,17 @@ func readRecorded(r io.Reader) (recorded, error) {
 		return recorded{}, laterScheme("report")
 	}
 	if err != nil || rec.version < plainReport || !plausible(rec.rules) ||
-		!drawnBy(drawnMAC, rec.macs) || !drawnBy(drawnGUID, rec.guids) {
+		!drawnBy(drawnMAC, rec.macs, given) || !drawnBy(drawnGUID, rec.guids, nil) ||
+		len(rec.urls) > maxValues {
 		return recorded{}, errReport
 	}
 	return rec, nil
 }
 
-// drawnBy says whether a report's list of pseudonyms is one that a run writes, each of a form.
-func drawnBy(form *regexp.Regexp, list []string) bool {
-	return len(list) <= maxValues && !slices.ContainsFunc(list, func(p string) bool { return !form.MatchString(p) })
+// drawnBy says whether a report's list of pseudonyms is one that a run writes, each of a form or given.
+func drawnBy(form *regexp.Regexp, list []string, given filledValues) bool {
+	return len(list) <= maxValues &&
+		!slices.ContainsFunc(list, func(p string) bool { return !form.MatchString(p) && !given.is(p) })
 }
 
 // listed is the values of the report's members that a verify reads, found without holding the members around them.
@@ -127,6 +130,8 @@ func listed(dec *json.Decoder) (recorded, error) {
 			err = dec.Decode(&rec.macs)
 		case "guids":
 			err = dec.Decode(&rec.guids)
+		case "urls":
+			err = dec.Decode(&rec.urls)
 		case "pseudonyms":
 			err = dec.Decode(&rec.draw)
 		default:

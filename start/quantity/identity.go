@@ -181,8 +181,8 @@ func (f fact) value(s string) string {
 		digits = hwid.GUIDDigits
 	}
 	d := hwid.ReadIn(s, digits)
-	if f == macFact && d != "" && strings.IndexByte("13579bdf", d[1]) >= 0 {
-		return "" // a group's address is no port's own
+	if a, _ := d.Address(); a.Group() {
+		return "" // a group's address is no card's own, and nor is a GUID made from one
 	}
 	return string(d)
 }
@@ -230,7 +230,7 @@ func Identities(rs []Resource, show func() Shown, t Table, rows []platform.State
 	if !NamesPart(rows, has) {
 		return nil
 	}
-	x := &identities{bound: sources(rs, rows), owner: map[string]string{}, keys: map[statekey.Key][]shown{},
+	x := &identities{bound: Bindings(rs, rows), owner: map[string]string{}, keys: map[statekey.Key][]shown{},
 		not: map[statekey.Key]bool{}, by: map[text][]shown{}, owners: map[text]string{}, serials: map[string][]string{}}
 	for at, r := range x.bound {
 		k, _ := r.Source.Key()

@@ -5,8 +5,13 @@ package cli
 import (
 	"bytes"
 	"context"
+	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/spf13/cobra"
 
 	"github.com/sineferro/roost/program/config"
 )
@@ -57,5 +62,45 @@ func TestRunAlone(t *testing.T) {
 	if code := Run(context.Background(), root, nil, nil, &stdout, &stderr); code != 0 || stderr.Len() != 0 ||
 		!strings.HasPrefix(stdout.String(), "usage: prog act\n") {
 		t.Errorf("exit %d, stdout %q, stderr %q; want 0 and the help", code, stdout.String(), stderr.String())
+	}
+}
+
+// What a shell asks of the program as somebody types holds what was typed so far, a secret given in the wrong place too:
+// no stream repeats it, the process's own standard error included.
+func TestCompletionRepeatsNothing(t *testing.T) {
+	for _, request := range []string{cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd} {
+		for _, typed := range [][]string{{"act", "--bogus=hunter2", ""}, {"hunter2", ""}} {
+			own, err := os.Create(filepath.Join(t.TempDir(), "stderr"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			saved := os.Stderr
+			os.Stderr = own
+			var stdout, stderr bytes.Buffer
+			root := New(config.Program{Name: "prog", Env: "PROG_"}, "usage: prog act", []Tool{{Use: "act"}}, nil)
+			Run(context.Background(), root, append([]string{request}, typed...), nil, &stdout, &stderr)
+			restored := os.Stderr == own
+			os.Stderr = saved
+			written, err := os.ReadFile(own.Name())
+			if err = errors.Join(err, own.Close()); err != nil {
+				t.Fatal(err)
+			}
+			if all := stdout.String() + stderr.String() + string(written); strings.Contains(all, "hunter2") || !restored {
+				t.Errorf("%s %q: stdout %q, stderr %q, the process's own %q; want nothing typed on any, and its own put back: %v",
+					request, typed, stdout.String(), stderr.String(), written, restored)
+			}
+		}
+	}
+}
+
+// What the help command offers are the commands that the help itself lists.
+func TestCompletionOffersNoHiddenCommand(t *testing.T) {
+	root := New(config.Program{Name: "prog", Env: "PROG_"}, "usage: prog act", []Tool{{Use: "act", Short: "Do it"}}, nil)
+	root.AddCommand(&cobra.Command{Use: "secret", Hidden: true, Run: func(*cobra.Command, []string) {}})
+	var stdout, stderr bytes.Buffer
+	args := []string{cobra.ShellCompRequestCmd, "help", ""}
+	if code := Run(context.Background(), root, args, nil, &stdout, &stderr); code != 0 ||
+		!strings.HasPrefix(stdout.String(), "act\tDo it\n") || strings.Contains(stdout.String(), "secret") {
+		t.Errorf("exit %d, stdout %q; want act offered and the hidden command not", code, stdout.String())
 	}
 }

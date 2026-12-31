@@ -46,10 +46,10 @@ type info struct {
 	composite, multiline bool
 	// admits says a value is well formed for the class, so collection may take it: nil, always.
 	admits func(value string) bool
-	// canon keys an original in an identity map, and is the value as written when nil; spelling tells two spellings
+	// canon tells two originals of a run apart, and is the value as written when nil; spelling tells two spellings
 	// of a value apart for a replica's draw, and held is the form under which a replica holds a pseudonym, so no
-	// other draws it, both lower case when nil. They differ for names and addresses, whose two maps and one draw
-	// have kept their own keys.
+	// other draws it, both lower case when nil. They differ for names and addresses, each
+	// of which keeps its own.
 	canon, spelling, held func(value string) string
 	// drawn says a text is a pseudonym of the class, which the scan does not report.
 	drawn func(text string) bool
@@ -122,7 +122,7 @@ func (c Class) Admits(value string) bool {
 	return true
 }
 
-// Canon is the key of an original of the class in an identity map.
+// Canon is what two spellings of an original of the class have in common.
 func (c Class) Canon(value string) string {
 	if f := c.info().canon; f != nil {
 		return f(value)
@@ -223,14 +223,7 @@ func drawSerial(d *drawer, v Original) (string, error) {
 	if !ok || v.Class != Serial || v.Number && strings.Contains(string(digits), "e") {
 		return d.spelled(v)
 	}
-	p, err := d.guid(v, digits)
-	if held, ok := d.o.Held[v.Value]; err != nil || !ok || held == p {
-		return p, err
-	}
-	if before, err := d.spelled(v); err != nil || before == d.o.Held[v.Value] {
-		return before, err
-	}
-	return p, nil
+	return d.guid(v, digits)
 }
 
 // guid draws a GUID from its digits alone, so that it has one pseudonym however it is spelled. One made from a MAC address has
@@ -298,22 +291,21 @@ func (d *drawer) madeFrom(mac, digits hwid.Digits) string {
 	return string(a.As(digits))
 }
 
-// spelled draws a serial or a session from its text as it is written, as a GUID was too before it was drawn from its digits.
+// spelled draws a serial or a session from its text as it is written.
 func (d *drawer) spelled(v Original) (string, error) {
 	return d.unique(v.Class, ck{v.Class, v.Prefix + "\x00" + v.Value, v.Number}, func(n int) string {
 		if v.Shaped && (v.Class == Session || hexRun(v.Value)) {
 			return markedHex(d.key, v, n)
 		}
-		p := serial(d.key, v, n, allLetters)
-		if v.Class != Serial || d.o.Held[v.Value] == p {
-			return p
+		if v.Class != Serial {
+			return serial(d.key, v, n, allLetters)
 		}
 		if r, ok := wrappedHex(d.key, v, n); ok {
 			return r
 		}
 		mark, digits, ok := hexID(v.Value)
 		if !ok {
-			return p
+			return serial(d.key, v, n, allLetters)
 		}
 		bare := v
 		bare.Value, bare.Prefix = digits, strings.TrimPrefix(v.Prefix, mark)

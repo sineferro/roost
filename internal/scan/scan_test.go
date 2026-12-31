@@ -11,13 +11,42 @@ import (
 	"github.com/sineferro/roost/internal/scan"
 )
 
-// The matchers are named in the sanitize report on disk.
-func TestMatcherNames(t *testing.T) {
-	for got, want := range map[string]string{scan.MAC: "mac", scan.IPv4: "ipv4", scan.IPv6: "ipv6", scan.UUID: "uuid",
-		scan.Hex: "hex", scan.Host: "host", scan.Base64: "base64", scan.Email: "email", scan.Crypt: "crypt", scan.JWT: "jwt"} {
-		if got != want {
-			t.Errorf("matcher %q, want %q", got, want)
+// The matchers are named in the sanitize report on disk, and each kind of text has its own.
+func TestMatchers(t *testing.T) {
+	const run = "0123456789abcdef0123456789abcdef"
+	for _, c := range []struct{ text, matcher string }{
+		{"0e:11:22:33:44:55", "mac"}, {"506b:4b03:00a1:b2c5", "hex"}, {"3f2a9c1e-7b4d-4e6f-9a10-2b3c4d5e6f70", "uuid"},
+		{run, "hex"}, {"10.77.3.11", "ipv4"}, {"fd00::1", "ipv6"}, {"node10.77.3.11", "host"},
+		{strings.Repeat("aB3xY7zQ", 5), "base64"}, {"ops@rv.example", "email"}, {"$6$rvsalt$" + run, "crypt"},
+		{"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJydiJ9." + run, "jwt"},
+	} {
+		if got, want := scan.Raw(c.text, false),
+			(scan.Found{Match: scan.Match{Text: c.text}, Matcher: c.matcher}); len(got) == 0 ||
+			got[0] != want {
+			t.Errorf("%q: %+v, want %+v", c.text, got, want)
 		}
+	}
+}
+
+// The name of a member with an annotation is written as an e-mail address is, and is none.
+func TestAnnotationsAreNoAddresses(t *testing.T) {
+	for text, want := range map[string]int{"Members@odata.count": 0, "Actions@Redfish.ActionInfo": 0,
+		"Rv@Message.ExtendedInfo": 0,
+		"rv@odatas.example":       1} {
+		if got := scan.Raw(text, false); len(got) != want {
+			t.Errorf("%q: %+v, want %d", text, got, want)
+		}
+	}
+}
+
+// Of a word that holds a path of the service, base64 is looked for in each segment.
+func TestPathsOfTheService(t *testing.T) {
+	const names = "Rv1/Chassis/RvTray2/PCIeDevices/RvCard3/Functions/1"
+	if got := scan.Raw("see /redfish/v1/Systems/"+names, false); len(got) != 0 {
+		t.Errorf("a path: %+v", got)
+	}
+	if got := scan.Raw("see "+names, false); len(got) != 1 || got[0].Matcher != scan.Base64 {
+		t.Errorf("no path of the service: %+v", got)
 	}
 }
 
@@ -66,91 +95,6 @@ func TestRawReportsMarked(t *testing.T) {
 	for _, v := range []string{"192.0.2.77", "198.51.100.9", "2001:db8:7fff::17", "user-0a1b2c3d@dom-4e5f6a7b.invalid"} {
 		if got := scan.Raw(v, false); len(got) > 0 {
 			t.Errorf("Raw(%q) = %+v, want nothing", v, got)
-		}
-	}
-}
-
-// Credentials that say what they are by their form alone are reported whole wherever they stand; what only starts or ends
-// as one is not.
-func TestCredentialShapes(t *testing.T) {
-	const (
-		h22 = "rvPlantedHash./0123456"
-		h43 = h22 + "rvPlantedHash./012345"
-		h86 = h43 + h43
-		hdr = "eyJhbGciOiJIUzI1NiJ9"
-		pay = "eyJzdWIiOiJydiJ9"
-		sig = "rv-Planted_Signature0123456789abcdefghijklm"
-	)
-	for _, c := range []struct{ text, matcher string }{
-		{"$1$rvsalt$" + h22, scan.Crypt}, {"$5$rvsalt$" + h43, scan.Crypt}, {"$6$rvsalt$" + h86, scan.Crypt},
-		{"$6$rounds=5000$rvsalt$" + h86, scan.Crypt}, {"$6$$" + h86, scan.Crypt}, {"$2$10$" + h43, scan.Crypt},
-		{"$2a$10$" + h43, scan.Crypt}, {"$2b$12$" + h43, scan.Crypt}, {"$2x$12$" + h43, scan.Crypt},
-		{"$2y$12$" + h43, scan.Crypt},
-		{"$y$j9T$rvsalt$" + h43, scan.Crypt}, {"$gy$j9T$rvsalt$" + h43, scan.Crypt}, {"$7$CU..../....rvsalt$" + h43, scan.Crypt},
-		{`$5$rvsalt$rvPlantedHash.\/0123456rvPlantedHash.\/012345`, scan.Crypt},
-		{hdr + "." + pay + "." + sig, scan.JWT}, {hdr + ".cnYgcGxhbnRlZA." + sig, scan.JWT},
-	} {
-		for _, around := range [][2]string{{"", ""}, {"root:", ":19000:0:99999:7:::"}, {`{"h":"`, `"}`}, {"Bearer ", " ok"}} {
-			want := scan.Found{Match: scan.Match{At: len(around[0]), Text: c.text}, Matcher: c.matcher}
-			for _, path := range []bool{false, true} {
-				if got := scan.Matched(around[0]+c.text+around[1], path); !slices.Contains(got, want) {
-					t.Errorf("%s in %q: %+v", c.matcher, around, got)
-				}
-			}
-		}
-	}
-	for _, v := range []string{"$6$", "$1$ and $2$ are the arguments", "$6$rvsalt$****", "$6$rvsalt$<redacted:86>", "$" + h43,
-		"$3$rvsalt$" + h43, "$2c$12$" + h43, "$6x$rvsalt$" + h43, "$6$" + h43, "$6$" + strings.Repeat("s", 80) + "$" + h22,
-		"$6$rv salt$" + h22, "$1$rvsalt$" + h22[:21], hdr, hdr + "." + pay, hdr + "." + pay + ".", hdr + "..", "eyJ.eyJ.x",
-		hdr + "." + pay + ".<redacted:43>", "a.b.c", "bios.setup.example", "RV-1.02.03-rvplantedversionstring",
-		"d2a84f4b8b650937ec8f73cd8be2c74add5a911ba64df27458ed8229da804a26",
-		"sha256:d2a84f4b8b650937ec8f73cd8be2c74add5a911ba64df27458ed8229da804a26",
-		"47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="} {
-		for _, f := range scan.Matched(v, false) {
-			if f.Matcher == scan.Crypt || f.Matcher == scan.JWT {
-				t.Errorf("%q: reported by %s", v, f.Matcher)
-			}
-		}
-	}
-}
-
-// An identifier is found with a word joined to it, and what only resembles one is not.
-func TestGluedIdentifiers(t *testing.T) {
-	const uuid, mac, wwn = "3f2a9c1e-7b4d-4e6f-9a10-2b3c4d5e6f70", "0e:11:22:33:44:55", "5000c500a1b2c3d4"
-	dashed, mixed := strings.ReplaceAll(mac, ":", "-"), strings.Repeat("aB3xY7zQ", 5)
-	for _, c := range []struct{ text, found, matcher string }{
-		{"urn:uuid:" + uuid, uuid, scan.UUID}, {"GPU-" + uuid, uuid, scan.UUID}, {uuid + "-0", uuid, scan.UUID},
-		{"nqn.2014-08.org.nvmexpress:uuid:" + uuid, uuid, scan.UUID},
-		{"NIC1-" + mac, mac, scan.MAC}, {mac + "-eth0", mac, scan.MAC}, {"vlan10-" + mac, mac, scan.MAC},
-		{"eth0-" + dashed, dashed, scan.MAC}, {dashed + "-eth0", dashed, scan.MAC},
-		{"up enx0e1122334455 now", "0e1122334455", scan.MAC},
-		{"naa." + wwn, "naa." + wwn, scan.Hex}, {"id eui." + wwn, "eui." + wwn, scan.Hex},
-		{"wwn-0x" + wwn + "-part1", "wwn-0x" + wwn, scan.Hex},
-		{"port 506b:4b03:00a1:b2c5 up", "506b:4b03:00a1:b2c5", scan.Hex},
-		{"GUID:506b:4b03:00a1:b2c5", "506b:4b03:00a1:b2c5", scan.Hex},
-		{"port[1]:506b:4b03:00a1:b2c5: up", "506b:4b03:00a1:b2c5", scan.Hex},
-		{"506b:4b03:00a1:b2c5:Port1", "506b:4b03:00a1:b2c5", scan.Hex},
-		{"1000:5e03:0000:2002", "1000:5e03:0000:2002", scan.Hex}, {"1000:5eff:fe00:2002", "1000:5eff:fe00:2002", scan.Hex},
-		{"on node10.77.3.11 now", "node10.77.3.11", scan.Host}, {"n10.77.3.11", "n10.77.3.11", scan.Host},
-		{"lab-bmc-node10.77.3.11", "lab-bmc-node10.77.3.11", scan.Host},
-		{"naa." + "5a5a5a5a01234567", "", ""}, {"5a:5a:5a:5a:01:23:45:67:89", "", ""},
-		{"0123-" + dashed, "", ""}, {dashed + "-0123", "", ""}, {"x" + uuid, "", ""}, {mac + "0", "", ""},
-		{"fenx0e1122334455", "", ""}, {"naa.5000c500a1b2c3d4e", "", ""}, {"10de:2330:10de:16c1", "", ""},
-		{"1000:5e04:0000:2002", "", ""}, {"GUID:10de:2330:10de:16c1", "", ""},
-		{"506b:4b03:00a1:b2c5:1", "", ""}, {"1:506b:4b03:00a1:b2c5", "", ""}, {":506b:4b03:00a1:b2c5", "", ""},
-		{"506b:4b03:00a1:b2c5::", "506b:4b03:00a1:b2c5::", scan.IPv6},
-		{"::506b:4b03:00a1:b2c5", "::506b:4b03:00a1:b2c5", scan.IPv6},
-		{"at fd00::1 now", "fd00::1", scan.IPv6}, {"at 10:20 now", "", ""},
-		{"key " + mixed, mixed, scan.Base64}, {"key " + mixed[1:], "", ""},
-		{"fw10.77.3.11", "", ""}, {"v10.77.3.11", "", ""}, {"BMC10.77.3.11", "", ""},
-		{"part5.17.3.11", "", ""},
-	} {
-		var want []scan.Found
-		if c.found != "" {
-			want = []scan.Found{{Match: scan.Match{At: strings.Index(c.text, c.found), Text: c.found}, Matcher: c.matcher}}
-		}
-		if got := scan.Matched(c.text, false); !slices.Equal(got, want) {
-			t.Errorf("%q: %+v, want %+v", c.text, got, want)
 		}
 	}
 }

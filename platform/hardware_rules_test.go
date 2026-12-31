@@ -122,8 +122,9 @@ func TestGuardKeys(t *testing.T) {
 	hw := strings.Replace(base["hardware.yaml"], "wiring:\n",
 		"links: {psu1: {width: 4}}\nhosts: {host: {noBoot: Stuck}}\nwiring:\n", 1)
 	const guard = `"mirror(node.power) == main"`
-	for key, word := range map[string]string{"q:anything": "1", "host.power": "on", "gpu1.power": "on", "host.boot-progress": "x",
-		"host.boot-progress-since": "x", "host.resets": "1", "host.clock-offset": "0", "host.boot-enabled": "once",
+	for key, word := range map[string]string{"q:gpu1.temp": "1", "host.power": "on", "gpu1.power": "on",
+		"host.boot-progress": "x", "host.boot-progress-since": "x", "host.resets": "1", "host.clock-offset": "0",
+		"host.boot-enabled":     "once",
 		"host.settings-emptied": "bios", "host.os-response": "x", "psu1.health": "ok", "psu1.health-kept": "critical",
 		"psu1.link-set": "4", "psu1.link-width": "4", "f:psu1.absent": "x", "f:psu1.dark": "x", "f:psu1.misseat": "x",
 		"f:host.post-hang": "x", "f:host.no-bootable-device": "x", "bios.fw.active": "1", "bios.fw.pending": "1",

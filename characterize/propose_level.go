@@ -109,7 +109,8 @@ func (p *proposer) levelWith(root, level string, sh *shape) []Fragment {
 		}
 	}
 	return []Fragment{
-		{File: root + "topology.yaml", At: "/controllers/bmc/levels", Value: List{level}},
+		{File: root + "topology.yaml", At: "/controllers/bmc/levels", Value: List{level}, Judgements: []string{
+			"the levels are listed oldest first, and this one is added last, as the newest: move it where it is older"}},
 		// A firmware's version is the capture's own text, which a proposal does not print.
 		{File: root + "bundles/" + name + ".yaml", Create: true, Value: slices.DeleteFunc(sh.bundle(), func(m Member) bool {
 			return m.Key == "components"

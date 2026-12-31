@@ -114,8 +114,12 @@ func (s *state) advance(lines []capdir.Request) error {
 	ok := rep.resp != nil && rep.resp.Status/100 == 2
 	switch {
 	case l.Method == "POST":
-		if p := s.loginPath(l); p != "" {
+		p := s.loginPath(l)
+		if p != "" {
 			s.took(p)
+		}
+		if p != "" || l.Status != 0 && l.Status/100 != 2 {
+			s.known(min(1, s.j.UnnamedLogins))
 		}
 	case l.Method == "DELETE", l.Phase == capdir.PhaseSession && l.URL == serviceRoot:
 	case l.Phase == capdir.PhaseHealth && l.URL == serviceRoot:

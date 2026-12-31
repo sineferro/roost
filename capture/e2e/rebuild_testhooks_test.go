@@ -710,7 +710,7 @@ func TestResumeCutRoot(t *testing.T) {
 				wantEnded(t, res, dir, 4, capdir.StopPolicy)
 				noJournal(t, dir)
 			} else {
-				wantClean(t, res)
+				wantEnded(t, res, dir, 12, "complete") // the login went out, and has no line
 			}
 			chassis := func(e stubbmc.Entry) bool { return e.Target == "/redfish/v1/Chassis" }
 			if sent := slices.ContainsFunc(b.Log()[n:], chassis); sent == c.past {

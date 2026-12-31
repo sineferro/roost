@@ -27,9 +27,10 @@ type Result struct {
 	Relays   []Relayed
 	Cuts     []Cut
 	Odd      []Odd
+	Unbound  []Odd // the systems that show a power state and that the tree binds none of
 }
 
-// Odd is a resource whose path no machine may hold: the path, shown as a gap's pointer is, and what is wrong with it.
+// Odd is a resource that is left out of a file: its path, shown as a gap's pointer is, and why.
 type Odd struct{ At, Why string }
 
 // Relayed is a relayed controller a scaffold wrote, at its level: the one the capture's answer gives, or for a dark one,
@@ -176,6 +177,7 @@ func plan(ctx context.Context, o *opened, req Request) (files []file, res Result
 	if len(files) > maxFiles {
 		return nil, res, ErrBounds
 	}
+	res.Unbound = sh.unbound
 	for _, r := range sh.relays {
 		res.Relays = append(res.Relays, Relayed{r.id, r.level, r.dark})
 	}

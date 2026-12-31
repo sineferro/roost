@@ -14,6 +14,7 @@ import (
 // TestPass2ComparesLikeForLike pins that the second pass compares a body holding a secret with its first answer as
 // both stand once scrubbed, whatever the token: an unchanged body holds no change, and a changed one its change.
 func TestPass2ComparesLikeForLike(t *testing.T) {
+	t.Parallel()
 	const sensor = "/redfish/v1/Chassis/1/Sensors/Temp"
 	holding := func(text string) string {
 		return `{"@odata.id":"` + sensor + `","@odata.type":"` + sensorKind + `","Description":"` + text + `"}`

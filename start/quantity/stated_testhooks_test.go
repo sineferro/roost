@@ -24,8 +24,8 @@ func FuzzStated(f *testing.F) {
 	for _, c := range [][6]string{
 		{details[thermal], details[gpuTemp], gpuTemp + "#/Reading", gpuDetails, thermal + "#/Temperatures/0/Missing", "x"},
 		{details[thermal], `{"x~y":1,"a":[1,2]}`, thermal + "#/Temperatures/0/ReadingCelsius",
-			"/redfish/v1/Chassis/{k}/Thermal#/Temperatures/{i}/ReadingCelsius", c1 + "/Power#/x~0y", "zq9canary"},
-		{`{"a":{"b":1}}`, `{"a":{"b":2}}`, thermal + "#/a/b", c1 + "/Power#/a/b", "/redfish/v1/Chassis/1/{p}#/a/b", "q"},
+			"/redfish/v1/Chassis/{k*}/Thermal#/Temperatures/{i}/ReadingCelsius", c1 + "/Power#/x~0y", "zq9canary"},
+		{`{"a":{"b":1}}`, `{"a":{"b":2}}`, thermal + "#/a/b", c1 + "/Power#/a/b", "/redfish/v1/Chassis/1/{p*}#/a/b", "q"},
 	} {
 		f.Add(c[0], c[1], c[2], c[3], c[4], c[5])
 	}
@@ -70,7 +70,7 @@ func TestRoom(t *testing.T) {
 		literal = append(literal, stated(at+"#/Reading", fmt.Sprintf("q:s%d.temp", i)))
 	}
 	rs := resources(bodies, nil)
-	holed := stated("/redfish/v1/Chassis/1/Sensors/{n}#/Thresholds/UpperCritical/Reading", "q:t{n}")
+	holed := stated("/redfish/v1/Chassis/1/Sensors/{n*}#/Thresholds/UpperCritical/Reading", "q:t{n}")
 	if !quantity.Literal(literal[0]) || quantity.Literal(holed) ||
 		quantity.Literal(stated(gpuDetails, "q:gpu{n}.temp0")) {
 		t.Fatal("Literal does not tell a row of one place from one of a pattern")
@@ -114,7 +114,7 @@ func TestBound(t *testing.T) {
 			"30", 0)
 	}
 	rs := resources(bodies, nil)
-	holed := platform.StatedRow{At: "/redfish/v1/Chassis/1/Sensors/{n}#/Thresholds/UpperCritical/Reading",
+	holed := platform.StatedRow{At: "/redfish/v1/Chassis/1/Sensors/{n*}#/Thresholds/UpperCritical/Reading",
 		Source: "q:t{n}"}
 	want := map[string]bool{}
 	for at := range bodies {
@@ -159,7 +159,7 @@ func TestStatedPlacesBounded(t *testing.T) {
 			t.Errorf("literal rows at a bound of a try and a pointer each: %v", err)
 		}
 		holed := append(slices.Clone(literal[1:]),
-			stated("/redfish/v1/Chassis/1/Sensors/{s}#/Thresholds/UpperCritical/Reading", "q:t{s}"))
+			stated("/redfish/v1/Chassis/1/Sensors/{s*}#/Thresholds/UpperCritical/Reading", "q:t{s}"))
 		if _, err := quantity.Expand(wide, holed); !errors.Is(err, quantity.ErrManyTries) {
 			t.Errorf("a row with a hole at that bound: %v, want the rows over the bound", err)
 		}

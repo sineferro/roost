@@ -18,7 +18,8 @@ import (
 // begin starts the crawl at the root, which step 1 sent: the seeds after it, then what the root links.
 func (s *state) begin(root reply) *stop {
 	root = s.planRoot(root)
-	c, rootItem := newCrawler(s.collection, slices.Concat(crawl.Seeds, s.r.Family))
+	scope, _ := crawl.ParseScope(s.r.Only) // the settings refuse one that does not parse
+	c, rootItem := newCrawler(s.collection, slices.Concat(crawl.Seeds, s.r.Family, scope.Seeds()), scope)
 	s.cr, s.root = c, rootItem
 	s.keep(rootItem, root)
 	var err error

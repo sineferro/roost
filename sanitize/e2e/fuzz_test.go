@@ -15,15 +15,12 @@ import (
 	"testing"
 
 	"github.com/sineferro/libhootl/redfish/dmtf"
-	"github.com/sineferro/roost/identity"
-	"github.com/sineferro/roost/internal/scan"
 	"github.com/sineferro/roost/internal/trace"
 	"github.com/sineferro/roost/sanitize"
-	"github.com/sineferro/roost/testing/fixtures"
 )
 
 func FuzzWaivers(f *testing.F) {
-	good := waivers(waiverLine{"bodies/31.json", "/ResidueMac", 0, "mac", "", 0, "test residue"})
+	good := waivers(waiverLine{File: "bodies/31.json", Pointer: "/ResidueMac", Matcher: "mac", Reason: "test residue"})
 	extra := `{"file": "a", "pointer": "/x", "offset": 0, "matcher": "mac", "reason": "r", "extra": 1}` + "\n"
 	cred := `{"file": "a", "pointer": "/x", "offset": 0, "matcher": "credential", "name": "VncPwd", "length": 8, "reason": "r"}`
 	for _, s := range []string{good, `{"waivers": 1}` + "\n", good + extra, good + "{} {}\n", "", "umbrellacorp\n\n  Site-7 \n",
@@ -217,7 +214,7 @@ func FuzzPointerMask(f *testing.F) {
 
 // FuzzWaiverFields fuzzes one field of a version 2 waiver: any field but the five is refused.
 func FuzzWaiverFields(f *testing.F) {
-	for _, s := range []string{"sha256", "kind", "extra", "reason", "offset", "", "name", "length"} {
+	for _, s := range []string{"sha256", "kind", "extra", "reason", "offset", "", "name", "length", "url", "notLogin"} {
 		f.Add(s)
 	}
 	allowed := map[string]bool{"file": true, "pointer": true, "offset": true, "matcher": true, "reason": true}
@@ -405,60 +402,6 @@ func FuzzIPMIInput(f *testing.F) {
 		}
 		if n := len(outputFiles(t, r.out)); n != 2 {
 			t.Fatalf("the output holds %d files, want the two dumps", n)
-		}
-	})
-}
-
-func FuzzIdentityMapInput(f *testing.F) {
-	key := fuzzKey(f)
-	in := filepath.Join(f.TempDir(), "capture")
-	if _, err := fixtures.Build(mockup, in, fixtures.CaptureDir, 1, now, nil); err != nil {
-		f.Fatal(err)
-	}
-	captureSize := 0
-	filepath.WalkDir(in, func(p string, d os.DirEntry, err error) error {
-		if info, ierr := os.Lstat(p); err == nil && ierr == nil && info.Mode().IsRegular() {
-			captureSize += int(info.Size())
-		}
-		return err
-	})
-	head := func(id string) string {
-		h, _ := json.Marshal(map[string]any{"identityMap": 1, "keyId": id, "sanitizer": "fuzz",
-			"created": "2026-12-01T10:00:00Z"})
-		return string(h) + "\n"
-	}
-	// A map line is read only with the pseudonym this run draws for it.
-	drawn, err := identity.Pseudonyms(testKey, []identity.Original{{Class: identity.Serial, Value: "S-PLANTED-0001"}},
-		identity.Options{Reported: func(t string) bool { return len(scan.Text(t, false)) > 0 }})
-	if err != nil {
-		f.Fatal(err)
-	}
-	line := `{"class": "serial", "original": "S-PLANTED-0001", "pseudonym": "` + drawn[0] + `"}` + "\n"
-	good := []string{head(wantKeyID(testKey)), head(wantKeyID(testKey)) + line}
-	for _, s := range good {
-		f.Add([]byte(s))
-	}
-	for _, s := range []string{head("") + line, head(wantKeyID(otherKey)) + line, head(wantKeyID(testKey)) + "{" + canary + "\n",
-		head(wantKeyID(testKey)) + `{"class": "bogus", "original": "` + canary + `", "pseudonym": "x"}` + "\n", "", "{}\n"} {
-		f.Add([]byte(s))
-	}
-	f.Fuzz(func(t *testing.T, data []byte) {
-		dir := filepath.Join(t.TempDir(), "map")
-		if err := os.Mkdir(dir, 0o700); err != nil {
-			t.Fatal(err)
-		}
-		writtenFile(t, filepath.Join(dir, identityMapFile), data)
-		r := sanitizeFuzzed(t, captureSize+len(data), in, "--key", key, "--map-in", dir)
-		mustAccept(t, slices.Contains(good, string(data)), r)
-		if r.code == 2 {
-			return
-		}
-		first, _, _ := bytes.Cut(data, []byte("\n"))
-		var h mapHeader
-		dec := json.NewDecoder(bytes.NewReader(first))
-		dec.DisallowUnknownFields()
-		if dec.Decode(&h) != nil || h.IdentityMap != 1 || h.KeyID != wantKeyID(testKey) || len(data) > 64<<20 {
-			t.Fatalf("a map with the header %q, of %d bytes, was read", first, len(data))
 		}
 	})
 }

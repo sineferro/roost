@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -53,8 +54,8 @@ func grow(t *testing.T, dir, name, target, text string, headers ...[2]string) {
 		t.Fatal(err)
 	}
 	u.Path, u.RawPath, u.RawQuery = target, "", ""
-	file := filepath.Join(filepath.Dir(last["body"].(map[string]any)["file"].(string)), "grown.json")
 	sum := sha256.Sum256([]byte(text))
+	file := filepath.Join(filepath.Dir(last["body"].(map[string]any)["file"].(string)), fmt.Sprintf("grown-%x.json", sum[:8]))
 	last["seq"], last["url"] = seq+1, u.String()
 	last["body"] = map[string]any{"file": file, "len": len(text), "sha256": hex.EncodeToString(sum[:])}
 	last["respHeaders"] = append([][2]string{{"Content-Type", "application/json"}, {"Content-Length", strconv.Itoa(len(text))}},

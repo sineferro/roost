@@ -37,7 +37,7 @@ func TestPutLeavesNothingBeside(t *testing.T) {
 		if body, _ := root.ReadFile("pci/a.yaml"); (string(body) == "body") != c.written {
 			t.Errorf("%s: holds %q, want it written %v", c.name, body, c.written)
 		}
-		if _, err := root.Lstat("pci/.a.yaml.new"); err == nil {
+		if _, err := root.Lstat("pci/.a.yaml.tmp"); err == nil {
 			t.Errorf("%s: a file is left beside it", c.name)
 		}
 	}

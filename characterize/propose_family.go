@@ -77,14 +77,18 @@ func (p *proposer) speaking(at, place string) []shapes {
 // familyShapes are the shapes of each capture of the roost read as the capture's family, in name order whichever of
 // them it is, so that what is proposed over them is the same whichever of them it is proposed for: each read as it
 // verifies with its own waivers, the capture proposed for too where the run was given others. A capture read as a
-// baseline is read alone, as it gets a family of its own.
+// baseline is read alone, as it gets a family of its own; so is one of a roost whose captures cannot be listed, as one of
+// more than are read together, which unlisted then says.
 func (p *proposer) familyShapes() []shapes {
 	if p.shapes != nil {
 		return p.shapes
 	}
-	names, err := capturesOf(p.o.req.Roost)
-	if err != nil || p.o.table.Origins[p.o.store.Family()] == profile.Embedded {
-		names = []string{p.o.name}
+	names := []string{p.o.name}
+	if p.o.table.Origins[p.o.store.Family()] != profile.Embedded {
+		all, err := capturesOf(p.o.req.Roost)
+		if p.unlisted = err != nil; !p.unlisted {
+			names = all
+		}
 	}
 	p.shapes = []shapes{}
 	for _, name := range names {
@@ -105,13 +109,30 @@ func (p *proposer) familyShapes() []shapes {
 	return p.shapes
 }
 
+// readAlone is the judgement on what is read over the family where the roost's captures cannot be listed.
+const readAlone = "the roost holds more captures than are read together, or they cannot be listed, so what is read over the " +
+	"family is read of this capture alone: check that the others show the same"
+
+// readsAlone is the judgement that what is read over the family is read of the capture alone, none where the others are read.
+func (p *proposer) readsAlone() []string {
+	if p.familyShapes(); p.unlisted {
+		return []string{readAlone}
+	}
+	return nil
+}
+
 // unread is the judgement on the captures of the roost left out of what is read over the family, none where none is.
 func (p *proposer) unread() []string {
-	if p.familyShapes(); p.left == 0 {
+	return append(p.readsAlone(), leftOut(p.left)...)
+}
+
+// leftOut is the judgement on n captures of the roost that could not be read, none where n is 0.
+func leftOut(n int) []string {
+	if n == 0 {
 		return nil
 	}
 	return []string{fmt.Sprintf("%d captures of the roost do not verify alone, or do not read, so what is read over the "+
-		"family leaves them out", p.left)}
+		"family leaves them out", n)}
 }
 
 // shapes is what one capture shows of how its controllers answer, as forms alone, which a proposal over its family reads

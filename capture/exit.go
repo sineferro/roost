@@ -22,6 +22,7 @@ var stopExit = map[capdir.Stop]exit.Kind{
 	capdir.StopMaxLog: ExitPartial, capdir.StopMaxBodies: ExitPartial, capdir.StopMaxLine: ExitPartial,
 	capdir.StopUnreachable: exit.Unreachable, capdir.StopPin: exit.Unreachable, capdir.StopAuth: ExitAuth,
 	capdir.StopPolicy: exit.Policy, capdir.StopUnhealthy: ExitPartial, capdir.StopUnhealthyTime: ExitPartial,
+	capdir.StopSessionDropped: ExitPartial,
 }
 
 // exitOf is the exit code of a run that stopped as s says. A word that is no stop is Internal.

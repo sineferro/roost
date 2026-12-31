@@ -286,6 +286,40 @@ func TestRoleBodiesRead(t *testing.T) {
 	}
 }
 
+// A document of the cap is read, and one a byte longer is not, though all of it was given.
+func TestRoleBodiesAtTheCap(t *testing.T) {
+	for _, over := range []int{0, 1} {
+		padded := func(doc string) *strings.Reader {
+			return strings.NewReader(doc + strings.Repeat(" ", MaxRoleBody+over-len(doc)))
+		}
+		if links, ok := AccountMembers(padded(`{"Members":[{"@odata.id":"` + AccountsPath + `/1"}]}`)); ok != (over == 0) ||
+			(len(links) == 1) != ok {
+			t.Errorf("a collection %d past the cap: AccountMembers = %q, %v", over, links, ok)
+		}
+		if role, match := AccountRole(padded(`{"UserName":"u","RoleId":"Operator"}`), "u"); match != (over == 0) ||
+			(role == "Operator") != match {
+			t.Errorf("an account %d past the cap: AccountRole = %q, %v", over, role, match)
+		}
+	}
+}
+
+// The user of a session create is read from a body of the most that is kept, and of a longer one is not known, though what
+// was kept reads as a whole document.
+func TestCreateBodyBound(t *testing.T) {
+	const doc = `{"UserName":"u","Password":"p"}`
+	for _, over := range []int{0, 1} {
+		k := &head{}
+		k.Write([]byte(doc))
+		k.Write([]byte(strings.Repeat(" ", maxHead+over-len(doc))))
+		x := &exch{req: &wire.IncomingRequest{Method: "POST", Target: sessionPath}, path: sessionPath, reqRec: &recorder{keep: k}}
+		got, ok := x.credentials(&wire.Incoming{Head: &wire.Response{Status: 201,
+			Headers: []wire.Header{{Name: "X-Auth-Token", Value: "t"}}}})
+		if want := map[int]string{0: "u"}[over]; !ok || got.value != "t" || got.user != want {
+			t.Errorf("a create %d past the cap: credentials = %+v, %v; want user %q", over, got, ok, want)
+		}
+	}
+}
+
 // A credential a client or a BMC gives on more than one line is none the run can name: the read starts with
 // nothing, so the role is unknown.
 func TestCredentialsOfRepeatedLines(t *testing.T) {
@@ -298,6 +332,10 @@ func TestCredentialsOfRepeatedLines(t *testing.T) {
 		return &wire.Incoming{Head: &wire.Response{Status: 201, Headers: hs}}
 	}
 	x := &exch{req: &wire.IncomingRequest{Method: "POST", Target: sessionPath}, path: sessionPath}
+	z := &exch{req: x.req, path: sessionPath + "/Members"}
+	if got, ok := z.credentials(create("t1")); !ok || got.value != "t1" {
+		t.Errorf("a login at the collection's Members: credentials = %+v, %v; want value t1", got, ok)
+	}
 	for name, c := range map[string]struct {
 		in   *wire.Incoming
 		want string

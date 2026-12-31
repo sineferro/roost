@@ -19,13 +19,24 @@ type Starter func(r *roostdir.Roost, req admission.Request) error
 var errResolve = errors.New("the start could not be resolved")
 
 // Bound is the Starter of a program with no node to model: the start resolves, so that the capture is one its tree admits,
-// and each stated row of the tree binds its place over the capture. What a machine makes of the values bound, it cannot say.
+// and each stated row of the tree binds its place over the capture, which shows no other number of a limit than the
+// hardware, and has what its alarms set. What a machine makes of the values bound, it cannot say.
 func Bound(r *roostdir.Roost, req admission.Request) error {
 	res, err := admission.Resolve(r, req)
 	if err == nil && res.Platform() != nil {
 		rs := quantity.Of(res.Store().Lent())
 		rows := quantity.RowsOf(rs, res.Platform(), res.Dark())
-		if _, err = quantity.Expand(rs, rows.All); err != nil {
+		bound, unbound := quantity.Expand(rs, rows.All)
+		if err = unbound; err == nil {
+			// A health that the rules do not give is a difference that a node tells of, and no start that it refuses.
+			if err = quantity.CheckLimits(&res.Platform().Hardware, rows.All, bound); errors.Is(err, quantity.ErrLimitHealth) {
+				err = nil
+			}
+		}
+		if err == nil {
+			err = quantity.CheckPlatformSets(&res.Platform().Hardware, rs, bound)
+		}
+		if err != nil {
 			err = admission.Refuse(admission.KindModel, rows.Refused(err))
 		}
 	}

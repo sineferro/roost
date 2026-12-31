@@ -26,8 +26,7 @@ type placement struct {
 	repDest    string // where a clean default output's report moves to; empty when --report names it
 }
 
-// placeOutputs places the output and the report, the identity map and the paired outputs, refusing any that would
-// overlap the input or each other.
+// placeOutputs places the output, the report and the paired outputs, refusing any that would overlap the input or each other.
 func placeOutputs(s *settings, in *input) (*placement, error) {
 	pl := &placement{explicit: s.Out != ""}
 	var err error
@@ -44,13 +43,19 @@ func placeOutputs(s *settings, in *input) (*placement, error) {
 	if !pl.explicit && inside(filepath.Join(pl.root, atrest.Captures, atrest.Staging), in.resolved) {
 		return nil, exit.Usagef("the staging area captures/raw would be inside the input")
 	}
-	if err := placeMap(s, in.resolved, pl.outR, pl.dest, pl.staged, pl.repR, pl.repDest); err != nil {
-		return nil, err
-	}
 	if err := pairedPaths(s, in.resolved, pl.outR, pl.dest, pl.staged, pl.repR, pl.repDest); err != nil {
 		return nil, err
 	}
 	return pl, nil
+}
+
+// beside are the files that move with a default output.
+func (pl *placement) beside(m *made) []moving {
+	out := []moving{{m.vars, pl.dest + mapSuffix}}
+	if pl.repDest != "" {
+		out = append(out, moving{m.report, pl.repDest})
+	}
+	return out
 }
 
 func (pl *placement) placeExplicit(s *settings, in *input) error {
@@ -78,6 +83,9 @@ func (pl *placement) placeExplicit(s *settings, in *input) error {
 	}
 	if exists(repR) {
 		return exit.Usagef("the report file exists")
+	}
+	if exists(outR + mapSuffix) {
+		return exit.Usagef("the map beside --out exists")
 	}
 	if s.Report != "" && !writableDir(filepath.Dir(repR)) {
 		return exit.Usagef("the report's directory does not exist or cannot be written")
@@ -107,7 +115,8 @@ func (pl *placement) placeDefault(s *settings, in *input) error {
 			return exit.Usagef("the default output would be inside the input, or the input inside it: give --out")
 		}
 	}
-	if exists(pl.staged) || exists(pl.repR) || pl.repDest != "" && exists(pl.repDest) {
+	if exists(pl.staged) || exists(pl.repR) || exists(pl.staged+mapSuffix) || exists(pl.dest+mapSuffix) ||
+		pl.repDest != "" && exists(pl.repDest) {
 		return exit.Usagef("the staging name or the destination exists")
 	}
 	for _, p := range []string{pl.dest, pl.repDest} {
@@ -166,19 +175,6 @@ func openRoost(path string) (*roostdir.Roost, string, error) {
 	return r, dir, nil
 }
 
-// placeMap refuses an identity map, if one is asked for, that would overlap a paired file or one of others: the input, the
-// output and the report.
-func placeMap(s *settings, others ...string) error {
-	if s.EmitMap == "" {
-		return nil
-	}
-	em, err := resolve(s.EmitMap)
-	if err != nil || !outsideAll(em, append(others, s.Trace, s.TraceOut, s.Metrics, s.MetricsOut)...) {
-		return exit.Usagef("--emit-map must be a new path outside the inputs, the outputs and the report")
-	}
-	return nil
-}
-
 func exists(path string) bool {
 	_, err := os.Lstat(path)
 	return err == nil
@@ -207,22 +203,8 @@ func destination(base, name string) (string, error) {
 	return dest, nil
 }
 
-// outsideAll says whether path p stands outside each of paths given, and holds none of them.
-func outsideAll(p string, paths ...string) bool {
-	for _, x := range paths {
-		if x == "" {
-			continue
-		}
-		r, err := resolve(x)
-		if err != nil || inside(p, r) || inside(r, p) {
-			return false
-		}
-	}
-	return true
-}
-
-// placePaired places the report of a run with no --in, beside its trace output, else its metrics output, its
-// paired outputs and its identity map, and returns the report as resolved.
+// placePaired places the report of a run with no --in, beside its trace output, else its metrics output, and its
+// paired outputs, and returns the report as resolved.
 func placePaired(s *settings) (string, error) {
 	reportPath := s.Report
 	if reportPath == "" {
@@ -236,9 +218,6 @@ func placePaired(s *settings) (string, error) {
 		return "", err
 	}
 	if err := pairedPaths(s, repR); err != nil {
-		return "", err
-	}
-	if err := placeMap(s, repR); err != nil {
 		return "", err
 	}
 	return repR, nil

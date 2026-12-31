@@ -1,0 +1,10 @@
+600 x 2300 x 1330 mm, 48 units of 44.45 mm, invented
+a cooled door behind it, 130 mm deep
+
+units  slot    platform  faces  air from  manifold  x   y        z    wide  high  deep
+41     leaf-2  leaf      rear   front               80  1868     600  440   43    500
+40     leaf-1  leaf      rear   front               80  1823.55  600  440   43    500
+26-33  node-4  gpu-node  front  front               80  1201.25  100  440   352   850
+18-25  node-3  gpu-node  front  front               80  845.65   100  440   352   850
+10-17  node-2  gpu-node  front  front               80  490.05   100  440   352   850
+2-9    node-1  gpu-node  front  front               80  134.45   100  440   352   850

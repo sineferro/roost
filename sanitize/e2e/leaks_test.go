@@ -127,8 +127,7 @@ func TestLeakClasses(t *testing.T) {
 			touched := "Boot0006 \u00e90200009EAF78"
 			const at = "/redfish/v1/Systems/1"
 			in := small(t, nil, jsonAt(at, `{"Boot":{"BootOrder":["Boot0001 0200009EAF77","`+touched+`"]}}`))
-			mapDir := filepath.Join(t.TempDir(), "map")
-			out, r := sanitized(t, in, testKey, "--emit-map", mapDir)
+			out, r, lines := withDrawn(t, in)
 			got := decoded(t, bodyFor(t, out, at))
 			if v := stringAt(t, got, "/Boot/BootOrder/1"); v != "Boot0006 \u00e90200009EAF78" {
 				t.Errorf("the touched run became %q, want it kept", v)
@@ -136,10 +135,9 @@ func TestLeakClasses(t *testing.T) {
 			if v := stringAt(t, got, "/Boot/BootOrder/0"); strings.Contains(v, "0200009EAF77") {
 				t.Errorf("the bare MAC standing apart is kept: %q", v)
 			}
-			lines := string(readFile(t, filepath.Join(mapDir, "identity-map.jsonl")))
-			if n := reportOf(t, out).Counts.Classes["mac"]; n != 1 || strings.Contains(lines, "0200009EAF78") || r.code != 1 {
-				t.Errorf("exit %d, %d MACs counted, the touched run mapped %v; want 1, 1 and false",
-					r.code, n, strings.Contains(lines, "0200009EAF78"))
+			if n := reportOf(t, out).Counts.Classes["mac"]; n != 1 || holdsOriginal(lines, "0200009EAF78") || r.code != 1 {
+				t.Errorf("exit %d, %d MACs counted, the touched run collected %v; want 1, 1 and false",
+					r.code, n, holdsOriginal(lines, "0200009EAF78"))
 			}
 		})
 	})

@@ -5,6 +5,7 @@ package roostdir_test
 import (
 	"errors"
 	"fmt"
+	"github.com/sineferro/libhootl/testing/await"
 	"github.com/sineferro/roost/testing/testkit"
 	"io/fs"
 	"maps"
@@ -14,7 +15,6 @@ import (
 	"strings"
 	"syscall"
 	"testing"
-	"time"
 
 	"github.com/sineferro/roost/format/roostdir"
 	"github.com/sineferro/roost/platform/profile"
@@ -313,13 +313,9 @@ func TestCheck(t *testing.T) {
 		}
 		done := make(chan error, 1)
 		go func() { done <- checks(dir) }()
-		select {
-		case err := <-done:
-			if want := "profile: family fam.yaml is not a regular file"; !testkit.Says(fmt.Sprint(err), want) {
-				t.Errorf("Check = %v, want %q", err, want)
-			}
-		case <-time.After(failsafe):
-			t.Fatal("Check waited on the FIFO")
+		err := await.Within(t, done, "Check to refuse a FIFO")
+		if want := "profile: family fam.yaml is not a regular file"; !testkit.Says(fmt.Sprint(err), want) {
+			t.Errorf("Check = %v, want %q", err, want)
 		}
 	})
 	t.Run("a directory not there is no roost to check", func(t *testing.T) {
@@ -328,9 +324,6 @@ func TestCheck(t *testing.T) {
 		}
 	})
 }
-
-// failsafe bounds the wait on a check that must not block; it is never reached when the check is right.
-const failsafe = 30 * time.Second
 
 // Each count is met by a roost at it, and refused one past it.
 func TestCheckBounds(t *testing.T) {

@@ -2066,9 +2066,8 @@ func TestToolText(t *testing.T) {
 		c.TLS = capdir.TLSFacts{Version: "TLS 1.3", Cipher: "x", LeafSHA256: strings.Repeat("ab", 32),
 			Subject: "CN=roost", Issuer: "CN=tyto"}
 	}
-	carried := filepath.Join(t.TempDir(), "map")
-	sanitized(t, small(t, named, jsonAt(sys, `{"SerialNumber": "`+fieldSN+`"}`)), testKey, "--emit-map", carried)
-	serial := pseudonymOf(t, carried, "serial", fieldSN)
+	_, known := sanitized(t, small(t, named, jsonAt(sys, `{"SerialNumber": "`+fieldSN+`"}`)), testKey)
+	serial := pseudonymOf(t, known, "serial", fieldSN)
 	for _, c := range []struct{ name, capture, trace, wantCapture, wantTrace string }{
 		{"a tool's", "roost capture " + version, "roost record " + version, "roost capture " + version,
 			"roost record " + version},
@@ -2080,11 +2079,11 @@ func TestToolText(t *testing.T) {
 		{"no tool", "tyto " + fieldSN, "tyto " + fieldSN, " " + serial, " " + serial},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			in := small(t, named, jsonAt(sys, `{"Id": "1"}`))
+			in := small(t, named, jsonAt(sys, `{"Id": "1", "SerialNumber": "`+fieldSN+`"}`))
 			at := filepath.Join(in, "capture.json")
 			data := bytes.Replace(readFile(t, at), []byte(marker.Fixtures.Name()), []byte(c.capture), 1)
 			testkit.Must(t, os.WriteFile(at, data, 0o600))
-			out, r := sanitized(t, in, testKey, "--map-in", carried)
+			out, r := sanitized(t, in, testKey)
 			got := openCapture(t, out).Capture
 			if r.code != 0 || !strings.HasSuffix(got.Tool, c.wantCapture) || strings.Contains(got.TLS.Subject, "roost") {
 				t.Errorf("exit %d, tool %q, subject %q; want 0, %q and the name swept", r.code, got.Tool,
@@ -2093,11 +2092,11 @@ func TestToolText(t *testing.T) {
 			if v := runVerify(t, "--in", out); v.code != 0 {
 				t.Errorf("verify exits %d: %s", v.code, v.stderr)
 			}
-			dir := handTrace(t, handHost, []handLine{get("/redfish/v1/Systems", 200, jsonType, `{"Name": "x"}`)}, "", nil)
+			dir := handTrace(t, handHost, []handLine{get("/redfish/v1/Systems", 200, jsonType, `{"Name": "x"}`), told}, "", nil)
 			rewriteLine(t, dir, 1, func(b []byte) []byte {
 				return bytes.Replace(b, []byte(`"proxy":"tyto record test"`), []byte(`"proxy":"`+c.trace+`"`), 1)
 			})
-			r, out = sanitizeHand(t, dir, testKey, "--map-in", carried)
+			r, out = sanitizeHand(t, dir, testKey)
 			if proxy := readTraced(t, out).Header.Proxy; r.code != 0 || !strings.HasSuffix(proxy, c.wantTrace) {
 				t.Errorf("exit %d, proxy %q; want 0, %q (%s)", r.code, proxy, c.wantTrace, r.stderr)
 			}

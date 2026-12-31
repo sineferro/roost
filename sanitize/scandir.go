@@ -10,6 +10,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/sineferro/libhootl/redact/textset"
 	"github.com/sineferro/libhootl/redfish/dmtf"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/identity"
@@ -293,7 +294,7 @@ func newScanner(opts scanOptions) (*scanner, error) {
 		for i, w := range deny {
 			words[i], _ = fold(w)
 		}
-		s.deny = newMatcher(words, false)
+		s.deny = textset.New(words, false)
 	}
 	return s, nil
 }
@@ -355,6 +356,15 @@ func (s *scanner) done() (*scanResult, error) {
 		if k.name && len(s.raw) > from && len(s.raw[from].shown) > 0 {
 			s.raw[from].shown[len(s.raw[from].shown)-1] = hidden
 		}
+	}
+	for _, d := range s.opts.doubts {
+		// Not by add, as two of one string may start at one offset, each in a document that the string holds.
+		if len(s.raw) >= maxFindings {
+			return nil, errTooFindings
+		}
+		s.raw = append(s.raw, rawFinding{file: d.file, written: pointerOf(d.path), shown: s.show(d.file, d.path, d.index),
+			offset: d.at, length: d.length, matcher: loginMatcher, kind: kindNotice, context: unclearNote(d.length),
+			mark: d.mark})
 	}
 	for _, p := range s.opts.words {
 		s.review = append(s.review, reviewEntry{File: p.file, Pointer: pointerOf(s.show(p.file, p.path, p.index))})

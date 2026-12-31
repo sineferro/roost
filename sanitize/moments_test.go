@@ -194,12 +194,13 @@ func FuzzMovedText(f *testing.F) {
 				t.Fatal(err)
 			}
 		}
-		s := &sweeper{}
-		s.addTimes(m)
-		s.build()
+		s := &sweeper{times: m}
+		if err := s.build(); err != nil {
+			t.Fatal(err)
+		}
 		hits := s.timesIn(view.text)
-		out, _, changed := s.pass(text, view, nil, false, false, new([]int))
-		if changed != (len(hits) > 0) || !changed && out != text {
+		out := s.sweepIn(text, true, false, false).text
+		if len(hits) == 0 && out != text {
 			t.Fatalf("%q with %d times became %q", text, len(hits), out)
 		}
 		now := unescapedView(out).text
@@ -207,10 +208,10 @@ func FuzzMovedText(f *testing.F) {
 			t.Fatalf("%q became %q, of another length", text, out)
 		}
 		for _, h := range hits {
-			was, _ := instant.Whole(view.text[h.at:h.end])
-			is, ok := instant.Whole(now[h.at:h.end])
+			was, _ := instant.Whole(view.text[h.Start:h.End])
+			is, ok := instant.Whole(now[h.Start:h.End])
 			if !ok || is.Wall.Sub(was.Wall) != by {
-				t.Fatalf("%q became %q, whose time at %d is %v, want %v later", text, out, h.at, is.Wall, by)
+				t.Fatalf("%q became %q, whose time at %d is %v, want %v later", text, out, h.Start, is.Wall, by)
 			}
 		}
 	})

@@ -339,7 +339,6 @@ const (
 	Model  Refusal = "model"
 	Writes Refusal = "writes"
 	Relays Refusal = "relays"
-	Join   Refusal = "join"
 	// Templates is a capture a controller the tree exposes does not answer in.
 	Templates Refusal = "templates"
 )
@@ -349,7 +348,7 @@ const (
 type ModelCase struct {
 	Name, Machine string
 	Changes       []Change
-	Refusal       Refusal // Taken, Model, Writes, Relays, Join or Templates
+	Refusal       Refusal // Taken, Model, Writes, Relays or Templates
 	Where         string  // the layout path refused, where it is not the machine's file
 }
 
@@ -383,10 +382,7 @@ func ModelCases() []ModelCase {
 			Write("platforms/relay/controllers/extra/L1.yaml", "apiVersion: roost/v1\nkind: ControllerSet\n"+
 				"capturedIn: bmc/L1\n")},
 			Relays, "platforms/relay"},
-		{"a relay that opens with the host, of a tree whose BMC powers no computer that boots", "relay", []Change{
-			Replace("platforms/relay/hardware.yaml", "regions: [power, boot-progress]", "regions: [power]")}, Join,
-			"platforms/relay"},
-		{"a relay that always answers, of that same tree", "relay", []Change{
+		{"a relay that always answers, of a tree whose BMC powers no computer that boots", "relay", []Change{
 			Replace(topology, "readiness: host-boot-complete", "readiness: always"),
 			Replace("platforms/relay/hardware.yaml", "regions: [power, boot-progress]", "regions: [power]")}, Model, ""},
 		{"a part a flash may leave dark, whose serial nothing binds for a replace", "update", []Change{

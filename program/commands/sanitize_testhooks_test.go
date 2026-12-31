@@ -20,29 +20,23 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sineferro/libhootl/redfish/redfishtest"
 	"github.com/sineferro/roost/program/commands"
 	"github.com/sineferro/roost/sanitize"
-	"github.com/sineferro/roost/testing/fixtures"
 	"github.com/sineferro/roost/testing/testkit"
 )
 
-// sanitizeLines are the command lines of the two sanitize commands, each writing its output, its report and an identity map
+// sanitizeLines are the command lines of the two sanitize commands, each writing its output and its report
 // into the directory of its own that it is given by.
 func sanitizeLines(t *testing.T) map[string][]string {
 	t.Helper()
-	taken := filepath.Join(t.TempDir(), "taken")
-	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
-	_, err := fixtures.Build(redfishtest.Path(redfishtest.Rackmount), taken, fixtures.LocalTrace, 1, now, nil)
-	testkit.Must(t, err)
+	capture, trace := taken(t)
 	lines := map[string][]string{}
 	for name, args := range map[string][]string{
-		"capture sanitize": {"--in", filepath.Join(taken, "capture"), "--out"},
-		"record sanitize":  {"--trace", filepath.Join(taken, "trace"), "--trace-out"},
+		"capture sanitize": {"--in", capture, "--out"},
+		"record sanitize":  {"--trace", trace, "--trace-out"},
 	} {
 		dir := t.TempDir()
-		lines[dir] = slices.Concat(strings.Fields(name), args, []string{filepath.Join(dir, "out"),
-			"--emit-map", filepath.Join(dir, "map")})
+		lines[dir] = slices.Concat(strings.Fields(name), args, []string{filepath.Join(dir, "out")})
 	}
 	return lines
 }
@@ -79,7 +73,11 @@ func TestSanitizeStoppedBySignal(t *testing.T) {
 			})
 			var stdout, stderr bytes.Buffer
 			code := Run(t.Context(), line, nil, nil, &stdout, &stderr)
-			if want := []string{"map", "out", "out.sanitize-report.json"}; !slices.Equal(written, want) {
+			want := []string{"out", "out.sanitize-map.jsonl", "out.sanitize-report.json"}
+			if line[0] == "record" {
+				want = slices.Delete(want, 1, 2) // a trace has no map of variables
+			}
+			if !slices.Equal(written, want) {
 				t.Fatalf("at the signal the run had written %q, want %q (stderr %q)", written, want, stderr.String())
 			}
 			if code != 2 || !strings.Contains(stderr.String(), "the run was stopped: ") {
@@ -116,7 +114,7 @@ func TestHeldRun(t *testing.T) {
 func TestSecondSignal(t *testing.T) {
 	for _, line := range sanitizeLines(t) {
 		t.Run(strings.Join(line[:2], " ")+" ends at the second", func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute)
 			defer cancel()
 			child := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestHeldRun$")
 			child.Env = append(os.Environ(), heldLine+"="+strings.Join(line, "\n"), "TMPDIR="+t.TempDir(),

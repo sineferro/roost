@@ -66,6 +66,17 @@ selects one level per controller; it never patches documents. Firmware goes live
 a partly activated machine is a real state. A platform tree lists each controller's levels in order: tyto never compares
 version strings, since a version string carries no order tyto could rely on.
 
+**Physics is numbers here and equations elsewhere.** The block `physics` has a machine's watts, heat capacities and flows, in units that
+a data sheet uses, and hands them on in SI units. Which equation takes them is for the program that works by them, so roost has none,
+and links nothing that has. It fills in what a file leaves out and marks each such number: a silent 0 would be a claim, as that a
+part's cooling does not follow the flow. The signals that go in and come out are named in the block and not in an expression, so
+that a machine without a model of heat reads as it did, and one signal is told by one thing.
+
+**A fan's curve is an expression of a signal, and errs to the fast side.** What a controller does with a temperature is no physics, so
+it stands with the signals, which a machine without the block has too. A table's values never fall, so that its last point is the safe
+one for a reading that is missing, without a key that says so and that a file could forget. There is no loop that holds a temperature
+(PID): it has a state of its own and numbers that are seldom published, and a curve that waits before it falls comes to rest.
+
 ## Roosts
 
 **A roost is a kind of repository, not one repository.** Characterization data from real units is a site's own and
@@ -91,7 +102,9 @@ and file content can be real data.
 
 **Machine files and scenarios are plain data.** They hold no template language and no expressions. Every check over them
 is a fixed function with fixed bounds; expansion and evaluation are where unbounded work and bound holes hide.
-Repetition is the job of tooling that writes the files, not of what reads them.
+Repetition is the job of tooling that writes the files, not of what reads them. A layout, a rack and a hall are the
+exception: they are written by hand and are all repetition, so a name in them may have a range, a list of whole numbers
+with a bound on how many it stands for. There is still no expression.
 
 **Capture and sanitize are tested in Go, not by scenarios.** A scenario sees an exit code, standard output and a node's answers,
 and most of what those tools must prove is in standard error, in files or in what was sent. Scenario keys for it were tried
@@ -118,7 +131,7 @@ are matched with `errors.Is` and say what went wrong, never with what. A refusal
 its line and its key, which are its author's own, and still no value.
 
 **Logout runs on every exit path.** A session left open on a BMC uses one of its few slots and is a leak of its own, so
-logout is deferred and runs on errors, signals and panics.
+logout is deferred and runs on errors, signals and panics, and when the reader of the log has gone.
 
 **A run removes only what it made.** Cleanup that removes parents it saw missing can remove what another run, or the
 operator, put there.

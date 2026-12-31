@@ -51,7 +51,7 @@ func sanitizePhaseFlags() []config.Flag {
 		}
 		flags = append(flags, f)
 	}
-	return flags
+	return append(flags, keepLogsFlag)
 }
 
 // configureCapture resolves and validates the settings, settles the sanitize phase unless --raw is given, asks for
@@ -150,7 +150,11 @@ func sanitizing(env config.Env, eff config.Effective, raw bool, family []string)
 	if v := eff["rules"].Val; v != "" {
 		named = append(slices.Clone(family), strings.Split(v, ",")...)
 	}
-	return sanitize.Prepare(sanitize.Settings{Key: eff["key"].Val, Rules: named,
+	keepLogs, err := strconv.ParseBool(eff["keep-logs"].Val)
+	if err != nil {
+		return nil, exit.Usagef("keep-logs is a boolean")
+	}
+	return sanitize.Prepare(sanitize.Settings{Key: eff["key"].Val, Rules: named, KeepLogs: keepLogs,
 		Denylist: eff["denylist"].Val, Waivers: eff["waivers"].Val, Out: eff["out"].Val, Roost: eff["roost"].Val,
 		Name: env.Program.Words("{program} capture sanitize"), Stdout: env.Stdout})
 }
@@ -208,7 +212,7 @@ func resumedCapture(ctx context.Context, env config.Env, log *slog.Logger, eff c
 		stderr); err != nil {
 		return nil, nil, err
 	}
-	for _, name := range []string{"key", "rules", "out"} {
+	for _, name := range []string{"key", "rules", "out", keepLogsFlag.Name} {
 		inForce[name] = eff[name]
 	}
 	log.Info("config", "settings", dump(inForce, dir, rawSet, insecure))

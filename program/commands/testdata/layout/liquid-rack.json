@@ -1,0 +1,435 @@
+{
+  "from": "invented",
+  "size": [
+    600,
+    2300,
+    1200
+  ],
+  "units": 48,
+  "pitch": 44.45,
+  "foot": 90,
+  "spots": [
+    {
+      "name": "cdu",
+      "platform": "cdu",
+      "unit": 1,
+      "units": 4,
+      "at": [
+        80,
+        90,
+        100
+      ],
+      "size": [
+        440,
+        176,
+        800
+      ],
+      "faces": "front",
+      "breathes": "front"
+    },
+    {
+      "name": "tray-1",
+      "platform": "liquid-tray",
+      "unit": 8,
+      "units": 1,
+      "at": [
+        80,
+        401.15,
+        100
+      ],
+      "size": [
+        440,
+        43,
+        760
+      ],
+      "faces": "front",
+      "breathes": "front",
+      "manifold": "main"
+    },
+    {
+      "name": "tray-2",
+      "platform": "liquid-tray",
+      "unit": 9,
+      "units": 1,
+      "at": [
+        80,
+        445.6,
+        100
+      ],
+      "size": [
+        440,
+        43,
+        760
+      ],
+      "faces": "front",
+      "breathes": "front",
+      "manifold": "main"
+    },
+    {
+      "name": "tray-3",
+      "platform": "liquid-tray",
+      "unit": 10,
+      "units": 1,
+      "at": [
+        80,
+        490.05,
+        100
+      ],
+      "size": [
+        440,
+        43,
+        760
+      ],
+      "faces": "front",
+      "breathes": "front",
+      "manifold": "main"
+    },
+    {
+      "name": "tray-4",
+      "platform": "liquid-tray",
+      "unit": 11,
+      "units": 1,
+      "at": [
+        80,
+        534.5,
+        100
+      ],
+      "size": [
+        440,
+        43,
+        760
+      ],
+      "faces": "front",
+      "breathes": "front",
+      "manifold": "main"
+    },
+    {
+      "name": "tray-5",
+      "platform": "liquid-tray",
+      "unit": 12,
+      "units": 1,
+      "at": [
+        80,
+        578.95,
+        100
+      ],
+      "size": [
+        440,
+        43,
+        760
+      ],
+      "faces": "front",
+      "breathes": "front",
+      "manifold": "main"
+    },
+    {
+      "name": "tray-6",
+      "platform": "liquid-tray",
+      "unit": 13,
+      "units": 1,
+      "at": [
+        80,
+        623.4,
+        100
+      ],
+      "size": [
+        440,
+        43,
+        760
+      ],
+      "faces": "front",
+      "breathes": "front",
+      "manifold": "main"
+    },
+    {
+      "name": "tray-7",
+      "platform": "liquid-tray",
+      "unit": 14,
+      "units": 1,
+      "at": [
+        80,
+        667.85,
+        100
+      ],
+      "size": [
+        440,
+        43,
+        760
+      ],
+      "faces": "front",
+      "breathes": "front",
+      "manifold": "main"
+    },
+    {
+      "name": "tray-8",
+      "platform": "liquid-tray",
+      "unit": 15,
+      "units": 1,
+      "at": [
+        80,
+        712.3,
+        100
+      ],
+      "size": [
+        440,
+        43,
+        760
+      ],
+      "faces": "front",
+      "breathes": "front",
+      "manifold": "main"
+    },
+    {
+      "name": "tray-9",
+      "platform": "liquid-tray",
+      "unit": 16,
+      "units": 1,
+      "at": [
+        80,
+        756.75,
+        100
+      ],
+      "size": [
+        440,
+        43,
+        760
+      ],
+      "faces": "front",
+      "breathes": "front",
+      "manifold": "main"
+    },
+    {
+      "name": "tray-10",
+      "platform": "liquid-tray",
+      "unit": 17,
+      "units": 1,
+      "at": [
+        80,
+        801.2,
+        100
+      ],
+      "size": [
+        440,
+        43,
+        760
+      ],
+      "faces": "front",
+      "breathes": "front",
+      "manifold": "main"
+    },
+    {
+      "name": "tray-11",
+      "platform": "liquid-tray",
+      "unit": 18,
+      "units": 1,
+      "at": [
+        80,
+        845.65,
+        100
+      ],
+      "size": [
+        440,
+        43,
+        760
+      ],
+      "faces": "front",
+      "breathes": "front",
+      "manifold": "main"
+    },
+    {
+      "name": "tray-12",
+      "platform": "liquid-tray",
+      "unit": 19,
+      "units": 1,
+      "at": [
+        80,
+        890.1,
+        100
+      ],
+      "size": [
+        440,
+        43,
+        760
+      ],
+      "faces": "front",
+      "breathes": "front",
+      "manifold": "main"
+    },
+    {
+      "name": "tray-13",
+      "platform": "liquid-tray",
+      "unit": 20,
+      "units": 1,
+      "at": [
+        80,
+        934.55,
+        100
+      ],
+      "size": [
+        440,
+        43,
+        760
+      ],
+      "faces": "front",
+      "breathes": "front",
+      "manifold": "main"
+    },
+    {
+      "name": "tray-14",
+      "platform": "liquid-tray",
+      "unit": 21,
+      "units": 1,
+      "at": [
+        80,
+        979,
+        100
+      ],
+      "size": [
+        440,
+        43,
+        760
+      ],
+      "faces": "front",
+      "breathes": "front",
+      "manifold": "main"
+    },
+    {
+      "name": "tray-15",
+      "platform": "liquid-tray",
+      "unit": 22,
+      "units": 1,
+      "at": [
+        80,
+        1023.45,
+        100
+      ],
+      "size": [
+        440,
+        43,
+        760
+      ],
+      "faces": "front",
+      "breathes": "front",
+      "manifold": "main"
+    },
+    {
+      "name": "tray-16",
+      "platform": "liquid-tray",
+      "unit": 23,
+      "units": 1,
+      "at": [
+        80,
+        1067.9,
+        100
+      ],
+      "size": [
+        440,
+        43,
+        760
+      ],
+      "faces": "front",
+      "breathes": "front",
+      "manifold": "main"
+    },
+    {
+      "name": "tray-17",
+      "platform": "liquid-tray",
+      "unit": 24,
+      "units": 1,
+      "at": [
+        80,
+        1112.35,
+        100
+      ],
+      "size": [
+        440,
+        43,
+        760
+      ],
+      "faces": "front",
+      "breathes": "front",
+      "manifold": "main"
+    },
+    {
+      "name": "tray-18",
+      "platform": "liquid-tray",
+      "unit": 25,
+      "units": 1,
+      "at": [
+        80,
+        1156.8,
+        100
+      ],
+      "size": [
+        440,
+        43,
+        760
+      ],
+      "faces": "front",
+      "breathes": "front",
+      "manifold": "main"
+    },
+    {
+      "name": "leaf-1",
+      "platform": "leaf",
+      "unit": 40,
+      "units": 1,
+      "at": [
+        80,
+        1823.55,
+        600
+      ],
+      "size": [
+        440,
+        43,
+        500
+      ],
+      "faces": "rear",
+      "breathes": "front"
+    },
+    {
+      "name": "leaf-2",
+      "platform": "leaf",
+      "unit": 41,
+      "units": 1,
+      "at": [
+        80,
+        1868,
+        600
+      ],
+      "size": [
+        440,
+        43,
+        500
+      ],
+      "faces": "rear",
+      "breathes": "front"
+    }
+  ],
+  "manifolds": [
+    {
+      "name": "main",
+      "fedBy": "cdu",
+      "serves": [
+        "tray-1",
+        "tray-2",
+        "tray-3",
+        "tray-4",
+        "tray-5",
+        "tray-6",
+        "tray-7",
+        "tray-8",
+        "tray-9",
+        "tray-10",
+        "tray-11",
+        "tray-12",
+        "tray-13",
+        "tray-14",
+        "tray-15",
+        "tray-16",
+        "tray-17",
+        "tray-18"
+      ]
+    }
+  ]
+}

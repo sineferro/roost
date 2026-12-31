@@ -9,7 +9,7 @@ import (
 
 var drawKey = []byte("tyto-fixtures-sanitize-key-32by!")
 
-// The id is in every identity map, report and stamp there is, and scheme 1 is what their pseudonyms were drawn by: another
+// The id is in every report and stamp there is, and scheme 1 is what their pseudonyms were drawn by: another
 // value for either names or draws none of them again.
 func TestDrawOf(t *testing.T) {
 	const id = "ad92796ec57cba6979a0cc2f8bb864818a0b7d9640cf712e7f7e9715aa42c690"

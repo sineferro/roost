@@ -11,8 +11,8 @@ import (
 	"github.com/sineferro/roost/platform"
 )
 
-// entry is a log entry of the model, appended on a key's change.
-const entry = "{on: [{key: host.power}], entryType: Event, severity: OK, message: m}"
+// entry is a log entry of the model, appended as the controller starts.
+const entry = "{on: [{event: controller-reset}], entryType: Event, severity: OK, message: m}"
 
 // logOf is an event log of one log holding entries, with over in its model.
 func logOf(entries, over string) string {
@@ -42,7 +42,7 @@ func logsOf(n int) string {
 }
 
 // The parameters of the event logs and the event service load in their forms and at each bound, and are refused one
-// past a bound, in a word the model does not take, or with a trigger that is neither a key nor an event.
+// past a bound, in a word the model does not take, or with a trigger that is no event.
 func TestEventParameters(t *testing.T) {
 	sel := "event: {generator: '0x20', sensorType: Fan, sensorNumber: 255, eventType: 111, direction: deassert, " +
 		"data: 'A0FF00'}"
@@ -51,11 +51,10 @@ func TestEventParameters(t *testing.T) {
 		loads      bool
 	}{
 		{"a log of every field", logOf(entryWith("severity: OK", "severity: Warning, messageId: A.1.0.B, messageArgs: "+
-			"[x], "+sel), ", firmwareClears: true, type: '#LogEntry.v1_9_0.LogEntry'"), true},
-		{"an entry on an event, one on a key's value, one on its going, and one on none", logOf("{a: {on: [{event: "+
-			"controller-reset}], entryType: SEL, severity: Critical, message: m}, b: {on: [{key: host.power, to: 'on'}], "+
-			"entryType: Oem, severity: OK, message: m}, c: {on: [{key: 'f:board.absent', gone: true}], entryType: Event, "+
-			"severity: OK, message: m}, d: {entryType: Event, severity: OK, message: m}}", ""), true},
+			"[x], "+sel), ", firmwareClears: true, unsent: true, type: '#LogEntry.v1_9_0.LogEntry'"), true},
+		{"an entry on an event, and one on none", logOf("{a: {on: [{event: "+
+			"controller-reset}], entryType: SEL, severity: Critical, message: m}, d: {entryType: Event, severity: OK, "+
+			"message: m}}", ""), true},
 		{"a log of capacity 4096", strings.Replace(logOf(entriesOf(1), ""), "capacity: 8", "capacity: 4096", 1), true},
 		{"a log of capacity 4097", strings.Replace(logOf(entriesOf(1), ""), "capacity: 8", "capacity: 4097", 1), false},
 		{"a log of capacity 0", strings.Replace(logOf(entriesOf(1), ""), "capacity: 8", "capacity: 0", 1), false},
@@ -70,13 +69,13 @@ func TestEventParameters(t *testing.T) {
 		{"9 logs", logsOf(9), false},
 		{"a log of a capacity in octal", strings.Replace(logOf(entriesOf(1), ""), "capacity: 8", "capacity: 010", 1), false},
 		{"two logs at one service", strings.Replace(logsOf(2), "/redfish/v1/L1", "/redfish/v1/L0", 1), false},
-		{"a log of no entries", logOf("{}", ""), false},
+		{"a log of no entries", logOf("{}", ""), true},
 		{"a log of 64 entries", logOf(entriesOf(64), ""), true},
 		{"a log of 65 entries", logOf(entriesOf(65), ""), false},
-		{"an entry of 8 triggers", logOf(entryWith("[{key: host.power}]", "["+strings.Repeat("{key: k}, ", 7)+
-			"{key: k}]"), ""), true},
-		{"an entry of 9 triggers", logOf(entryWith("[{key: host.power}]", "["+strings.Repeat("{key: k}, ", 8)+
-			"{key: k}]"), ""), false},
+		{"an entry of 8 triggers", logOf(entryWith("[{event: controller-reset}]", "["+strings.Repeat("{event: log-cleared}, ", 7)+
+			"{event: log-cleared}]"), ""), true},
+		{"an entry of 9 triggers", logOf(entryWith("[{event: controller-reset}]", "["+strings.Repeat("{event: log-cleared}, ", 8)+
+			"{event: log-cleared}]"), ""), false},
 		{"an entry of 8 message args", logOf(entryWith("message: m", "message: m, messageArgs: "+listOf(8)), ""), true},
 		{"an entry of 9 message args", logOf(entryWith("message: m", "message: m, messageArgs: "+listOf(9)), ""), false},
 		{"an entry of another type", logOf(entryWith("Event", "Alert"), ""), false},
@@ -84,12 +83,9 @@ func TestEventParameters(t *testing.T) {
 		{"an entry of no message", logOf(entryWith("message: m", "message: ''"), ""), false},
 		{"an entry of a message id not well formed", logOf(entryWith("message: m", "message: m, messageId: 'a b'"), ""),
 			false},
-		{"a trigger of a key and an event", logOf(entryWith("{key: host.power}", "{key: host.power, event: "+
-			"controller-reset}"), ""), false},
-		{"a trigger of an event no controller has", logOf(entryWith("{key: host.power}", "{event: power-on}"), ""), false},
-		{"a trigger of neither", logOf(entryWith("{key: host.power}", "{}"), ""), false},
-		{"a trigger of a value and its going", logOf(entryWith("{key: host.power}", "{key: host.power, to: 'on', "+
-			"gone: true}"), ""), false},
+		{"a trigger of an event no controller has", logOf(entryWith("{event: controller-reset}", "{event: power-on}"), ""),
+			false},
+		{"a trigger of neither", logOf(entryWith("{event: controller-reset}", "{}"), ""), false},
 		{"an event of a sensor number past a byte", logOf(entryWith("message: m", "message: m, "+
 			strings.Replace(sel, "255", "256", 1)), ""), false},
 		{"an event of another direction", logOf(entryWith("message: m", "message: m, "+

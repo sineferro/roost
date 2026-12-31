@@ -199,10 +199,10 @@ func TestProposedForms(t *testing.T) {
 				}), "digits 16", 1, nil},
 				{"one a digest, the rest drawn", tagged(16, false, func(i int, tag string) string {
 					return `"` + map[bool]string{true: drawn, false: tag}[i > 0] + `"`
-				}), "digits 16 seeded", 1, nil},
+				}), "digits 16 seeded, by hand", 1, nil},
 				{"half a digest", of(16, 2, 4), "digits 16", 1, nil},
 				{"more than chance a digest, under half", of(16, 5, 11), "digits 16", 1, nil},
-				{"under half a digest, of few digits", of(4, 5, 11), "digits 4 seeded", 1, nil},
+				{"under half a digest, of few digits", of(4, 5, 11), "digits 4 seeded, by hand", 1, nil},
 				{"none a digest", of(16, 0, 4), "digits 16 seeded", 1, nil},
 				{"upper case", tagged(16, false, func(_ int, tag string) string { return `"` + strings.ToUpper(tag) + `"` }),
 					"digits 16 upper", 0, nil},
@@ -226,6 +226,10 @@ func TestProposedForms(t *testing.T) {
 					"digits 4", 0, nil},
 				{"two counts of digits, as many each: the fewer digits", append(tagged(16, false, quoted)[:1],
 					tagged(12, false, quoted)[1]), "digits 12", 1, nil},
+				{"the letters, form and repeats of a tag of another count of digits are not theirs", append(tagged(16, false,
+					func(_ int, tag string) string { return `"` + strings.ToUpper(tag) + `"` }), importer.Resource{Path: "/r",
+					Body:    []byte(`{"@odata.etag":"another"}`),
+					Headers: []importer.Header{{Name: "ETag", Value: `W/abcdefabcdef`}}}), "digits 16 upper", 1, nil},
 				{"no hex tag", []importer.Resource{{Path: "/r", Headers: []importer.Header{{Name: "ETag", Value: `"x-y"`}}}},
 					"", 1, nil},
 			} {

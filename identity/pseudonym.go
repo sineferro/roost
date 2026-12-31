@@ -4,7 +4,6 @@ package identity
 
 import (
 	"bytes"
-	"crypto/ed25519"
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/asn1"
@@ -52,11 +51,6 @@ type Options struct {
 	// set it: the distances would be those of the real addresses, so they would tell which are of one card, and whoever knows one
 	// address of the machine would have all the others of its maker.
 	KeepDistances bool
-	// Held are the pseudonyms an earlier run gave, by their originals. A serial of hex digits keeps one that was drawn under this
-	// key as such a serial was before: from the whole alphabet, or a GUID from its text as it is spelled.
-	Held map[string]string
-	// Carried is how many of the values, the first ones, an earlier run drew. No other value takes a pseudonym from them.
-	Carried int
 }
 
 var (
@@ -141,14 +135,11 @@ func Pseudonyms(key []byte, values []Original, o Options) ([]string, error) {
 	}
 	out := make([]string, len(values))
 	// A GUID made from an address draws that too, so it comes after the addresses that are shown, which keep what they had.
-	var turns [4][]int
+	var turns [2][]int
 	for i, v := range values {
 		turn := 0
-		if i >= o.Carried {
-			turn = 2
-		}
 		if addressIn(v) != "" {
-			turn++
+			turn = 1
 		}
 		turns[turn] = append(turns[turn], i)
 	}
@@ -483,16 +474,10 @@ func (d *drawer) cert(v Original) (string, error) {
 			return "", err
 		}
 	}
-	s := newStream(d.key, 0, string(Cert), string(block.Bytes))
-	priv := ed25519.NewKeyFromSeed(s.bytes(ed25519.SeedSize))
-	parentKey := priv
-	if !bytes.Equal(issuer, subject) {
-		parentKey = ed25519.NewKeyFromSeed(s.bytes(ed25519.SeedSize))
-	}
-	serialBytes := s.bytes(8)
+	serialBytes := newStream(d.key, 0, string(Cert), string(block.Bytes)).bytes(8)
 	serialBytes[0] &= 0x7f
 	tpl := &x509.Certificate{
-		SerialNumber: new(big.Int).SetBytes(serialBytes), RawSubject: subject,
+		SerialNumber: new(big.Int).SetBytes(serialBytes), RawSubject: subject, RawIssuer: issuer,
 		NotBefore: orig.NotBefore, NotAfter: orig.NotAfter,
 	}
 	for _, n := range orig.DNSNames {
@@ -516,16 +501,10 @@ func (d *drawer) cert(v Original) (string, error) {
 		}
 		tpl.IPAddresses = append(tpl.IPAddresses, netip.MustParseAddr(p).AsSlice())
 	}
-	parent := tpl
-	if !bytes.Equal(issuer, subject) {
-		parent = &x509.Certificate{SerialNumber: big.NewInt(1), RawSubject: issuer, NotBefore: orig.NotBefore,
-			NotAfter: orig.NotAfter}
-	}
-	der, err := x509.CreateCertificate(nil, tpl, parent, priv.Public(), parentKey)
+	p, err := issued(tpl)
 	if err != nil {
-		return "", errNotOfClass
+		return "", err
 	}
-	p := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
 	d.memo[ck{Cert, string(block.Bytes), false}] = p
 	return p, nil
 }

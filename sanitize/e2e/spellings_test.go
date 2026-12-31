@@ -4,6 +4,7 @@ package e2e_test
 
 import (
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"html"
@@ -188,7 +189,7 @@ func TestSpelledSecretInIPMI(t *testing.T) {
 func TestSecretSpelledUnknown(t *testing.T) {
 	t.Parallel()
 	const secret = `Hq7&x/Q"z9'Wm`
-	coded := base64.StdEncoding.EncodeToString([]byte(html.EscapeString(secret)))
+	coded := base64.StdEncoding.EncodeToString([]byte(hex.EncodeToString([]byte(html.EscapeString(secret)))))
 	out, r := sanitized(t, small(t, nil, jsonAt(sys, `{"Password":`+inJSON(secret)+`}`),
 		jsonAt(sys+"/n", `{"Description":`+inJSON("set to "+coded+" today")+`}`)), testKey)
 	report := string(readFile(t, defaultReport(out)))

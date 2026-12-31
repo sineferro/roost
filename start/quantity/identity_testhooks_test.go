@@ -24,7 +24,7 @@ func TestIdentitiesUnread(t *testing.T) {
 	for _, r := range []platform.StatedRow{
 		{At: accel + "#/SerialNumber", Source: "q:other.thing"}, {At: accel + "#/SerialNumber", Source: "q:accel9.serial"},
 		{At: function + "#/Ethernet/MACAddress", Source: "q:accel1.mac.P1"},
-		{At: "/redfish/v1/Systems/1/Processors/{p}#/Status/State", Source: "q:{p}.state"},
+		{At: "/redfish/v1/Systems/1/Processors/{p*}#/Status/State", Source: "q:{p}.state"},
 	} {
 		got := quantity.Identities(rs, func() quantity.Shown { t.Errorf("read for %+v", r); return nil },
 			quantity.Aliases(rs, profile.Aliases{}), []platform.StatedRow{r}, func(part string) bool { return part == "accel1" })
@@ -32,7 +32,7 @@ func TestIdentitiesUnread(t *testing.T) {
 			t.Errorf("proposed %v and read %d bodies for %+v", got, read, r)
 		}
 	}
-	named := []platform.StatedRow{{At: "/redfish/v1/Systems/1/Processors/{p}#/SerialNumber", Source: "q:{p}.serial"}}
+	named := []platform.StatedRow{{At: "/redfish/v1/Systems/1/Processors/{p*}#/SerialNumber", Source: "q:{p}.serial"}}
 	got := quantity.Identities(rs, func() quantity.Shown { return quantity.ShownIn(rs) }, quantity.Aliases(rs, profile.Aliases{}),
 		named, func(part string) bool { return part == "Accel1" })
 	if len(got) != 2 || read != 1 {

@@ -268,9 +268,8 @@ func (m *Machine) hostOff() error {
 	err := cmp.Or(m.answer(h.Status, 400, h.Form, "", nil), fault.Each("dark", h.Dark, m.style))
 	for i := range h.Edits {
 		e := &h.Edits[i]
-		_, bad := Value(&e.Value)
-		err = cmp.Or(err, fault.Under(cmp.Or(m.when(e.When), fault.Under(pathOK(e.Path), "path"), fault.Under(bad, "value")),
-			"edits", i))
+		err = cmp.Or(err, fault.Under(cmp.Or(m.when(e.When), fault.Under(pathOK(e.Path), "path"),
+			editOK(e.Pointer, &e.Value)), "edits", i))
 	}
 	return fault.Under(err, "hostOff")
 }

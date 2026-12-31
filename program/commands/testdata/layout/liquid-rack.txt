@@ -1,0 +1,25 @@
+600 x 2300 x 1200 mm, 48 units of 44.45 mm, invented
+manifold main, fed by cdu
+
+units  slot     platform     faces  air from  manifold  x   y        z    wide  high  deep
+41     leaf-2   leaf         rear   front               80  1868     600  440   43    500
+40     leaf-1   leaf         rear   front               80  1823.55  600  440   43    500
+25     tray-18  liquid-tray  front  front     main      80  1156.8   100  440   43    760
+24     tray-17  liquid-tray  front  front     main      80  1112.35  100  440   43    760
+23     tray-16  liquid-tray  front  front     main      80  1067.9   100  440   43    760
+22     tray-15  liquid-tray  front  front     main      80  1023.45  100  440   43    760
+21     tray-14  liquid-tray  front  front     main      80  979      100  440   43    760
+20     tray-13  liquid-tray  front  front     main      80  934.55   100  440   43    760
+19     tray-12  liquid-tray  front  front     main      80  890.1    100  440   43    760
+18     tray-11  liquid-tray  front  front     main      80  845.65   100  440   43    760
+17     tray-10  liquid-tray  front  front     main      80  801.2    100  440   43    760
+16     tray-9   liquid-tray  front  front     main      80  756.75   100  440   43    760
+15     tray-8   liquid-tray  front  front     main      80  712.3    100  440   43    760
+14     tray-7   liquid-tray  front  front     main      80  667.85   100  440   43    760
+13     tray-6   liquid-tray  front  front     main      80  623.4    100  440   43    760
+12     tray-5   liquid-tray  front  front     main      80  578.95   100  440   43    760
+11     tray-4   liquid-tray  front  front     main      80  534.5    100  440   43    760
+10     tray-3   liquid-tray  front  front     main      80  490.05   100  440   43    760
+9      tray-2   liquid-tray  front  front     main      80  445.6    100  440   43    760
+8      tray-1   liquid-tray  front  front     main      80  401.15   100  440   43    760
+1-4    cdu      cdu          front  front               80  90       100  440   176   800

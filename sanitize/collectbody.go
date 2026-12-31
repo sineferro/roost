@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/sineferro/libhootl/redact/credential"
+	"github.com/sineferro/libhootl/redact/textpair"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/facts"
 	"github.com/sineferro/roost/internal/rules"
@@ -27,7 +28,7 @@ func (c *collector) walk(set *rules.Set, typ string, body []byte, top bool, leaf
 		if top && h.Kind != rules.Plain && h.Offset >= 0 {
 			c.classedAt = h.Offset
 			if h.Kind == rules.Identify && h.Original.Value != "" && !h.Short {
-				c.here[h.Offset] = append(c.here[h.Offset], asRead(h.Original))
+				c.here[h.Offset] = append(c.here[h.Offset], c.logins.asRead(h.Original))
 			}
 		}
 		if addErr != nil {
@@ -50,7 +51,7 @@ func (c *collector) walk(set *rules.Set, typ string, body []byte, top bool, leaf
 			return
 		}
 		written := h.Original.Value
-		if h.Original = asRead(h.Original); h.Original.Value != written {
+		if h.Original = c.logins.asRead(h.Original); h.Original.Value != written {
 			if addErr = c.alias(h.Original, written); addErr != nil {
 				return
 			}
@@ -137,7 +138,7 @@ func (c *collector) text(set *rules.Set, typ, member, v string, depth int) error
 // serial numbers.
 func (c *collector) pairs(s string) error {
 	for _, p := range toldPairs(s) {
-		for _, v := range candidates(p.value, p.loose) {
+		for _, v := range textpair.Candidates(p.Value, p.Loose) {
 			c.secret(v)
 		}
 	}
@@ -293,7 +294,7 @@ func (c *collector) echoes(v string) error {
 	if !looksSecret(v, c.vocab) {
 		return c.note(c.common, v)
 	}
-	return c.add(asRead(identity.Original{Class: identity.Secret, Value: v}))
+	return c.add(c.logins.asRead(identity.Original{Class: identity.Secret, Value: v}))
 }
 
 // shapes collects the shapes the scan would report in v, but those in the parts of its URLs that are redacted in
@@ -310,7 +311,7 @@ func (c *collector) shapesOf(v string, path, all bool, of func(scan.Found) bool)
 	if len(raw) == 0 {
 		return nil
 	}
-	redacted := urlSecrets(v)
+	redacted := c.logins.urlSecrets(v)
 	reported := map[scan.Found]bool{}
 	for _, m := range scan.Matched(v, path) {
 		reported[m] = true

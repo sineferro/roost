@@ -8,11 +8,13 @@
 //
 // A line of the file is a suite: NAME ./pkg [./pkg...]: ENTRY, ENTRY..., an entry being T-X-001 or the range T-X-001..007,
 // and . the root package. A case passes when it ran once, as a Go subtest in a package of its suite, and neither it nor a
-// subtest of it failed or was skipped. A package's result is printed as go test prints it, with the output of the tests
-// that failed. That a package failed for another reason than a case is for go test's own exit code to say. With -packages
-// it prints the suites' packages, for go test. With -print it prints the results alone and judges no case.
+// subtest of it failed or was skipped. A case that ran and is in no suite fails too, but with -suite, which judges one suite
+// alone. A package's result is printed as go test prints it, with the output of the tests that failed. That a package failed
+// for another reason than a case is for go test's own exit code to say. With -packages it prints the suites' packages, for go
+// test. With -print it prints the results alone and judges no case.
 //
-// Exit codes: 0 every case passed; 1 one did not, or the input is not go test -json; 2 usage, or a gates file that is not one.
+// Exit codes: 0 every case passed; 1 one did not or is in no suite, or the input is not go test -json; 2 usage, or a gates
+// file that is not one.
 package main
 
 import (
@@ -21,6 +23,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path"
 	"regexp"
@@ -86,10 +89,11 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, notJSON)
 		return 1
 	}
-	passed, cases := 0, 0
+	passed, cases, listed := 0, 0, map[string]bool{}
 	for _, s := range suites {
 		cases += len(s.ids)
 		for _, id := range s.ids {
+			listed[id] = true
 			if why := s.judge(ran[id]); why != "" {
 				fmt.Fprintf(stdout, "%s\t%s\n", id, why)
 			} else {
@@ -97,8 +101,17 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			}
 		}
 	}
+	unlisted := 0
+	if *only == "" {
+		for _, id := range slices.Sorted(maps.Keys(ran)) {
+			if !listed[id] {
+				fmt.Fprintf(stdout, "%s\tis in no suite\n", id)
+				unlisted++
+			}
+		}
+	}
 	fmt.Fprintf(stdout, "gatecheck: %d of %d gate cases passed\n", passed, cases)
-	if passed != cases {
+	if passed != cases || unlisted > 0 {
 		return 1
 	}
 	return 0

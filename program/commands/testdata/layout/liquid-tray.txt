@@ -1,0 +1,30 @@
+440 x 43 x 760 mm, air front-to-rear, invented
+
+air main, moved by fan1, fan2, fan3, fan4
+1  cpu1, cpu2
+2  gpu1, gpu2, gpu3, gpu4
+3  nic1, nic2
+
+liquid left
+1  cpu1
+2  gpu1
+3  gpu3
+
+liquid right
+1  cpu2
+2  gpu2
+3  gpu4
+
+part  on  x    y  z    wide  high  deep
+cpu1      60   5  200  90    30    90
+cpu2      280  5  200  90    30    90
+fan1      20   2  60   40    40    30
+fan2      130  2  60   40    40    30
+fan3      240  2  60   40    40    30
+fan4      350  2  60   40    40    30
+gpu1      60   5  340  90    30    100
+gpu2      280  5  340  90    30    100
+gpu3      60   5  460  90    30    100
+gpu4      280  5  460  90    30    100
+nic1      60   5  590  90    30    160
+nic2      280  5  590  90    30    160

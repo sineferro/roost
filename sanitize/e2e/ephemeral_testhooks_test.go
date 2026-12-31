@@ -62,7 +62,6 @@ func TestEphemeralKeyHooks(t *testing.T) {
 
 	t.Run("the key is written nowhere: no file, no report, no message", func(t *testing.T) {
 		keys := drawn(t)
-		mapDir := filepath.Join(t.TempDir(), "map")
 		tmp := t.TempDir()
 		t.Setenv("TMPDIR", tmp)
 		repo := aRoost(t)
@@ -70,7 +69,7 @@ func TestEphemeralKeyHooks(t *testing.T) {
 		work := outsideTrees(t)
 		t.Chdir(work)
 		beforeWork := snapshot(t, work)
-		r := runCommand(t, "--in", in, "--waivers", own, "--roost", repo, "--emit-map", mapDir)
+		r := runCommand(t, "--in", in, "--waivers", own, "--roost", repo)
 		if r.code != 0 {
 			t.Fatalf("exited %d, want 0 (stderr %q)", r.code, r.stderr)
 		}
@@ -97,10 +96,6 @@ func TestEphemeralKeyHooks(t *testing.T) {
 		for name, e := range after {
 			all[name], all["(name) "+name] = []byte(e.data), []byte(name)
 		}
-		maps.Copy(all, files(t, mapDir))
-		if len(files(t, mapDir)) == 0 {
-			t.Error("the run wrote no identity map")
-		}
 		for _, k := range *keys {
 			for _, form := range keyForms(k) {
 				for name, data := range all {
@@ -113,25 +108,16 @@ func TestEphemeralKeyHooks(t *testing.T) {
 		if _, err := os.Lstat(filepath.Join(repo, "captures", "sanitized", "capture")); err != nil {
 			t.Errorf("the output is not in the roost: %v", err)
 		}
-		// Its map holds no key a later run could give, so none can carry its pseudonyms on.
-		const want = "tyto capture sanitize: the identity map was made with another key\n"
-		if again := runSanitize(t, "--in", in, "--out", filepath.Join(t.TempDir(), "o"), "--map-in", mapDir, "--key",
-			keyFile(t, testKey)); again.code != 2 || again.stderr != want {
-			t.Errorf("--map-in of a map a run with no key wrote: exit %d (stderr %q), want 2 and %q", again.code,
-				again.stderr, want)
-		}
 	})
 
 	t.Run("record sanitize with no key draws one key and writes it nowhere", func(t *testing.T) {
 		keys := drawn(t)
 		tin, _ := tracePlanted(t, hostAuthority)
-		mapDir := filepath.Join(t.TempDir(), "map")
-		out, r := unkeyedPair(t, tin, []string{partTrace, partMetrics}, "--emit-map", mapDir, "--keep-logs")
+		out, r := unkeyedPair(t, tin, []string{partTrace, partMetrics}, "--keep-logs")
 		if len(*keys) != 1 {
 			t.Fatalf("%d keys drawn, want 1", len(*keys))
 		}
 		all := files(t, out)
-		maps.Copy(all, files(t, mapDir))
 		all["(stdout)"], all["(stderr)"] = []byte(r.stdout), []byte(r.stderr)
 		for _, form := range keyForms((*keys)[0]) {
 			for name, data := range all {

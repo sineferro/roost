@@ -26,15 +26,19 @@ platforms/<tree>/states.yaml                 the named states a capture of the t
 platforms/<tree>/firmware-steps.yaml         which bundle a move may take the node to from which (optional)
 platforms/<tree>/images.yaml                 the firmware images an update service is pushed, by digest (optional)
 platforms/<tree>/placement.yaml              what the machine shows of where it stands, which a start gives (optional)
+platforms/<tree>/layout.yaml                 where the parts of the machine are, and what air and coolant pass (optional)
 platforms/<tree>/emulation/<controller>.yaml  how a controller's own firmware image is run on an emulated board (optional)
 platforms/<tree>/pci/<computer>/<name>.yaml  the PCI functions a computer's operating system sees, at one level of its
                                              firmware (optional)
 platforms/<tree>/controllers/<controller>/<level>.yaml  a controller set: its key, where its templates come from, its
                                              capabilities and its hand-written binding rows
 machines/<machine>.yaml                      a machine: the oracle a test builds its fixture from
+racks/<rack>.yaml                            a rack: the machines in its units, its manifolds, its door (optional)
+halls/<hall>.yaml                            a hall: its rows of racks and its contained aisles (optional)
 scenarios/<scenario>.yaml                    a scenario: steps run against every machine that has what it needs
 tools/<tool>.yaml                            a tool under test: how it is built or found, run, and what it writes
-tools/<tool>/                                the sources a tool's build copies (optional)
+tools/<directory>/                           the sources that the builds of tools copy, by default the directory of the tool's
+                                             name (optional)
 goldens/<name>                               the output a client or tool step's standard output must equal (optional)
 captures/sanitized/<name>/                   a sanitized capture, which a set may name
 waivers/<name>.jsonl                         the findings of that capture that were read and waived (optional)
@@ -72,19 +76,45 @@ directories are optional; a roost without one has none of its kind. `roost check
 - `networks/` and `sites/` at the top are for other programs that read a roost. What is in them has a form of its own, which
   those programs check. `roost check` reads nothing there and prints no notice of it, so a roost that passes says nothing of
   them.
-- `roost check` prints a notice, and passes, for what is allowed and is probably a mistake: a set that no bundle uses, or of a
-  level that the topology does not list; a set whose image has no row in a family that has rows; the source of a stated row or
-  of a sensor, or the key of a log's entry, that begins with nothing the hardware has; a signal with a name kept for
-  [the identity of a part](#the-identity-of-a-part) that the hardware has; a part of the kind `accelerator`, as a GPU's kind is
-  `gpu`; a signal that is shown in another unit than its [`kind`](#hardwareyaml) has; thresholds of a sensor that are out of order;
-  a member of a machine's `collection` that is no resource of the machine; a
-  `version` with no `build`;
-  a `messageId` that the DMTF Base registry does not have, in a machine, a family or an update's refusal; such a refusal with
-  more or fewer `messageArgs` than its message has places for, or a machine's error with fewer `args`; a path of `divergences.yaml` or
-  `placement.yaml` that no machine of the tree has, where the tree lists no sanitized capture; a scenario that no machine can
-  run; what a scenario gives under `machines` to one that does not run it; and in `captures/sanitized`, a capture that carries
-  the marker `UNSANITIZED`, one whose `capture.json` does not read, captures without the sanitizer's stamp, and one that a set
-  lists and that is not there.
+- `roost check` prints a notice, and passes, for what is allowed and is probably a mistake:
+  - a set that no bundle uses, or of a level that the topology does not list;
+  - a set whose image has no row in a family that has rows;
+  - the source of a stated row or of a sensor, or the key of a log's entry, that begins with nothing the hardware has;
+  - a signal with a name kept for [the identity of a part](#the-identity-of-a-part) that the hardware has;
+  - a part of the kind `accelerator`, as a GPU's kind is `gpu`;
+  - a signal that is shown in another unit than its [`kind`](#hardwareyaml) has;
+  - thresholds of a sensor that are out of order, or that round the limits of its signal;
+  - an `event-service` in a set with no `event-log`, whose entries it would send;
+  - a rule of `limits` for signals of several kinds, a captured limit that no stated row shows, and a limit that a sensor record does not compare its reading with;
+  - a `hysteresis` of `limits` that is less than a signal swings by its noise, or than twice what the sensor of a part drops by at
+    once [as the limit lowers its cap](#physics), either of which has the limit passed again and again; or that is as much as the
+    limit itself, or cannot be told in the byte of a sensor record;
+  - a `hysteresis(x, h)` that waits for less than the noise behind `x` swings by;
+  - a symbolic link to a file that [the digest](#digests) leaves out, as one whose name starts with `.`;
+  - a member of a machine's `collection` that is no resource of the machine;
+  - a host-off edit of what is no resource of it that answers with JSON while the host is off;
+  - a `version` with no `build`;
+  - a `messageId` that the DMTF Base registry does not have, in a machine, a family or an update's refusal;
+  - such a refusal of the form `empty` with a `messageId`, or with more or fewer `messageArgs` than its message has places
+    for, or a machine's error with fewer `args`;
+  - a relay's `skew` that is not whole seconds;
+  - the `modes` of a `mirrored-boot-order` with no `modePointer`;
+  - a family's `generated` rule that takes no answer;
+  - a place of `placement.yaml` that is an annotation other than `@odata`;
+  - a path of `divergences.yaml` or `placement.yaml` that no machine of the tree has, where the tree lists no sanitized
+    capture;
+  - a place that [an alarm](#alarms) sets and that no machine of the tree has, by its path or its pointer, where the tree lists no
+    sanitized capture;
+  - a scenario that no machine can run;
+  - a scenario with no `start` for a machine that runs it and whose tree has more than one bundle;
+  - numbers of [physics](#physics) that are `invented`, a signal it takes that is of another kind, a load, a speed or an
+    `open` whose signal can be outside of 0 to 1, a `cap` that can be below `idle`, as one in kW, and what a stream of the
+    layout passes that it has no numbers for;
+  - a part that [a layout](#layoutyaml) with places gives none, one that moves a stream of it and is no fan, pump or supply, a machine on no [manifold](#racks-racksyaml) that takes a
+    coolant, and one that breathes a [contained hot aisle](#halls-hallsyaml) or blows into a cold one;
+  - what a scenario gives under `machines` to one that does not run it;
+  - in `captures/sanitized`, a capture that carries the marker `UNSANITIZED`, one whose `capture.json` does not read, captures
+    without the sanitizer's stamp, and one that a set lists and that is not there.
 - Errors name the file and a fixed reason, at most with an id the file declares, such as a controller's. They never
   quote a value.
 
@@ -148,8 +178,11 @@ profile and `ipmi` in a controller set. [The IPMI guide][tyto: ipmi.md] says wha
 | dotfiles beside families, scenarios, machines, goldens, bundles or platform trees | not counted in their limit; 4096 past it are read, and more is refused as too many |
 | a platform tree file | 32 MiB, and 2 Mi YAML nodes |
 | a PCI layout | made of 1 to 16 listings |
+| a layout, a rack or a hall | 64 KiB, and 4096 names that its ranges stand for |
+| racks, halls | 256 and 64 files |
 | sanitizer rule files | 64 files of 256 KiB each, and 16 named by one family |
-| starts one check admits | 1024 |
+| starts one check admits | 1024: one for each bundle, and one for each other bundle that a scenario starts a machine on |
+| captures that sets list beside their primary | 1024, each a start more |
 
 ## `roost.yaml`
 
@@ -211,7 +244,7 @@ only is refused.
 
 | Key | Holds |
 |---|---|
-| `pathContains` | a path holding this text, with no ETag and a body over several lines, is the BMC's own; at most 256 bytes |
+| `pathContains` | a path holding this text, with no ETag and a body over several lines, is the BMC's own, where `bare`, `charset` or `pragma` tells that the controller `bmc` made it; at most 256 bytes |
 
 The key is read from the BMC image's name, cut into the parts of an image key by the named groups `line`, `channel` and
 `version` of a pattern, and from the model and the board. A key names both `model` and `board`, or nothing at all.
@@ -483,7 +516,7 @@ cannot be read keeps its captured value, and no mark is written.
 
 | Key | Holds |
 |---|---|
-| `skew` | how far the relayed `Date` runs behind the BMC's own |
+| `skew` | how far the relayed `Date` runs behind the BMC's own: over 0 and at most a day, and in whole seconds, which are all that a `Date` has; left out where it runs with it |
 | `errors` | the relayed controller's errors |
 | `queries` | the relayed controller's queries |
 | `bodies` | the relayed controller's bodies |
@@ -887,7 +920,9 @@ A topology is refused for:
 - an unknown mode or readiness;
 - a join between controllers that are not two of its own;
 - a controller joined more than once;
-- a join that is not from an exposed controller to an unexposed one.
+- a join that is not from an exposed controller to an unexposed one;
+- a join whose `readiness` is `host-boot-complete` from a controller whose [`power`](#hardwareyaml) wires no computer, or one
+  with no `boot-progress` region.
 
 ### `bundles/*.yaml`
 
@@ -966,6 +1001,10 @@ regions, constraints) are plain names, and none is `node`.
 | `statechart` | the statechart of each computer or component, by id |
 | `hosts` | how each computer's host boots and stops, by computer id |
 | `enclosure` | what the machine is towards what it is plugged into, [below](#the-enclosure); not known where left out |
+| `limits` | the limits of signals, by the rule's name, [below](#limits-1); at most 64 rules and 1024 signals |
+| `thresholds` | what becomes of the numbers of `limits` that somebody changes while a node runs, [below](#limits-1) |
+| `alarms` | what the machine tells of itself while something of it is so, by the alarm's name, [below](#alarms); at most 256 |
+| `physics` | what the machine draws and how it warms, [below](#physics); not known where left out |
 
 A computer has no keys of its own: write `host: {}`.
 
@@ -1027,10 +1066,11 @@ component feeds itself, through others either.
 | `require` | `count(<kind>, healthy) >= <n>`, of a kind a component is of, `n` a whole number of at most 9 digits |
 | `for` | the request it gates: `power-on`, `power-off`, `host-reset`, `dc-cycle` or `ac-cycle` |
 
-A signal's `from` is an expression: a number, another signal's id, `sum(a, b, ...)`, `noise(x, a)` (x plus a draw in
-`[-a, a]`), or `on(<region>, a, b)` (a while the region, the `power` of a computer or of a part whose chart has it, is
-on, else b). A whole `from` may instead be
-`counter(rate)`: a count that adds its rate, where above zero, at each tick while its part can be read, from what it
+A signal's `from` is an expression: a number, another signal's id, `sum(a, b, ...)`, `max(a, b, ...)`, `min(a, b, ...)`, `noise(x, a)` (x plus a draw in
+`[-a, a]`), `on(<region>, a, b)` (a while the region, the `power` of a computer or of a part whose chart has it, is
+on, else b), `past(<signal>.<limit>, a, b)` (a while the signal is past [the limit](#limits-1), else b), or
+`table(x, 30: 0.30, 60: 0.60, 80: 1)`, [a curve](#curves). A whole `from` may instead be `hysteresis(x, h)`, of which
+[the same section](#curves) tells, or `counter(rate)`: a count that adds its rate, where above zero, at each tick while its part can be read, from what it
 last read, and stops at the most it can be written as: 2^63-1 for a whole rate counting from a whole number, else the
 range and decimals of any other value. A whole rate is rounded as any value is written. A count read from a capture it
 cannot count from, such as one past 2^63-1 or written with an exponent, reads as it was captured and counts no further.
@@ -1061,8 +1101,8 @@ and then that value, written in the finer of the decimals of the two, so that no
 read it by its id, as in `sum(shelf.output, 50)`, each written in its own decimals. The machine holds the value at
 `i:<signal>` once one is given. `roost check` refuses an `input` whose `from` is any other expression.
 
-A signal is written with as many decimals as the finest number in its expression, or in a signal it reads, at most 6;
-a counter, with its rate's, or those of the value it last read where they are finer. The value is rounded half away
+A signal is written with as many decimals as the finest number in its expression, or in a signal it reads, at most 6; a table,
+with those of its second numbers alone; a counter, with its rate's, or those of the value it last read where they are finer. The value is rounded half away
 from zero to them, and one whose digits written are all zero has no sign: never `-0`.
 
 <!-- keys platform.Signal -->
@@ -1145,6 +1185,13 @@ since it last cleared at `<part>.health-kept`; a stated row shows either, as `OK
 condition is critical is not healthy to a power constraint. A replace ends both, and with them every other fault on the
 part: a misseat, a width set, and a hold, a freeze or an offset of its signals.
 
+A part that is taken out reads nothing, so its signals are past no limit, and what a limit worsened is over. Some firmware does not
+notice: it goes on showing the last reading, and the health that this gave, until the part is there again. State that with
+`keptReadings`. A signal that it names keeps its reading while its part is out, itself or with its board, and with it the limits
+that the reading is past, the health that they give and all that is told of them. The way back is told once the part is back and
+its sensor reads less. A reset of the controller does not end it, the loss of AC does, and no computer is turned off by the limit
+of a part that is out.
+
 An event reaches a part as the counter table's events do, and a part with no chart of its own goes through those its
 nearest board's chart takes, so a card on a riser is power cycled with the riser. A part with no chart on no charted
 board goes through only the node's events, `reseat` and `controller-reset`. An event named in `conditionClearedOn` or
@@ -1157,6 +1204,7 @@ board goes through only the node's events, `reseat` and `controller-reset`. An e
 | `poweredReseat` | what a reseat of a part with power leaves: `clear` (seated well, the default), `misseat` (sitting badly, where a misseat shows: the part or one it carries has a link) or `unchanged` (seated as it was); a replace seats the new part well whatever this says. A part has power where its power region is on, else where that of the nearest board carrying it that has one is, else where a computer is on |
 | `conditionClearedOn` | the events that end a part's condition as they reach the part, each named once, from the events `resetOn` takes; none where left out |
 | `keptClearedOn` | the events that return a part's kept health to its health as they reach the part, after any condition they end; none where left out |
+| `keptReadings` | patterns `<part>.<signal>` of the signals that keep their last reading while their part is out, each fitting one of a part, as `gpu*.temp0`; none where left out, so that a part that is out reads nothing |
 
 <!-- keys platform.Wiring -->
 
@@ -1306,6 +1354,435 @@ listed: a `power` region, that of the node, `node.power`, among them, a `health`
 name a signal as `signals` does, without the `q:` of its machine key. `leaks` and `flows` name each component whole, not by a
 pattern, and none is named twice in the two.
 
+#### Limits
+
+`limits` says at which readings something is wrong. Each rule is for every signal that `of` fits:
+
+```yaml
+signals:
+  gpu1.temp0: {from: "noise(sum(ambient.temp, 30), 0.5)", kind: temperature}
+  gpu1.power: {from: "past(gpu1.temp0.upper-critical, 300, 700)", kind: power}
+limits:
+  gpu-hot: {of: "gpu{i}.temp0", from: invented, upper-critical: 90, upper-fatal: 105, hysteresis: 3,
+    turnsOff: {upper-fatal: host}}
+```
+
+<!-- keys platform.LimitRule -->
+
+| Key | Holds |
+|---|---|
+| `of` | the signals, by an id that may have [holes](#holes-in-a-key); a signal is in one rule at most, and one in exponent form in none |
+| `from` | where the numbers come from: `captured`, `data-sheet`, `published` or `invented`. A run's validity lists the rules that are `invented` |
+| `lower-fatal` | the number of that limit, in the unit of the signal |
+| `lower-critical` | as `lower-fatal` |
+| `lower-caution` | as `lower-fatal` |
+| `upper-caution` | as `lower-fatal` |
+| `upper-critical` | as `lower-fatal` |
+| `upper-fatal` | as `lower-fatal` |
+| `hysteresis` | how far the reading has to be back past a limit before that is over, zero or more; zero where left out |
+| `turnsOff` | by limit of the rule, the computer that the machine turns off, as if its power failed, while the limit is passed |
+
+A rule has at least one limit, and they rise in the order of the table. A number is a plain one, of up to 9 digits and 6
+decimals. `captured` in place of a limit's number takes the one that the capture shows, at the place of a stated row whose
+source is `q:<signal>.<limit>`, and the capture is refused where that is out of order with the others. `roost check` prints a
+notice where no row shows it, since no node starts then.
+
+A reading passes an upper limit at its number and above, and is back once it is below the number by more than the hysteresis. At
+90 with a hysteresis of 3, a reading of 90 is past the limit, 87 still is, and 86.9 is not. A lower limit is the same downwards.
+So the hysteresis is less than the lowest upper limit is above the highest lower one, or no reading would be back from both.
+While it is past, the machine holds the key [`l:<signal>.<limit>`](keys.md#limits), whose text is since when, and the reading that passed it. An
+[alarm](#alarms) can wait for it, and a
+signal's `past(<signal>.<limit>, a, b)` is `a` while it is there and `b` while it is not. `past` sees the machine as the tick
+before left it, so that a signal may ask for a limit of one that reads it: a hot part draws less, and cools.
+
+What shows a limit is a [stated row](#controller-sets-controllerscontrollerlevelyaml): `q:<signal>.<limit>` for its number, and
+`l:<signal>` for the health of the sensor itself, `OK`, `Warning` past a caution and `Critical` past any other limit. The
+[sensor records](#sensor-data-records) of IPMI take their thresholds from the limits too.
+
+A client of the controller, and an operator, may change the number of a limit and the hysteresis while a node runs. That changes
+the threshold, which is what is told: the health and the state of the sensor, the alarms that wait for the limit, and the numbers
+that are shown. `turnsOff` and `past(...)` go by the number of this file or of the capture always, so that nobody turns a
+protection off, or the power, by a threshold. A changed one is kept over a reset of the controller and a loss of AC, and is gone
+after a factory reset.
+
+```yaml
+thresholds: {volatile: true}
+```
+
+<!-- keys platform.Thresholds -->
+
+| Key | Holds |
+|---|---|
+| `volatile` | whether the controller has the thresholds of this file again once it is reset or loses its power; `false` where the block is left out |
+
+A sensor whose part is out or without power reads nothing, so it is past no limit and `l:<signal>` is `OK`. Have the family say in
+[`bodies.invalid`](#profiles-defaults-and-imagesprofile) what the controller then shows, as
+`sensor-reading: {value: {reading: "null", state: UnavailableOffline}, from: manual}`. Without it the sensor keeps its captured
+reading, as if all were well.
+
+#### Holes in a key
+
+A key may have holes, so that one rule is for many parts:
+
+| Hole | Stands for | Takes | Does not take |
+|---|---|---|---|
+| `{i}` | a number: digits, or digits, one dot and digits | `1`, `12`, `1.5` | `a`, `1-hbm`, `.5`, `1.`, `1.5.2` |
+| `{port*}` | any text: one or more characters, none of them a dot or a colon | `1`, `Link0`, `1-hbm` | `a.b` |
+
+So `gpu{i}.temp0` is of `gpu1.temp0` and `gpu12.temp0`, and of a sensor `gpu1.5.temp0`, and leaves `gpu1-hbm.temp0` to a rule
+`gpu{i}-hbm.temp0`. `{part*}.temp0` is of all but the sensor with a dot. The star is a part of the hole and not of its name: a text
+that takes what the hole stood for, as an `of`, a `source` or a `message`, writes `{port}`, whichever of the two the hole is.
+
+A dot also parts a key, and is read as whichever makes the pattern fit: `gpu{i}` is of `gpu1.5` with 1.5, and `gpu{i}.5` with 1.
+No part has a dot in its name, so a number with one is met only in the name of a sensor or a signal. **A pattern that some key
+could fit in two ways is refused.** The rule is by its text alone: after each number but the last, and before any other hole,
+there has to be a character that is neither a digit nor a dot. `gpu{i}.temp{n}` and `gpu{i}.{what*}` are taken; `gpu{i}.{n}`,
+`gpu{i}.5{n}` and `gpu{i}.{what*}.t{n}` are refused, as nothing tells where the first number ends.
+
+There is at most one hole between two dots, and one that a text has twice stands for the same characters and is of the same kind
+both times. Its name is a lower-case letter and up to 15 more lower-case letters or digits, and none of `value`, `limit`,
+`system` and `manager`.
+
+#### Alarms
+
+An alarm is what a machine tells of itself while something of it is so. It waits for a limit that a reading passes, or for any other
+key of the machine, and has one effect or more: the health of a part, what the logs of its controllers say, and properties that show
+another value.
+
+```yaml
+alarms:
+  gpu-hot:
+    when: {past: "gpu{i}.temp0.upper-critical"}
+    for: 30s
+    health: {of: "gpu{i}", is: critical}
+    log: [{in: events, entry: hot, clear: cool}]
+  psu-out:
+    when: {key: "f:psu{n}.absent"}
+    health: {of: host, is: critical}
+    log: [{in: events}]
+  powered-off: {when: {key: host.power, is: "off"}, log: [{in: events, entry: power-off}]}
+  tray-hot:
+    when: {past: chassis.inlet0.upper-caution}
+    set: [{at: "/redfish/v1/Chassis/1#/Oem/Vendor/Alert", to: true}]
+```
+
+As JSON an alarm is 4096 bytes at most, its name aside. A name is of letters, digits, `_` and `-`, and not `set`, `clear` or `enable`, which a node's API has for acts on its alarms.
+
+<!-- keys platform.Alarm -->
+
+| Key | Holds |
+|---|---|
+| `when` | what it waits for |
+| `for` | how long that has to last before the alarm stands, by the node's clock: `0s` to `24h`, none where left out. What the machine starts with has lasted long enough |
+| `health` | a health that it gives |
+| `log` | the logs that tell of it, at most 8. An empty list says on purpose that none does |
+| `set` | the properties that show another value while it stands, at most 16 |
+| `enabled` | `false` for an alarm that tells nothing until an operator turns it on; `true` where left out |
+
+<!-- keys platform.AlarmCause -->
+
+| Key | Holds |
+|---|---|
+| `past` | [a limit](#limits-1) of a signal, `<signal>.<limit>`, which may have [holes](#holes-in-a-key) |
+| `key` | or [a key of the machine](keys.md), which may have holes too. A reading is none: a limit judges it |
+| `is` | the text that the key has; left out, any. A key that is there at all times, as a power, needs one, or the alarm would never end; without one it can only have a log tell of each new text. A limit takes none |
+
+Exactly one of `past` and `key` is given. With holes the alarm stands for each key that fits, each by itself, and it may fit 1024 at
+most. One that can never stand, as the machine never holds its key, is refused. The port of a cable, a link or a medium is not known
+to the file, so an alarm of one that no part has is not.
+
+<!-- keys platform.AlarmHealth -->
+
+| Key | Holds |
+|---|---|
+| `of` | the part or the computer whose health it is, which may have the holes of `when`, by their names |
+| `is` | how bad it is at least: `warning` or `critical` |
+
+What an alarm gives a health to has its operator's health at `<owner>.condition`, and `<owner>.health` is the worst of that and of
+what its alarms give. A computer has a health only where an alarm gives it one. With any such alarm in this file there is an
+`<owner>.health-rollup` too, for each part, computer and the node: the worst health of it and of all that it carries, but for parts
+that are out. A stated row shows any of them, as `gpu1.health` or `host.health-rollup`. What a computer carries is what the
+`statechart` puts below it, as `gpu1: {parent: host}`. A health is caused, and causes none: an alarm that waits for one gives none.
+
+<!-- keys platform.AlarmLog -->
+
+| Key | Holds |
+|---|---|
+| `in` | the name of a log of [`event-log`](capabilities.md#event-log), in the set of each controller that has one of the name |
+| `entry` | the entry of the log that tells that the alarm stands |
+| `clear` | the entry that tells that it is over |
+| `standing` | `true` to have the log tell of it again as the controller comes up while it stands, as firmware does that looks at its sensors afresh. The node's own start appends nothing |
+
+The words are the controller's own, so they are in its set, and the alarm only names them: a set, or a level of firmware, that has
+no such log or entry says nothing. A log or an entry that no set of the tree has is refused by `roost check`. An entry may take
+from the alarm what [its placeholders](#what-an-entry-is-written-from) name.
+
+With neither `entry` nor `clear` a message of DMTF stands in for the words of a firmware that nobody recorded, and
+a node's status lists the alarm as `provisional`. It is that of the limit, `SensorEvent`, where the signal's `kind` has a unit, and
+else that of the health that the alarm gives, `ResourceEvent`. One that has neither is refused.
+
+A limit is not over where its signal has no reading any more: the health goes back, and no log says so.
+
+<!-- keys platform.AlarmSet -->
+
+| Key | Holds |
+|---|---|
+| `at` | the place, `<path>#<pointer>`, the path with a slash at its end or without, as in a stated row, with the holes of `when` by their names and no selector |
+| `to` | the value: a text, a number, `true` or `false`, of the type of the captured one; of any type where that is `null` |
+
+The capture has a value of the type at the place, and no stated row binds it. `roost check` does not hold an alarm to that, as it
+models no node: `tyto roost check` does, and refuses another. A place that the
+capture has not is no error, as another capture of the platform may have it; one that none has is probably misspelt, and both
+checks have a notice of it, `roost check` only of a tree with no sanitized capture, as it reads none. Of several alarms that stand and set one place, the one
+that has stood for the shortest time does, and of those the last by name. As the alarm ends the place shows what was captured.
+
+**A limit is the alarm that a sensor declares.** It is always on, also at a node that runs with all alarms off, and has no entry
+under `alarms`: `alarms` is what is told beyond it. The health of the sensor, `l:<signal>` in a stated row, and the state of its
+IPMI record come of the limit alone, and so do `turnsOff` and `past()`, which are what the hardware does, whoever is told. A sensor
+with no limit shows no health of its own.
+
+#### What an entry is written from
+
+An entry of an event log that an alarm names may have placeholders in its `message`, `messageArgs` and `origin`: `{i}` or `{port}` for
+what a hole of `when` stood for, `{value}` for what the key held, which for a limit is the reading, and `{limit}` for the number of
+the limit. `{value:6}` writes six decimals. An entry with a placeholder is for alarms alone: no event of the controller's and no
+operator's act appends it.
+
+#### Curves
+
+A `table` is a curve through points, such as the one by which a controller drives its fans. At the first number of
+a point it is the second, between two points it is on the line from one to the other, and before the first and after the last it is
+flat. It has from 2 to 20 points of plain numbers, whose first numbers rise and whose second never fall. It is written, and read by
+others, in the decimals of its second numbers: `0.30` gives steps of a hundredth. What it goes by, `x`, may be any expression, such
+as the hottest of several sensors, `max(gpu1.temp0, gpu2.temp0)`.
+
+- **Without a reading a table is at its last point, its most**, so that a fan whose sensor is lost turns faster and never slower.
+  A part that is out or has no power has no readings, and a `max`, a `sum` or any other signal that reads one has none either: of
+  eight sensors, one that is lost is enough. A table is the only thing that makes up for it, so let a fan's speed go by a
+  temperature through a table alone. A speed that has no reading stays as it was. `past` does not do by itself, since a signal
+  with no reading is past no limit: `max(table(...), past(...))` does.
+- **A `min` is the least of those of its arguments that have a reading**, and has none only where they all have none. That suits a
+  cap: of two, the one that is left still holds. A part that slows down when it is hot, and also obeys whoever caps the server, has
+  `min(chassis.gpu-cap, past(gpu1.temp0.upper-critical, 400, 700))`, where `chassis.gpu-cap` is an `input`. A sensor that is lost
+  is past no limit, so it slows no part down.
+- **`hysteresis(x, h)` waits before it falls.** It is `x` once that is above what the signal itself last read, or below it by more
+  than `h`, and else stays as it is. A table that goes by it speeds the fans up at once, and slows them down when it is cooler by
+  more than `h`. Without it, a table may come and go by its last decimal for ever. It is a whole
+  `from`, so give it a signal of its own, which the table then reads. As a count, it takes no offset.
+- **A step** is two points close together: `table(x, 59.9: 0.40, 60: 0.70)` for a sensor of one decimal. A step that waits is a
+  [limit](#limits-1) with a hysteresis and `past`, or a step that goes by a `hysteresis`.
+
+What this can and cannot say of a real controller, by what OpenBMC's two programs for fans say of themselves:
+
+| | [phosphor-pid-control][pid] | [phosphor-fan-presence][fans] | here |
+|---|---|---|---|
+| the hottest of a group of sensors | yes | yes | `max` |
+| the highest that several curves ask for | yes | yes | `max` of tables |
+| a table of temperature and speed | up to 20 points, in steps | a map of values and targets | `table`, on lines, or a step as above |
+| waits before it goes down | `negativeHysteresis` | `neg_hysteresis` | `hysteresis` |
+| waits before it goes up | `positiveHysteresis` | `pos_hysteresis` | no: it goes up at once |
+| a least speed | `minThermalOutput` | a floor | the first point, or `max(..., 0.30)` |
+| a highest speed | a `stepwise` with `isCeiling` | `default_ceiling` | `min(..., 0.80)` |
+| a sensor that is lost | a speed of its own, `failsafePercent` | a speed that an event sets | the last point, and no other |
+| a lost sensor that does not matter | `missingIsAcceptable` | where no event acts on it | no |
+| a loop that holds a temperature (PID) | yes | no | no |
+| so much faster or slower every few seconds | by the PID's slew | yes, with a delay for each | no |
+| speeds by altitude, by a mode or by the cards that are in | no | yes | `on` a power, no more |
+
+[pid]: https://github.com/openbmc/phosphor-pid-control/blob/master/configure.md
+[fans]: https://github.com/openbmc/phosphor-fan-presence/blob/master/docs/control/events.md
+
+#### Physics
+
+`physics` has the numbers by which a program works out what the machine draws, how that is shared by its supplies and feeds, what
+air and coolant pass, and how warm its parts get. It says which signals go into that and which are told what comes out. roost works
+out nothing: it checks names, units and ranges, and hands the numbers on. A tool that knows no physics leaves every signal as its
+`from` says, and a machine without the block is as it ever was.
+
+```yaml
+power:
+  sources: {feed-a: {external: true}, feed-b: {external: true}}
+  graph: {feed-a: [psu1], feed-b: [psu2]}
+signals:
+  board.inlet: {from: 25, kind: temperature, input: true}
+  board.warmth: {from: "hysteresis(gpu1.temp0, 2)", kind: temperature}
+  board.fans: {from: "table(board.warmth, 30: 0.30, 60: 0.60, 75: 1.00)"}
+  gpu1.load: {from: 0, input: true}
+  gpu1.foul: {from: 1, input: true}
+  gpu1.heat: {from: 40.0, kind: temperature}
+  gpu1.temp0: {from: "noise(gpu1.heat, 0.5)", kind: temperature}
+  gpu1.cap: {from: "past(gpu1.temp0.upper-critical, 400, 700)", kind: power}
+limits:
+  gpu-hot: {of: gpu1.temp0, from: invented, upper-critical: 90, hysteresis: 20}
+physics:
+  from: invented
+  air:
+    inlet: board.inlet
+    streams:
+      main: {full: 8, past: ["fan{1..4}", gpu1, "psu{1..2}"]}
+  movers:
+    "fan{1..4}": {turning: 40, speed: board.fans}
+  parts:
+    gpu1: {idle: 70, busy: 700, load: load, cap: cap, foul: foul, stores: 900, within: 0.02, passes: 40,
+      tells: {temperature: heat}}
+  supplies:
+    "psu{1..2}": {rated: 1200, loss: [0.01, 0.01, 0.03], stores: 1000, passes: 20}
+```
+
+- **Names.** A key of `parts`, `movers` and `supplies` is a component, or a [range](#layoutyaml) of them, as `gpu{1..8}`. A
+  component is in one of the three at most.
+- **Signals.** Where a part, a mover or a supply names a signal without a dot, it is that component's own: `load` of `gpu{1..8}` is
+  `gpu1.load`, `gpu2.load` and so on. A name with a dot is a signal as `signals` has it.
+- **What is read** may be any signal but a count and one in exponent form. A program holds a load, a speed and an `open` to 0 to 1,
+  so a curve in percent is one that is always at 1. `roost check` prints a notice where a definition can leave that, or have a `cap`
+  below `idle`; what is given to an `input` from outside it cannot know.
+- **What is told** stands under `tells`, by the words below. Such a signal has a plain number as its `from`, which it reads until it is
+  told, and by whose decimals it is shown. It is no input, as the machine itself tells it, and it is told one thing. Noise, a sum and a
+  hold go on a signal that reads it, as `gpu1.temp0` above.
+- **Limits have one place**, [`limits`](#limits-1). There is no temperature here at which something happens: a part is slowed by a
+  `cap` whose signal asks for a limit with `past`. A sensor with a `within` reads less as soon as its part draws less: by 6 K above, as
+  the GPU goes from 700 to 400 W. Give the limit a `hysteresis` of at least twice that, or it is over before the part is cooler, and
+  passed again seconds later. The wider it is, the longer a hot part stays throttled: with the 20 of the test roost's `gpu-node`, and a clean sink, until
+  its air is cooler.
+- **`from`** is one of the words of [a layout](#layoutyaml), for all numbers of the block, by the weakest of them. A stream, a part, a
+  mover or a supply may have a `from` of its own. `roost check` prints a notice of what is `invented`.
+- **Nothing is written empty.** An empty text, list or mapping is refused, but for `behind: []`, which is a place that no mover has to
+  itself.
+- **A number left out** is the default below, which is nobody's: a program gets it marked as filled in, whatever `from` says. So a `0`
+  that is stated is a claim, and one that is left out is none.
+
+<!-- keys physics.Block -->
+
+| Key | Holds |
+|---|---|
+| `from` | where the numbers come from; required |
+| `after` | a link to that; optional |
+| `air` | the air; required, for its `inlet` |
+| `coolant` | the circuits of a coolant, by names of their own |
+| `parts` | what draws power, by component; at least one |
+| `movers` | the fans and pumps, by component |
+| `supplies` | the power supplies, by component. With none the machine draws from one feed without loss |
+| `feeds` | the feeds that the supplies hang on, by the id of `power.sources`; optional |
+| `tells` | the signals that are told `draw`, W, all that the machine draws; `exhaust`, W, the heat that leaves with its air; `shed`, W, the heat that goes into the air around it by any other way; `speed`, its free flow of air as a part of the full one |
+
+<!-- keys physics.airForm -->
+
+| Key | Unit | Holds |
+|---|---|---|
+| `inlet` | C | the signal of the air that comes in; required |
+| `sensor` | C | the input that a room tells what a sensor at the inlet sees, which may be warmer than what the parts breathe |
+| `flow` | m3/min | the input that a room tells the flow that passes. Until it is given one, and without it, the fans say |
+| `streams` | | the streams, side by side, by name |
+| `line` | 1 | how straight the flow falls with the pressure against it, 0 to 0.95: 0 is a square root. Left out it is 0.6 |
+| `stops` | Pa | the pressure against the machine that stops its air at full speed, for a room. Left out, a room can only take the free flow |
+| `intake` | | the passage from the cold side alone, where some of the air comes in by the lid; left out, all of it comes from there |
+| `misreads` | 1 | how far the sensor at the inlet is wrong once the pressure stops the intake, as a part of the way to the temperature of the hot side; 0 |
+
+<!-- keys physics.intakeForm -->
+
+| Key | Unit | Holds |
+|---|---|---|
+| `full` | m3/min | the flow at full speed with no pressure; required |
+| `stops` | Pa | the pressure that stops it; required |
+
+A stream has the name of one in `layout.yaml`, and then need not say what it is past.
+
+<!-- keys physics.streamForm -->
+
+| Key | Unit | Holds |
+|---|---|---|
+| `from` | | as that of the block |
+| `full` | m3/min; l/min of a coolant | what passes with all its movers at full speed and no pressure from outside; required, from 0.05 to 6e7 m3/min, or at least 1 W/K |
+| `past` | | the stages from the inlet to the outlet, each a name, a range or a list of parts, supplies and movers side by side. Left out it is that of the layout's stream, with its fans or pumps before all else |
+| `exponent` | 1 | that of the flow in what a body passes to the stream, 0 to 1, which is not that of its whole resistance. Left out it is 0.33 for air and 0 for a coolant |
+| `walls` | 1 | how far a place lives by the movers it is `behind`: 0, not more than any other, to 1, by them alone; 0 |
+| `chassis` | 1 | the part of its movers' pressure that the rest of the stream takes, 0 to 1; 0 |
+| `hole` | 1 | what flows back through the place of a mover that is out, as a part of what one gives; 0 |
+| `mixes` | 1 | how far what passes the bodies and what passes beside them mix before the next stage, 0 for a duct to 1; 0 |
+| `tells` | | the signals that are told `flow`, in the unit of `full`, and `outlet`, C |
+
+<!-- keys physics.coolantForm -->
+
+| Key | Unit | Holds |
+|---|---|---|
+| `full`, `from`, `past`, `exponent`, `walls`, `chassis`, `hole`, `mixes` | | as those of a stream of air |
+| `capacity` | J/(m3 K) | what a volume takes to warm by a degree: 4.17e6 for water, 4.05e6 with a quarter of propylene glycol; required |
+| `inlet` | C | the signal of the coolant that comes in; required |
+| `flow` | l/min | the input of the flow that passes. Until it is given one, the pumps of the circuit say. A circuit with no pump has to have it, and starts at its `from` |
+| `passes` | l/min | what passes at a drop of 1 kPa while it is open, by which a loop shares its flow; 0 |
+| `open` | 1 | the signal of how far it is open, 0 to 1; left out it is all open |
+| `tells` | | as for air, and `heat`, W, into the coolant, and `passes`, in the unit of that key |
+
+<!-- keys physics.partForm -->
+
+| Key | Unit | Holds |
+|---|---|---|
+| `from` | | as that of the block |
+| `idle` | W | the draw without a load; 0 |
+| `busy` | W | the draw at a load of 1; left out it is `idle`. It goes with `load` |
+| `load` | 1 | the signal of the load, 0 to 1 |
+| `ready` | W | the draw without a load while `job` holds, from `idle` to `busy` |
+| `job` | | the signal that is not 0 while work is set up on the part. It goes with `ready` |
+| `draw` | W | the signal of all that the part draws, in place of the five above, `lowest` and `clockExponent` |
+| `cap` | W | the signal of the most that the part may draw |
+| `lowest` | W | what no cap takes a part below while it works; 0 |
+| `clockExponent` | 1 | that of the clock in what a load draws, 1 to 3, for the clock that is told; 2 |
+| `leaks` | W/K | what the part draws more for each degree; 0 |
+| `leaksFrom` | C | the temperature at which it leaks nothing. It goes with `leaks` |
+| `while` | | the `power` region that has to be on for the part to draw, as `host.power`; left out, the part has power as the machine says |
+| `stores` | J/K | the heat that the part and its sink take to warm by a degree; required beside any of the next three. With none of the four the heat goes into the air at once |
+| `within` | K/W | from the sensor to the body of the part, at any flow; 0 |
+| `passes` | W/K | what the body passes to its stream at the full flow of its place; required in a stream, and refused in none |
+| `foul` | 1 | the signal of how fouled the part's sink or plate is, as by dust, or how badly it sits: it multiplies `within` and divides `passes`, one of which it stands beside. 1 is clean, and what is below 1 is taken for that; left out it is always clean. `toAir` stays as it is |
+| `toAir` | W/K | what the body gives to the air around the machine at any flow, the second path of a part on a cold plate; 0. A part with neither this nor a flow warms for ever |
+| `share` | 1 | the part of its stream that comes to the place; left out, a stage shares all of the stream evenly. All places of a stage have one, or none |
+| `behind` | | the movers whose flow comes to the place first. Left out, where the stream has `walls`, they are those that the boxes of the layout put before or after it |
+| `tells` | | the signals that are told `temperature`, C, where the part's sensor is; `inlet`, C, of what comes to it; `power`, W; `clock`, 0 to 1 |
+
+<!-- keys physics.moverForm -->
+
+| Key | Unit | Holds |
+|---|---|---|
+| `from` | | as that of the block |
+| `turning` | W | what it draws at full speed beyond `still`, by the cube of the speed; required |
+| `still` | W | what it draws at any speed; 0 |
+| `speed` | 1 | the signal of its speed, 0 to 1, which is no duty; left out it is 1 |
+| `rotation` | 1/min | its full speed; required where that is told |
+| `while` | | as that of a part |
+| `tells` | | the signals that are told `rotation`, 1/min, and `power`, W |
+
+<!-- keys physics.supplyForm -->
+
+| Key | Unit | Holds |
+|---|---|---|
+| `from` | | as that of the block |
+| `rated` | W | what it can give; required |
+| `loss` | 1 | what it loses as a part of its rating: a list of three numbers, for `a + b x + c x^2` at the part `x` of the rating; this or `efficiency` |
+| `efficiency` | 1 | in place of `loss`, three or more points of a load, as a part of the rating, and the efficiency there, rising: `[[0.2, 0.94], [0.5, 0.96], [1, 0.94]]` |
+| `stores`, `within`, `passes`, `toAir`, `share`, `behind` | | as those of a part, for the heat of what is lost |
+| `tells` | | the signals that are told `temperature` and `inlet`, C; `draw` and `given`, W; `load`, what it gives as a part of `rated` |
+
+<!-- keys physics.feedForm -->
+
+| Key | Unit | Holds |
+|---|---|---|
+| `share` | 1 | the part of the draw that hangs on the feed while all supplies work. All feeds have one, 1 together, or none, and then they share by the ratings |
+| `tells` | | the signal that is told `draw`, W |
+
+Which feed a supply hangs on is said by `power.graph`, and has to be one that is `external`, reached through other parts or not.
+
+A part that a coolant passes stands in that alone, also where the air of the layout passes it: what it gives to the air is its `toAir`.
+Where the layout has streams of a fluid, what `past` says is held to them: a part, a supply or a mover in one stream here and in
+another or none there is refused. A stream of the layout with a `cooledBy` goes round within the machine and is not looked at, nor is
+the order of the stages. `roost check` prints a notice of what the layout's streams pass and the block has no numbers for.
+
+The block is refused, too, for a number out of range, `busy` below `idle`, a loss that gives power back, a part that leaks so much
+more as it warms that nothing can hold it, more of a stream shared out than there is, and air or a coolant that nothing moves. A program that works by
+the numbers may refuse more: a curve that does not fit the points of an `efficiency`, and a leak that only the flow it works out
+cannot hold.
+
+#### What a hardware file is refused for
+
 A hardware file is refused for a firmware with no rule, a board that is not a component, a controller the wiring does not
 name, wiring for a controller the topology does not list, a wiring pattern that is not one or matches nothing, power wired
 to something that is not a computer, a flash two controllers write, a power graph from an undeclared source, to a
@@ -1375,7 +1852,8 @@ A set's `firmware-update` may state a `lock`, the vendor's refusals while an upd
 `manager-reset` refuses the controller's own Manager reset action and `writes` every other write but the update's own,
 each in the `busy` form, which must answer `now`. `writes` locks only the controller's own writes, not those it relays to
 another, and sessions and accounts are never locked. Without `lock` nothing is refused, as the standard has it; an empty
-or null list, an item twice, an unknown item or a `lock` without `phases` is refused.
+or null list, an item twice, an unknown item or a `lock` without `phases` is refused. `requires`, `targetFirmware` and
+`phases.activate.resets` are refused empty or null too: leave out what has nothing in it.
 
 It may also state, with `phases`, when the task of an update is `Completed`, as `task.completes`: `activated`, which is so
 where nothing is stated, once the reset that realises the image has come, or `applied`, as soon as the image is applied.
@@ -1433,6 +1911,93 @@ type alone, so a rack captured as `Row 3, rack 2` is shown as it is, and no star
 that did not answer in a capture is let go in that one. A slot and an index are two ids, even where one is the other less
 one. A text over IPMI, as a FRU field, follows by naming one of a string's places as its source; an integer is no text and
 cannot be one.
+
+### `layout.yaml`
+
+`kind: Layout`. Optional. Where the parts of the machine are, and what its air and its coolant pass in which order. A rack names
+the platform and so has the machine once for all of them; [racks](#racks-racksyaml) and [halls](#halls-hallsyaml) are files of
+their own. [The guide](../guides/layouts.md) writes one of each. No key holds watts or a flow, and none says how a thing looks.
+
+```yaml
+apiVersion: roost/v1
+kind: Layout
+from: invented
+size: [440, 43, 760]
+parts:
+  "fan{1..4}": {at: [20, 2, 60], size: [40, 40, 30], step: [110, 0, 0]}
+  "cpu{1..2}": {at: [60, 5, 200], size: [90, 30, 90], step: [220, 0, 0]}
+  "gpu{1..4}": {at: [60, 5, 340], size: [90, 30, 100], step: [220, 0, 120], grid: [2, 1, 2]}
+  "nic{1..2}": {at: [60, 5, 590], size: [90, 30, 160], step: [220, 0, 0]}
+air:
+  main: {fans: ["fan{1..4}"], past: ["cpu{1..2}", "gpu{1..4}", "nic{1..2}"]}
+liquid:
+  left: {past: [cpu1, gpu1, gpu3]}
+  right: {past: [cpu2, gpu2, gpu4]}
+```
+
+These hold for a layout, a rack and a hall alike:
+
+- **Lengths** are millimetres, with a fraction where needed, at most 1 km.
+- **One frame at every level.** Stand in front of the thing and look at it: x goes right, y up, and z away from you to the rear. All
+  begin at its lower left front corner. `at` is that corner of what is placed too, and `size` its width, height and depth. A hall is
+  seen from its south side, so there x is east and z north; `south` is a word of the plan, not of the compass.
+- **A range** names many at once: `gpu{1..8}`, `row-{1,3}`, `n{1..3,7}`. One text has one range at most, of whole numbers that are not
+  padded and never run backwards. `step` is the way from one to the next, and the one number that may be below zero.
+- **`from`** says where the numbers come from, by the weakest of them: `measured`, `data-sheet`, `published`, `read-off-a-figure` or
+  `invented`. It is required.
+
+<!-- keys layoutfile.layoutForm -->
+
+| Key | Holds |
+|---|---|
+| `from` | where the numbers come from |
+| `after` | a link to that; optional |
+| `size` | the width, the height and the depth of the machine; required |
+| `parts` | the boxes of the parts, by the name of a component of `hardware.yaml`; without it no part has a place |
+| `airflow` | the way of all its air: `front-to-rear`, which it is by default, or `rear-to-front` |
+| `air` | the streams of air, by names of their own; without it their order is not known |
+| `liquid` | the streams of a coolant, likewise; without it nothing is known of one, which is not to say that there is none |
+
+<!-- keys layoutfile.partForm -->
+
+| Key | Holds |
+|---|---|
+| `at` | the corner of the first; required |
+| `size` | the size of each; required |
+| `step` | for a range alone, and required there: the way from one to the next, along each axis |
+| `grid` | how many stand along x, y and z, where `step` has more than one axis: names go along x first, then y, then z |
+
+Streams run side by side, and each begins at the inlet of the machine.
+
+<!-- keys layoutfile.airForm -->
+
+| Key | Holds |
+|---|---|
+| `past` | the stages in the order of the stream, each a part, a range or a list of them; the parts of a stage share one inlet, and what leaves them mixes before the next |
+| `fans` | the parts that move it, where these are known; a power supply with a fan of its own is in `past` too |
+| `cooledBy` | the exchanger that takes its heat, so that the stream goes round in the machine; it is in `past` of the one that carries the heat away |
+
+<!-- keys layoutfile.liquidForm -->
+
+| Key | Holds |
+|---|---|
+| `past` | as for air |
+| `pumps` | the parts that move it, where these are known; with none it is moved from outside |
+| `cooledBy` | as for air; a unit that sends a coolant round a rack has it on that stream, and its exchanger in `past` of the other |
+
+A part with no place of its own is where the part is that carries it, its `board`, and a component of the kind `chassis` is the whole
+machine. That is no place for what only such a component carries, unless the file gives it a box. `roost check` prints a notice of the
+parts of a layout that then have none.
+
+A layout is refused for:
+
+- a name that `hardware.yaml` does not have, in `parts` or in a stream, or one that is placed twice;
+- a part that is not inside of the machine, or two that overlap, unless one carries the other;
+- a range with no `step`, a `step` along more than one axis with no `grid`, or a `grid` that holds another number than the names;
+- a part that two streams of one fluid pass, or one passes twice;
+- a stream that is past nothing and cooled by nothing, or past what cools it;
+- stages of air against the places of their parts: the mean depth of each has to be further along than that of the one before. The
+  way of a coolant is held to no place, as pipes go where they like.
 
 ### `divergences.yaml`
 
@@ -1532,11 +2097,13 @@ so that compare holds the tree to the capture and scenarios start the machine. A
 the primary's levels. A `capture.json` that records states must record exactly the entry's `states`; one that records a
 unit and an entry that names one must agree on it.
 
-A sanitized capture shows the host off where every stated row of the platform whose source is `host.power` reads `Off` in
-it, or the row's own word for `off` where its `words` give one, and tags hold both ways: one that shows the host off, the primary included, carries `hostPower: off`, and one that
-does not, carries no `hostPower`; serve and `tyto roost check` refuse either kind of mismatch. A tree that binds no `host.power`
-shows nothing of its host's power, so none of its captures may be tagged off. A machine's power is what its file says:
-`hostPower` is refused on a `machine`, and a machine's capture is not held to its power.
+A sanitized capture shows the host off where every stated row of the platform whose source is `host.power` reads `Off`
+in it, or the row's own word for `off` where its `words` give one. A row with a hole, such as `{sys*}`, is read at every
+place that it binds in the capture. Tags hold both ways: one that shows the host off, the primary included, carries
+`hostPower: off`, and one that does not, carries no `hostPower`; serve and `tyto roost check` refuse either kind of
+mismatch. A tree that binds no `host.power` shows nothing of its host's power, so none of its captures may be tagged
+off. A machine's power is what its file says: `hostPower` is refused on a `machine`, and a machine's capture is not held
+to its power.
 
 A sanitized capture's name is an id: at most 128 of letters, digits, dot, underscore and hyphen, so a capture named by
 its label and time needs no colon. It is opened through the roost a directory at a time, and a symlink at any step, a
@@ -1587,7 +2154,7 @@ rows name, answered as another controller's, the rows are not skipped and the st
 | Key | Holds |
 |---|---|
 | `at` | the place: `<path>#<pointer>`; each row at a place no other row takes |
-| `source` | what it shows: [a key of the machine](keys.md), such as `host.power`, `q:<signal>` or [the identity of a part](#the-identity-of-a-part), `q:<part>.serial`; or a part's presence, `c:<part>`, which is no key |
+| `source` | what it shows: [a key of the machine](keys.md), such as `host.power`, `q:<signal>` or [the identity of a part](#the-identity-of-a-part), `q:<part>.serial`; a part's presence, `c:<part>`, or the health that [the limits](#limits-1) of a signal give its sensor, `l:<signal>`, which are no keys |
 | `transform` | `floor`, or nothing |
 | `form` | how it writes the value: `as-captured`, `shortest` or `int-string`; none follows the surface's number form |
 | `shared` | true: its name may stand at the places of several quantities, which then share it |
@@ -1595,11 +2162,12 @@ rows name, answered as another controller's, the rows are not skipped and the st
 | `while` | a guard, in the form of a chart's, as `mirror(card.key.active) == true`: while it does not hold, the row shows `else`, whatever its source holds. So a row can show that a choice is in effect only beside another |
 | `else` | what it shows then: one of the texts it shows for a word of its source. A capture that shows it is read as that word |
 
-A place may stand for several. `{i}` in a segment of its path or its pointer is a hole, which takes whatever text is there, and
-`{i:Name="CPU1 Temp"}` as a whole segment of the pointer is the index of the array member whose `Name` is that text. A hole's
-name is a lower-case letter and up to 15 more lower-case letters or digits, a segment has at most one hole and a place at most
-eight. The source may use the holes of its place, as `q:cpu{i}.temp`. A place or a source out of this form, one longer than 1 KiB,
-and a source without holes that is no key, are refused as the tree is read, since no node could start from them.
+A place may stand for several. `{i}` in a segment of its path or its pointer is a hole for a number, and `{name*}` one for
+whatever text is there, [as in a key](#holes-in-a-key) but with any character, and `{i:Name="CPU1 Temp"}` as a whole segment of
+the pointer is the index of the array member whose `Name` is that text. A hole's name is a lower-case letter and up to 15 more
+lower-case letters or digits, a segment has at most one hole and a place at most eight. The source may use the holes of its
+place by their names, as `q:cpu{i}.temp`. A place or a source out of this form, one longer than 1 KiB, and a source without
+holes that is no key, are refused as the tree is read, since no node could start from them.
 
 #### The identity of a part
 
@@ -1803,7 +2371,9 @@ ipmi:
 | `clockAt` | the place of the controller's date and time, which shows its clock from then on. The capture must hold one there, in no array and in a resource that the BMC answers itself, and nothing but `stored-settings` may show a value at it. Left out, no client sets the clock over Redfish |
 | `ntpAt` | the place of the boolean that says whether the controller's NTP is on, as `/redfish/v1/Managers/1/NetworkProtocol#/NTP/ProtocolEnabled`. The capture must hold one there, it is of no other key, and nothing but `stored-settings` may show a value at it. While it is true the controller's clock is the node's and neither surface sets it; a client turns it off there only where `stored-settings` keeps it, by name among its `pointers`. Left out, NTP is off, and how far the clock is from the node's is the client's to set |
 
-An entry of the model is a record by its `event`. Each field must fit a record, or the set is refused: `generator` is two
+An entry of the model is a record by its `event`. With `fromSensor: true` that is worked out as the entry is appended, from the
+sensor record whose reading is the signal that passed a limit: its generator, its type and number, event type 1, the offset of
+the threshold with whether the reading rises or falls, and as data 2 and 3 the raw reading and the raw limit. Otherwise each field must fit a record, or the set is refused: `generator` is two
 bytes in hexadecimal, the low one first in the record, so `0x0020` is the controller; `sensorType` is a word of DMTF's or
 a byte, as `0xc1`; `eventType` is at most 127. Data left out are `ff`. An entry without an `event` is in Redfish alone.
 
@@ -1872,8 +2442,17 @@ differ where Redfish shows something else than the source has now:
 - A metric report entry shows the value of its last refresh.
 - A pin holds its place in Redfish alone.
 
-Nothing is converted between units. Where the signal has a [`kind`](#hardwareyaml), `roost check` prints a notice if the base unit
-of the record's `units` is another than the kind's. Nothing holds them to the unit of the Redfish place.
+Where the signal that a full record reads has [`limits`](#limits-1), the record leaves its thresholds and its hysteresis out:
+it has those of the limits, the nearest raw value of each. `upper-caution` is `upperNonCritical`, `upper-critical` is
+`upperCritical` and `upper-fatal` is `upperNonRecoverable`, and the lower ones alike. What the record gives itself, in its fields
+or as raw bytes, must be the same, or it is refused, as is one whose masks compare the reading with a threshold that no limit
+is of, and one whose raw values fall as the reading rises. The hysteresis is given to a linear record alone. `roost check`
+prints a notice where no raw value is exactly the limit, where the limit is past the last of them, where the record compares its
+reading with other limits and not with that one, and where the hysteresis is 0 as a raw value, or more than a byte holds.
+
+Nothing is converted between units. Where the signal has a [`kind`](#hardwareyaml), `roost check` prints a notice if the record's
+`units` say another than the kind's: another `base`, where one is stated, a `percentage`, a `rate`, or a `modifier` with its
+`relation`. Nothing holds them to the unit of the Redfish place.
 
 The comparison status of a sensor with thresholds has hysteresis: a threshold that was reached stays so until the reading is
 back past it by more than the record's hysteresis, where `hysteresisSupport` is not 0. The controller keeps the status and
@@ -1907,7 +2486,7 @@ Either a `source` or a `value`.
 | Key | Holds |
 |---|---|
 | `source` | a signal, `q:<signal>`, for a full record whose factors can be inverted; a part's presence, `c:<part>`; or another key of the machine, such as `host.power`. A key of a computer that has no value yet, as `host.boot-enabled` before an override is set, gives no valid reading |
-| `states` | for a source that is not a signal: by each text of it, the states asserted, as bits from the least significant on, 15 at most. A part is `present` or `absent`, and a power region `off`, `powering-on`, `on` or `powering-off`. A text not named asserts none |
+| `states` | for a source that is not a signal: by each text of it, the states asserted, as bits from the least significant on, 15 at most. A part is `present` or `absent`, and a power region `off`, `powering-on`, `on` or `powering-off`. A text not named asserts none, and one that the source can never have is refused |
 | `value` | a raw value, or for a sensor without thresholds the states asserted, that never changes |
 
 <!-- keys records.Full -->
@@ -2008,7 +2587,7 @@ The keys that a full record has too are the same.
 |---|---|
 | `ignoreIfAbsent` | true: the sensor is to be ignored where its entity is absent |
 | `autoRearm` | true: its events rearm by themselves |
-| `hysteresisSupport`, `thresholdAccess` | 0 for none, 1 for one that can be read, 2 for one that can be read and set and 3 for one that is fixed. Get Sensor Hysteresis and Get Sensor Thresholds give one that cannot be read as 0 |
+| `hysteresisSupport`, `thresholdAccess` | 0 for none, 1 for one that can be read, 2 for one that can be read and set and 3 for one that is fixed. Get Sensor Hysteresis and Get Sensor Thresholds give one that cannot be read as 0. One that can be set changes the limits of the signal, and a signal without `limits` takes none |
 | `eventControl` | how far its events can be turned off: 0 for each state, 1 for the sensor whole, 2 for the controller whole and 3 for not at all |
 
 <!-- keys records.Units -->
@@ -2176,6 +2755,7 @@ is then the file's only recipe.
 | `espi` | that the controller is wired to the host's chipset by an eSPI bus, with the keys below; `{}` where there is nothing more to say. Left out, the bus has nothing on it |
 | `console` | the controller's serial port that the host's console arrives on, `ttyS0` to `ttyS15`; not the controller's own console, which its boot arguments name |
 | `i2c` | parts that tyto plays on the board's buses: a temperature sensor, an EEPROM, a register file, a clock or a power part, each at an address of a bus |
+| `adc` | the engines of the controller's analog-to-digital converter, and the rails of the board on their inputs, with the keys below. An input that is not here is not driven, and an emulator gives other values at each read of one |
 | `ready` | how long a start may take to answer |
 | `clock` | where the controller keeps its date; left out, and with no `clock` part in `i2c`, the firmware is given no date |
 | `usb` | the firmware's virtual USB hub, whose ports a host's virtual machine joins; left out, the controller has no USB toward the host |
@@ -2497,6 +3077,26 @@ through that daemon's own path (a package in `/tmp/images`, activated over D-Bus
 |---|---|
 | `within` | how long a start may take before it is told as not ready, above 0 and at most 30m; by default `3m` |
 
+<!-- keys platform.RecipeADC -->
+
+| Key | Holds |
+|---|---|
+| `engine` | the engine, 0 or 1, none twice; required; the converters of older controllers have engine 0 alone |
+| `reference` | the volts that the board has at the engine's pin for an external reference, above 0 and at most 5, as the board's device tree names a supply for it; left out where the engine measures against a reference of its own |
+| `channels` | the inputs that a rail is on, at least one |
+
+<!-- keys platform.RecipeADCChannel -->
+
+| Key | Holds |
+|---|---|
+| `channel` | the input, 0 to 15, none twice in an engine; required. A converter of two engines has 0 to 7 in each, and one with an engine 1 here is of two |
+| `signal` | a signal of `hardware.yaml`, whose reading in volts is the rail's |
+| `ratio` | the part of the rail's volts that the board's divider leaves at the pin, above 0 and at most 1; left out, 1, for a rail with no divider |
+
+The firmware reads each input as what the converter makes of the volts at the pin, and multiplies them back by a scale of its
+own configuration. A signal that cannot be read, as when its part has no power, is 0 V at the pin. An input shows the volts of
+its signal and nothing else of the board: no noise, no settling and no error of the converter.
+
 <!-- keys platform.RecipeClock -->
 
 | Key | Holds |
@@ -2597,6 +3197,8 @@ A file is also refused for:
 - a line outside the list above, a pin the board has not, a pin of two lines, or a line with no `active`;
 - a delay outside 0 to 1 second, or a delay on an output or a button;
 - a signal, component, firmware or computer that `hardware.yaml` lacks, or a link to a controller that the topology lacks;
+- an analog input of an engine or a channel left out, outside its range or in use, an engine with no channel, or a reference or a ratio
+  outside its bounds;
 - a part of no kind or a kind outside the list, a key that the part's kind does not take or lacks, an EEPROM of a size outside
   the list or of a FRU device that the controller's set at a level that the recipe holds for does not list, a register
   outside 0 to 255 or in use,
@@ -2886,8 +3488,8 @@ arguments; `${path}` in an argument is the path asked for, and any other `${name
 | Key | Holds |
 |---|---|
 | `when` | its condition |
-| `path` | the resource |
-| `pointer` | the JSON Pointer within it |
+| `path` | the resource: one with a `body` or a `collection`, of a style that is not in `dark` |
+| `pointer` | the JSON Pointer within it; where left out, `value` is the whole body, an object |
 | `value` | the value written there, as YAML |
 
 A resource has exactly one of `body`, `text` and `collection`; `build` needs a `body`.
@@ -2952,6 +3554,138 @@ A scenario that takes the act `desync-arm` or `desync-clear` must have `desync` 
 `update-expect`, `update-expect-clear`, `update-refuse`, `update-refuse-clear`, `update-stall` or `update-stall-clear` must
 have `firmware-update`; `roost check`
 refuses it otherwise.
+
+## Racks: `racks/*.yaml`
+
+`kind: Rack`. Optional. What stands in a rack of one build, however many of it there are. [The rules](#layoutyaml) of lengths, ranges
+and `from` are those of a layout.
+
+```yaml
+apiVersion: roost/v1
+kind: Rack
+from: invented
+size: [600, 2300, 1200]
+units: 48
+foot: 90
+inset: 100
+door: {depth: 130}
+slots:
+  cdu: {platform: cdu, unit: 1}
+  "tray-{1..18}": {platform: tray, unit: 8}
+  "leaf-{1..2}": {platform: leaf, unit: 40, faces: rear}
+manifolds:
+  main: {fedBy: cdu, serves: ["tray-{1..18}"]}
+```
+
+<!-- keys layoutfile.rackForm -->
+
+| Key | Holds |
+|---|---|
+| `from`, `after` | as in a layout |
+| `size` | the width, the height and the depth of the rack without its door; required |
+| `units` | how many units it has; required |
+| `pitch` | the height of a unit, by default 44.45, which is 1.75 in |
+| `foot` | from the floor to unit 1, by default 0 |
+| `inset` | from the front of the rack to those of its machines, by default 0; for one that faces the rear, from the rear |
+| `door` | that it has a cooled rear door, `{}` where nothing else is known of it; without the key it has none |
+| `slots` | what stands in it, by name; required, and `{}` for an empty rack |
+| `manifolds` | what brings a coolant to its machines, by name |
+
+<!-- keys layoutfile.doorForm -->
+
+| Key | Holds |
+|---|---|
+| `depth` | how much deeper the door makes the rack, where that is known |
+
+The name of a slot or a manifold begins with a letter, and is not `door`: by that name a file that says what feeds what, as a site's,
+can mean the door of a rack where it would name one of its manifolds. No slot has the name of a manifold either. A rack may have a door and a manifold. What feeds a door is not
+said here, nor how it cools.
+
+<!-- keys layoutfile.slotForm -->
+
+| Key | Holds |
+|---|---|
+| `platform` | the platform tree of the machine; without it the slot holds a thing that is none, as a patch panel |
+| `unit` | the lowest unit, of the first of a range, from 1 at the bottom; required |
+| `units` | its height, only and always where no layout of the platform tells it |
+| `step` | for a range alone: the units from one to the next, by default the height |
+| `faces` | the side of the rack that its own front looks to, `front` by default, or `rear` |
+
+A machine fills as many units as the height of its layout needs at the rack's `pitch`, with 2 mm forgiven. It stands midway between
+the sides. A unit holds one thing: two machines side by side in it, or one behind the other, cannot be said. What has no layout is taken to fill all that its units give, and a machine with none to breathe at its front.
+
+<!-- keys layoutfile.manifoldForm -->
+
+| Key | Holds |
+|---|---|
+| `serves` | the slots on it, each beside the others; required |
+| `fedBy` | the slot whose machine sends the coolant round; without it that comes from outside of the rack |
+
+The streams of a machine that a manifold feeds are those of its `liquid` with no `cooledBy`, and those that the feeding machine sends
+round are the ones with it, so no file names a stream of another.
+
+A rack is refused for a platform that the roost does not have; a unit that two slots use, or one past the units of the rack; a machine
+that is wider or deeper than the rack has room for; more units than its height holds; a slot on two manifolds, or on one though its
+layout has no `liquid` from outside; a `fedBy` whose machine has no stream that is `cooledBy` something; and
+units that feed each other. `roost check` prints a
+notice of machines that take a coolant, send none and are on no manifold.
+
+## Halls: `halls/*.yaml`
+
+`kind: Hall`. Optional. Where the rows of a hall stand, which way they face and which aisles are contained.
+
+```yaml
+apiVersion: roost/v1
+kind: Hall
+from: invented
+size: [9000, 3500, 12000]
+rows:
+  "row-{1,3}": {at: [1500, 1800], step: [0, 4800], faces: south, racks: {"{1..8}": gpu-rack}}
+  "row-{2,4}": {at: [1500, 4200], step: [0, 4800], faces: north, racks: {"{1..8}": gpu-rack}}
+aisles:
+  "hot-{1..2}": {contains: hot, rows: ["row-{1,3}", "row-{2,4}"]}
+```
+
+<!-- keys layoutfile.hallForm -->
+
+| Key | Holds |
+|---|---|
+| `from`, `after` | as in a layout |
+| `size` | the width, the height and the depth of the hall; required |
+| `rows` | the rows of racks, by name; required, and `{}` for an empty hall |
+| `aisles` | the aisles that are contained, by name; all else is one open room |
+
+<!-- keys layoutfile.rowForm -->
+
+| Key | Holds |
+|---|---|
+| `at` | the south-west corner of the row on the floor, east and north; required |
+| `step` | for a range alone, and required there: the way to the next row |
+| `faces` | the side that the fronts of its racks look to: `north`, `south`, `east` or `west`; required |
+| `racks` | which rack has which numbers in the row, as `{"{1..3,5}": gpu-rack, "4": net-rack}`: from 1 on, with no gap; required |
+| `gap` | between two racks, by default 0 |
+
+Racks stand side by side by their width, number 1 at the west or the south end whichever way they face, and with their fronts in one
+line.
+
+<!-- keys layoutfile.aisleForm -->
+
+| Key | Holds |
+|---|---|
+| `contains` | `hot`, between two rows that turn their rears to each other, or `cold`, between two that turn their fronts |
+| `rows` | the two rows that it lies between; for a range of aisles, a range of as many rows each |
+
+A hot aisle, a cold one and none, each with racks with a door and without, may all be in one hall. Which aisle a machine breathes and
+which it blows into follows from `faces`, `airflow` and `aisles`, and is not written.
+
+An aisle is as long as both of its rows stand along it. A rack is at the aisle that it stands along, the one that it has more of where
+there are two, and one beyond the end of the aisle is in the open room. So a long row may have an aisle for each of two short ones across
+from it.
+
+A hall is refused for a rack that the roost does not have; racks that overlap or leave the hall; an aisle whose rows do not both turn
+that side to each other, do not stand across from each other or have a rack between them; and two aisles that meet at one side of a row. `roost
+check` prints a notice of a machine that takes its air from a contained hot aisle or blows it into a contained cold one, as a switch
+does that was not turned round.
 
 ## Scenarios: `scenarios/*.yaml`
 
@@ -3022,7 +3756,7 @@ applicable.
 
 A step has a `name`, which documents it and is never printed, and exactly one of the seven kinds. A step name is a plain
 name, as a file name is, not a sentence. A machine whose platform tree has more than one bundle needs a `start`, in the
-scenario or its `machines` entry: none is guessed, and the scenario fails on that machine without one.
+scenario or its `machines` entry: none is guessed, and the scenario fails on that machine without one, of which `roost check` prints a notice.
 
 <!-- keys scenariofile.Step -->
 
@@ -3157,7 +3891,7 @@ one header, their lines joined in the byte order of the names.
 | `login` | the login, for `basic` or `session` |
 | `token` | the token, for `token`; a session token a request saved is given here, never in `args` |
 | `args` | its arguments, 1 to 32, each at most 256 bytes with no control byte, no `://` and no session token saved by `save`; for a `name` client, options only from `-1 -E -F -I -L -M -P -a -i -l -m` (those are `redfishtool`'s), and for a `tool` client any dash-led argument, since the roost wrote the tool's template too |
-| `data` | a JSON body the client is given as `-d` |
+| `data` | a JSON body the client is given as `-d`; a null is refused, as it would read as left out |
 | `expect` | what the run must come to |
 | `save` | what it keeps |
 
@@ -3245,7 +3979,8 @@ have, or uses a tool in a way its file does not allow.
 
 `kind: Tool`. A tool is a program the roost brings to be tested against the machines it models: a file `tools/<name>.yaml`
 says how it is built or found, how one run is made, and what it writes. A client step of a scenario names it with `tool:`
-where a built-in client has `name:`. `tools/<name>/` is an optional source directory the build copies; it may hold any
+where a built-in client has `name:`. `tools/<name>/` is an optional source directory the build copies, unless its `src`
+names another, of any name; it may hold any
 files (dotfiles are files like the rest there), but no link and no special file. A directory under `tools/` that no
 `build` copies is refused, one of a `prebuilt` tool's name included. A tool file's name is at most 64 bytes, as a client
 step's `tool` is.
@@ -3359,6 +4094,45 @@ skipped). It reads no golden's bytes. A golden no scenario names is taken. The c
 `roost check` alone: a run reads each golden again, under the 4 MiB cap of one, and a golden over it fails the step as
 `bound exceeded`, as a golden that has gone or is no regular file fails it as a mismatch.
 
+## A series: `series.yaml`
+
+`kind: Series`. The file is no part of a roost. It lies in a directory of its own, beside the captures that it lists: captures of
+one BMC, in the order they were taken, with what was done to the machine before each. A driver writes it, or a person at a
+real machine. [`roost gaps --series`](../guides/author.md#a-series-what-a-bmc-says-of-a-fault) reads it.
+
+```yaml
+apiVersion: roost/v1
+kind: Series
+captures:
+  - {dir: 000-rest}                 # at rest: nothing done
+  - {dir: 001-rest}
+  - {dir: "002", trouble: fan-hot, fault: part-hot, of: fan1, round: 1, step: 1, act: machine-hold, signal: fan1.temp, value: "95"}
+  - {dir: "003", trouble: fan-hot, fault: part-hot, of: fan1, round: 1, step: 2, act: machine-release, signal: fan1.temp, value: "40"}
+```
+
+<!-- keys seriesfile.Series -->
+
+| Key | Holds |
+|---|---|
+| `captures` | the captures, in the order they were taken, at most 1024; the first two at rest |
+
+<!-- keys seriesfile.Capture -->
+
+| Key | Holds |
+|---|---|
+| `dir` | the capture's directory, beside the file, with its report `<dir>.sanitize-report.json`; none is given twice |
+| `trouble` | the name of what is tried, the same in each round: lower-case letters, digits and hyphens. One at rest has none, and no other key but `dir` |
+| `fault` | the kind of fault, a label |
+| `of` | the part that has it, by its name in the hardware file where the series is to be held to a roost |
+| `round` | which time the trouble is made, from 1 |
+| `step` | which step of the round, from 1. The last ends the trouble |
+| `act` | what was done, a label. `machine-remove` with no `signal` is read as the part `of` pulled, until the last step |
+| `signal` | the reading that was set, where one was, by its name in the hardware file where the series is to be held to a roost |
+| `value` | what it was set to, a number, or at the step that ends the trouble what it is at rest |
+
+Every round of a trouble has the steps, `fault`, `of` and `signal` of its first, with nothing between its steps. Only the last round of a
+file may be short, as one that was broken off is; it does not count.
+
 ## `roost check`
 
 `roost check [DIR]` checks the data of the roost at DIR, which `--roost` or `ROOST_ROOST` may name instead, the working
@@ -3369,11 +4143,12 @@ directory by default. It reads nothing outside the layout, and nothing of `captu
 3. reads every sanitizer rule file with `base`, then each family's list together;
 4. loads every platform tree for each of its bundles;
 5. reads every machine: its family and its platform tree must be there;
-6. reads every tool, and walks the sources it names, running nothing;
-7. lists the goldens, holding each to its limits;
-8. reads every scenario against the families, the machines, the tools and the goldens;
-9. holds each set of the exposed controller to carry a key where its family reads one, and every capture every set lists
-   to the machines, switches, states and bundles of its tree.
+6. reads every rack against the layouts of the platforms it names, and every hall against its racks;
+7. reads every tool, and walks the sources it names, running nothing;
+8. lists the goldens, holding each to its limits;
+9. reads every scenario against the families, the machines, the tools and the goldens;
+10. holds each set of the exposed controller to carry a key where its family reads one, and every capture every set lists
+    to the machines, switches, states and bundles of its tree.
 
 It starts no node, since roost has none. So it does not say whether a node can be modelled from each start (each platform
 tree at each bundle on its primary capture, each bundle a scenario starts a machine on, and each capture a set lists
@@ -3413,10 +4188,11 @@ $ echo $?
 ### Digests
 
 The digest is the SHA-256, in hex, of the roost's tracked content: `roost.yaml`, and every file and link under
-`families`, `goldens`, `machines`, `platforms`, `sanitizer`, `scenarios` and `tools`. Names that start with `.` are left
-out, as the layout skips them, but within a tool's source directory, whose build copies them. Each file counts by its
-name below the roost and its bytes, and each link by its name and the name it holds, never what it reaches. Names are
-taken as the bytes they are, in any encoding. They are taken in a fixed order: `roost.yaml`, then the kinds' directories
+`families`, `goldens`, `halls`, `machines`, `platforms`, `racks`, `sanitizer`, `scenarios` and `tools`. Names that start with
+`.` are left out, as the layout skips them, but within a tool's source directory, whose build copies them. Each file counts by its
+name below the roost and its bytes, and each link by its name and the name it holds, never what it reaches. So a change to
+a file that is not tracked content, and that a link among it leads to, changes no digest: `roost check` prints a notice of
+such a link. Names are taken as the bytes they are, in any encoding. They are taken in a fixed order: `roost.yaml`, then the kinds' directories
 in the order above, each directory's entries in the byte order of their names. A file's mode counts for nothing, but for
 the owner's exec bit of a file under `tools/<tool>/`, which the tool's build keeps; a directory with nothing in it and
 the roost's own place count for nothing either. `captures/`, the `.gitignore`, the `networks/` and `sites/` of other

@@ -17,6 +17,9 @@ import (
 	"github.com/sineferro/roost/internal/trace"
 )
 
+// maxOwnBytes bounds the bytes of the secrets of a line, each of which takes some 200 of memory to look for.
+const maxOwnBytes = 1 << 20
+
 const zeroSum = "0000000000000000000000000000000000000000000000000000000000000000"
 
 // ownSearch is the search for the secrets of a line. Most lines of a trace carry the same token, and to prepare the search for a
@@ -37,7 +40,7 @@ func (t *traceIn) ownSecrets(k int) (*credential.Scrub, error) {
 		if len(v) > rules.MaxValue {
 			continue
 		}
-		if bytes += len(v); bytes > maxSpelledBytes {
+		if bytes += len(v); bytes > maxOwnBytes {
 			return nil, errTraceSecrets
 		}
 		s.Add(v)
@@ -92,13 +95,13 @@ func scrubbed(by *credential.Scrub, s string) string {
 func (t *traceIn) tell(w *written, at placeRef, s string) {
 	var left []leftover
 	marks := markers(s)
-	t.held.each(s, true, func(i, n, _ int) bool {
+	t.held.Each(s, true, func(i, n, _ int) bool {
 		if v := s[i : i+n]; t.common[v] && !overlaps(marks, i, i+n) {
 			name := hidden
 			if t.vocab.Has(t.under[v]) {
 				name = t.under[v]
 			}
-			left = append(left, leftover{v, string(identity.Secret), i, []rules.Origin{{File: "trace", Property: name}}})
+			left = append(left, leftover{v, identity.Secret, i, []rules.Origin{{File: "trace", Property: name}}})
 		}
 		return true
 	})
@@ -114,7 +117,7 @@ func sweepFields(p *plan, w *written, t *traceIn, c *collector, at placeRef, fs 
 	out := make([]trace.Field, len(fs))
 	for i, f := range fs {
 		out[i].Name = f.Name
-		w.note(at.file, []string{"headers", strconv.Itoa(i), "0"}, nil, p.sw.found(string(f.Name), nil))
+		w.note(at.file, []string{"headers", strconv.Itoa(i), "0"}, nil, p.sw.found(string(f.Name)))
 		v := string(f.Value)
 		switch {
 		case credential.Marked(v):
@@ -128,10 +131,10 @@ func sweepFields(p *plan, w *written, t *traceIn, c *collector, at placeRef, fs 
 			if v, stays = p.headerMoment(name, v); stays {
 				w.time(at, name, 1)
 			}
-			v, _ = p.own(v, headerOriginals(c.set, name, v))
+			v, _ = p.own(v, c.logins.headerOriginals(c.set, name, v))
 			settled := p.settledIn(name)
 			r := p.text(w, at.file, nil, v, false)
-			p.dates(w, at, name, r.text, r.pseudo, true)
+			p.dates(w, at, name, r.text, r.spans(), true)
 			settled()
 			v = blankPairs(t.blank(own, r.text))
 			out[i].Value = trace.Text(v)
@@ -210,7 +213,7 @@ func sweepSide(p *plan, w *written, c *collector, t *traceIn, k int, l *trace.Li
 		case pc.doc == nil:
 			r := p.sw.sweep(in, false)
 			w.swept(r, at)
-			p.dates(w, at, "", r.text, r.pseudo, true)
+			p.dates(w, at, "", r.text, r.spans(), true)
 			out = append(out, t.settleText(w, at, r.text, own)...)
 		default:
 			// An answer served where registries and schemas are is one, whose prose is swept as prose.
@@ -249,7 +252,7 @@ func redacted(s string) string {
 
 func writeTraceOut(p *plan, w *written, c *collector, t *traceIn, out string) error {
 	const tf = "trace/trace.jsonl"
-	t.strong = &p.sw.spelled.any
+	t.strong = p.sw.strong()
 	h := t.header
 	// An input's stamp is another run's; this run stamps its own output only once it is clean.
 	h.Sanitized = nil

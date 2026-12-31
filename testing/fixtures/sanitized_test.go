@@ -7,6 +7,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/sineferro/roost/testing/fixtures"
@@ -17,10 +18,15 @@ func TestSanitizedTree(t *testing.T) {
 	t.Parallel()
 	m := machines.Named(t, "plain")
 	got := fixtures.SanitizedTree(t, fixtures.CaptureDir, m.Tree(t), fixtures.Tree{Seed: 7, Now: now})
+	out := undated(t, got.Dir)
+	built := filepath.Join(t.TempDir(), "built")
+	if _, err := fixtures.BuildTree(built, fixtures.CaptureDir, m.Tree(t), fixtures.Tree{Seed: 7, Now: now}); err != nil {
+		t.Fatal(err)
+	}
+	raw := bytes.Join(slices.Collect(maps.Values(filesUnder(t, built))), nil)
 	for _, id := range m.Machine.Identity {
-		pseudonym := got.Pseudonyms[id.Value]
-		if pseudonym == "" || pseudonym == id.Value {
-			t.Errorf("the machine's %s %q became %q; want a pseudonym", id.Class, id.Value, pseudonym)
+		if !bytes.Contains(raw, []byte(id.Value)) {
+			t.Errorf("the build does not hold the machine's %s %q", id.Class, id.Value)
 		}
 		for name, data := range filesUnder(t, got.Dir) {
 			if bytes.Contains(data, []byte(id.Value)) {
@@ -29,11 +35,17 @@ func TestSanitizedTree(t *testing.T) {
 		}
 	}
 	again := fixtures.SanitizedTree(t, fixtures.CaptureDir, m.Tree(t), fixtures.Tree{Seed: 7, Now: now})
-	for orig, pseudonym := range got.Pseudonyms {
-		if again.Pseudonyms[orig] != pseudonym {
-			t.Errorf("%q became %q, then %q: the build is not repeatable", orig, pseudonym, again.Pseudonyms[orig])
-		}
+	if len(out) == 0 || !maps.EqualFunc(out, undated(t, again.Dir), bytes.Equal) {
+		t.Error("the build is not repeatable")
 	}
+}
+
+// undated are the files under dir but capture.json, which dates the run.
+func undated(t *testing.T, dir string) map[string][]byte {
+	t.Helper()
+	out := filesUnder(t, dir)
+	delete(out, "capture.json")
+	return out
 }
 
 // The caller's TYTO_ settings never reach the sanitizer's run.
@@ -41,12 +53,6 @@ func TestSanitizedTreeSettings(t *testing.T) {
 	m := machines.Named(t, "plain")
 	build := func() fixtures.Sanitized {
 		return fixtures.SanitizedTree(t, fixtures.CaptureDir, m.Tree(t), fixtures.Tree{Seed: 7, Now: now})
-	}
-	// capture.json dates the run.
-	files := func(dir string) map[string][]byte {
-		out := filesUnder(t, dir)
-		delete(out, "capture.json")
-		return out
 	}
 	plain := build()
 	waivers := filepath.Join(t.TempDir(), "waivers")
@@ -58,8 +64,8 @@ func TestSanitizedTreeSettings(t *testing.T) {
 		t.Setenv(k, v)
 	}
 	set := build()
-	a, b := files(plain.Dir), files(set.Dir)
-	if len(a) == 0 || !maps.EqualFunc(a, b, bytes.Equal) || !maps.Equal(plain.Pseudonyms, set.Pseudonyms) {
+	a, b := undated(t, plain.Dir), undated(t, set.Dir)
+	if len(a) == 0 || !maps.EqualFunc(a, b, bytes.Equal) {
 		t.Error("the caller's settings changed the sanitized output")
 	}
 }

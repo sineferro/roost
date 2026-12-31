@@ -27,6 +27,12 @@ var sanitizeExits = []exit.Row{
 	{Kind: exit.Internal, Words: "internal error"},
 }
 
+var fillExits = []exit.Row{
+	{Kind: exit.OK, Words: "the output is written, or the variables"},
+	{Kind: exit.Usage, Words: "usage error: a bad flag, value, map or path, or a filesystem the operator must fix"},
+	{Kind: exit.Internal, Words: "internal error"},
+}
+
 var tagExits = []exit.Row{
 	{Kind: exit.OK, Words: "the tags are recorded"},
 	{Kind: exit.Usage, Words: "usage error: a bad flag, a capture that is not complete, or a path the operator must fix"},
@@ -102,6 +108,23 @@ a pseudonym is a finding when the report does not list it among those the run wr
 tell, but one in a schema or a registry, which no rule reads, is a finding then too. {env}ROOST names the roost whose sanitizer
 directory holds them, as --roost does.`
 
+const captureFillLong = `Write a sanitized capture again with values of your own for its MAC addresses, serial numbers, names and
+addresses, so that it reads as the capture of a machine that you make up. The map that capture sanitize writes beside its
+output, <output name>.sanitize-map.jsonl, says what each one is, by a name such as gpu1.serial, and where it stands. The new
+value stands at all of those places, in the notation and the base64 that each has, in paths and links too, and what follows from
+it is mended: lengths, hashes, certificates, an IPv6 address that is made from a MAC address.
+
+Begin with --print-variables, which writes a YAML file of every variable and what it is now, and change that:
+
+  {program} capture fill --in DIR --print-variables > values.yaml
+  {program} capture fill --in DIR --values values.yaml --out NEW
+
+What the file leaves out stays as it is, or with --key is drawn anew. A value that its variable does not take, a name that the
+map does not have, two variables that would become the same, and a map of another capture are refused, and nothing is written.
+The new capture has a map and a report of its own beside it, so it can be verified, and filled again.
+
+Do not give the values of a real machine to a capture that you share: they are then in it, and in its map.`
+
 func captureTool() cli.Tool {
 	return cli.Tool{
 		Use: "capture", Short: "Record a BMC's Redfish service and sanitize the capture",
@@ -117,6 +140,12 @@ func captureTool() cli.Tool {
 			Exits: sanitizeExits, Flags: captureSanitizeFlags,
 			Run: func(ctx context.Context, env config.Env, set map[string]string, _ []string) error {
 				return stoppable(ctx, func(ctx context.Context) error { return captureSanitize(ctx, env, set) })
+			},
+		}, {
+			Use: "fill", Short: "Write a sanitized capture again with values of your own",
+			Long: captureFillLong, Exits: fillExits, Flags: captureFillFlags,
+			Run: func(ctx context.Context, env config.Env, set map[string]string, _ []string) error {
+				return stoppable(ctx, func(ctx context.Context) error { return captureFill(ctx, env, set) })
 			},
 		}, {
 			Use: "tag", Short: "Record the named states, the unit and the family a complete capture directory shows",

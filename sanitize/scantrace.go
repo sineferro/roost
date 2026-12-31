@@ -108,13 +108,13 @@ func (ts *TraceScan) scan(ctx context.Context, deny []string, waivers []Waiver, 
 		return err
 	}
 	// A report that is not usable lists nothing: the trace may be raw, and what lies beside it no report of its own.
-	rec, found, _ := recordedBeside(ts.dir)
+	rec, found, _ := recordedBeside(ts.dir, nil)
 	guids := listedPseudonyms(rec.guids)
 	if guids == nil && found {
 		guids = map[string]bool{} // a run of before they were listed wrote none that the scan would report
 	}
 	sc, err := newScanner(scanOptions{deny: deny, waivers: waivers, pages: pages, creds: base,
-		macs: listedPseudonyms(rec.macs), guids: guids})
+		macs: listedPseudonyms(rec.macs), guids: guids, logins: writtenLogins(rec.urls)})
 	if err != nil {
 		return err
 	}

@@ -21,6 +21,12 @@ const machine = "apiVersion: roost/v1\nkind: Machine\nfamily: plain\nstyles: {c:
 // root is a machine of its service root alone.
 const root = machine + "resources:\n  - {path: /redfish/v1, style: c, body: {Id: r}}\n"
 
+// off is a machine whose host goes off with d dark, with the further resources and the edits, each on a line.
+func off(resources, edits string) string {
+	return strings.Replace(root, "{c: {}}", "{c: {}, d: {}}\nswitches: [s]", 1) + resources +
+		"hostOff: {dark: [d], status: 503, form: e, edits: [" + edits + "]}\n"
+}
+
 // jsonOf is v written as JSON, objects in member order.
 func jsonOf(v any) string {
 	switch v := v.(type) {
@@ -237,6 +243,12 @@ func TestMachineRefusals(t *testing.T) {
 		{"an edit outside the service", root +
 			"hostOff: {dark: [c], status: 503, form: e, edits: [{path: //x, pointer: /a, value: 1}]}\n",
 			invalid + "/hostOff/edits/0/path: a path outside /redfish"},
+		{"an edit whose pointer is none", off("", "{path: /redfish/v1, pointer: PowerState, value: 1}"),
+			invalid + "/hostOff/edits/0/pointer: no JSON Pointer"},
+		{"an edit whose pointer has an escape that is none", off("", "{path: /redfish/v1, pointer: /a~2, value: 1}"),
+			invalid + "/hostOff/edits/0/pointer: no JSON Pointer"},
+		{"an edit of no pointer and a value that is no body", off("", "{path: /redfish/v1, value: 1}"),
+			invalid + "/hostOff/edits/0/pointer: none, for a value that is no whole body"},
 		{"a path twice", res("{path: /redfish/v1, style: c, text: x}\n  - {path: /redfish/v1, style: c, when: [s], text: y}"),
 			invalid + "/resources/1/path: a path written twice"},
 		{"a failure at a resource's path", res("{path: /redfish/v1, style: c, text: x}") +
@@ -327,6 +339,13 @@ func TestMachineRefusals(t *testing.T) {
 			t.Error(err)
 		}
 	})
+	t.Run("an ETag of the fewest digits and one of the most read", func(t *testing.T) {
+		for _, n := range []int{1, 64} {
+			if _, err := machinefile.Read([]byte(ctl(fmt.Sprintf("{etag: {digits: %d}}", n)))); err != nil {
+				t.Errorf("%d digits: %v", n, err)
+			}
+		}
+	})
 	t.Run("one path under conditions no variant meets together reads", func(t *testing.T) {
 		body := res("{path: /redfish/v1, style: c, when: [s], text: x}\n"+
 			"  - {path: /redfish/v1, style: c, when: [\"!s\"], text: y}") +
@@ -379,6 +398,7 @@ func TestMachineBounds(t *testing.T) {
 		reads(t, testkit.MachineOfNodes(t, 64<<10), testkit.MachineOfNodes(t, 64<<10+1), "takes the nodes over their limit")
 	})
 	t.Run("a mapping of 16384 entries reads; one of 16385 is refused", func(t *testing.T) {
+		t.Parallel()
 		wide := func(n int) string {
 			var b strings.Builder
 			for i := range n {
@@ -389,6 +409,7 @@ func TestMachineBounds(t *testing.T) {
 		reads(t, wide(16<<10), wide(16<<10+1), "has a mapping or sequence too wide")
 	})
 	t.Run("a body 64 deep reads; one 65 deep is refused", func(t *testing.T) {
+		t.Parallel()
 		nested := func(depth int) string {
 			// The document, its mapping, the resources, the resource and its body are levels 0 to 4.
 			body := "{}"
@@ -399,18 +420,20 @@ func TestMachineBounds(t *testing.T) {
 		}
 		reads(t, nested(64), nested(65), "is nested too deep")
 	})
-	at, _, _, _ := many(16 << 10)
-	past, _, _, _ := many(16<<10 + 1)
 	t.Run("16384 resources read; 16385 are refused", func(t *testing.T) {
+		t.Parallel()
+		at, _, _, _ := many(16 << 10)
+		past, _, _, _ := many(16<<10 + 1)
 		reads(t, at, past, "has a mapping or sequence too wide")
 	})
-	_, at, _, _ = many(16 << 10)
-	_, past, _, _ = many(16<<10 + 1)
 	t.Run("16384 failures read; 16385 are refused", func(t *testing.T) {
+		t.Parallel()
+		_, at, _, _ := many(16 << 10)
+		_, past, _, _ := many(16<<10 + 1)
 		reads(t, at, past, "has a mapping or sequence too wide")
 	})
-	_, _, at, _ = many(16)
-	_, _, past, _ = many(17)
+	_, _, at, _ := many(16)
+	_, _, past, _ := many(17)
 	t.Run("16 switches read; 17 are refused", func(t *testing.T) {
 		reads(t, at, past, invalid+"/switches: more than 16 switches")
 	})

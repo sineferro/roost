@@ -29,7 +29,9 @@ with mode 0600, inside a directory of mode 0700.
 
 The directory never holds a credential, not even when raw. The run redacts its credentials wherever they would
 appear; a password that is a common word or number only where it is no [name, number or path of the BMC's
-own](../guides/capture.md#before-you-start). A redacted value is written `<redacted:N>`, where `N` is its length in bytes:
+own](../guides/capture.md#before-you-start). A redacted value is written `<redacted:N>`, where `N` is its length in bytes.
+So is the login of a URL in any header, such as a `Location`, with all that may be of one, and the value of a query that holds a URL
+with a login. Other values of a query stay in a raw capture, such as a token that is in no header of its own:
 
 ```json
 "reqHeaders": [["Host", "127.0.0.1:18443"], ["X-Auth-Token", "<redacted:32>"]]
@@ -88,6 +90,8 @@ One JSON object. The run writes it when it starts, then whole again when it ends
 - `unit`: the opaque label of the unit the capture is of, from `--unit` or `roost capture tag`: a lower-case letter then
   at most 31 lower-case letters, digits and hyphens. Left out when none was given. A roost that lists the capture refuses
   an entry whose `unit` differs; with no unit on one side nothing is checked.
+- `only`: the paths the run was held to, from `--only`, where a `*` stands for any one segment. What lies elsewhere was not
+  read, and the BMC may have it: the capture is partial. Left out of a capture of the whole service.
 - `auth`: `session` or `basic`.
 - `family`: the family the capture is read as: the run's `--family`, whose seeds were added, or one `roost capture tag`
   recorded later in its place; empty when neither gave one. The tools read the capture as this family unless
@@ -96,7 +100,8 @@ One JSON object. The run writes it when it starts, then whole again when it ends
 - `hostState`: each system's `PowerState`, by its path, in `start` and in `end`, of [at most 256
   systems](../bounds.md#collections-and-requests). `changed` says whether the two
   differ. A map the run never read, because it stopped first, is left out, and so is `changed` unless both were read.
-- `logout`: `ok`, `failed`, `timeout`, or `none`, with basic auth or when no session was made.
+- `logout`: `ok`, `failed`, `timeout`, or `none`, with basic auth or when no session was made. It is `failed` too when a login
+  of this run or an earlier one had no answer that the capture holds, since it may have left a session that nothing names.
 - `sessions`: the session collection at the `start` and at the `end`, each `count` (live sessions) and `own`
   (whether ours was among them). A snapshot the run never read is left out.
 - `limits`: the settings the run used. Their names follow the flags, with `_ms` on durations: `interval_ms`,
@@ -105,7 +110,7 @@ One JSON object. The run writes it when it starts, then whole again when it ends
   `pass2Delay_ms`, `pass2Changes`, `healthFails`, `maxUnhealthy_ms` and `probeTimeout_ms`.
 - `guards`: how often the load guards acted: `backoff` (back-off waits), `errors` (error runs that fired) and
   `latency` (sends held back by latency pacing).
-- `caps`: one entry for each log entry collection reached, and for each other collection whose members were cut, in
+- `caps`: one entry for each log entry collection reached, and for each other collection whose members or pages were cut, in
   the order reached: `collection`, `pages`, `entries`, and `count`, the first page's `Members@odata.count` when it had
   one. It holds [at most 64 KiB](../bounds.md#collections-and-requests) of them.
 - `stop`: how the run ended, below.
@@ -146,15 +151,16 @@ From the example run:
 | `max-log` | 10 | `requests.jsonl` reached 256 MiB (`capdir.MaxLines`) |
 | `max-bodies` | 10 | The bodies would pass 2 GiB in total (`capdir.MaxBodies`) |
 | `max-line` | 10 | An answer's head would take its line past 1 MiB (`capdir.MaxLine`) |
-| `unreachable` | 3 | The BMC could not be reached before the login, or answered the login with neither a 2xx nor a refusal |
+| `unreachable` | 3 | The BMC could not be reached before the login, or answered the login with neither a 2xx nor a refusal, or with a 2xx cut short |
 | `pin` | 3 | The leaf certificate was refused: not the one pinned, or not trusted |
 | `auth` | 11 | The BMC refused the credentials: a login, only by a 401 or a 403, or by a 401 what the run had read before or every resource |
 | `policy` | 4 | The safety guard refused a request |
 | `unhealthy` | 10 | Health checks failed in a row |
 | `unhealthy-time` | 10 | The BMC was unhealthy for too long in all |
+| `session-dropped` | 10 | The BMC took a login, gave what needs one, and then dropped the session, within `reloginWindow_ms` of the login |
 
-A run that leaves a session behind exits 12, and its `stop` says why it ended. In a journal's run list, `killed`
-marks a run that never wrote its stop.
+A `complete` run that leaves a session behind, or may have, exits 12. In a journal's run list, `killed` marks a run that never
+wrote its stop.
 
 ### The stamp
 
@@ -254,7 +260,7 @@ Each link is one line on disk.
 - `action`: `fetched`, `alias` (another spelling of a key already fetched), `fragment`, `external`, `skipped`,
   `capped`, or `unfetched` (queued, and the run stopped first).
 - `rule`: why a skipped link was skipped: `action`, `sse`, `upload`, `attachment`, `image`, `uri`, `session`,
-  `outside`, or `redacted` (it holds a redaction, so a resume could not know it). Only on a skipped link.
+  `outside`, `scope` (outside the paths of `only`), or `redacted` (it holds a redaction, so a resume could not know it). Only on a skipped link.
 
 ## probes.jsonl
 
@@ -309,6 +315,8 @@ The journal is one JSON object of at most 64 KiB (`journal.MaxBytes`). It holds:
   `guards`);
 - the session paths not yet deleted (`sessions`, at most 4, `journal.MaxSessions`) and how many were dropped from the
   list (`sessionsDropped`);
+- how many logins may have left a session that nothing names (`unnamedLogins`, left out when none): a login is counted before it
+  is sent, and no more once its answer is in its line. Each later run counts it still, and exits 12 if nothing worse ended it;
 - the certificate and skew seen (`leafSha256`, `tls`, `skew`);
 - the probes sent (`probes`, each `id` and `seq`), whether a second-pass line was written (`pass2`), the stop
   (`stop`), and the runs (`runs`).

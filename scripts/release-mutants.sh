@@ -71,6 +71,16 @@ mutant 'a trace write is cut short' internal/trace/hook.go \
 's/\{ return n, nil \}/{ return n \/ 2, io.ErrShortWrite }/'
 mutant 'a scaffold binds one signal fewer' characterize/hook.go \
   's/\{ return maxSignals \}/{ return maxSignals - 1 }/'
+mutant 'the importer refuses every capture' start/importer/hook.go \
+  's/\{ return stated\(\) \}/{ return Limits{} }/'
+mutant 'no stated row is read' start/quantity/hook.go \
+  's/\{ return maxRows \}/{ return 0 }/'
+mutant 'a journal is not written to the disk' internal/strictjson/hook.go \
+  's/\{ return f.Sync\(\) \}/{ return nil }/'
+mutant 'a machine file reads as empty' format/machinefile/hook.go \
+  's/return parseFile\(data\)/_ = data\n\treturn reading{}, nil/'
+mutant 'the capture command reaches no BMC' program/commands/capturehook.go \
+  's/return tcp\n/return func(context.Context, string, string) (net.Conn, error) { return nil, net.ErrClosed }\n/'
 mutant 'the version is reported wrong' program/version/hook.go \
   's/\{ return v \}/{ return v + "-x" }/'
 exit $survived

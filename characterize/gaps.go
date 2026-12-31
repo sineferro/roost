@@ -99,7 +99,7 @@ func Find(req Request) ([]Gaps, error) {
 // its report, its family, or what the importer makes of it. A value its verify finds is a leak, which no gap stands for.
 func own(err error) bool {
 	return !errors.Is(err, ErrFinding) && slices.ContainsFunc([]error{ErrCapture, ErrReport, ErrFamily, ErrNoFamily,
-		importer.ErrMalformed, importer.ErrLimit, importer.ErrVersion, importer.ErrDefect},
+		importer.ErrMalformed, importer.ErrLimit, importer.ErrVersion, importer.ErrDefect, importer.ErrPart},
 		func(e error) bool { return errors.Is(err, e) })
 }
 
@@ -168,7 +168,7 @@ func capturesOf(dir string) ([]string, error) {
 	defer d.Close()
 	es, err := entries(d)
 	if errors.Is(err, ErrBounds) {
-		return nil, err
+		return nil, ErrMany
 	}
 	if err != nil {
 		return nil, ErrCapture
@@ -180,7 +180,7 @@ func capturesOf(dir string) ([]string, error) {
 		}
 	}
 	if len(names) > maxCaptures {
-		return nil, ErrBounds
+		return nil, ErrMany
 	}
 	slices.Sort(names)
 	return names, nil

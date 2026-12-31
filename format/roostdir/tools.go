@@ -44,10 +44,10 @@ func (r *Roost) Tool(name string) (*toolfile.Tool, error) {
 
 // EachTool reads the roost's tools one at a time, in name order, giving each to f, which may keep it or let it go. Their
 // files share the directory's limits, and their nodes the roost-wide budget. A roost with no tools directory has none;
-// dotfiles are not read. A source directory no tool names is refused here as by a check.
+// dotfiles are not read. A source directory that no build copies is refused here as by a check, once f has had every tool.
 func (r *Roost) EachTool(f func(name string, t *toolfile.Tool) error) error {
-	files, _, err := r.toolLayout()
-	if err != nil || len(files) == 0 {
+	files, dirs, err := r.toolLayout()
+	if err != nil || len(files)+len(dirs) == 0 {
 		return err
 	}
 	d, err := r.root.OpenRoot(tools)
@@ -59,12 +59,36 @@ func (r *Roost) EachTool(f func(name string, t *toolfile.Tool) error) error {
 	for i, n := range files {
 		names[i] = n + ".yaml"
 	}
-	return eachFile(d, tools, names, maxTools, toolfile.MaxBytes, maxToolTotal, nodeReader(maxRoostNodes),
-		toolfile.ReadWithin, f)
+	copied := map[string]bool{}
+	if err := eachFile(d, tools, names, maxTools, toolfile.MaxBytes, maxToolTotal, nodeReader(maxRoostNodes),
+		toolfile.ReadWithin, func(name string, t *toolfile.Tool) error {
+			copied[sourceOf(name, t)] = true
+			return f(name, t)
+		}); err != nil {
+		return err
+	}
+	for _, dir := range dirs {
+		if !copied[dir] {
+			return refused(tools+"/"+dir, ErrToolOrphan)
+		}
+	}
+	return nil
+}
+
+// sourceOf is the directory under tools/ that the build of the tool called name copies where it is there: the one its src
+// names, else the one of its own name. It is "" for a prebuilt tool, which has none.
+func sourceOf(name string, t *toolfile.Tool) string {
+	switch {
+	case t.Build == nil:
+		return ""
+	case t.Build.Src != "":
+		return t.Build.Src
+	}
+	return name
 }
 
 // toolLayout lists the directory of tools: the names of its tool files, and of its source directories, each sorted and
-// without its extension. Anything else but a dotfile is refused, and so is a source directory no tool file names.
+// without its extension. Anything else but a dotfile is refused.
 func (r *Roost) toolLayout() (files, dirs []string, err error) {
 	switch ok, err := kind(r.root, tools, tools); {
 	case err != nil:
@@ -99,28 +123,20 @@ func (r *Roost) toolLayout() (files, dirs []string, err error) {
 		return nil, nil, tooMany(tools, maxTools)
 	}
 	slices.Sort(files) // the listing's order is of whole names, where a.b.yaml is before a.yaml
-	for _, dir := range dirs {
-		if !slices.Contains(files, dir) {
-			return nil, nil, refused(tools+"/"+dir, ErrToolOrphan)
-		}
-	}
 	return files, dirs, nil
 }
 
 // ToolSource is the directory under tools/ that the build of the tool called name copies as its sources: the one its
 // src names, which must be there, else the one of its own name where it has one, else none, as is a prebuilt tool's.
 func (r *Roost) ToolSource(name string, t *toolfile.Tool) (string, error) {
-	if t.Build == nil {
+	dir := sourceOf(name, t)
+	if dir == "" {
 		return "", nil
-	}
-	dir, explicit := t.Build.Src, t.Build.Src != ""
-	if !explicit {
-		dir = name
 	}
 	fi, err := r.root.Lstat(tools + "/" + dir)
 	switch {
 	case errors.Is(err, fs.ErrNotExist) || err == nil && !fi.IsDir():
-		if explicit {
+		if t.Build.Src != "" {
 			return "", refused(tools+"/"+name+".yaml", ErrNoSource)
 		}
 		return "", nil
@@ -137,20 +153,16 @@ func (r *Roost) checkTools() (map[string]*toolfile.Tool, error) {
 	if err != nil {
 		return nil, err
 	}
-	held, copied := map[string]*toolfile.Tool{}, map[string]bool{}
+	held := map[string]*toolfile.Tool{}
 	err = r.EachTool(func(name string, t *toolfile.Tool) error {
 		held[name] = t
-		dir, err := r.ToolSource(name, t)
-		copied[dir] = true
+		_, err := r.ToolSource(name, t)
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
 	for _, dir := range dirs {
-		if !copied[dir] {
-			return nil, refused(tools+"/"+dir, ErrToolOrphan)
-		}
 		if err := r.walkSource(dir); err != nil {
 			return nil, err
 		}

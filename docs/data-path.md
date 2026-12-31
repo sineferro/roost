@@ -86,28 +86,29 @@ download hosts. Other vendors' public names are welcome as additions, as are fie
 
 Pseudonyms are keyed. By default a run draws a fresh 32-byte key and throws it away, so its pseudonyms cannot be
 matched afterwards. With `--key`, a 32-byte key file the operator holds, private to its owner and outside any git work
-tree, the same key gives the same pseudonym for the same original, so captures of one fleet stay consistent. The
-identity map says which original became which pseudonym and holds originals: it is raw data, written only on request
-(`--emit-map`), to a new directory outside the output. Only a run given the key that wrote a map can read it back with
-`--map-in`, so the map of a run with no key can never be.
+tree, the same key gives the same pseudonym for the same original, so captures of one fleet stay consistent.
+No file says which original became which pseudonym.
 
 The report, a sanitized capture and a sanitized trace each say under `pseudonyms` by which `scheme` theirs were drawn. The
 report alone says by which key, as `keyId`: the id tells nothing of the key, but it is the same in every report of that key, so
-whoever gets two of them learns that one key made both. Outputs that agree on both have the same pseudonym for the same
-original, in every release that has the scheme, with seven exceptions. A serial number has another form in the sanitized
+whoever gets two of them learns that one key made both. After a [fill](guides/fill.md) it is still that of the first run, and says
+nothing of the values that the fill gave or drew. Other outputs that agree on both have the same pseudonym for the same
+original, in every release that has the scheme, with eight exceptions. A certificate is another in an output of a release from before there was a [map of
+variables](reference/sanitize-map.md). A serial number has another form in the sanitized
 output of the tools that a server runs on itself. `replace-oui` gives a MAC address another, and `time-shift` a time. A
 pseudonym that a run cannot take, since it is an original of that run or another original's already, is drawn again, and so
-is that of a serial number where the scan would report the first; `--map-in` with the earlier run's map refuses such a run
-rather than let the two differ. An IPv4 address has one of 508 numbers, so it is drawn again often. Addresses
-of one /24 stay together in one of two reserved networks until it fills up, and two subnets may become one, so read no
+is that of a serial number where the scan would report the first. An IPv4 address has one of 508 numbers, so
+it is drawn again often. Addresses of one /24 stay together in one of two reserved networks until it fills up, and two subnets may become one, so read no
 machine's network layout from a sanitized capture. No two pseudonyms
 prove one original: a short one may fall to two. A serial number that is written with blanks at its ends has another in an output
 of a release up to v0.4.1, as below. And a GUID has another in an output of a release up to v0.4.1, as below, unless
 no MAC address is in it and it is written in a row and in lower case.
 
 A serial number keeps its shape, a letter for each letter and a digit for each digit, but for a GUID made from a MAC address, as
-below. One that is padded to a width, as some places write it, with blanks, control characters such as NUL, or 0xFF (`U+00FF`,
-`U+FFFD`), is drawn without them, so it has one pseudonym in every place, and so have a name, an address and the other
+below, and one of up to three characters or that is a common word: such a one is replaced only where a rule names it, by a
+pseudonym in the form of a name, `host-` and eight hex digits or six letters, and the report's `review` lists the place. One
+that is padded to a width, as some places write it, with blanks, control characters such as NUL, or 0xFF (`U+00FF`, `U+FFFD`), is
+drawn without them, so it has one pseudonym in every place, and so have a name, an address and the other
 identifiers. The padding stays as it is around it, and the width with it, but where a letter beyond ASCII takes one of fewer
 bytes. A value that a client reads as hex stays hex:
 
@@ -140,8 +141,7 @@ distance would tell which addresses are of one card, and whoever knows one would
 Three kinds are drawn as any other GUID: one of decimal digits alone, which may be a serial number; one with no address but
 zeros or another digit repeated around the middle; and one of which a rule keeps a longer prefix than the address does. So is
 one whose pseudonym is an original of the run, or taken. An address in a GUID that the run does not show takes no pseudonym from
-one that it shows, and is drawn again itself. With `--map-in`, a GUID that the map has stays, and one that it lacks follows the
-address that it has.
+one that it shows, and is drawn again itself.
 
 A GUID in the output of the tools that a server runs on itself agrees with a capture's where a MAC address is in it so. There an
 address that the output shows is found in a GUID by its digits too, so one given locally keeps its relation there alone. Any other
@@ -151,8 +151,7 @@ A capture sanitized before a form stayed hex shows other letters there, and for 
 in it says what they were: sanitize the raw capture again to have them hex. One sanitized before a GUID had one pseudonym in
 every spelling shows another for each: that of the digits in a row and in lower case, with `0x` or without, is as it was where
 no MAC address is in it, and all others are new. So does one from before blanks were no part of a serial number, for one that
-has some. Sanitize it again to have them agree. With `--map-in`, a map from then keeps the pseudonyms it gave, each for the
-spelling it has, the blanks included; a spelling that it lacks gets the new one.
+has some. Sanitize it again to have them agree.
 
 A clean report is necessary to share and not sufficient: read it.
 

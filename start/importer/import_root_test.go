@@ -10,8 +10,8 @@ import (
 	"strings"
 	"syscall"
 	"testing"
-	"time"
 
+	"github.com/sineferro/libhootl/testing/await"
 	"github.com/sineferro/roost/format/marker"
 	"github.com/sineferro/roost/start/importer"
 )
@@ -49,11 +49,7 @@ func importedRoot(t *testing.T, r *os.Root, name string) (s *importer.Store, rep
 		defer close(done)
 		s, rep, err = importer.ImportRoot(r, name, byMarked())
 	}()
-	select {
-	case <-done:
-	case <-time.After(10 * time.Second):
-		t.Fatalf("ImportRoot of %q waits", name)
-	}
+	await.Within(t, done, "ImportRoot of "+name)
 	return s, rep, err
 }
 

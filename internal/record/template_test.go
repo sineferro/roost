@@ -59,6 +59,9 @@ func TestTemplating(t *testing.T) {
 						"/redfish/v1/Managers/BMC/NetworkProtocol/HTTPS/Certificates/{id3}"},
 					{"/redfish/v1/TaskService/Tasks/JID_123/SubTasks", "/redfish/v1/TaskService/Tasks/{id4}/SubTasks"},
 					{"/redfish/v1/SessionService/Sessions", "/redfish/v1/SessionService/Sessions"},
+					{"/redfish/v1/SessionService/Sessions/Members", "/redfish/v1/SessionService/Sessions/Members"},
+					{"/redfish/v1/TaskService/Tasks/$count", "/redfish/v1/TaskService/Tasks/$count"},
+					{"/redfish/v1/AccountService/Accounts/Members/admin", "/redfish/v1/AccountService/Accounts/Members/{id2}"},
 				} {
 					if got := tm.Path(c.raw); got != c.want {
 						t.Errorf("Path(%s) = %s, want %s", c.raw, got, c.want)

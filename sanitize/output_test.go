@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/sineferro/roost/format/capdir"
+	"github.com/sineferro/roost/identity"
 )
 
 // keptCaptureFields are the string fields of capture.json the sanitizer keeps as they are, each checked by capdir
@@ -106,9 +107,11 @@ func TestCaptureSweepsEveryString(t *testing.T) {
 	}
 	s := &sweeper{}
 	for _, v := range was {
-		s.add(v, pattern{repl: constant("SWEPT")})
+		s.text(identity.Serial, "SWEPT", v)
 	}
-	s.build()
+	if err := s.build(); err != nil {
+		t.Fatal(err)
+	}
 	p := &plan{sw: s, leaf: "swept-leaf"}
 	stamped := c
 	if stamped.Sanitized = stamp; stamp == nil || p.capture(stamped, nil).Sanitized != nil {
@@ -139,8 +142,10 @@ func TestCaptureSweepsEveryString(t *testing.T) {
 // keeps no original; the types of one that is come out as they went in.
 func TestDNSweepsTypes(t *testing.T) {
 	s := &sweeper{}
-	s.add("RVSER12345", pattern{repl: constant("SWEPT")})
-	s.build()
+	s.text(identity.Serial, "SWEPT", "RVSER12345")
+	if err := s.build(); err != nil {
+		t.Fatal(err)
+	}
 	p := &plan{sw: s}
 	got := p.dn(nil, "subject", "unit RVSER12345")
 	if strings.Contains(got, "RVSER12345") || !strings.HasPrefix(got, "unit SWEPT") {

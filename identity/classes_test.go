@@ -21,7 +21,7 @@ var every = []struct {
 	{identity.Session, false, false}, {identity.Secret, true, false},
 }
 
-// Class names are format: they are written in rule files, reports, identity maps and machine files.
+// Class names are format: they are written in rule files, reports and machine files.
 func TestClassNames(t *testing.T) {
 	const want = "serial uuid mac ip name account cert freetext timestamp session secret"
 	var got []string

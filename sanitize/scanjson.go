@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/sineferro/libhootl/redact/credential"
+	"github.com/sineferro/libhootl/redact/texturl"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/facts"
 	"github.com/sineferro/roost/internal/rules"
@@ -69,7 +70,7 @@ func (j *jsonScan) run(data []byte) error {
 			// A run judges by the forms of the pseudonyms alone, as verify has to, so that the two agree; a serial's has no
 			// form of its own. In a verbatim document no rule has replaced it.
 			o := h.Original
-			if h.Offset >= 0 && facts.Named(o.Class) && !o.Image && !replaced(o.Value) {
+			if h.Offset >= 0 && facts.Named(o.Class) && !o.Image && !replaced(o.Value) && !j.s.opts.given.in(o.Value) {
 				ruledAt = h.Offset
 			}
 		}
@@ -230,16 +231,18 @@ func readForPairs(js rules.Leaf) bool {
 // string of one in text.
 func (s *scanner) pairs(w where, text string, at func(int) int) error {
 	for _, p := range toldPairs(text) {
-		if err := s.addCred(w, p.name, at(p.start), len(p.value), placeNote(len(p.value))); err != nil {
+		if err := s.addCred(w, p.Name, at(p.Start), len(p.Value), placeNote(len(p.Value))); err != nil {
 			return err
 		}
 	}
-	return urlParts(text, func(p urlPart) error {
-		if v := text[p.at:p.end]; p.kind == partPassword && v != "" && !credential.Marked(v) {
-			return s.addCred(w, "", at(p.at), len(v), placeNote(len(v)))
+	for p := range s.opts.logins.urlParts(text) {
+		if n := p.End - p.Start; p.Kind == texturl.Password && !credential.Marked(text[p.Start:p.End]) {
+			if err := s.addCred(w, "", at(p.Start), n, placeNote(n)); err != nil {
+				return err
+			}
 		}
-		return nil
-	})
+	}
+	return nil
 }
 
 // lineField is the field of a line file a string is at: the tokens of its pointer after the first, which must be a

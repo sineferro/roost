@@ -14,7 +14,7 @@ import (
 
 func TestSettings(t *testing.T) {
 	flags := []Flag{{Name: "out", Default: "def-out"}, {Name: "mode"}, {Name: "token", Env: "TYTO_TOKEN", Secret: true},
-		{Name: "config", Where: Alone}}
+		{Name: "config", Where: Alone}, {Name: "retries", Where: Config}}
 	t.Run("the table's defaults fill what nothing sets, and a flag read alone is no setting", func(t *testing.T) {
 		file := filepath.Join(t.TempDir(), "c.yaml")
 		if err := os.WriteFile(file, []byte("config: file.yaml\n"), 0o600); err != nil {
@@ -39,7 +39,8 @@ func TestSettings(t *testing.T) {
 		}
 	})
 	t.Run("a secret or an unknown flag given is a usage error", func(t *testing.T) {
-		for name, set := range map[string]map[string]string{"a secret": {"token": "t"}, "an unknown flag": {"bogus": "x"}} {
+		for name, set := range map[string]map[string]string{"a secret": {"token": "t"}, "an unknown flag": {"bogus": "x"},
+			"a setting of the file alone": {"retries": "3"}} {
 			_, err := Settings(flags, set, nil)
 			wantUsage(t, name, err)
 		}

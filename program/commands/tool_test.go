@@ -17,7 +17,8 @@ import (
 )
 
 var toolPaths = [][]string{{"capture"}, {"record"}, {"record", "verify"}, {"record", "ipmi"}, {"record", "sanitize"},
-	{"capture", "sanitize"}, {"capture", "verify"}, {"roost", "init"}, {"roost", "pci"}}
+	{"capture", "sanitize"}, {"capture", "verify"}, {"roost", "init"}, {"roost", "pci"},
+	{"roost", "layout"}}
 
 func TestOneMalformedLine(t *testing.T) {
 	for _, path := range toolPaths {
@@ -170,16 +171,11 @@ func TestHelpFalse(t *testing.T) {
 			}
 		}
 	})
-	t.Run("record ipmi --help=false runs ipmitool", func(t *testing.T) {
-		dir := t.TempDir()
-		tool, log := filepath.Join(dir, "ipmitool"), filepath.Join(dir, "log")
-		if err := os.WriteFile(tool, []byte("#!/bin/sh\nexit 7\n"), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		var stdout, stderr bytes.Buffer
-		if code := Main([]string{"record", "ipmi", "--help=false", "--log", log, "--ipmitool", tool, "chassis"}, &stdout,
-			&stderr); code != 7 {
-			t.Errorf("exit %d, stderr %q; want ipmitool's 7", code, stderr.String())
+	t.Run("record ipmi --help=false goes on to ipmitool", func(t *testing.T) {
+		code, stderr := runWith(t, nil, "record", "ipmi", "--help=false", "--log", filepath.Join(t.TempDir(), "log"),
+			"--ipmitool", noIpmitool, "chassis")
+		if want := "tyto record ipmi: --ipmitool names no program that can be run\n"; code != 2 || stderr != want {
+			t.Errorf("exit %d, stderr %q; want 2 and %q", code, stderr, want)
 		}
 	})
 }

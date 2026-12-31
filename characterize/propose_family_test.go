@@ -71,5 +71,52 @@ func TestFamilyVoters(t *testing.T) {
 		}) {
 			t.Errorf("over every capture, for two: %+v, want cap's value, proposed once", got)
 		}
+		t.Run("what is read over a family says which captures it is not read of, a relay's pattern too", func(t *testing.T) {
+			verifyReport = func(sanitize.Output) (sanitize.Verdict, error) { return sanitize.Verdict{}, nil }
+			dir := authortest.Empty(t)
+			for name, level := range map[string]string{"cap": "SAT 1.12-rc1", "two": "SAT 1.13-rc1"} {
+				authortest.Probed(t, dir, machines.Crafted(t, machines.Replace("machines/relay.yaml", "FirmwareVersion: SAT-L1",
+					"FirmwareVersion: "+level)), "relay", name)
+			}
+			// judged says whether the unauthorised answer and the relay's pattern are each judged why.
+			judged := func(t *testing.T, why string) (answer, relay bool) {
+				t.Helper()
+				all, err := Propose(Request{Roost: dir, Capture: "cap"})
+				if err != nil {
+					t.Fatalf("Propose = %v", err)
+				}
+				for _, f := range all[0].Fragments {
+					if f.Class != AnswerForm && f.Class != Unkeyed {
+						continue
+					}
+					if f.Value == nil {
+						t.Errorf("%s at %s holds no value, so the test shows nothing", f.Class, f.At)
+					}
+					said := slices.ContainsFunc(f.Judgements, func(j string) bool { return strings.HasPrefix(j, why) })
+					answer, relay = answer || said && f.Class == AnswerForm, relay || said && f.Class == Unkeyed
+				}
+				return answer, relay
+			}
+			const lost = "1 captures of the roost do not verify alone"
+			for _, why := range []string{readAlone, lost} {
+				if answer, relay := judged(t, why); answer || relay {
+					t.Errorf("two captures that read are judged %q", why)
+				}
+			}
+			if err := os.Remove(filepath.Join(dir, "captures/sanitized/two.sanitize-report.json")); err != nil {
+				t.Fatal(err)
+			}
+			if answer, relay := judged(t, lost); !answer || !relay {
+				t.Errorf("a capture does not read: the answer is judged so %v, the relay's pattern %v", answer, relay)
+			}
+			for i := range maxCaptures {
+				if err := os.Mkdir(filepath.Join(dir, "captures/sanitized", fmt.Sprintf("more%d", i)), 0o750); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if answer, relay := judged(t, readAlone); !answer || !relay {
+				t.Errorf("past the bound, the answer is judged read alone: %v, the relay's pattern: %v", answer, relay)
+			}
+		})
 	})
 }

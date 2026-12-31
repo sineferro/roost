@@ -346,7 +346,8 @@ func TestSummarize(t *testing.T) {
 		touching := timed("GET", "/redfish/v1/Systems", 200, 1, 10, 1000, 1)
 		touching.line.Auth = "session"
 		refused := timed("POST", sessionsPath, 401, 6, 10, 50, 3)
-		serial := penned(t, "write", create(0, 1), touching, create(2, 2), session(3, 2), create(4, 3), session(5, 3), refused)
+		members := timed("POST", sessionsPath+"/Members", 201, 4, 10, 50, 3)
+		serial := penned(t, "write", create(0, 1), touching, create(2, 2), session(3, 2), members, session(5, 3), refused)
 		if rep, _ := surveyed(t, serial); rep.Concurrency.MaxConnections != 1 || rep.Concurrency.SessionsCreated != 3 ||
 			rep.Concurrency.SessionRequests != 3 {
 			t.Errorf("one connection after another, a login a read, a login refused: %+v", rep.Concurrency)
@@ -362,6 +363,8 @@ func TestSummarize(t *testing.T) {
 		expand.line.Query = []trace.Param{q("$expand", ".($levels=2)")}
 		expandToo := row("GET", "/redfish/v1/Chassis", 200, "")
 		expandToo.line.Query = []trace.Param{q("$select", "Name"), q("$expand", "*")}
+		escaped := row("GET", "/redfish/v1/Fabrics", 200, "")
+		escaped.line.Query = []trace.Param{q("%24expand", ".")}
 		selected := row("GET", "/redfish/v1/Managers", 200, "")
 		selected.line.Query = []trace.Param{q("$select", "Name")}
 		ifMatch := row("PATCH", "/redfish/v1/Systems/1", 200, "")
@@ -382,13 +385,13 @@ func TestSummarize(t *testing.T) {
 		notSSE.line.RespHeaderList = []trace.Field{{Name: "Content-Type", Value: "text/event-streams"}}
 		subscribed := row("POST", "/redfish/v1/EventService/Subscriptions", 201, "")
 		refused := row("POST", "/redfish/v1/EventService/Subscriptions", 400, "")
-		rows := append([]handRow{expand, expandToo, selected, ifMatch, ifNone, sse, sseTyped, notSSE, subscribed, refused},
-			tagged...)
+		rows := append([]handRow{expand, expandToo, escaped, selected, ifMatch, ifNone, sse, sseTyped, notSSE, subscribed,
+			refused}, tagged...)
 		dir := penned(t, "write", rows...)
 		rep, _ := surveyed(t, dir)
 		p := rep.Protocol
-		if p.Expand != 2 || p.Conditional != 2 || p.ETags != 3 || p.SSE != 2 || p.Subscriptions != 1 {
-			t.Errorf("protocol %+v; want 2 expands, 2 conditional, 3 ETags, 2 SSE streams, 1 subscription made", p)
+		if p.Expand != 3 || p.Conditional != 2 || p.ETags != 3 || p.SSE != 2 || p.Subscriptions != 1 {
+			t.Errorf("protocol %+v; want 3 expands, 2 conditional, 3 ETags, 2 SSE streams, 1 subscription made", p)
 		}
 	})
 

@@ -18,15 +18,19 @@ const maxList = 1 << 20
 // Waiver is one entry of a waiver file: the finding it waives, by its place (file, pointer, offset in the value and
 // matcher), and why. A credential finding's waiver also gives the member name the value is under and its length,
 // and waives only a value that matches both. That of the texts that a report does not show gives as its length how many of them
-// may hold a secret, and waives no more.
+// may hold a secret, and waives no more. That of a text that may be the login of a URL gives its length too, and leaves the text
+// hidden. With the finding's URL it holds for that text alone. Only with NotLogin besides does it say that the text is no login,
+// and the run then reads the URL as any other.
 type Waiver struct {
-	File    string `json:"file"`
-	Pointer string `json:"pointer"`
-	Offset  int    `json:"offset"`
-	Matcher string `json:"matcher"`
-	Name    string `json:"name,omitzero"`
-	Length  int    `json:"length,omitzero"`
-	Reason  string `json:"reason"`
+	File     string `json:"file"`
+	Pointer  string `json:"pointer"`
+	Offset   int    `json:"offset"`
+	Matcher  string `json:"matcher"`
+	Name     string `json:"name,omitzero"`
+	Length   int    `json:"length,omitzero"`
+	URL      string `json:"url,omitzero"`
+	NotLogin bool   `json:"notLogin,omitzero"`
+	Reason   string `json:"reason"`
 }
 
 var (
@@ -60,7 +64,10 @@ func ParseWaivers(data []byte) ([]Waiver, error) {
 		}
 		var w Waiver
 		if err := decodeStrict(line, &w); err != nil ||
-			w.Matcher != credMatcher && (w.Name != "" || w.Length != 0 && w.Matcher != unseenMatcher) {
+			w.Matcher != credMatcher && (w.Name != "" ||
+				w.Length != 0 && w.Matcher != unseenMatcher && w.Matcher != loginMatcher) ||
+			w.URL != "" && (w.Matcher != loginMatcher || w.Length == 0 || !markForm.MatchString(w.URL)) ||
+			w.NotLogin && w.URL == "" {
 			return nil, errList
 		}
 		out = append(out, w)

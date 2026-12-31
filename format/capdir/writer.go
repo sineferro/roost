@@ -47,7 +47,7 @@ func begin(dir string, c Capture, mark func() error) (w *Writer, err error) {
 	if c.Sanitized != nil {
 		return nil, errors.New("capdir: a capture begun with the sanitizer's stamp")
 	}
-	capture, err := captureLine(c)
+	capture, err := CaptureLine(c)
 	if err != nil {
 		return nil, err
 	}
@@ -80,8 +80,8 @@ func begin(dir string, c Capture, mark func() error) (w *Writer, err error) {
 	return w, nil
 }
 
-// captureLine is capture.json holding c, refused where a reader would refuse it.
-func captureLine(c Capture) ([]byte, error) {
+// CaptureLine is capture.json holding c, refused where a reader would refuse it.
+func CaptureLine(c Capture) ([]byte, error) {
 	c.Format = Format
 	line, err := strictjson.CheckedLine("capture.json", c, checkCapture)
 	if err == nil && len(line) > MaxLine {
@@ -403,7 +403,7 @@ func (w *Writer) Volatile(v Volatile) error {
 // Close replaces capture.json with the final c, renaming a new file over it so that a reader, or
 // a crash, never meets it part-written. It refuses, writing nothing, what Open would refuse.
 func (w *Writer) Close(c Capture) error {
-	line, err := captureLine(c)
+	line, err := CaptureLine(c)
 	if err != nil {
 		return err
 	}
@@ -469,7 +469,7 @@ func rewrite(dir string, edit func(*Capture) error) error {
 	if err := edit(&c); err != nil {
 		return err
 	}
-	line, err := captureLine(c)
+	line, err := CaptureLine(c)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrUntaggable, err)
 	}

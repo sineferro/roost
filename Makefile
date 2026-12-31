@@ -18,11 +18,19 @@ PUBDOCS     := internal/rules/files/public-documents.txt
 # scaffold.
 RACESKIP    := testing/fixtures platform platform/profile capture/e2e sanitize/e2e characterize characterize/e2e \
 	start/importer
-# The untagged pass runs the tests that only the build without the testhooks tag has, and these besides: with them, the
-# files only that build compiles are exercised, as scripts/release-mutants.sh proves. TestEphemeralKey builds its capture
-# and trace through capture's and record's release hooks, and sanitizes them under the release bounds; TestTraceLogsDropped
-# meets sanitize's release decode budget; TestVersion reads the version a release binary reports.
-RELEASEALSO := TestEphemeralKey|TestTraceLogsDropped|TestVersion
+# The packages whose tests take longest. gate and race give them first, as go test starts packages in the order it is given:
+# one that starts last runs on alone, with processors idle beside it.
+LONGEST     := sanitize/e2e capture/e2e internal/record/e2e sanitize characterize cmd/roost testing/fixtures
+ALLPKGS     := $(addprefix ./,$(LONGEST)) ./...
+# The untagged pass runs the tests that only the build without the testhooks tag has, and these besides, so that each file only
+# that build compiles is used by a test. scripts/release-mutants.sh, run by hand, breaks each in a way or more and sees that the
+# pass fails; what it does not try, the pass may miss. TestEphemeralKey builds its capture and trace through capture's and
+# record's release hooks, and sanitizes them under the release bounds; TestTraceLogsDropped meets sanitize's release decode
+# budget; TestVersion reads the version a release binary reports; TestRootLinksUnderTheCapturesCaps imports captures under the
+# release limits; TestStated reads stated rows under theirs; TestSkewInDurations reads a machine file.
+RELEASEALSO := TestEphemeralKey|TestTraceLogsDropped|TestVersion|TestRootLinksUnderTheCapturesCaps|TestStated|TestSkewInDurations
+# For go list: the files of a package's tests.
+TESTFILES   := {{range .TestGoFiles}}{{$$.Dir}}/{{.}} {{end}}{{range .XTestGoFiles}}{{$$.Dir}}/{{.}} {{end}}
 # COUNT=1 runs every test again; without it a test whose package and inputs are unchanged keeps Go's cached result.
 COUNT       ?=
 TESTFLAGS    = $(if $(COUNT),-count=$(COUNT))
@@ -68,23 +76,25 @@ test:
 	@$(MAKE) --no-print-directory test-release
 
 ## test-release: the tests that only the build without the testhooks tag has, and those RELEASEALSO names, as the release
-## build is compiled; PKG narrows it
+## build is compiled. It builds the packages that have such a test; lint checks that the others' build. PKG narrows it
 test-release:
 	$(if $(JSONDIR),@mkdir -p '$(JSONDIR)')
-	@set -o pipefail; tests() { $(GO) test "$$@" -list '^(Test|Fuzz)' $(PKG) | \
-		awk '/^(Test|Fuzz)/ { t[++n] = $$1 } /^ok/ { for (i = 1; i <= n; i++) print $$2, t[i]; n = 0 }' | sort; }; \
+	@set -o pipefail; tests() { local files; files=$$($(GO) list "$$@" -f '$(TESTFILES)' $(PKG)) || return 1; \
+		awk 'match($$0, /^func (Test|Fuzz)([^a-z(][A-Za-z0-9_]*)?\(/) && !/^func TestMain\(/ { \
+			dir = FILENAME; sub(/\/[^\/]*$$/, "", dir); print dir, substr($$0, 6, RLENGTH - 6) }' /dev/null $$files | sort; }; \
 	hooks=$$(tests -tags testhooks) && release=$$(tests) || { echo 'test-release: cannot list the tests'; exit 1; }; \
 	if [ '$(PKG)' = ./... ]; then for t in $(subst |, ,$(RELEASEALSO)); do grep -q " $$t$$" <<<"$$release" || \
 		{ echo "test-release: RELEASEALSO names $$t, which is no test"; exit 1; }; done; fi; \
 	only=$$(comm -13 <(echo "$$hooks") <(echo "$$release") | cut -d' ' -f2 | sort -u | paste -sd'|'); \
-	set -x; $(GO) test $(if $(JSONDIR),-json) -timeout 20m $(TESTFLAGS) -run "^($$only$${only:+|}$(RELEASEALSO))\$$" $(PKG) \
-		$(call KEPT,release)
+	run="$$only$${only:+|}$(RELEASEALSO)"; pkgs=$$(grep -E " ($$run)$$" <<<"$$release" | cut -d' ' -f1 | sort -u); \
+	[ -n "$$pkgs" ] || { echo 'test-release: no test to run'; exit 0; }; \
+	set -x; $(GO) test $(if $(JSONDIR),-json) -timeout 20m $(TESTFLAGS) -run "^($$run)\$$" $$pkgs $(call KEPT,release)
 
 ## race: tests under the race detector, with the testhooks build tag, of every package but those RACESKIP names; PKG
 ## narrows it
 race:
 	$(if $(JSONDIR),@mkdir -p '$(JSONDIR)')
-	@set -o pipefail; pkgs=$$($(GO) list $(PKG) | grep -vxF "$$(printf 'github.com/sineferro/roost/%s\n' $(RACESKIP))") || \
+	@set -o pipefail; pkgs=$$($(GO) list $(PKG:./...=$(ALLPKGS)) | grep -vxF "$$(printf 'github.com/sineferro/roost/%s\n' $(RACESKIP))") || \
 		{ echo 'race: no package to run'; exit 1; }; \
 	set -x; $(GO) test $(if $(JSONDIR),-json) -tags testhooks -race -timeout 40m $(TESTFLAGS) $$pkgs $(call KEPT,race)
 
@@ -92,7 +102,7 @@ race:
 ## judged from that run. SUITE=<name> runs that suite's packages and judges its cases alone
 gate:
 	$(if $(JSONDIR),@mkdir -p '$(JSONDIR)')
-	@set -o pipefail; pkgs=./...; \
+	@set -o pipefail; pkgs='$(ALLPKGS)'; \
 	$(if $(SUITE),pkgs=$$($(GATECHECK) -packages $(GATES)) || exit 2;) \
 	$(GO) test -json -tags testhooks -count=1 -timeout 20m $$pkgs | $(call KEEP,gate) $(GATECHECK) $(GATES)
 
@@ -114,6 +124,8 @@ fmt:
 	$(GO) run $(GOLANGCI) fmt
 
 ## lint: golangci-lint (.golangci.yml), over the files of both builds
+# Its cache is kept in Go's own directory, which CI brings back from an earlier run.
+lint: export GOLANGCI_LINT_CACHE ?= $(shell $(GO) env GOCACHE)/golangci-lint
 lint:
 	$(GO) run $(GOLANGCI) run
 	$(GO) run $(GOLANGCI) run --build-tags testhooks

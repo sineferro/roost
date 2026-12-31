@@ -58,7 +58,7 @@ func (c *collector) header(name, v string) error {
 		}
 	}
 	if !etagNames[strings.ToLower(name)] {
-		for _, o := range headerOriginals(c.set, name, v) {
+		for _, o := range c.logins.headerOriginals(c.set, name, v) {
 			if err := c.add(o); err != nil {
 				return err
 			}
@@ -81,11 +81,11 @@ var relays = map[string]bool{"via": true, "forwarded": true, "x-forwarded-for": 
 
 // headerOriginals are the hosts that a proxy's header names, and what any other header holds whose name's words say so. Server
 // names a program.
-func headerOriginals(set *rules.Set, name, v string) []identity.Original {
+func (l *logins) headerOriginals(set *rules.Set, name, v string) []identity.Original {
 	low := strings.ToLower(name)
 	if !relays[low] {
 		if h, ok := set.Under(name, v); ok && low != "server" && low != "host" && !strings.Contains(v, "://") {
-			return []identity.Original{asRead(h.Original)}
+			return []identity.Original{l.asRead(h.Original)}
 		}
 		return nil
 	}

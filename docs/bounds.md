@@ -32,7 +32,7 @@ Package `wire` of [libhootl](https://github.com/sineferro/libhootl) reads each H
 
 - One header line: 64 KiB (`wire.maxLine`).
 - A whole head: 1 MiB (`wire.maxHead`).
-- Headers in one message: 256 (`wire.maxHeaders`).
+- Headers in one message: 256 (`wire.maxHeaders`). The trailers of a chunked body have as many, and 1 MiB, of their own.
 - Interim (1xx) answers before the final one: 8 (`wire.maxInterim`).
 
 Past any of these, the answer is malformed. Its line records the rule it broke, never the bytes, and the run goes on.
@@ -68,7 +68,7 @@ fixed (see `roost capture --help`).
 
 ### Links
 
-- One link: 2 KiB (`redfish.MaxLink`). A longer link is skipped with rule `outside`.
+- One link: 2 KiB (`crawl.MaxLink`). A longer link is skipped with rule `outside`.
 - Where a link sits: a JSON pointer of at most 1 KiB (`redfish.maxPointer`), at most 64 levels deep
   (`redfish.maxDepth`). A body past either gives no links, and the run goes on.
 - Links held: `max-links`, 500000 (`capture.DefaultMaxLinks`).
@@ -80,15 +80,19 @@ fixed (see `roost capture --help`).
 
 - Members followed per collection, apart from log entry collections, Registries and JsonSchemas: `max-members`, 2000
   (`capture.DefaultMaxMembers`).
+- Pages followed per collection, apart from log entry collections: none after the page that reaches `max-members`, or that lists
+  no member the pages before it did not, and at most 2000 after the first (`capture.maxPages`), Registries and JsonSchemas
+  included.
 - Log entry collections: `log-pages`, 2 pages after the first; `log-entries`, 20 entry resources.
 
-  Past these, the crawl reads no further members and lists the collection under `caps` in `capture.json`, which holds
+  Past these, the crawl reads no further members or pages and lists the collection under `caps` in `capture.json`, which holds
   64 KiB of them (`capture.maxCaps`). A warning in the log counts those past it.
 - Systems the host phase reads: 256 (`capture.maxSystems`), each path at most 256 bytes (`capture.maxSystemPath`). Those
   past either are not read, `hostState` in `capture.json` leaves them out, and a warning in the log counts them. A
   `PowerState` longer than 32 bytes (`capture.maxPowerState`) is left empty there, with a warning.
 - Changes the second pass keeps per resource: `pass2-changes`, 10000 (`capture.DefaultPass2Changes`). Past it, the
   entry is marked `capped`.
+- Paths that `--only` holds a capture to: 32 (`crawl.MaxScope`). More are a usage error, exit 2.
 - Requests: `--max-requests`, 50000. Past it, the stop is `max-requests`, exit 10.
 - A session token: 16 bytes to 4 KiB (`capture.minToken`, `capture.maxToken`). Outside that range, the stop is
   `policy`, exit 4.
@@ -158,7 +162,9 @@ The sanitizer then bounds its own work:
 - The check for secrets in a coding: three codings deep (`sanitize.maxLayers`), and 16 bytes decoded for each byte of a text
   (`sanitize.maxUndone`). What lies past either is not checked.
 - A denylist or a waiver file: 1 MiB (`sanitize.maxList`). Past it, exit 2: the file "cannot be read".
-- An identity map read with `--map-in`: 64 MiB (`sanitize.maxMap`).
+- A [map of variables](reference/sanitize-map.md): 1 GiB, and 1 MiB for a line of it (`variables.maxMap`, `variables.maxLine`). Past
+  either, exit 2: the map "is damaged or cut off".
+- A file of values: 16 MiB (`variables.MaxValues`). Past it, exit 2: it "is no file that can be read".
 - An IPMI dump file: 16 MiB (`sanitize.maxIPMIFile`).
 - A file of in-band output: 16 MiB (`sanitize.maxInbandFile`), and a listing of `/sys/devices` 256 MiB
   (`sanitize.maxDevices`). A run reads at most one file of each of the five tools. Past either, exit 2: the tool's file is
@@ -201,6 +207,8 @@ of memory.
 - Files read: 1024 (`platform.maxFiles`), each at most 32 MiB (`platform.maxFile`), 256 MiB in all (`platform.maxTotal`),
   the bounds of a machine file, since a controller that answers thousands of measures binds each in a row of its set and
   a signal of its hardware file.
+- The definition of a signal, its `from`: 256 bytes (`signal.maxDefinition`), calls within calls 8 deep (`signal.maxDepth`), 8
+  arguments of a call (`signal.maxArgs`) and 20 points of a table (`signal.mostPoints`). What takes more is made of several signals.
 - YAML nodes: 2 Mi in one file (`platform.maxFileNodes`), counted before the file is parsed, and 16 Mi in all
   (`platform.maxNodes`). Entries in one mapping or sequence: 32 Ki (`platform.maxWidth`), which holds a set to 32768
   stated rows, and a hardware file to 32768 signals; the sets a bundle selects bind at most 32768 together
@@ -214,6 +222,14 @@ of memory.
   it is stated by its areas 2040 in each of them and 255 in each of its records, with no area starting past byte 2040. These
   are the bounds of IPMI itself. Each read of a device whose texts are places reads each of their Redfish resources once: 22 texts
   in a body of 100 KB cost about 1.6 ms a read.
+- `alarms` in a hardware file: 256 (`platform.MaxAlarms`), the keys that one fits 1024 (`platform.MaxAlarmFits`), its logs 8, its
+  properties 16, `for` 24 h, each of its texts 512 bytes, and one as a whole, as JSON, 4096 bytes (`statekey.MaxText`), which is what a machine
+  holds of one that was set or turned off.
+- Rules of `limits` in a hardware file: 64 (`platform.maxRules`), and the signals that have limits:
+  1024 (`platform.maxLimited`), so that a machine judges a bounded number of them at each second.
+- The BIOS enumerations of a set's `staged-settings`: 4096 attributes (`platform.maxEnumerated`) of 256 values each
+  (`platform.maxValues`), as long as the set's file has room for. Any other list or map of a capability holds at most 64
+  entries (`platform.maxCapEntries`), and a value 512 bytes (`platform.maxCapValue`).
 - The delay of an emulation file's line, for each edge: 1 second (`platform.maxLineDelay`), within which a firmware's
   watchdog for its power good waits for the board.
 - The drives of an emulation file's recipe: a flash at most 4 GiB (`platform.maxFlash`), an eMMC at most 64 GiB
@@ -227,6 +243,14 @@ of memory.
   together than one may, each counted once, or they are refused before a layout is made of them. A comparison takes at most
   1024 root buses on either side (`pci.maxRoots`), and prints at most 20 lines for a class of difference (`commands.pciShown`),
   and as many for a guest's own devices.
+
+A layout, a rack and a hall are each at most 64 KiB (`layoutfile.MaxBytes`), 8 Ki YAML nodes, 1 Ki entries in one mapping or
+sequence and 8 levels deep. The ranges in one stand for at most 4096 names in all, and a hall has as many racks at most
+(`layoutfile.maxNames`), as each thing is compared with all others beside it. A roost has at most 256 racks and 64 halls
+(`roostdir.maxRacks`, `roostdir.maxHalls`).
+
+The ranges and lists of a hardware file's `physics` stand for at most 4096 names in all (`physics.maxNames`), as the places of a stream
+are compared with all of its fans.
 
 A family's pattern, as the `version` of its `ipmi`, is at most 1 KiB (`profile.maxPattern`). Its OEM commands are at most 128
 rows (`profile.maxOEMRows`), each of which may tell of 255 bytes of a request (`profile.maxOEMData`) and answer 247
@@ -261,7 +285,7 @@ these bounds (`start/quantity` package):
 
 - Stated rows: 32768 (`quantity.maxRows`), those of every set the bundle selects together, and the boot progress rows a
   system's power row derives, two at most for each.
-- A row's place or source: 1 KiB (`quantity.maxRowText`); holes in a row: 8 (`quantity.maxHoles`).
+- A row's place or source: 1 KiB (`binding.MaxText`); holes in a row: 8 (`binding.maxHoles`).
 - Places the rows bind: 65536 (`quantity.maxPlaces`). Paths and pointers tried against the rows: 16 Mi
   (`quantity.maxTries`). A row whose path and pointer hold no hole is tried at that path and pointer alone, so it costs
   a try and a pointer; one with a hole is tried at every path, and at every pointer of each path it matches.
@@ -286,6 +310,9 @@ Past any of these, the start is refused, and what `roost gaps` would propose is 
   is left for you to write.
 - A key in a file they write: 1024 characters before its colon, YAML's bound on an implicit key. A longer one is
   written as an explicit key (`? key` then `: value`), which YAML does not bound (`characterize.maxImplicit`).
+- A series (`roost gaps --series`): a `series.yaml` of at most 1 MiB (`seriesfile.MaxBytes`) and 1024 captures
+  (`seriesfile.MaxCaptures`), and 1 GiB of bodies read of them all (`characterize.maxSeriesBytes`). Past the first two the file is no
+  valid series, exit 2; past the third, exit 4. The bound of 64 captures above is not on it.
 - Gaps lists at most 4096 gaps of one capture (`characterize.maxGaps`) and counts the rest as `more`.
 - Gaps `--propose` never proposes what would take a file past the bytes or nodes its loader reads it within (a tree
   file's 32 MiB and 2 Mi nodes, a family file's 384 KiB and 64 Ki nodes), a tree past its 256 MiB and 16 Mi nodes, or the roost's
@@ -307,7 +334,15 @@ Past any of these, the start is refused, and what `roost gaps` would propose is 
 directory or a link that no roost has. Past that it prints a notice that it did not look, and the check goes on.
 
 It reads at most 1024 scenarios (`roostdir.maxScenarios`), 16 MiB in all (`roostdir.maxScenarioTotal`), and 256 platform
-trees (`roostdir.maxPlatforms`) of 256 bundles each (`roostdir.maxBundles`).
+trees (`roostdir.maxPlatforms`) of 256 bundles each (`roostdir.maxBundles`). It admits 1024 starts, those of the bundles and
+those that scenarios make on another, and as many captures that sets list beside their primary, each a start of its own
+(`roostdir.maxVariants`, for each of the two).
+
+It reads at most 64 tool files (`roostdir.maxTools`) of 64 KiB each (`toolfile.MaxBytes`), 1 MiB in all
+(`roostdir.maxToolTotal`), beside at most 64 source directories. Of one of those it counts at most 8192 entries, files and
+directories (`roostdir.maxSourceEntries`), 64 MiB of files (`roostdir.maxSourceBytes`) and 32 levels of directories
+(`roostdir.maxSourceLevels`), and reads no file. It counts at most 256 goldens (`roostdir.maxGoldens`) of 4 MiB each
+(`roostdir.MaxGolden`), 64 MiB in all (`roostdir.maxGoldenTotal`), and reads none. Past any of these, `roost check` exits 4.
 
 ## The roost's digest
 
@@ -341,7 +376,7 @@ keep a mistaken file from exhausting a run; they are not a defence against a cra
 
 - Bytes: 256 KiB (`rules.MaxFile`).
 - YAML nodes: 16384 (`rules.maxNodes`); width 2048 (`rules.maxWidth`); depth 6 (`rules.maxDepth`).
-- Its name: 1 to 64 bytes of `a-z`, `0-9`, `-` and `_` (`rules.ValidName`).
+- Its name: 1 to 64 bytes of `a-z`, `0-9`, `-` and `_` (`naming.ValidSanitizer`).
 - A property name: 128 bytes (`rules.maxProperty`). A type name: 64 bytes (`rules.maxType`).
 - A rule's `members`: 64 (`rules.maxMembers`). A `prefix`: 32 bytes (`rules.maxPrefix`).
 - `placeholders`: 256 (`rules.maxPlaceholders`), each at most 64 bytes (`rules.maxPlaceholder`).
@@ -400,6 +435,13 @@ that waits for a request, and cuts one with a request in flight at its drain's e
   (`record.MaxRoleMembers`) and 1 MiB of one answer (`record.MaxRoleBody`). Past any, the role is unknown.
 - What `roost record summarize` tells apart: 65536 endpoints (`record.maxEndpoints`) and 1048576 connections
   (`record.maxConnections`). Past either it exits 2.
+- The property names it lists of PATCHes: 512 of a body and of a path (`record.maxProperties`), 64 objects and arrays deep
+  (`record.maxPropertyDepth`), from bodies of at most 1 MiB (`record.maxPropertyBody`). Past any, the path's entry says
+  `propertiesCut`.
+- An answer that `roost record` searches for the BMC's upload targets and its links, as it streams by: 64 objects and arrays
+  deep (`record.maxDepth`), past which the search ends; a member's name of 128 bytes (`record.maxKeyBytes`) and a value of 2048
+  (`record.maxValBytes`), past which that member is passed over. At most 16 targets are kept (`record.MaxUploadURIs`). A
+  target not found is an upload whose body is stored as any other's.
 - One body stored: 64 MiB (`record.DefaultLimits`). Bodies stored in all: 4 GiB.
 - A request body stored: 1 MiB (`record.MaxBodyStored`). A longer one is only counted.
 - Body bytes the disk has not yet taken: 8 MiB a body (`trace.maxPending`) and 128 MiB in all (`trace.maxPendingTotal`), as

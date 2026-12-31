@@ -15,7 +15,7 @@ import (
 // layout is every file a tree holds, by path. A segment of "*" is any id, and "*.yaml" an id and its extension.
 var layout = [][]string{
 	{"topology.yaml"}, {"hardware.yaml"}, {"divergences.yaml"}, {"states.yaml"}, {"firmware-steps.yaml"},
-	{"images.yaml"}, {placementFile}, {"bundles", "*.yaml"},
+	{"images.yaml"}, {placementFile}, {layoutFile}, {"bundles", "*.yaml"},
 	{"controllers", "*", "*.yaml"}, {"emulation", "*.yaml"}, {"pci", "*", "*.yaml"},
 }
 

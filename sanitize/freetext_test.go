@@ -6,15 +6,13 @@ import (
 	"testing"
 
 	"github.com/sineferro/libhootl/redfish/dmtf"
-	"github.com/sineferro/roost/identity"
 )
 
-// A value from a URL that reads as a number is not swept beyond it, but one collected as a serial is told from other text
-// by its characters.
-func TestExponentFormIsWeakAndDistinct(t *testing.T) {
+// A value from a URL that reads as a number is not swept beyond it.
+func TestExponentFormIsWeak(t *testing.T) {
 	for v, isStrong := range map[string]bool{"12345E67": false, "12345F67": true} {
-		if strong(v, &dmtf.Names{}) != isStrong || !distinct(v, string(identity.Serial)) {
-			t.Errorf("%s: strong %v, distinct %v; want %v and true", v, !isStrong, distinct(v, string(identity.Serial)), isStrong)
+		if strong(v, &dmtf.Names{}) != isStrong {
+			t.Errorf("%s: strong %v, want %v", v, !isStrong, isStrong)
 		}
 	}
 }

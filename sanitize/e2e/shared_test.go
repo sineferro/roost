@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"io"
 	"maps"
-	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -94,8 +93,7 @@ func TestTraceLogsDropped(t *testing.T) {
 		return out
 	}
 	t.Run("dropped by default", func(t *testing.T) {
-		mapDir := filepath.Join(t.TempDir(), "map")
-		_, out, tr := handled(t, lines, "--emit-map", mapDir)
+		r, out, tr := handled(t, lines)
 		if got := paths(tr); !slices.Equal(got, []string{entries, sys}) {
 			t.Errorf("lines %q; want the collection and the system alone", got)
 		}
@@ -110,8 +108,8 @@ func TestTraceLogsDropped(t *testing.T) {
 		if !slices.Equal(drops, []string{e1, e2}) {
 			t.Errorf("drops %q; want both entries", drops)
 		}
-		if held(t, mapDir, "SN-LOG-0001") || held(t, mapDir, "SN-LOG-0002") || !held(t, mapDir, "SN-LIVE-0001") {
-			t.Error("the map holds what a dropped entry held, or misses the system's serial")
+		if all := drawnIn(t, r); holdsOriginal(all, "SN-LOG-000") || !holdsOriginal(all, "SN-LIVE-0001") {
+			t.Error("what a dropped entry held is collected, or the system's serial is not")
 		}
 	})
 	t.Run("a coded collection past what a first read holds", func(t *testing.T) {
@@ -139,8 +137,7 @@ func TestTraceLogsDropped(t *testing.T) {
 		}
 	})
 	t.Run("kept with --keep-logs", func(t *testing.T) {
-		mapDir := filepath.Join(t.TempDir(), "map")
-		_, out, tr := handled(t, lines, "--keep-logs", "--emit-map", mapDir)
+		r, out, tr := handled(t, lines, "--keep-logs")
 		if got := paths(tr); !slices.Equal(got, []string{entries, e1, e2, sys}) {
 			t.Errorf("lines %q; want every line", got)
 		}
@@ -148,8 +145,8 @@ func TestTraceLogsDropped(t *testing.T) {
 		if coll["Members@odata.count"] != float64(2) || len(reportAt(t, out).Drops) != 0 {
 			t.Errorf("the collection is %v and drops %v; want both members and no drop", coll, reportAt(t, out).Drops)
 		}
-		if !held(t, mapDir, "SN-LOG-0001") || !held(t, mapDir, "SN-LOG-0002") {
-			t.Error("the map misses what a kept entry held")
+		if all := drawnIn(t, r); !holdsOriginal(all, "SN-LOG-0001") || !holdsOriginal(all, "SN-LOG-0002") {
+			t.Error("what a kept entry held is not collected")
 		}
 	})
 }
@@ -240,7 +237,7 @@ func TestTraceBinarySwept(t *testing.T) {
 			resp: bin, respType: "application/octet-stream"}
 	}
 	text := "unit " + fieldSN + " tok " + tok + " pw calvin mac aa:bb:cc:12:34:56 at https://binhost77.example/fw"
-	r, out, tr := handled(t, []handLine{login, binary(text)}, "--map-in", fieldMap(t))
+	r, out, tr := handled(t, []handLine{login, binary(text), told})
 	got := sideOf(t, out, tr.Lines[1].RespBody)
 	if bytes.Contains(got, []byte(fieldSN)) || bytes.Contains(got, []byte(tok)) || bytes.Contains(got, []byte("binhost77")) ||
 		bytes.Contains(got, []byte("calvin")) ||
@@ -310,7 +307,7 @@ func TestTraceLengthNumber(t *testing.T) {
 	for _, written := range []string{strconv.Itoa(len(body)), "00" + strconv.Itoa(len(body))} {
 		t.Run(written, func(t *testing.T) {
 			l := withHeaders(get(sys, 200, jsonType, body), "Content-Length", written)
-			_, out, tr := handled(t, []handLine{l}, "--map-in", fieldMap(t))
+			_, out, tr := handled(t, []handLine{l})
 			n := len(sideOf(t, out, tr.Lines[0].RespBody))
 			if n == len(body) {
 				t.Fatal("the sweep did not change the body's length")
@@ -348,7 +345,7 @@ func TestTraceWaiversUsed(t *testing.T) {
 	if !slices.ContainsFunc(ws, func(w waiverLine) bool { return strings.HasPrefix(w.File, "trace/") }) {
 		t.Fatalf("no finding in the trace to waive: %+v", first.Findings)
 	}
-	stray := waiverLine{"trace/bodies/9.resp", "", 0, "not-json", "", 0, "test"}
+	stray := waiverLine{File: "trace/bodies/9.resp", Pointer: "", Offset: 0, Matcher: "not-json", Reason: "test"}
 	r, rep := run("--waivers", writeTemp(t, "w.txt", waivers(append(ws, stray)...)))
 	if r.code != 0 || !slices.Equal(rep.UnusedWaivers, []waiverLine{stray}) {
 		t.Errorf("exit %d, unused %+v; want only the waiver no scan used", r.code, rep.UnusedWaivers)
@@ -358,7 +355,7 @@ func TestTraceWaiversUsed(t *testing.T) {
 // A run of the paired inputs alone prints where its report is, and what it kept, as a run with an input does.
 func TestPairedSummary(t *testing.T) {
 	t.Parallel()
-	r, out, _ := handled(t, []handLine{get(sys, 200, jsonType, `{"Oem": {"`+fieldSN+`": {}}}`)}, "--map-in", fieldMap(t))
+	r, out, _ := handled(t, []handLine{get(sys, 200, jsonType, `{"Oem": {"`+fieldSN+`": {}}}`), told})
 	report := filepath.Join(filepath.Dir(out), "report.json")
 	if !strings.Contains(r.stdout, "tyto record sanitize: report "+report+"\n") ||
 		!strings.Contains(r.stdout, `tyto record sanitize: kept serial in "trace/bodies/1.resp"`) {
@@ -377,39 +374,6 @@ func TestPairedReported(t *testing.T) {
 	if r.code != 0 || got == serial || regexp.MustCompile(`[0-9]`).MatchString(got) {
 		t.Errorf("exit %d, the serial became %q; want a pseudonym the scan never reports", r.code, got)
 	}
-}
-
-// A run of the paired inputs alone refuses an --emit-map it cannot place before it reads its inputs, and takes
-// away the map, and only that, when it fails.
-func TestPairedEmitMap(t *testing.T) {
-	t.Parallel()
-	t.Run("placed first", func(t *testing.T) {
-		bad := t.TempDir()
-		if err := os.WriteFile(filepath.Join(bad, trace.File), []byte("not a trace\n"), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		base := t.TempDir()
-		r := runTraced(t, "--trace", bad, "--trace-out", filepath.Join(base, "t"), "--key", keyFile(t, testKey),
-			"--emit-map", filepath.Join(bad, "map"))
-		if r.code != 2 || !strings.Contains(r.stderr, "--emit-map must be a new path") {
-			t.Errorf("exit %d, %q; want the map refused first", r.code, r.stderr)
-		}
-	})
-	t.Run("cleaned up", func(t *testing.T) {
-		trc := handTrace(t, handHost, []handLine{get(sys, 200, jsonType, `{"MACAddress": "aa:bb:cc:12:34:56"}`)}, "", nil)
-		first := filepath.Join(t.TempDir(), "map")
-		if r := runTraced(t, "--trace", trc, "--trace-out", filepath.Join(t.TempDir(), "t"), "--key", keyFile(t, testKey),
-			"--emit-map", first); r.code != 0 && r.code != 1 {
-			t.Fatalf("exit %d: %q", r.code, r.stderr)
-		}
-		base := t.TempDir()
-		r := runTraced(t, "--trace", trc, "--trace-out", filepath.Join(base, "t"), "--key", keyFile(t, testKey),
-			"--map-in", first, "--replace-oui", "--emit-map", filepath.Join(base, "a", "b", "map"))
-		if left := entries(t, filepath.Join(base, "a", "b")); r.code != 2 || len(left) != 0 ||
-			absent(t, filepath.Join(base, "a", "b")) {
-			t.Errorf("exit %d, %v: want a refusal that leaves the directories it made empty, and no map", r.code, left)
-		}
-	})
 }
 
 // outputLines is the report's hash of the files under dir, each named after prefix, the root marker left out

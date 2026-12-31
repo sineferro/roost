@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/roost/format/layoutfile"
+	"github.com/sineferro/roost/platform/physics"
 	"github.com/sineferro/roost/platform/profile"
 	"github.com/sineferro/roost/platform/statekey"
 )
@@ -77,6 +79,10 @@ type Platform struct {
 	States      States
 	Images      Images
 	Placement   Placement
+	// Layout is where the parts of the machine are, and what air and coolant pass; nil where the tree does not say.
+	Layout *layoutfile.Machine
+	// Physics is what the machine draws and how it warms, by the block of its hardware file; nil where that has none.
+	Physics *physics.Device
 	// Steps is the tree's firmware step graph, nil where it has none.
 	Steps *Steps
 	// Emulation is the emulation file of each controller that has one, by controller id; nil where the tree has none.

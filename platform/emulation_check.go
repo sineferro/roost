@@ -119,7 +119,7 @@ func checkEmulation(file, controller string, e *Emulation, t *Topology, h *Hardw
 			return err
 		}
 		for _, check := range []func(string, *Recipe) error{c.images, c.machine, c.wiring, c.storage, c.network, c.environment,
-			c.links, c.hostSide, c.lines, c.usb, c.espi, c.scalars, c.clock} {
+			c.links, c.hostSide, c.lines, c.usb, c.espi, c.adc, c.scalars, c.clock} {
 			if err := check(at, r); err != nil {
 				return err
 			}

@@ -934,8 +934,8 @@ func TestCore(t *testing.T) {
 		if c := cp(1); c != "reach "+long+" or "+short {
 			t.Errorf("a host inside its own FQDN became %q; want %q", c, "reach "+long+" or "+short)
 		}
-		if cp(2) != v6 || netip.MustParseAddr(v6).String() != v6 {
-			t.Errorf("the expanded IPv6 address became %q, want %s in RFC 5952 form", cp(2), v6)
+		if cp(2) != netip.MustParseAddr(v6).StringExpanded() || netip.MustParseAddr(v6).String() != v6 {
+			t.Errorf("the expanded IPv6 address became %q, want %s expanded", cp(2), v6)
 		}
 		for n, want := range []string{n1, strings.ToUpper(colonPairs(n1)), n512, strings.ToUpper(colonPairs(n512))} {
 			if c := cp(3 + n); c != want {
@@ -1381,6 +1381,29 @@ func TestUnitCarried(t *testing.T) {
 				t.Errorf("unit %q listed for review at %+v", c.unit, line)
 			}
 		}
+	}
+}
+
+// What a capture was held to stays in it, but for what names the unit in its paths.
+func TestOnlyCarried(t *testing.T) {
+	t.Parallel()
+	in := small(t, func(cp *capdir.Capture) {
+		cp.Only = []string{"/redfish/v1/Systems/*/Memory", "/redfish/v1/Chassis/SN12345678"}
+	},
+		jsonAt(sys, `{"Name": "clean", "SerialNumber": "SN12345678"}`))
+	out, r := sanitized(t, in, testKey)
+	if r.code != 0 {
+		t.Fatalf("exit %d (stderr %q)", r.code, r.stderr)
+	}
+	d, err := capdir.Open(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	got := d.Capture.Only
+	if len(got) != 2 || got[0] != "/redfish/v1/Systems/*/Memory" || !strings.HasPrefix(got[1], "/redfish/v1/Chassis/") ||
+		strings.Contains(got[1], "SN12345678") {
+		t.Errorf("only came out as %q, want the first as it was and the second with its serial number replaced", got)
 	}
 }
 

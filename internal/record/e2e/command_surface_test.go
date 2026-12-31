@@ -138,6 +138,7 @@ func TestCommandOutput(t *testing.T) {
 type commandChild struct {
 	cmd    *exec.Cmd
 	stderr *lockedBuffer
+	log    io.Closer // the end of its stderr that is read
 	done   chan struct{}
 	addr   string
 }
@@ -157,7 +158,7 @@ func startCommandIn(t *testing.T, dir string, env []string, args ...string) *com
 	pipe, err := cmd.StderrPipe()
 	testkit.Must(t, err)
 	testkit.Must(t, cmd.Start())
-	c := &commandChild{cmd: cmd, stderr: &lockedBuffer{}, done: make(chan struct{})}
+	c := &commandChild{cmd: cmd, stderr: &lockedBuffer{}, log: pipe, done: make(chan struct{})}
 	t.Cleanup(func() {
 		if c.cmd.ProcessState == nil {
 			_ = c.cmd.Process.Kill()
@@ -225,6 +226,28 @@ func commandStop(t *testing.T) {
 	}
 	if tr := commandTrace(t, out); tr.Stop == nil || len(tr.Stop.Cut) != 0 || len(tr.Lines) != 1 {
 		t.Errorf("stop %+v and %d lines, want one cutting nothing after the GET", tr.Stop, len(tr.Lines))
+	}
+}
+
+// commandReaderGone runs tyto record, whose log is read by none from when it listens: a second TERM cuts the held request, and
+// the exit is still 13, though the command's last words cannot be written.
+func commandReaderGone(t *testing.T) {
+	held := answer("DELETE", heldSession, 204, "")
+	held.Respond.Delay = time.Hour
+	b, out := serveStub(t, script(held), newDriven()), outPath(t)
+	c := startCommand(t, recordArgs(b.Addr(), out, "--intent", "write")...)
+	send(t, dialAny(t, c.addr), request("DELETE", heldSession, c.addr, ""))
+	b.waitLog(t, "the held DELETE", func(log []stubbmc.Entry) bool { return len(log) == 1 })
+	testkit.Must(t, c.log.Close())
+	c.signal(t, syscall.SIGTERM)
+	refusesNew(t, c.addr)
+	c.signal(t, syscall.SIGTERM)
+	await.Within(t, c.done, "the command's end")
+	if code := c.cmd.ProcessState.ExitCode(); code != 13 {
+		t.Errorf("the command ended %v, want exit 13", c.cmd.ProcessState)
+	}
+	if tr := commandTrace(t, out); tr.Stop == nil || len(tr.Stop.Cut) != 1 {
+		t.Errorf("stop %+v, want one naming the DELETE", tr.Stop)
 	}
 }
 

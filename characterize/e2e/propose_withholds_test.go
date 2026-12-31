@@ -16,6 +16,10 @@ import (
 const unserved = "a capture the set's bundles start shows no such place, and a stated row must match one in each: bind " +
 	"the places with a pattern each capture matches, or by hand"
 
+// unimported is the judgement of one where a capture that would tell cannot be read.
+const unimported = "a capture the set's bundles start cannot be read, so whether it shows the place is not known: mend the " +
+	"capture, or bind the place by hand"
+
 // placedBeside is a roost whose tree scaf is scaffolded from the capture first of the plain machine of model S1, which
 // firsts makes of it, and cap, which changes make of it, of the same model with its host off, which the tree takes beside
 // first.
@@ -45,6 +49,33 @@ func TestProposeWithholds(t *testing.T) {
 			dir := placedBeside(t, nil, authortest.Sensors(5)...)
 			authortest.ApplyPrinted(t, dir, printed(t, dir, "cap"))
 			if count, rows := authortest.Judged(t, fragments(t, printed(t, dir, "cap")), set, unserved); count != 5 || rows != 0 {
+				t.Errorf("%d judged and %d proposed, want the 5 judged", count, rows)
+			}
+		})
+		t.Run("a measure that one with a declared defect does not show is judged too", func(t *testing.T) {
+			dir := authortest.Empty(t)
+			model := machines.Replace("machines/plain.yaml", "      Name: System\n", "      Name: System\n      Model: S1\n")
+			authortest.Broken(t, dir, machines.Crafted(t, model), "plain", "first", "/redfish/v1/SessionService")
+			if _, err := characterize.Scaffold(t.Context(),
+				characterize.Request{Roost: dir, Capture: "first", Platform: "scaf"}); err != nil {
+				t.Fatalf("Scaffold = %v", err)
+			}
+			if !strings.Contains(string(authortest.ReadFile(t, dir, set)), "defects:") {
+				t.Fatal("the scaffold declares no defect of first")
+			}
+			authortest.CaptureOf(t, dir, machines.Crafted(t, append(authortest.Sensors(5), authortest.PowerOf("Off"), model)...),
+				"plain", "cap")
+			authortest.ApplyPrinted(t, dir, printed(t, dir, "cap"))
+			if count, rows := authortest.Judged(t, fragments(t, printed(t, dir, "cap")), set, unserved); count != 5 || rows != 0 {
+				t.Errorf("%d judged and %d proposed, want the 5 judged", count, rows)
+			}
+		})
+		t.Run("a measure is judged where one the tree starts cannot be read", func(t *testing.T) {
+			dir := placedBeside(t, nil, authortest.Sensors(5)...)
+			authortest.ApplyPrinted(t, dir, printed(t, dir, "cap"))
+			authortest.WriteFile(t, dir, "captures/sanitized/first/capture.json", "{}")
+			count, rows := authortest.Judged(t, fragments(t, printed(t, dir, "cap")), set, unimported)
+			if count != 5 || rows != 0 {
 				t.Errorf("%d judged and %d proposed, want the 5 judged", count, rows)
 			}
 		})

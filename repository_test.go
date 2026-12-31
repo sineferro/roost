@@ -3,7 +3,12 @@
 package roost_test
 
 import (
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
+
+	"go.yaml.in/yaml/v3"
 
 	"github.com/sineferro/libhootl/testing/repocheck"
 )
@@ -29,4 +34,55 @@ func TestWorkflows(t *testing.T) {
 		},
 		RollUp: "verdict",
 	})
+}
+
+type workflow struct {
+	Jobs map[string]struct {
+		If    string
+		Steps []struct {
+			Uses string
+			With map[string]string
+		}
+	}
+}
+
+func workflowAt(t *testing.T, file string) (w workflow) {
+	t.Helper()
+	text, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := yaml.Unmarshal(text, &w); err != nil {
+		t.Fatalf("%s: %v", file, err)
+	}
+	return w
+}
+
+// No step after a checkout finds the token of its job in the work tree.
+func TestCheckoutsLeaveNoToken(t *testing.T) {
+	files, _ := filepath.Glob(".github/workflows/*.yml")
+	seen := 0
+	for _, file := range files {
+		for name, job := range workflowAt(t, file).Jobs {
+			for _, step := range job.Steps {
+				if !strings.HasPrefix(step.Uses, "actions/checkout@") {
+					continue
+				}
+				if seen++; step.With["persist-credentials"] != "false" {
+					t.Errorf("%s: a checkout of the job %s lacks persist-credentials: false", file, name)
+				}
+			}
+		}
+	}
+	if seen == 0 {
+		t.Error("no workflow checks anything out")
+	}
+}
+
+// Branch protection requires the job ci alone, and GitHub counts a required job that was skipped as passed: it has to run, and
+// fail, when its workflow is cancelled too.
+func TestVerdictOfCancelledRun(t *testing.T) {
+	if when := workflowAt(t, ".github/workflows/ci.yml").Jobs["ci"].If; when != "${{ always() }}" {
+		t.Errorf("the job ci runs if %q, want always()", when)
+	}
 }

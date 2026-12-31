@@ -3,9 +3,7 @@
 package fixtures
 
 import (
-	"bufio"
 	"bytes"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -21,9 +19,6 @@ var SanitizeKey = []byte("tyto-fixtures-sanitize-key-32by!")
 type Sanitized struct {
 	Dir      string
 	Manifest Manifest // the build's, naming the values as planted, before the sanitizer replaced them
-	// Pseudonyms maps each original the sanitizer replaced, of the classes its identity map carries, to what it
-	// wrote; a planted value is found in the output as its pseudonym.
-	Pseudonyms map[string]string
 }
 
 // SanitizedTree builds a machine's tree as BuildTree does, as a capture directory, and runs the sanitizer on it with
@@ -55,38 +50,12 @@ func sanitizeBuilt(tb testing.TB, in string, m Manifest) Sanitized {
 	if err := os.WriteFile(key, SanitizeKey, 0o600); err != nil {
 		tb.Fatal(err)
 	}
-	out, maps := filepath.Join(tmp, "sanitized"), filepath.Join(tmp, "map")
+	out := filepath.Join(tmp, "sanitized")
 	var said bytes.Buffer
 	err := sanitize.Run(tb.Context(), in, sanitize.Settings{Key: key, Out: out, Report: filepath.Join(tmp, "report.json"),
-		EmitMap: maps, Name: "sanitize", Stdout: &said})
+		Name: "sanitize", Stdout: &said})
 	if err != nil {
 		tb.Fatalf("fixtures: the sanitizer on the build: %v\n%s", err, said.String())
 	}
-	return Sanitized{Dir: out, Manifest: m, Pseudonyms: pseudonyms(tb, filepath.Join(maps, "identity-map.jsonl"))}
-}
-
-// pseudonyms reads the identity map the run emitted: a header line, then one original per line.
-func pseudonyms(tb testing.TB, path string) map[string]string {
-	tb.Helper()
-	data, err := os.ReadFile(path)
-	if err != nil {
-		tb.Fatal(err)
-	}
-	out := map[string]string{}
-	s := bufio.NewScanner(bytes.NewReader(data))
-	s.Buffer(nil, len(data)+1)
-	for first := true; s.Scan(); first = false {
-		var l struct{ Original, Pseudonym string }
-		if first || len(s.Bytes()) == 0 {
-			continue
-		}
-		if err := json.Unmarshal(s.Bytes(), &l); err != nil || l.Original == "" {
-			tb.Fatalf("fixtures: an identity map line that does not read: %v", err)
-		}
-		out[l.Original] = l.Pseudonym
-	}
-	if err := s.Err(); err != nil {
-		tb.Fatal(err)
-	}
-	return out
+	return Sanitized{Dir: out, Manifest: m}
 }

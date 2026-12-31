@@ -11,10 +11,14 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 	"testing"
 
+	"github.com/sineferro/libhootl/testing/await"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/format/marker"
+	"github.com/sineferro/roost/internal/atrest"
+	"github.com/sineferro/roost/testing/testkit"
 )
 
 // A capture directory is bounded by what the capture tool writes under the limits its capture.json records: its
@@ -250,6 +254,21 @@ func TestCheckRewritten(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// What stands where the bodies should is refused by what it is, and not opened, which would wait on a FIFO for good.
+func TestCheckBodiesNoDirectory(t *testing.T) {
+	dir, _ := started(t)
+	bodies := filepath.Join(dir, "bodies")
+	testkit.Must(t, errors.Join(os.Remove(bodies), syscall.Mkfifo(bodies, 0o600)))
+	done := make(chan error, 1)
+	go func() {
+		_, err := capdir.Check(dir, 2, 1<<20)
+		done <- err
+	}()
+	if err := await.Within(t, done, "a FIFO to be refused"); !errors.Is(err, atrest.ErrNotRegular) {
+		t.Errorf("Check = %v, want %v", err, atrest.ErrNotRegular)
 	}
 }
 

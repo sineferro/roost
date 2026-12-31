@@ -21,6 +21,7 @@ import (
 // Nothing a capture at the capture tool's defaults can make passes the bounds the sanitizer reads it under by
 // default, and its largest body is the default ceiling's.
 func TestDefaultsFitSanitize(t *testing.T) {
+	t.Parallel()
 	def := func(name string) string {
 		return capture.Flags()[slices.IndexFunc(capture.Flags(), func(f config.Flag) bool { return f.Name == name })].Default
 	}

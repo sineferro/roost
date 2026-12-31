@@ -137,6 +137,8 @@ type Run struct {
 	States []string
 	// Unit is the opaque label of the unit the capture is of, which only the operator at the chassis knows.
 	Unit string
+	// Only are the paths the crawl keeps to, as crawl.ParseScope reads them; none is the whole service.
+	Only []string
 	// Family are the seeds the platform's family adds, fetched after the common ones; FamilyName names that family
 	// for a resume; and Relay is what a system's Name holds when the family's other controller answers for it.
 	Family     []string
@@ -168,7 +170,8 @@ type Summary struct {
 	Exit int
 	// Stop is capdir.StopComplete or the reason the run stopped early.
 	Stop capdir.Stop
-	// Logout is why the session could not be deleted; nil when it was, or none was made.
+	// Logout is why the session could not be deleted, or one may be left; nil when it was, or none was made. It is
+	// ErrUnnamed too when no line of the capture names one that may be left.
 	Logout error
 	// Leaf is the SHA-256, in hex, of the first leaf certificate refused, as not the pinned one or not trusted; empty
 	// when none was.
@@ -222,6 +225,7 @@ type state struct {
 	session    string
 	lost       error // why a session a login made was not taken, so may be left on the BMC
 	reloginAt  time.Time
+	served     bool             // the session gave a resource that needs one, since its login
 	witness    string           // the first resource read that needs the credentials, asked again when another answers 401
 	refusing   bool             // a resource was refused though the credentials were taken
 	loggedIn   bool             // the login step is behind the run
@@ -338,6 +342,12 @@ func (r *Run) Do(ctx context.Context) (Summary, error) {
 	if s.staleErr != nil {
 		lerr = errors.Join(lerr, s.staleErr)
 	}
+	if err := s.unnamedBefore(); err != nil {
+		lerr = errors.Join(lerr, err)
+		if logout == "ok" || logout == "none" {
+			logout = "failed" // capture.json is the last to tell of it: the journal goes with the last run
+		}
+	}
 	if n := s.droppedNow(); n > 0 {
 		lerr = errors.Join(lerr, fmt.Errorf("%d sessions possibly left: dropped from the journal before their DELETE", n))
 		s.dropped, s.undeleted = 0, s.undeleted[:min(len(s.undeleted), journal.MaxSessions)]
@@ -384,7 +394,7 @@ func (r *Run) started() *state {
 	now := r.Clock.Now()
 	s := &state{pacer: pacer{lim: &r.Limits, start: now}, r: r, c: capdir.Capture{
 		Tool: marker.Capture.Name(), Start: now.UTC(), Target: r.Target.String(), PlatformID: r.Platform, Role: r.Role,
-		Note: r.Note, States: r.States, Unit: r.Unit,
+		Note: r.Note, States: r.States, Unit: r.Unit, Only: r.Only,
 		Auth: r.Auth.name(), Family: r.FamilyName, Logout: "none", Limits: limits(r.Limits), Caps: []capdir.Cap{},
 		Probes: capdir.Probes{Catalogue: catalogue, Enabled: r.Probes}, Pass2: r.Pass2.String(),
 	}}

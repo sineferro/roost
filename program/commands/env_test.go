@@ -35,15 +35,10 @@ func TestStaleVariable(t *testing.T) {
 		}
 	})
 	t.Run("the ipmitool shim refuses none: it passes the environment to ipmitool, as serve's harness set it", func(t *testing.T) {
-		dir := t.TempDir()
-		tool := filepath.Join(dir, "ipmitool")
-		if err := os.WriteFile(tool, []byte("#!/bin/sh\nexit 7\n"), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		code, stderr := runWith(t, []string{"TYTO_ADMIN_TOKEN=HUNTER2"}, "record", "ipmi", "--log", filepath.Join(dir, "log"),
-			"--ipmitool", tool, "chassis")
-		if code != 7 || stderr != "" {
-			t.Errorf("exit %d, stderr %q; want ipmitool's 7 and nothing", code, stderr)
+		code, stderr := runWith(t, []string{"TYTO_ADMIN_TOKEN=HUNTER2"}, "record", "ipmi", "--log",
+			filepath.Join(t.TempDir(), "log"), "--ipmitool", noIpmitool, "chassis")
+		if want := "tyto record ipmi: --ipmitool names no program that can be run\n"; code != 2 || stderr != want {
+			t.Errorf("exit %d, stderr %q; want 2 and %q", code, stderr, want)
 		}
 	})
 	t.Run("no variable set leaves the tool's own first refusal", func(t *testing.T) {

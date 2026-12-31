@@ -38,7 +38,7 @@ type Placement string
 const (
 	SensorRule   Placement = "sensor-reading"  // a sensor resource's reading
 	NumberRule   Placement = "sensor-number"   // a legacy member, joined to the sensor of its chassis with its number
-	ClashRule    Placement = "number-clash"    // one of a number several sensors of its chassis give, none told to be its own
+	ClashRule    Placement = "number-clash"    // one of a number that sensors of its chassis give, none told to be its own
 	SourceRule   Placement = "data-source"     // a reading beside the DataSourceUri that names its sensor
 	PropertyRule Placement = "metric-property" // a report entry, joined to the quantity its MetricProperty names
 	TargetRule   Placement = "report-target"   // the property a report entry names, a quantity of its own
@@ -165,7 +165,7 @@ type builder struct {
 	qs      map[string]*Quantity
 	of      map[string]string   // each place's quantity, by path#pointer
 	numbers map[string][]string // the sensor quantities of a chassis, by chassis and sensor number, in path order
-	aside   map[string]string   // the names and units that tell sensors of one number apart, by path#pointer
+	aside   map[string]string   // the names that tell sensors of one number apart, by path#pointer
 	serials map[string][]Place  // the places of each serial number a part shows, by the serial
 	number  string              // the pointer at which the family's sensor resources give their number; none joins none
 }
@@ -176,11 +176,11 @@ type builder struct {
 // A sensor resource's reading is a quantity of its own: a counter where it reads energy, a gauge where it names its
 // type and units, and discrete where it names neither. A legacy member joins the sensor of its chassis with its
 // sensor number, or of several, as two owners of sensors give, the one its name, its unit or its value tells, and none where
-// nothing does. A reading beside a DataSourceUri joins the sensor that names, and a report entry joins the
-// quantity at its MetricProperty, or the sensor that names by its path alone. A measured reading that joins nothing
-// is a gauge of its own, and a report entry's property that is no place yet is a quantity of its own, of a kind the
-// capture does not show. The family's aliases say where a sensor resource gives its number, which a legacy member
-// joins it by; with none, no legacy member joins a sensor.
+// nothing does, or where each is of another unit. A reading beside a DataSourceUri joins the sensor that names, and a
+// report entry joins the quantity at its MetricProperty, or the sensor that names by its path alone. A measured reading
+// that joins nothing is a gauge of its own, and a report entry's property that is no place yet is a quantity of its own,
+// of a kind the capture does not show. The family's aliases say where a sensor resource gives its number, which a legacy
+// member joins it by; with none, no legacy member joins a sensor.
 func Aliases(rs []Resource, rules profile.Aliases) Table {
 	b := &builder{bodies: map[string]*body{}, qs: map[string]*Quantity{}, of: map[string]string{},
 		numbers: map[string][]string{}, aside: map[string]string{}, serials: map[string][]Place{}, number: rules.SensorNumber}
@@ -370,7 +370,7 @@ func textOf(s Scalar) string {
 }
 
 // tell reads aside what may tell the sensors of one chassis and number apart, and the legacy members that give the number:
-// their names, and a member's units. A capture whose numbers name one sensor each is read no further.
+// their names. A capture whose numbers name one sensor each is read no further.
 func (b *builder) tell(rs []Resource) {
 	want := map[string]map[string]bool{}
 	for _, ids := range b.numbers {
@@ -395,7 +395,7 @@ func (b *builder) tell(rs []Resource) {
 			if want[path] == nil {
 				want[path] = map[string]bool{}
 			}
-			want[path][member+"/Name"], want[path][member+"/FanName"], want[path][member+"/ReadingUnits"] = true, true, true
+			want[path][member+"/Name"], want[path][member+"/FanName"] = true, true
 		}
 	}
 	for _, r := range rs {
@@ -429,6 +429,12 @@ func unit(text string) string {
 	return text
 }
 
+// otherUnit says whether two units, each as unit gives it, are of two readings. One in a form that no kind has tells nothing.
+func otherUnit(a, b string) bool {
+	known := func(u string) bool { return u == "%" || platform.KindOfReading("", u) != "" }
+	return a != b && known(a) && known(b)
+}
+
 // folded is a name without its case, spaces and marks, which one sensor's differ by from surface to surface.
 func folded(name string) string {
 	return strings.Map(func(r rune) rune {
@@ -440,22 +446,20 @@ func folded(name string) string {
 }
 
 // sensorOf is the one of the sensors ids that the reading lit, at name of the member of the legacy body bd, is of; "" where
-// there is none or nothing tells which. Of several, none of another unit is, and then what they share with the member tells:
+// there is none or nothing tells which. None of another unit is, and then, of several, what they share with the member tells:
 // a name, then a unit, then the value captured, which both may have moved from since. Those left are one where they are
 // one id of several collections.
 func (b *builder) sensorOf(ids []string, bd *body, member, name string, lit Scalar) string {
-	if len(ids) < 2 {
-		return strings.Join(ids, "")
-	}
 	pathOf := func(id string) string { return strings.TrimSuffix(id, "#/Reading") }
 	idOf := func(id string) string { return folded(path.Base(pathOf(id))) }
 	unitOf := func(id string) string { return unit(b.bodies[pathOf(id)].at["/ReadingUnits"].Text) }
 	at := bd.path + "#" + member
-	own := cmp.Or(legacyUnits[name], unit(b.aside[at+"/ReadingUnits"]))
+	own := cmp.Or(legacyUnits[name], unit(textOf(bd.at[member+"/ReadingUnits"])))
 	names := []string{folded(b.aside[at+"/Name"]), folded(b.aside[at+"/FanName"])}
-	left := slices.DeleteFunc(slices.Clone(ids), func(id string) bool {
-		return own != "" && unitOf(id) != "" && unitOf(id) != own
-	})
+	left := slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return otherUnit(unitOf(id), own) })
+	if len(left) < 2 {
+		return strings.Join(left, "")
+	}
 	for _, shares := range []func(id string) bool{
 		func(id string) bool {
 			return slices.ContainsFunc([]string{idOf(id), folded(b.aside[pathOf(id)+"#/Name"])}, func(n string) bool {

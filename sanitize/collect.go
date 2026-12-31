@@ -35,6 +35,7 @@ var errTooMany = errors.New("too many identifiers in the input")
 
 // collector gathers every original of the input, in the order the input is read.
 type collector struct {
+	logins    *logins
 	set       *rules.Set
 	list      []identity.Original
 	seen      map[identity.Original]bool
@@ -52,12 +53,10 @@ type collector struct {
 	guessed    map[identity.Original]bool
 	keptValues map[string]bool
 	// skus are the SKUs held back, each once, and products the texts of those that name a product.
-	skus      []identity.Original
-	skuSeen   map[identity.Original]bool
-	products  map[string]bool
-	bodies    map[int]*collected         // what the sweep must know of each body, by request; a trace's by place
-	carried   map[identity.Original]bool // the originals an identity map flags as words
-	carriedAt []int                      // where each line of an identity map stands in list
+	skus     []identity.Original
+	skuSeen  map[identity.Original]bool
+	products map[string]bool
+	bodies   map[int]*collected // what the sweep must know of each body, by request; a trace's by place
 	// secrets are the strong credentials found, added once the input is read, unless one is protected: the segment
 	// of a resource's path, an Id or a vocabulary member's value, which a sweep through the output would wreck.
 	secrets   []string
@@ -128,7 +127,7 @@ func newCollector(set *rules.Set, vocab *dmtf.Names) *collector {
 		products: map[string]bool{}, skuSeen: map[identity.Original]bool{},
 		seen: map[identity.Original]bool{}, fallbacks: map[string]bool{},
 		names: names{all: map[string]bool{}}, bodies: map[int]*collected{},
-		carried: map[identity.Original]bool{}, found: map[string]bool{},
+		found:     map[string]bool{},
 		protected: map[string]bool{}, guards: newGuards(), budget: newBudget(),
 		shapedAt: map[identity.Original]int{}, shapedIP: map[identity.Original]bool{},
 		common:    map[string]bool{},
@@ -262,8 +261,7 @@ func (c *collector) addFrom(o identity.Original, shaped bool) error {
 	}
 	twinned := facts.Twinned(o.Class)
 	if twinned {
-		// The form a rule gives a value wins over the shape scan's, whichever is read first; a carried form wins
-		// over both.
+		// The form a rule gives a value wins over the shape scan's, whichever is read first.
 		twin := o
 		twin.Shaped = !o.Shaped
 		if c.seen[twin] {
@@ -295,25 +293,6 @@ func (c *collector) addFrom(o identity.Original, shaped bool) error {
 	return nil
 }
 
-// carry adds the originals of an identity map, first of all, so each draws as it did when the map was made.
-func (c *collector) carry(lines []mapLine) error {
-	for _, l := range lines {
-		o := l.original()
-		if !c.carriable(o) || c.seen[o] {
-			return errInput
-		}
-		if l.Word {
-			c.carried[o] = true
-		}
-		c.carriedAt = append(c.carriedAt, len(c.list))
-		if err := c.add(o); err != nil {
-			return err
-		}
-	}
-	clear(c.shapedAt)
-	return nil
-}
-
 // alias notes the written forms of a classed original held as read, its query values redacted: as written, percent-
 // encoded and with no scheme, each of which the sweep replaces with the original's pseudonym.
 func (c *collector) alias(o identity.Original, written string) error {
@@ -339,15 +318,6 @@ func (c *collector) dropShapedIPv4() bool {
 		return c.shapedIP[o] && ok && a.Is4()
 	})
 	return len(c.list) < n
-}
-
-// carriable says whether a map's original is one this run's collection could have made: of its class's shape and
-// past the rules' guards.
-func (c *collector) carriable(o identity.Original) bool {
-	if !utf8.ValidString(o.Value) || c.set.Skip(o.Class, o.Value) && !c.short(o) {
-		return false
-	}
-	return o.Class.Admits(o.Value)
 }
 
 // short says whether o is too short to sweep for, so that it goes only where it stands alone.

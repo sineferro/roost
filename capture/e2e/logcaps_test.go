@@ -27,6 +27,7 @@ func capsAre(t *testing.T, d *capdir.Dir, want ...capdir.Cap) {
 }
 
 func TestLogCaps(t *testing.T) {
+	t.Parallel()
 	const sel = "/redfish/v1/Systems/1/LogServices/SEL/Entries"
 	e := func(n string) string { return sel + "/" + n }
 

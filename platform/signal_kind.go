@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/ipmi/records"
 	"github.com/sineferro/roost/internal/fault"
 )
 
@@ -95,11 +96,13 @@ var ReadingKinds = map[string]SignalKind{"vin": SignalVoltage, "vout": SignalVol
 // its kind has. A kind changes nothing of how a machine runs, and which of the two is wrong is not known, so none is a refusal.
 func (p *Platform) kindDoubts() (doubts []string) {
 	h := &p.Hardware
+	tell := func(file, at, as string, k SignalKind) {
+		doubts = append(doubts, file+": "+at+": shows the signal "+as+", and hardware.yaml has "+string(k))
+	}
 	// shows tells of the place at that shows the signal id as one of the kind shown, "" for one that is not known.
 	shows := func(file, at, id string, shown SignalKind) {
 		if k := h.Signals[id].Kind; k != "" && shown != "" && k != shown {
-			doubts = append(doubts, file+": "+at+": shows the signal as of the kind "+string(shown)+", and hardware.yaml has "+
-				string(k))
+			tell(file, at, "as of the kind "+string(shown), k)
 		}
 	}
 	for _, id := range slices.Sorted(maps.Keys(h.Signals)) {
@@ -122,9 +125,15 @@ func (p *Platform) kindDoubts() (doubts []string) {
 			continue
 		}
 		for i, r := range s.IPMI.SDR {
-			if r.Full != nil && r.Reading != nil {
-				shows(setPath(s.ID), fmt.Sprintf("/ipmi/sdr/%d/full/units/base", i),
-					strings.TrimPrefix(r.Reading.Source, quantityPrefix), kindOfUnit(r.Full.Units.Base))
+			if r.Full == nil || r.Reading == nil {
+				continue
+			}
+			k := h.Signals[strings.TrimPrefix(r.Reading.Source, quantityPrefix)].Kind
+			if k == "" {
+				continue
+			}
+			for _, d := range unitDoubts(k, r.Full.Units) {
+				tell(setPath(s.ID), fmt.Sprintf("/ipmi/sdr/%d/full/units/%s", i, d.key), d.as, k)
 			}
 		}
 	}
@@ -138,7 +147,37 @@ func (p *Platform) kindDoubts() (doubts []string) {
 					shows(file, at+"s/"+reading, x.Signals[reading], ReadingKinds[reading])
 				}
 			}
+			for j, x := range r.ADC {
+				for k, in := range x.Channels {
+					shows(file, fmt.Sprintf("/recipes/%d/adc/%d/channels/%d/signal", i, j, k), in.Signal, SignalVoltage)
+				}
+			}
 		}
+	}
+	return doubts
+}
+
+// unitDoubt is what a key of a record's units makes of a signal, which its kind is not.
+type unitDoubt struct{ key, as string }
+
+// unitDoubts are what u says of a signal of the kind k that is not in its one unit. A base of 0 is one not stated, and a
+// modifier without a relation to the base is none.
+func unitDoubts(k SignalKind, u records.Units) (doubts []unitDoubt) {
+	if u.Base != 0 && u.Base != measures[k].ipmi {
+		as := "in a unit that no kind has"
+		if shown := kindOfUnit(u.Base); shown != "" {
+			as = "as of the kind " + string(shown)
+		}
+		doubts = append(doubts, unitDoubt{"base", as})
+	}
+	if u.Percentage {
+		doubts = append(doubts, unitDoubt{"percentage", "as a percentage"})
+	}
+	if u.Rate != 0 {
+		doubts = append(doubts, unitDoubt{"rate", "as a rate"})
+	}
+	if u.Relation != 0 {
+		doubts = append(doubts, unitDoubt{"modifier", "in a unit made of two"})
 	}
 	return doubts
 }

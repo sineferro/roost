@@ -105,6 +105,10 @@ func TestRecordFormat(t *testing.T) {
 				"only=":            {{Name: "only", Value: text("")}},
 				"$top=1&&$skip=2&": {{Name: "$top", Value: text("1")}, {Name: "$skip", Value: text("2")}},
 				"Only=1&$TOP=2":    {{Name: "Only"}, {Name: "$TOP"}},
+				// A client may escape a name, whose parameter is the same one; what is no escape is a name of its own.
+				"%24expand=.&%24to%70=3&%24filter=S-PLANTED-0003": {{Name: "%24expand", Value: text(".")},
+					{Name: "%24to%70", Value: text("3")}, {Name: "%24filter"}},
+				"%2524top=4&$top%=5": {{Name: "%2524top"}, {Name: "$top%"}},
 			}
 			for q := range queries {
 				okExchange(t, r, get("/redfish/v1/Systems?"+q, r.run.Addr()))

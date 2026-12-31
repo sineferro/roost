@@ -100,7 +100,13 @@ func TestSuites(t *testing.T) {
 		out != "T-GCX-003\tdid not run\nT-GCY-001\tdid not run\ngatecheck: 3 of 5 gate cases passed\n" {
 		t.Errorf("exit %d, stdout %q; want 1 and the two cases that did not run", code, out)
 	}
-	if code, out, _ := gate(t, gates, did("pass", "a", "X/T-GCY-001"), "-suite", "GCY"); code != 0 ||
+	all := x + did("pass", "b", "X/T-GCX-003") + did("pass", "a", "X/T-GCY-001")
+	if code, out, _ := gate(t, gates, all+did("pass", "c", "X/T-GCZ-002")+did("skip", "a", "X/T-GCX-004")); code != 1 ||
+		out != "T-GCX-004\tis in no suite\nT-GCZ-002\tis in no suite\ngatecheck: 5 of 5 gate cases passed\n" {
+		t.Errorf("exit %d, stdout %q; want 1 and the two cases that no suite lists", code, out)
+	}
+	one := did("pass", "a", "X/T-GCY-001") + did("pass", "a", "X/T-GCX-004")
+	if code, out, _ := gate(t, gates, one, "-suite", "GCY"); code != 0 ||
 		out != "gatecheck: 1 of 1 gate cases passed\n" {
 		t.Errorf("one suite: exit %d, stdout %q; want 0 and its case alone", code, out)
 	}

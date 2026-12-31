@@ -48,7 +48,8 @@ func TestSkippedCycle(t *testing.T) {
 			unwired := strings.Replace(guarded, "power: host, ", "", 1)
 			for name, hw := range map[string]string{"a guard on a power-on alone": base["hardware.yaml"],
 				"a controller that powers nothing": unwired} {
-				_, err := platform.Load(tree(map[string]string{"hardware.yaml": hw, bmcSet: c.set}), b1)
+				_, err := platform.Load(tree(map[string]string{"hardware.yaml": hw, "topology.yaml": answering,
+					bmcSet: c.set}), b1)
 				if !errors.Is(err, platform.ErrReference) || !strings.HasSuffix(err.Error(), ": "+c.at+": "+noGuard) {
 					t.Errorf("%s: Load = %v\nwant it refused at %s: %s", name, err, c.at, noGuard)
 				}
@@ -78,8 +79,8 @@ func TestResetTriggers(t *testing.T) {
 			"none of controller-reset, log-cleared, host-reset, dc-cycle, dc-cycle-skipped", platform.ErrMalformed},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			set := bmcWith(logOf(entryWith("{key: host.power}", "{key: host.power}, {event: "+c.event+"}"), ""))
-			p, err := platform.Load(tree(map[string]string{"hardware.yaml": c.hw, bmcSet: set}), b1)
+			set := bmcWith(logOf(entryWith("{event: controller-reset}", "{event: log-cleared}, {event: "+c.event+"}"), ""))
+			p, err := platform.Load(tree(map[string]string{"hardware.yaml": c.hw, "topology.yaml": answering, bmcSet: set}), b1)
 			if c.kind == nil {
 				if err != nil || p.Sets["bmc"].Capabilities.EventLog.Logs["sel"].Entries["e"].On[1].Event != c.event {
 					t.Fatalf("Load = %v, want the event read", err)

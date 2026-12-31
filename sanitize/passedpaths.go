@@ -77,7 +77,7 @@ func (j *jsonScan) path(member, path string) {
 
 // known says whether v holds what the run replaced elsewhere. That is a finding, which no report quotes.
 func (j *jsonScan) known(v string) bool {
-	return j.s.opts.originals != nil && len(j.s.opts.originals(v, false)) > 0
+	return j.s.opts.originals != nil && len(j.s.opts.originals(v)) > 0
 }
 
 func (p *passing) pathName(file, field, name string) {

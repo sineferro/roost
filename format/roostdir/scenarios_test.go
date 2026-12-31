@@ -11,10 +11,10 @@ import (
 	"strings"
 	"syscall"
 	"testing"
-	"time"
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/sineferro/libhootl/testing/await"
 	"github.com/sineferro/roost/format/machinefile"
 	"github.com/sineferro/roost/format/roostdir"
 	"github.com/sineferro/roost/format/scenariofile"
@@ -375,13 +375,9 @@ func TestEachScenario(t *testing.T) {
 		}
 		done := make(chan error, 1)
 		go func() { _, err := scNames(t, dir); done <- err }()
-		select {
-		case err := <-done:
-			if want := "roost: scenarios/s1.yaml is not a regular file"; !testkit.Says(fmt.Sprint(err), want) {
-				t.Errorf("read = %v, want %q", err, want)
-			}
-		case <-time.After(failsafe):
-			t.Fatal("the read waited on the FIFO")
+		err := await.Within(t, done, "the read to refuse a FIFO")
+		if want := "roost: scenarios/s1.yaml is not a regular file"; !testkit.Says(fmt.Sprint(err), want) {
+			t.Errorf("read = %v, want %q", err, want)
 		}
 	})
 	t.Run("what f refuses stops the read", func(t *testing.T) {

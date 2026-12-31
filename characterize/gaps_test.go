@@ -48,14 +48,14 @@ func TestListings(t *testing.T) {
 			}
 		})
 		t.Run("more captures than the bound are refused, never cut short", func(t *testing.T) {
-			if got, err := capturesOf(stocked(t, 70)); !errors.Is(err, ErrBounds) {
-				t.Errorf("capturesOf = %d names, %v, want %v", len(got), err, ErrBounds)
+			if got, err := capturesOf(stocked(t, 70)); !errors.Is(err, ErrMany) {
+				t.Errorf("capturesOf = %d names, %v, want %v", len(got), err, ErrMany)
 			}
 			was := maxCaptures
 			t.Cleanup(func() { maxCaptures = was })
 			maxCaptures = 5
-			if _, err := capturesOf(stocked(t, 6)); !errors.Is(err, ErrBounds) {
-				t.Errorf("capturesOf of 6 against a bound of 5 = %v, want %v", err, ErrBounds)
+			if _, err := capturesOf(stocked(t, 6)); !errors.Is(err, ErrMany) {
+				t.Errorf("capturesOf of 6 against a bound of 5 = %v, want %v", err, ErrMany)
 			}
 			if got, err := capturesOf(stocked(t, 5)); err != nil || len(got) != 5 {
 				t.Errorf("capturesOf of 5 against a bound of 5 = %d names, %v", len(got), err)
@@ -69,8 +69,8 @@ func TestListings(t *testing.T) {
 				t.Errorf("capturesOf of 6 entries against a bound of 6 = %d names, %v, want the 3 captures", len(got), err)
 			}
 			maxEntries = 5
-			if got, err := capturesOf(stocked(t, 3)); !errors.Is(err, ErrBounds) {
-				t.Errorf("capturesOf of 6 entries against a bound of 5 = %d names, %v, want %v", len(got), err, ErrBounds)
+			if got, err := capturesOf(stocked(t, 3)); !errors.Is(err, ErrMany) {
+				t.Errorf("capturesOf of 6 entries against a bound of 5 = %d names, %v, want %v", len(got), err, ErrMany)
 			}
 		})
 		t.Run("a directory of more than the bound of entries is refused", func(t *testing.T) {

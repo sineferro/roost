@@ -51,14 +51,14 @@ type Capabilities struct {
 	// those the node started with, and drawn from them once either moves. An integrity resource it does not name is
 	// served as captured.
 	Attestation *Attestation `yaml:"attestation"`
-	// EventLog grows the controller's logs from the machine's events, by a model of each. A log starts with the entries
-	// its capture holds, oldest first, and appends an entry for each event of the machine its triggers match, dated by
-	// the controller's clock, which is the node's until a client sets it over IPMI or at its DateTime; an operator's act
-	// appends one by its name. The DateTime of its service shows that clock, where no client writes it. A log the set does
-	// not name is served as captured and never grows. Every whole number under it, as capacity, sensorNumber and
-	// eventType, is decimal digits with no leading zero, or 0x and lowercase hexadecimal digits: 1_000, +8 and 010 are
-	// refused. Two logs whose service names one LogService are refused, by roost check, and by a controller where
-	// {system} or {manager} makes them one path.
+	// EventLog grows the controller's logs, by a model of each. A log starts with the entries its capture holds, oldest
+	// first, and appends what the alarms of the hardware file have it say and an entry at each event of the controller's
+	// own that its triggers match, dated by the controller's clock, which is the node's until a client sets it over IPMI
+	// or at its DateTime; an operator's act appends one by its name. The DateTime of its service shows that clock, where no
+	// client writes it. A log the set does not name is served as captured and never grows. Every whole number under it, as
+	// capacity, sensorNumber and eventType, is decimal digits with no leading zero, or 0x and lowercase hexadecimal digits:
+	// 1_000, +8 and 010 are refused. Two logs whose service names one LogService are refused, by roost check, and by a
+	// controller where {system} or {manager} makes them one path.
 	EventLog *EventLog `yaml:"event-log"`
 	// EventService sends what the event logs append as events, by push and on a stream: to each destination subscribed
 	// in the subscriptions its captured event service links, and to each client of its captured server-sent event

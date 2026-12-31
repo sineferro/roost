@@ -1,0 +1,119 @@
+apiVersion: roost/v1
+kind: VariableNames
+# What a value is named by: the part, by where the resource and the member stand below /redfish/v1, or in a listing by its file
+# and the words before a colon. The first rule that fits is taken, so a narrow one stands before a wide one. A * is anything
+# within one step. In a name a # is the number of the step that the last * stood for, counted from 1, a ~ is that number too but
+# nothing for the first, and a @ is the step's own name.
+#
+# A part that begins with & goes on with the name of the part that it is in. Where several parts of one rule would have one name,
+# the first that was read has it, and the others have their Id or what they are in with it.
+parts:
+  - {path: "Chassis/*/NetworkAdapters/*/Ports/*", part: "&.port#"}
+  - {path: "Chassis/*/NetworkAdapters/*/NetworkPorts/*", part: "&.port#"}
+  - {path: "Chassis/*/NetworkAdapters/*/NetworkDeviceFunctions/*", part: "&.function#"}
+  - {path: "Chassis/*/NetworkAdapters/*", part: "nic#"}
+  - {path: "Chassis/*/PCIeDevices/*RoT*", part: "rot-@"}
+  - {path: "Chassis/*/PCIeDevices/*GPU*", part: "gpu#"}
+  - {path: "Chassis/*/PCIeDevices/*NIC*", part: "nic#"}
+  - {path: "Chassis/*/PCIeDevices/*NVMe*", part: "nvme#"}
+  - {path: "Chassis/*/PCIeDevices/*", part: "pcie#"}
+  - {path: "Chassis/*RoT*", part: "rot-@"}
+  - {path: "Chassis/*GPU*", part: "gpu#"}
+  - {path: "Chassis/*PCIeSwitch*", part: "pcie-switch#"}
+  - {path: "Chassis/*Switch*", part: "switch#"}
+  - {path: "Systems/*/Processors/*GPU*", part: "gpu#"}
+  - {path: "Systems/*/Processors/*CPU*", part: "cpu#"}
+  - {path: "Systems/*/Processors/[0-9]*", part: "cpu#"}
+  - {path: "Systems/*/Processors/*", part: "processor-@"}
+  - {path: "Systems/*/Memory/*", part: "dimm-@"}
+  - {path: "Systems/*/Storage/*/Drives/*", part: "drive#"}
+  - {path: "Chassis/*/Drives/*", part: "drive#"}
+  - {path: "Systems/*/Storage/*", part: "storage#"}
+  - {path: "Chassis/*/PowerSubsystem/PowerSupplies/*", part: "psu#"}
+  - {path: "Chassis/*/Power/PowerSupplies/*", part: "psu#"}
+  - {path: "Chassis/*/ThermalSubsystem/Fans/*", part: "fan#"}
+  - {path: "Chassis/*/Thermal/Fans/*", part: "fan#"}
+  - {path: "AccountService/Accounts/*", part: "account.@"}
+  - {path: "Managers/*/NetworkProtocol/HTTPS/Certificates/*", part: https-cert}
+  - {path: "Systems/*/Certificates/*", part: "cert#"}
+  - {path: "Systems/*/EthernetInterfaces/*Manager*", part: "&.hostlink"}
+  - {path: "Systems/*/EthernetInterfaces/*", part: "&.eth#"}
+  - {path: "Systems/*", part: system}
+  - {path: "Chassis/*UBB*", part: baseboard}
+  - {path: "Chassis/*Baseboard*", part: baseboard}
+  - {path: "Chassis/*", part: chassis}
+  - {path: "Managers/*/EthernetInterfaces/*Host*", part: "&.hostlink"}
+  - {path: "Managers/*/EthernetInterfaces/*usb*", part: "&.hostlink"}
+  - {path: "Managers/*/EthernetInterfaces/*", part: "&"}
+  - {path: "Managers/*/NetworkProtocol", part: "&"}
+  - {path: "Managers/*", part: bmc}
+  - {path: "lan-print", part: bmc}
+  - {path: "mc-guid", part: bmc}
+  - {path: "fru", part: fru}
+  - {path: "capture.json/target", part: bmc.target}
+# What it is of the part, by the end of the member's path. One that begins with "site." takes no part. What stands deeper in the
+# part has the steps between in its name, and what no rule fits is named by its member: a DurableName is a durable-name. One with
+# words takes a value of several words, as the name of a city is.
+members:
+  - {member: "Managers/*/EthernetInterfaces/*/NTPServers/*", name: "site.ntp#"}
+  - {member: "Managers/*/NetworkProtocol/NTP/NTPServers/*", name: "site.ntp#"}
+  - {member: "Managers/*/EthernetInterfaces/*/NameServers/*", name: "site.dns#"}
+  - {member: "NTPServers/*", name: "ntp#"}
+  - {member: "StaticNameServers/*", name: "static-dns#"}
+  - {member: "NameServers/*", name: "dns#"}
+  - {member: "IPv4Addresses/*/Address", name: "ip~"}
+  - {member: "IPv4Addresses/*/Gateway", name: "gateway~"}
+  - {member: "IPv4StaticAddresses/*/Address", name: "static-ip~"}
+  - {member: "IPv4StaticAddresses/*/Gateway", name: "static-gateway~"}
+  - {member: "IPv6Addresses/*/Address", name: "ipv6~"}
+  - {member: "IPv6StaticAddresses/*/Address", name: "static-ipv6~"}
+  - {member: "IPv6StaticDefaultGateways/*/Address", name: "static-ipv6-gateway~"}
+  - {member: "IPv6DefaultGateway", name: ipv6-gateway}
+  - {member: "IP Address", name: ip}
+  - {member: "Default Gateway IP", name: gateway}
+  - {member: "Default Gateway MAC", name: gateway-mac}
+  - {member: "Ethernet/AssociatedMACAddresses/*", name: "mac~"}
+  - {member: "AssociatedNetworkAddresses/*", name: "mac~"}
+  - {member: "Ethernet/MACAddress", name: mac}
+  - {member: "MACAddress", name: mac}
+  - {member: "MAC Address", name: mac}
+  - {member: "Ethernet/PermanentMACAddress", name: permanent-mac}
+  - {member: "PermanentMACAddress", name: permanent-mac}
+  - {member: "InfiniBand/*", name: "@"}
+  - {member: "FibreChannel/*", name: "@"}
+  - {member: "SerialNumber", name: serial}
+  - {member: "UUID", name: uuid}
+  - {member: "System GUID", name: uuid}
+  - {member: "HostName", name: host}
+  - {member: "FQDN", name: host}
+  - {member: "UserName", name: user}
+  - {member: "EmailAddress", name: email}
+  - {member: "TimeZoneName", name: timezone}
+  - {member: "AssetTag", name: asset}
+  - {member: "Identifiers/*/DurableName", name: "durable-name~"}
+  - {member: "SNMP/EngineId/*", name: "engine-@"}
+  - {member: "Location/PostalAddress/*", name: "@"}
+  - {member: "Location/PhysicalAddress/*", name: "@"}
+  - {member: "Location/Placement/*", name: "@"}
+  - {member: "Location/Contacts/*/ContactName", name: "contact~"}
+  - {member: "Location/*", name: "@"}
+  - {member: "Subject/CommonName", name: name}
+  - {member: "Subject/Organization", name: organisation, words: true}
+  - {member: "Subject/OrganizationalUnit", name: unit, words: true}
+  - {member: "Subject/City", name: city, words: true}
+  - {member: "Subject/State", name: state, words: true}
+  - {member: "Subject/Email", name: email}
+  - {member: "Issuer/CommonName", name: issuer-name}
+  - {member: "Issuer/Organization", name: issuer-organisation, words: true}
+  - {member: "Issuer/OrganizationalUnit", name: issuer-unit, words: true}
+  - {member: "Issuer/City", name: issuer-city, words: true}
+  - {member: "Issuer/State", name: issuer-state, words: true}
+  - {member: "Issuer/Email", name: issuer-email}
+# Where the domain stands that is site.domain. Any other is named by what it is the domain of, such as system.eth1.host.domain.
+domains:
+  - "Managers/*/EthernetInterfaces/*/FQDN"
+  - "Managers/*/NetworkProtocol/FQDN"
+  - "Managers/*/EthernetInterfaces/*/HostName"
+  - "Managers/*/NetworkProtocol/HostName"
+  - "Managers/*/HostName"
+  - "capture.json/target"

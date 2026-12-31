@@ -47,6 +47,13 @@ func TestRetake(t *testing.T) {
 	if _, err := atrest.Retake(made.Path); !errors.Is(err, atrest.ErrExists) {
 		t.Errorf("Retake of a directory others may read: %v, want ErrExists", err)
 	}
+	file := filepath.Join(repo, "ignored", "file")
+	if err := errors.Join(os.WriteFile(file, nil, 0o600), os.Chmod(file, 0o700)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := atrest.Retake(file); !errors.Is(err, atrest.ErrExists) {
+		t.Errorf("Retake of a file: %v, want ErrExists", err)
+	}
 	tracked := filepath.Join(repo, "tracked", "out")
 	if err := os.Mkdir(tracked, 0o700); err != nil {
 		t.Fatal(err)
@@ -59,7 +66,7 @@ func TestRetake(t *testing.T) {
 // What the operator can fix is a usage error, and any other failure of the system's an internal one.
 func TestKind(t *testing.T) {
 	for errno, want := range map[syscall.Errno]exit.Kind{syscall.ENOSPC: exit.Usage, syscall.EDQUOT: exit.Usage,
-		syscall.EFBIG: exit.Usage, syscall.EIO: exit.Internal} {
+		syscall.EFBIG: exit.Usage, syscall.EEXIST: exit.Usage, syscall.EIO: exit.Internal} {
 		if got := atrest.Kind(&fs.PathError{Op: "write", Path: "x", Err: errno}); got != want {
 			t.Errorf("%v is of kind %v, want %v", errno, got, want)
 		}

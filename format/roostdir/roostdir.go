@@ -299,8 +299,9 @@ func (r *Roost) Families() fs.FS {
 }
 
 // Checked reads the roost as a run would, and every file of its kinds: the families serve loads, each over its baseline,
-// each platform tree for each of its bundles, and each machine, whose family and platform tree must be there; each tool,
-// and the sources it names, without running a build; and each scenario, against them. It reads nothing outside the layout,
+// each platform tree for each of its bundles, and each machine, whose family and platform tree must be there; each rack and
+// each hall, against the platforms and the racks it names; each tool, and the sources it names, without running a build; and
+// each scenario, against them. It reads nothing outside the layout,
 // and no capture of a machine; the sanitized captures a tree names are the callers', who read them within a budget
 // of their own. It returns what it read: the families, each platform tree loaded once, and each machine with the
 // variants it is checked in, at most so many in all.
@@ -349,6 +350,10 @@ func (r *Roost) Checked() (*Checked, error) {
 	if err != nil {
 		return nil, err
 	}
+	standing, err := r.checkPlaces(names, trees)
+	if err != nil {
+		return nil, err
+	}
 	held, err := r.checkTools()
 	if err != nil {
 		return nil, err
@@ -372,8 +377,8 @@ func (r *Roost) Checked() (*Checked, error) {
 	ch, err := launches(names, trees, ms, entries)
 	if ch != nil {
 		ch.acts, ch.emulated = acts, emulations(names, trees)
-		ch.notices = slices.Concat(r.topNotices(), notices, suiteNotices(table),
-			treeNotices(table, names, trees), shown.notices, idle, r.captureNotices(names, trees))
+		ch.notices = slices.Concat(r.topNotices(), r.linkNotices(), notices, suiteNotices(table),
+			treeNotices(table, names, trees), standing, shown.notices, idle, r.captureNotices(names, trees))
 	}
 	return ch, err
 }

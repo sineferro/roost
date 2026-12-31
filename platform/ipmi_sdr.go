@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
@@ -30,14 +31,21 @@ type IPMIRecord struct {
 	// Reading is what the record's sensors read; left out, they have no reading.
 	Reading *IPMIReading `yaml:"reading,omitempty"`
 
-	thresholds map[string]bool // those that a full record states, by their keys, as one of zero is a threshold too
+	stated   map[string]bool // the thresholds and hysteresis that a full record states, by their keys, as zero is one too
+	settled  []int           // the thresholds, by their bits, that are those of the signal's limits
+	captured []int           // those left out that a captured limit gives
+	silent   []int           // and those of a limit that the record compares nothing with
 }
 
 // thresholdKeys are the keys of the thresholds, by the bits of records.Full.Compared.
 var thresholdKeys = []string{"lowerNonCritical", "lowerCritical", "lowerNonRecoverable", "upperNonCritical", "upperCritical",
 	"upperNonRecoverable"}
 
-// thresholdsStated notes which thresholds each full record of the set's document states, which its values cannot tell.
+// The keys of the hysteresis of a record.
+const positiveHysteresis, negativeHysteresis = "positiveHysteresis", "negativeHysteresis"
+
+// thresholdsStated notes which thresholds and hysteresis each full record of the set's document states, which its values cannot
+// tell.
 func (i *IPMI) thresholdsStated(doc *yaml.Node) {
 	if i == nil {
 		return
@@ -50,7 +58,10 @@ func (i *IPMI) thresholdsStated(doc *yaml.Node) {
 				stated[k.Value] = true
 			}
 		}
-		i.SDR[n].thresholds = stated
+		for _, key := range []string{positiveHysteresis, negativeHysteresis} {
+			stated[key] = yamlfile.Below(sdr.Content[n], "full", key) != nil
+		}
+		i.SDR[n].stated = stated
 	}
 }
 
@@ -149,7 +160,8 @@ func (r IPMIRecord) stored() (s records.Stored, form string, err error) {
 	}
 	if r.Full != nil {
 		for bit, key := range thresholdKeys {
-			if !r.thresholds[key] && r.Full.Compared()>>bit&1 != 0 {
+			if !r.stated[key] && !slices.Contains(r.settled, bit) && !slices.Contains(r.captured, bit) &&
+				r.Full.Compared()>>bit&1 != 0 {
 				return s, "/full/thresholds/" + key, errors.New("left out, where the masks have a reading compared with it")
 			}
 		}

@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -16,6 +17,10 @@ import (
 //	q:<id>                                a signal quantity, or a part's identity
 //	i:<id>                                the value a signal was given from outside the machine, held once it was
 //	f:<target>.<fault>                    a fault on a target, held while it is set
+//	l:<signal>.<limit>                    a limit that a signal's reading passed, held while it is past it
+//	m:<signal>.<limit>                    the metal's own number of a limit whose threshold is another now, held while it is
+//	a:<alarm>                             an alarm that an operator set or changed, and what it is
+//	a:<alarm>:<key>                       an alarm that stands by a key of the machine, held while it does
 //	<owner>.<region or item>              a region of the node, a computer or a component, or an item of a computer's mailbox
 //	<computer>.staged.<name>              a setting staged for the next POST
 //	<computer>.setting.<name>             a setting applied
@@ -47,6 +52,10 @@ const (
 	CableKey
 	LinkDownKey
 	InputKey
+	LimitKey
+	AlarmSetKey
+	AlarmKey
+	MetalLimitKey
 )
 
 // Words of the key grammar: Unit, the owner of the whole unit's own state, which keys spell "node"; the regions and
@@ -82,6 +91,10 @@ const (
 	LinkWidth    = "link-width"
 	HealthRegion = "health"
 	KeptHealth   = "health-kept"
+	// Condition is the health that the operator gave a part or a computer whose health an alarm may worsen, and HealthRollup the
+	// worst health of an owner and of all that it carries.
+	Condition    = "condition"
+	HealthRollup = "health-rollup"
 
 	// Applying is the slot an image is held in while a flash writes it, which no roost states and no one but the
 	// machine writes: its apply ends it, or an interruption does.
@@ -156,7 +169,7 @@ var (
 	Healths = []string{HealthOK, HealthWarning, HealthCritical}
 	// RegionWords are the words a region of a chart or of a computer's own state may be.
 	RegionWords = []string{PowerRegion, BootProgress, BootProgressSince, OSResponse, Activation, LinkSet, LinkWidth,
-		HealthRegion, KeptHealth, Resets, Supplies, Renewed, ClockOffset, Halted}
+		HealthRegion, KeptHealth, Condition, HealthRollup, Resets, Supplies, Renewed, ClockOffset, Halted}
 	// ItemWords are the words of a computer's mailbox.
 	ItemWords = []string{BootTarget, BootMode, BootNext, BootEnabled, BootEntries, BootConsumed, BootConsumedNext,
 		BootIgnored, SettingsEmptied, ApplyFailed}
@@ -197,6 +210,41 @@ const (
 	FaultNoBoot         = "no-bootable-device"
 	FaultApplyFails     = "settings-apply-fails"
 )
+
+// The limits that a signal may have, by the word that a limit's key ends in.
+const (
+	LowerFatal    = "lower-fatal"
+	LowerCritical = "lower-critical"
+	LowerCaution  = "lower-caution"
+	UpperCaution  = "upper-caution"
+	UpperCritical = "upper-critical"
+	UpperFatal    = "upper-fatal"
+)
+
+// Limits are the limits that a signal may have, from the lowest to the highest.
+var Limits = []string{LowerFatal, LowerCritical, LowerCaution, UpperCaution, UpperCritical, UpperFatal}
+
+// The words of the hysteresis of a signal's upper limits and of its lower ones, by which keys tell one that was given another.
+const (
+	UpperHysteresis = "upper-hysteresis"
+	LowerHysteresis = "lower-hysteresis"
+)
+
+// HysteresisOf is the word of the hysteresis that a limit has.
+func HysteresisOf(limit string) string {
+	if strings.HasPrefix(limit, "upper-") {
+		return UpperHysteresis
+	}
+	return LowerHysteresis
+}
+
+// LimitHealth is the health that a passed limit means for the sensor alone: a caution is a warning, any other is critical.
+func LimitHealth(limit string) string {
+	if limit == LowerCaution || limit == UpperCaution {
+		return HealthWarning
+	}
+	return HealthCritical
+}
 
 // MaxText is the most bytes a key has.
 const MaxText = 4 << 10
@@ -257,6 +305,22 @@ func decode(s string) (p Parts, ok bool) {
 		return Parts{Class: FaultKey, Owner: target, Name: fault},
 			slices.Contains(FaultWords, fault) && (onSignal(fault) && target != "" || IsName(target))
 	}
+	if rest, is := strings.CutPrefix(s, "l:"); is {
+		signal, limit, ok := CutLimit(rest)
+		return Parts{Class: LimitKey, Owner: signal, Name: limit}, ok
+	}
+	if rest, is := strings.CutPrefix(s, "m:"); is {
+		signal, limit, ok := CutLimit(rest)
+		return Parts{Class: MetalLimitKey, Owner: signal, Name: limit}, ok
+	}
+	if rest, is := strings.CutPrefix(s, "a:"); is {
+		alarm, by, stands := strings.Cut(rest, ":")
+		if !stands {
+			return Parts{Class: AlarmSetKey, Owner: alarm}, IsName(alarm)
+		}
+		_, ok := decode(by)
+		return Parts{Class: AlarmKey, Owner: alarm, Name: by}, ok && IsName(alarm) && !strings.HasPrefix(by, "a:")
+	}
 	owner, rest, cut := strings.Cut(s, ".")
 	if !cut || !IsName(owner) {
 		return p, false
@@ -301,11 +365,13 @@ func (k Key) Parts() Parts {
 // Class is what the key names, zero for text that is no key.
 func (k Key) Class() KeyClass { return k.Parts().Class }
 
-// Owner is the node, computer or component a key belongs to, and the target of a fault; a quantity and an input have none.
+// Owner is the node, computer or component a key belongs to, the target of a fault, the signal of a limit and of its metal's
+// number, and the name of an alarm; a quantity and an input have none.
 func (k Key) Owner() string { return k.Parts().Owner }
 
 // Name is the region or item of a region key, the firmware kind or the choice of a slot, the name of a setting, the slot of a
-// media attachment, the port of a cable or a link, the fault of a fault key and the id of a quantity or an input.
+// media attachment, the port of a cable or a link, the fault of a fault key, the limit of a limit's key and of its metal's
+// number, the key that an alarm stands by and the id of a quantity or an input.
 func (k Key) Name() string { return k.Parts().Name }
 
 // Slot is the slot, such as Active or Pending, of a slot key.
@@ -319,6 +385,62 @@ func Slot(component, name, slot string) Key { return Key(component + "." + name 
 
 // Quantity is the key of one signal quantity.
 func Quantity(id string) Key { return Key("q:" + id) }
+
+// Limit is the key of one limit of a signal, held while the signal's reading is past it. Its text is
+// SinceText's.
+func Limit(signal, limit string) Key { return Key("l:" + signal + "." + limit) }
+
+// LimitNumber is the key of the number of one limit of a signal, a quantity in the signal's unit: the threshold that a
+// controller tells by, with no text while the threshold is taken out.
+func LimitNumber(signal, limit string) Key { return Quantity(signal + "." + limit) }
+
+// LimitHysteresis is the key of the hysteresis of a signal's limits of one side, UpperHysteresis or LowerHysteresis, held once
+// it was given another than the hardware has.
+func LimitHysteresis(signal, side string) Key { return Quantity(signal + "." + side) }
+
+// MetalLimit is the key of the number that the metal has for a limit, held while the threshold at LimitNumber, or its
+// hysteresis, is another. Its text is MetalText's.
+func MetalLimit(signal, limit string) Key { return Key("m:" + signal + "." + limit) }
+
+// MetalText is the metal's number of a limit, and whether the reading is past that.
+func MetalText(number string, past bool) string {
+	if past {
+		return number + " past"
+	}
+	return number
+}
+
+// Metal reads MetalText.
+func Metal(text string) (number string, past bool) { return strings.CutSuffix(text, " past") }
+
+// CutLimit cuts text, as what follows the class in the keys of a limit and of its numbers, into a signal and a limit, and says
+// whether it is that.
+func CutLimit(text string) (signal, limit string, ok bool) {
+	i := strings.LastIndexByte(text, '.')
+	if i <= 0 || !slices.Contains(Limits, text[i+1:]) {
+		return "", "", false
+	}
+	return text[:i], text[i+1:], true
+}
+
+// AlarmSet is the key of an alarm that an operator set or changed.
+func AlarmSet(alarm string) Key { return Key("a:" + alarm) }
+
+// Alarm is the key of an alarm that stands by the key by, of which an alarm with holes has several. Its text is SinceText's.
+func Alarm(alarm string, by Key) Key { return Key("a:" + alarm + ":" + by.String()) }
+
+// SinceText is the text of a limit that is passed or an alarm that stands since a time, and then at value: the reading, or the
+// text of the key that the alarm stands by.
+func SinceText(since time.Time, value string) string {
+	return strings.TrimSuffix(since.UTC().Format(time.RFC3339Nano)+" "+value, " ")
+}
+
+// Since reads SinceText.
+func Since(text string) (since time.Time, value string, ok bool) {
+	at, value, _ := strings.Cut(text, " ")
+	since, err := time.Parse(time.RFC3339Nano, at)
+	return since, value, err == nil
+}
 
 // Input is the key of the value a signal was given from outside the machine.
 func Input(id string) Key { return Key("i:" + id) }

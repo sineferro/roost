@@ -305,13 +305,11 @@ func TestCheckedTestRoost(t *testing.T) {
 	for _, l := range ch.Starts() {
 		got = append(got, l.Machine+" "+fmt.Sprint(l.Bundle, l.On))
 	}
-	want := []string{"boot b1[]", "counted b1[]", "desync b1[]", "enumerated b1[]", "host b1[]", "integrity b1[]",
-		"integrity b2[]",
-		"kept-target b1[]", "levels b1[]", "levels b2[l2]",
-		"levels b3[l2]", "media b1[]", "media b2[]",
-		"pair b1[]", "pair b2[dark-far]",
-		"refuse b1[]", "relay b1[]", "riser b1[]", "riser-default b1[]", "stage b1[]", "stepped b1[]", "stepped b2[]",
-		"stepped b3[]", "stored b1[]",
+	want := []string{"boot b1[]", "cdu b1[]", "counted b1[]", "desync b1[]", "enumerated b1[]", "gpu-node b1[]",
+		"host b1[]", "integrity b1[]", "integrity b2[]", "kept-target b1[]", "leaf b1[]", "levels b1[]", "levels b2[l2]",
+		"levels b3[l2]", "limits b1[]", "liquid-tray b1[]",
+		"media b1[]", "media b2[]", "pair b1[]", "pair b2[dark-far]", "refuse b1[]", "relay b1[]",
+		"riser b1[]", "riser-default b1[]", "stage b1[]", "stepped b1[]", "stepped b2[]", "stepped b3[]", "stored b1[]",
 		"surface b1[]", "update b1[]", "uplevels b1[]", "uplevels b2[l2]", "uplevels b3[l3]"}
 	if !slices.Equal(got, want) {
 		t.Errorf("the test roost's variants are\n%q\nwant\n%q", got, want)

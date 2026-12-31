@@ -12,7 +12,10 @@ import (
 	"github.com/sineferro/libhootl/encoding/jsondoc"
 	"github.com/sineferro/libhootl/pcie/pci"
 	"github.com/sineferro/libhootl/testing/update"
+	"github.com/sineferro/roost/format/layoutfile"
+	"github.com/sineferro/roost/platform/physics"
 	"github.com/sineferro/roost/platform/profile"
+	"github.com/sineferro/roost/platform/statekey"
 	"github.com/sineferro/roost/testing/tagdump"
 	"github.com/sineferro/roost/yamlfile"
 )
@@ -42,28 +45,41 @@ func schemaLayout() tagdump.Layout {
 	return tagdump.Layout{
 		Roots: schemaRoots(),
 		Custom: map[reflect.Type]string{reflect.TypeFor[profile.Form](): "empty page redfish",
-			reflect.TypeFor[profile.Level](): "administrator callback none oem operator user",
-			reflect.TypeFor[ResetSteps]():    "a reset class, or a list of 2 to 4",
-			reflect.TypeFor[FirmwareNames](): "a firmware of a part, or a list of several",
-			reflect.TypeFor[LitValue]():      "a boolean, or a text of 1 to 64 bytes",
-			reflect.TypeFor[time.Time]():     "a date, or a date and a time",
-			reflect.TypeFor[LANValue]():      "a text or a whole number",
-			reflect.TypeFor[Size]():          "a whole number of bytes, or a whole number of KiB, MiB or GiB",
-			reflect.TypeFor[Value]():         "a boolean, a whole number, or a text",
-			reflect.TypeFor[EnvSet]():        "a mapping of variable names to a text or a mapping of mac to a port",
-			reflect.TypeFor[pci.Address]():   "a text as 0000:00:00.0, in lower-case hexadecimal, the domain of 4 to 8 digits",
-			reflect.TypeFor[pci.Bus]():       "a text as 0000:00, in lower-case hexadecimal, the domain of 4 to 8 digits",
-			reflect.TypeFor[pci.ID]():        "a text as 1234:abcd, in lower-case hexadecimal",
-			reflect.TypeFor[pci.Class]():     "a text of 6 lower-case hexadecimal digits",
-			reflect.TypeFor[pci.Byte]():      "a text of 2 lower-case hexadecimal digits",
-			reflect.TypeFor[pci.Node]():      "a whole number, or none",
-			reflect.TypeFor[pci.Speed]():     "a text as 2.5GT/s or 32GT/s"},
+			reflect.TypeFor[profile.Level]():    "administrator callback none oem operator user",
+			reflect.TypeFor[ResetSteps]():       "a reset class, or a list of 2 to 4",
+			reflect.TypeFor[FirmwareNames]():    "a firmware of a part, or a list of several",
+			reflect.TypeFor[LitValue]():         "a boolean, or a text of 1 to 64 bytes",
+			reflect.TypeFor[time.Time]():        "a date, or a date and a time",
+			reflect.TypeFor[LimitNumber]():      "a plain number of up to 9 digits and 6 decimals, or captured",
+			reflect.TypeFor[layoutfile.Stage](): "a text, or a list of texts",
+			reflect.TypeFor[AlarmValue]():       "a text, a number, a boolean or null",
+			reflect.TypeFor[Span]():             "a time as 30s",
+			reflect.TypeFor[LANValue]():         "a text or a whole number",
+			reflect.TypeFor[Size]():             "a whole number of bytes, or a whole number of KiB, MiB or GiB",
+			reflect.TypeFor[Value]():            "a boolean, a whole number, or a text",
+			reflect.TypeFor[EnvSet]():           "a mapping of variable names to a text or a mapping of mac to a port",
+			reflect.TypeFor[pci.Address]():      "a text as 0000:00:00.0, in lower-case hexadecimal, the domain of 4 to 8 digits",
+			reflect.TypeFor[pci.Bus]():          "a text as 0000:00, in lower-case hexadecimal, the domain of 4 to 8 digits",
+			reflect.TypeFor[pci.ID]():           "a text as 1234:abcd, in lower-case hexadecimal",
+			reflect.TypeFor[pci.Class]():        "a text of 6 lower-case hexadecimal digits",
+			reflect.TypeFor[pci.Byte]():         "a text of 2 lower-case hexadecimal digits",
+			reflect.TypeFor[pci.Node]():         "a whole number, or none",
+			reflect.TypeFor[pci.Speed]():        "a text as 2.5GT/s or 32GT/s"},
 		Words: map[string][]string{
+			"Hardware physics from":                     layoutfile.FromWords,
+			"Hardware physics.tells keys":               physics.DeviceWords,
+			"Hardware physics.air.streams.*.tells keys": physics.AirWords,
+			"Hardware physics.coolant.*.tells keys":     physics.CoolantWords,
+			"Hardware physics.parts.*.tells keys":       physics.PartWords,
+			"Hardware physics.movers.*.tells keys":      physics.MoverWords,
+			"Hardware physics.supplies.*.tells keys":    physics.SupplyWords,
+			"Hardware physics.feeds.*.tells keys":       physics.FeedWords,
+
 			"every file apiVersion":                      {yamlfile.APIVersion},
 			"Topology controllers.*.exposed":             exposedWords,
 			"StatedRow form":                             statedForms,
 			"StatedRow transform":                        statedTransforms,
-			"StatedRow source shapes":                    {"<owner>.<name>", "c:<part>", "q:<signal>"},
+			"StatedRow source shapes":                    {"<owner>.<name>", "c:<part>", "l:<signal>", "q:<signal>"},
 			"PCIFunction unsaid[]":                       PCIFacts,
 			"PCIListing form":                            stringsOf(pci.Forms),
 			"Defect breaks":                              {string(jsondoc.DuplicateName), string(jsondoc.InvalidText)},
@@ -74,11 +90,15 @@ func schemaLayout() tagdump.Layout {
 			"Hardware power.constraints.*.for":           Requests,
 			"Hardware firmwareRules.*.realisedBy":        ResetClasses,
 			"Hardware components.*.choices.*.realisedBy": ResetClasses,
+			"Hardware limits.*.from":                     numberFrom,
+			"Hardware limits.*.turnsOff keys":            statekey.Limits,
+			"Hardware alarms.*.health.is":                {statekey.HealthWarning, statekey.HealthCritical},
 			"Hardware signals.*.kind":                    stringsOf(signalKinds),
 			"Hardware hosts.*.resetWhenOff":              {ResetStarts},
 			"Place type":                                 stringsOf(placeTypes),
 			"Topology joins[].mode":                      stringsOf(joinModes),
 			"Topology joins[].readiness":                 stringsOf(readinesses),
+
 			"ControllerSet capabilities.stored-settings unstored properties":      unstored,
 			"ControllerSet capabilities.reset.acts.* values":                      stringsOf(ResetActs),
 			"ControllerSet capabilities.stored-settings.pointers[].kind":          storedKinds,

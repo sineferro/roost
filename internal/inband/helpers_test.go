@@ -64,7 +64,10 @@ func drawnWith(t testing.TB, files map[Tool][]byte, opts identity.Options) map[T
 		t.Fatal(err)
 	}
 	Mark(testKey, list, drawn)
-	w := NewWriter(list, drawn, listed)
+	w, err := NewWriter(list, drawn, listed)
+	if err != nil {
+		t.Fatal(err)
+	}
 	out := map[Tool]*Result{}
 	for tool, data := range files {
 		if out[tool], err = w.Write(tool, data); err != nil {

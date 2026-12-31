@@ -12,6 +12,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/sineferro/libhootl/redact/credential"
+	"github.com/sineferro/libhootl/redact/textpair"
+	"github.com/sineferro/libhootl/redact/textset"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/rules"
 	"github.com/sineferro/roost/internal/trace"
@@ -111,7 +113,7 @@ func (t *traceIn) credentials(c *collector, k int, fs []field) error {
 		default:
 			err = t.note(c, k, f.name, f.value)
 			if f.loose {
-				for _, v := range candidates(f.value, true) {
+				for _, v := range textpair.Candidates(f.value, true) {
 					if err == nil && strong(v, c.vocab) {
 						err = t.note(c, k, f.name, v)
 					}
@@ -380,8 +382,7 @@ func collectTrace(c *collector, set *rules.Set, t *traceIn, dropLogs bool) error
 }
 
 // secretsWin drops every original of another class that equals a secret, so a value that is both is only a secret,
-// swept everywhere as any but a common one is, even where the path shield or a held value would keep a secret out. A line
-// of a carried map so dropped is left out of the map's check and of the map written.
+// swept everywhere as any but a common one is, even where the path shield or a held value would keep a secret out.
 func secretsWin(c *collector, t *traceIn) error {
 	secret := maps.Clone(t.all)
 	for _, v := range c.secrets {
@@ -389,23 +390,14 @@ func secretsWin(c *collector, t *traceIn) error {
 	}
 	both := map[string]bool{}
 	keep := c.list[:0]
-	moved := make(map[int]int, len(c.list))
-	for i, o := range c.list {
+	for _, o := range c.list {
 		if o.Class != identity.Secret && secret[o.Value] {
 			both[o.Value] = true
 			continue
 		}
-		moved[i] = len(keep)
 		keep = append(keep, o)
 	}
 	c.list = keep
-	for i, at := range c.carriedAt {
-		if to, ok := moved[at]; ok {
-			c.carriedAt[i] = to
-		} else {
-			c.carriedAt[i] = -1
-		}
-	}
 	for _, v := range slices.Sorted(maps.Keys(secret)) {
 		if t.common[v] && !both[v] {
 			continue
@@ -416,6 +408,6 @@ func secretsWin(c *collector, t *traceIn) error {
 			return err
 		}
 	}
-	t.held = newMatcher(slices.Sorted(maps.Keys(t.common)), true)
+	t.held = textset.New(slices.Sorted(maps.Keys(t.common)), true)
 	return nil
 }

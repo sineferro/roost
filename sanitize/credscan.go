@@ -419,6 +419,9 @@ func pairNote(n int) string { return described(false, n) + " paired with a crede
 // placeNote is credNote for a value that stands where a client or a BMC writes a credential.
 func placeNote(n int) string { return described(false, n) + " where a credential stands" }
 
+// unclearNote is credNote for a value that may be of the login of a URL.
+func unclearNote(n int) string { return described(false, n) + " that may be of a URL's login" }
+
 // addCred records a credential finding of a value of n bytes, at an offset in the string at w, held under the member
 // name, which a waiver must give to waive it, with the length.
 func (s *scanner) addCred(w where, name string, at, n int, note string) error {

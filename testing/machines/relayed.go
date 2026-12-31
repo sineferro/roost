@@ -11,6 +11,7 @@ import (
 
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/platform/answerer"
+	"github.com/sineferro/roost/platform/binding"
 	"github.com/sineferro/roost/platform/profile"
 	"github.com/sineferro/roost/testing/testkit"
 )
@@ -83,8 +84,9 @@ func SignalAt(t *testing.T, pl *platform.Platform, place string) string {
 	t.Helper()
 	for _, set := range pl.Sets {
 		for _, row := range set.Stated {
-			if signal, ok := strings.CutPrefix(row.Source, "q:"); ok && row.At == place {
-				return signal
+			signal, ok := strings.CutPrefix(row.Source, "q:")
+			if holes, at := binding.Match(row.At, place); ok && at {
+				return binding.Fill(signal, holes)
 			}
 		}
 	}

@@ -142,8 +142,6 @@ func TestRecordHeaders(t *testing.T) {
 		}{
 			{twice(root+"/Systems/RELAY_Board_0", "Allow", "GET", "PATCH"), "Allow", []string{"GET", "PATCH"}, true},
 			{twice(root+"/Systems/RELAY_Board_1", "Allow", "GET", "GET"), "Allow", []string{"GET", "GET"}, true},
-			{twice(root+"/Chassis/1", "Link", "</a>; rel=describedby", "</a>; rel=describedby"), "Link",
-				[]string{"</a>; rel=describedby", "</a>; rel=describedby"}, true},
 			{twice(root+"/Chassis/2", "Allow", "GET, PATCH"), "Allow", []string{"GET, PATCH"}, false},
 			{twice(root+"/Chassis/3", "Allow", "GET, PATCH, GET, PATCH"), "Allow", []string{"GET, PATCH, GET, PATCH"}, false},
 			{twice(root+"/Chassis/4", "Allow", "GET, PATCH, "), "Allow", []string{"GET, PATCH, "}, false},

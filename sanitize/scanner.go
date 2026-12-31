@@ -6,9 +6,11 @@ import (
 	"crypto/ed25519"
 	"crypto/sha256"
 	"crypto/x509"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/pem"
 	"errors"
+	"math"
 	"net/netip"
 	"regexp"
 	"slices"
@@ -18,6 +20,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/sineferro/libhootl/hwid"
+	"github.com/sineferro/libhootl/redact/credential"
+	"github.com/sineferro/libhootl/redact/textset"
+	"github.com/sineferro/libhootl/redact/texturl"
 	"github.com/sineferro/libhootl/redfish/dmtf"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/facts"
@@ -38,6 +43,14 @@ var (
 	linkFields     = map[string]bool{"url": true, "from": true, "raw": true, "key": true, "pointer": true, "target": true}
 	pathNames      = map[string]bool{"location": true, "link": true, "content-location": true}
 )
+
+// i32 is n as an int32: the caps on what is collected and read keep every offset and count far inside it.
+func i32(n int) int32 {
+	if n < math.MinInt32 || n > math.MaxInt32 {
+		panic("sanitize: past the range of an offset")
+	}
+	return int32(n)
+}
 
 // foldRune is r's case fold: the least rune of its Unicode fold orbit.
 func foldRune(r rune) rune {
@@ -109,7 +122,8 @@ func (s *scanner) regenerated(c *x509.Certificate) bool {
 		sum := sha256.Sum256(c.Raw)
 		return s.opts.regenerated[hex.EncodeToString(sum[:])]
 	}
-	return pseudonymous(c)
+	sum := sha256.Sum256(c.Raw)
+	return pseudonymous(c) || s.opts.given.is(hex.EncodeToString(sum[:]))
 }
 
 // eachCertificate calls f with each PEM certificate in s and the span between its own BEGIN line and its END line:
@@ -163,6 +177,8 @@ type finding struct {
 	Kind    string `json:"kind"`
 	SHA256  string `json:"sha256"`
 	Context string `json:"context"`
+	Length  int    `json:"length,omitzero"` // of what may be a login, in bytes
+	URL     string `json:"url,omitzero"`    // the mark of that
 	Waived  bool   `json:"waived"`
 }
 
@@ -218,7 +234,13 @@ func unused(waivers []Waiver, used []bool) []Waiver {
 // member name and the length of the value it waives, so a value that comes to stand where a waived one stood, by
 // the place a report shows, is not waived with it.
 func binds(w Waiver, r rawFinding) bool {
-	return r.matcher != credMatcher || w.Name == r.name && w.Length == r.length
+	switch r.matcher {
+	case credMatcher:
+		return w.Name == r.name && w.Length == r.length
+	case loginMatcher:
+		return w.Length == r.length && (w.URL == "" || w.URL == r.mark)
+	}
+	return true
 }
 
 // scanOptions are what sanitize knows that verify does not: the originals, which no finding may show, the
@@ -227,8 +249,8 @@ func binds(w Waiver, r rawFinding) bool {
 type scanOptions struct {
 	deny    []string
 	waivers []Waiver
-	// originals are the spans of a text where the sweep would take an original, bounded or not as the sweep reads it.
-	originals func(t string, bounded bool) [][2]int
+	// originals are the spans of a text where an original stands, whether the sweep would take it there or not.
+	originals func(t string) [][2]int
 	// coded are the secrets that a text holds in a coding, found by decoding it.
 	coded       func(t string) []leftover
 	regenerated map[string]bool
@@ -257,6 +279,12 @@ type scanOptions struct {
 	// creds are the rules a trace's bodies are read by for credentials alone: what they rule is no finding of a
 	// credential, though none of them exempts anything else.
 	creds *rules.Set
+	// logins are the texts that a waiver says are no logins, and doubts the places of those that the sweep read as ones that
+	// may be.
+	logins *logins
+	doubts []doubted
+	// given are the values that a fill gave.
+	given filledValues
 }
 
 // rawFinding is a finding before its place is told from its siblings: its pointer shown, and as written.
@@ -267,6 +295,7 @@ type rawFinding struct {
 	matcher, kind  string
 	context        string
 	name           string // the member a credential finding's value is under, which only its waiver gives
+	mark           string // of what may be a login, by which a waiver says that it is none
 }
 
 type rawKey struct {
@@ -281,7 +310,7 @@ type scanner struct {
 	opts   scanOptions
 	vocab  *dmtf.Names
 	props  *dmtf.Names
-	deny   *matcher
+	deny   *textset.Set
 	prints map[string]bool
 	// live are the shapes the output holds outside its registries and schemas, by shapeKey.
 	live       map[string]bool
@@ -435,7 +464,10 @@ func (s *scanner) result(waivers []Waiver) ([]finding, []bool) {
 			continue
 		}
 		f := finding{File: r.file, Pointer: pointers[i], Offset: r.offset, Matcher: r.matcher, Kind: r.kind,
-			Context: r.context}
+			Context: r.context, URL: r.mark}
+		if r.matcher == loginMatcher {
+			f.Length = r.length
+		}
 		k := Waiver{File: f.File, Pointer: f.Pointer, Offset: f.Offset, Matcher: f.Matcher}
 		f.SHA256 = placeSum(k, r.kind)
 		for _, n := range waived[k] {
@@ -446,6 +478,7 @@ func (s *scanner) result(waivers []Waiver) ([]finding, []bool) {
 		}
 		out = append(out, f)
 	}
+	settleLogins(out, waivers, used)
 	for i := range out {
 		f := &out[i]
 		if f.Waived || f.Kind != kindScan {
@@ -461,11 +494,30 @@ func (s *scanner) result(waivers []Waiver) ([]finding, []bool) {
 	return out, used
 }
 
+// settleLogins waives each finding of a text that may be a login once one of the same text is waived, or a waiver says that it is
+// none.
+func settleLogins(fs []finding, waivers []Waiver, used []bool) {
+	settled, length := map[string]bool{}, map[string]int{}
+	for _, f := range fs {
+		settled[f.URL], length[f.URL] = settled[f.URL] || f.Waived, f.Length
+	}
+	for i, w := range waivers {
+		if w.URL != "" && length[w.URL] == w.Length {
+			settled[w.URL], used[i] = true, true
+		}
+	}
+	for i := range fs {
+		if f := &fs[i]; f.URL != "" {
+			f.Waived = settled[f.URL]
+		}
+	}
+}
+
 // hiddenSpans are the spans of t a finding's context shows as <match>: every shape the scan knows there, exempt or not,
 // every run of hex digits that could be part of an identifier, every URL credential and query value, the hits,
 // and, in sanitize, each original wherever it stands; sorted and merged.
 func (s *scanner) hiddenSpans(t string, path bool, hits []scan.Found) [][2]int {
-	spans := shapeSpans(t, path)
+	spans := s.opts.logins.shapeSpans(t, path)
 	for _, m := range hits {
 		spans = append(spans, [2]int{m.At, m.At + len(m.Text)})
 	}
@@ -473,26 +525,25 @@ func (s *scanner) hiddenSpans(t string, path bool, hits []scan.Found) [][2]int {
 		spans = append(spans, [2]int{m[0], m[1]})
 	}
 	if s.opts.originals != nil {
-		spans = append(spans, s.opts.originals(t, false)...)
+		spans = append(spans, s.opts.originals(t)...)
 	}
 	return merged(spans)
 }
 
 // urlSecrets are the spans in t of the credentials and query values of its URLs.
-func urlSecrets(t string) [][2]int {
+func (l *logins) urlSecrets(t string) [][2]int {
 	var spans [][2]int
-	_ = urlParts(t, func(p urlPart) error {
-		if p.kind != partHost {
-			spans = append(spans, [2]int{p.at, p.end})
+	for p := range l.urlParts(t) {
+		if p.Kind != texturl.Host {
+			spans = append(spans, [2]int{p.Start, p.End})
 		}
-		return nil
-	})
+	}
 	return spans
 }
 
 // shapeSpans are the spans in t of every shape the scan knows, and of every URL credential and query value.
-func shapeSpans(t string, path bool) [][2]int {
-	spans := urlSecrets(t)
+func (l *logins) shapeSpans(t string, path bool) [][2]int {
+	spans := l.urlSecrets(t)
 	for _, m := range scan.Text(t, path) {
 		spans = append(spans, [2]int{m.At, m.At + len(m.Text)})
 	}
@@ -520,7 +571,7 @@ func merged(spans [][2]int) [][2]int {
 // maskWith is a name the report shows, a type, a URL or a pointer, with each match the scan makes in it, and
 // each original where the sweep would take it, hidden.
 func maskWith(originals func(string) [][2]int, t string) string {
-	spans := append(shapeSpans(t, strings.HasPrefix(t, "/")), originals(t)...)
+	spans := append((*logins)(nil).shapeSpans(t, strings.HasPrefix(t, "/")), originals(t)...)
 	return masked(t, merged(spans), 0, len(t), func(plain string) string { return plain })
 }
 
@@ -570,6 +621,22 @@ type where struct {
 	index []bool
 }
 
+// unclearLogins records what may be the login of a URL in t. A run hides each but those that a waiver says are none, so one
+// stands only where nothing is replaced, such as in a member's name, or in what no run wrote.
+func (s *scanner) unclearLogins(w where, t string) error {
+	if !holdsURL(t) {
+		return nil
+	}
+	for p := range s.opts.logins.urls(t) {
+		if n := p.End - p.Start; p.Kind == texturl.Unclear {
+			if err := s.add(w.file, w.path, w.index, p.Start, n, loginMatcher, kindScan, unclearNote(n)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // textOpts say how one string is read: whether shapes are looked for, whether it is a Redfish path, whether it is
 // a registry or schema's text, and of its prose, and whether it is a member name of a body, which no pseudonym is written
 // into, so that a shape in the form of one is an original. Unruled is a text of a verbatim document. Bare has a finding tell
@@ -579,8 +646,11 @@ type textOpts struct {
 	of                                                 func(scan.Found) bool
 }
 
-// text scans one string for shapes and denylist words.
+// text scans one string for shapes, denylist words and what may be a URL's login.
 func (s *scanner) text(w where, str string, o textOpts) error {
+	if err := s.unclearLogins(w, str); err != nil {
+		return err
+	}
 	views := []view{{str, nil}}
 	if v := unescapedView(str); v.off != nil {
 		views = append(views, v)
@@ -588,7 +658,7 @@ func (s *scanner) text(w where, str string, o textOpts) error {
 	if s.opts.coded != nil {
 		for _, l := range s.opts.coded(str) {
 			s.opts.kept = append(s.opts.kept, keptText{placeRef: placeRef{w.file, slices.Clone(w.path), slices.Clone(w.index)},
-				offset: l.at, length: len(l.text), class: l.class, checked: true})
+				offset: l.at, length: len(l.text), class: string(l.class), checked: true})
 		}
 	}
 	for _, v := range views {
@@ -612,8 +682,8 @@ func (s *scanner) text(w where, str string, o textOpts) error {
 				case s.guards.skip(v.text, m), o.registry && versionQuad(v.text, m):
 				// An example in a registry's prose is no identifier unless the output holds it elsewhere.
 				case o.static && !s.live[shapeKey(m)]:
-				case s.prints[hwid.Hex(m.Text)]:
-				case within(regen, m.At, m.At+len(m.Text)):
+				case s.prints[hwid.Hex(m.Text)], s.opts.given.is(m.Text), s.opts.given.in(m.Text):
+				case within(regen, m.At, m.At+len(m.Text)), m.Matcher == scan.Base64 && hiddenLogin(m.Text):
 				default:
 					hits = append(hits, m)
 				}
@@ -621,7 +691,7 @@ func (s *scanner) text(w where, str string, o textOpts) error {
 		}
 		if s.deny != nil {
 			folded, off := fold(v.text)
-			s.deny.each(folded, false, func(at, n, _ int) bool {
+			s.deny.Each(folded, false, func(at, n, _ int) bool {
 				i, j := at, at+n
 				if off != nil {
 					i, j = int(off[i]), int(off[j])
@@ -654,6 +724,17 @@ func (s *scanner) text(w where, str string, o textOpts) error {
 		}
 	}
 	return nil
+}
+
+// hiddenLogin says whether run is base64 of nothing but a login whose secret was hidden, as a run writes it.
+func hiddenLogin(run string) bool {
+	text, err := base64.RawStdEncoding.DecodeString(strings.TrimRight(run, "="))
+	if err != nil {
+		text, err = base64.RawURLEncoding.DecodeString(strings.TrimRight(run, "="))
+	}
+	user, secret, ok := strings.Cut(string(text), ":")
+	odd := func(r rune) bool { return r <= ' ' || r > '~' }
+	return err == nil && ok && credential.Marked(secret) && !strings.ContainsFunc(user, odd)
 }
 
 // placeSum is the hash that names the finding of a kind at a place.

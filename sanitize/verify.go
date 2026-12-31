@@ -65,6 +65,9 @@ type Verdict struct {
 	Unproved []Finding
 	// Unstamped says that the output is a capture with neither the marker nor the sanitizer's stamp.
 	Unstamped bool
+	// Set are the variables, by name, that hold a value which is no stand-in of a run's: a fill gave them. The map beside the
+	// output says so, and they are no findings.
+	Set []string
 	// Base is the version of the built-in rule file that the report says the output was made with, 0 without a report, and
 	// BuildBase that of this build. No output is refused for their difference.
 	Base, BuildBase int
@@ -91,7 +94,12 @@ func VerifyOutput(ctx context.Context, o Output) (v Verdict, err error) {
 	if err != nil {
 		return v, err
 	}
-	rec, found, err := recordedBeside(o.In)
+	given, set, err := givenBeside(o.In)
+	if err != nil {
+		return v, err
+	}
+	v.Set = set
+	rec, found, err := recordedBeside(o.In, given)
 	if errors.Is(err, ErrReportVersion) || errors.Is(err, ErrScheme) {
 		return v, &exit.Error{Kind: exit.Usage, Err: err}
 	}
@@ -104,16 +112,16 @@ func VerifyOutput(ctx context.Context, o Output) (v Verdict, err error) {
 			names = append(names, f.Name)
 		}
 	}
-	set, err := ruleSet(names, o.Roost)
+	rs, err := ruleSet(names, o.Roost)
 	if err != nil {
 		return v, err
 	}
 	if found {
-		if err := heldTo(set, rec.rules); err != nil {
+		if err := heldTo(rs, rec.rules); err != nil {
 			return v, err
 		}
 	}
-	v.BuildBase = set.Files()[0].Version
+	v.BuildBase = rs.Files()[0].Version
 	if found {
 		v.Base = rec.rules[0].Version
 	}
@@ -138,8 +146,8 @@ func VerifyOutput(ctx context.Context, o Output) (v Verdict, err error) {
 	if guids == nil && found {
 		guids = map[string]bool{} // a run of before they were listed wrote none that the scan would report
 	}
-	res, err := verifyScan(ctx, frm, inR, lim, set, scanOptions{deny: deny, waivers: waivers,
-		macs: listedPseudonyms(rec.macs), guids: guids})
+	res, err := verifyScan(ctx, frm, inR, lim, rs, scanOptions{deny: deny, waivers: waivers, given: given,
+		macs: listedPseudonyms(rec.macs), guids: guids, logins: writtenLogins(rec.urls)})
 	if err := stopped(ctx); err != nil {
 		return v, err
 	}

@@ -82,7 +82,7 @@ func checkPlacement(c *Placement) error {
 					twice := seen[key]
 					seen[key] = true
 					return cmp.Or(refuse(!isPlace(at), "", errNoPlace.Error()),
-						refuse(strings.Contains(pointer, "/@odata."), "", "an annotation"), refuse(twice, "", repeated))
+						refuse(strings.Contains(pointer, "@odata."), "", "an annotation"), refuse(twice, "", repeated))
 				}))
 		})))
 }

@@ -718,7 +718,7 @@ func crowdedPlant() *fixtures.Plant {
 }
 
 // ipmiRules holds the IPMI reader's refusals, its fields and lines, and the scan over its output.
-func ipmiRules(t *testing.T, ipmi, mapDir string) {
+func ipmiRules(t *testing.T, ipmi string) {
 	key := keyFile(t, testKey)
 	t.Run("a dump of some of the files is sanitized alone", func(t *testing.T) {
 		partial := copyTree(t, ipmi)
@@ -790,12 +790,10 @@ func ipmiRules(t *testing.T, ipmi, mapDir string) {
 			" Product Asset Tag     : ATAG-ISFIELD-43\n" +
 			" Board Product         : Model X   "
 		writtenFile(t, filepath.Join(edited, "fru"), []byte(fru))
-		at := filepath.Join(t.TempDir(), "map")
-		out, _ := sanitized(t, edited, testKey, "--emit-map", at)
-		_, lines := identityMapOf(t, at)
+		out, _, lines := withDrawn(t, edited)
 		for _, v := range []string{"CSER-0003C", "bser-0002b", "PSER-0001A", "ATAG-TIGHT-42", "ATAG-ISFIELD-43"} {
-			if !slices.ContainsFunc(lines, func(l mapLine) bool { return l.Class == "serial" && l.Original == v }) {
-				t.Errorf("the map does not hold the field value %q as written", v)
+			if !slices.ContainsFunc(lines, func(l drawnFor) bool { return l.class == "serial" && l.original == v }) {
+				t.Errorf("the field value %q is not collected as written", v)
 			}
 		}
 		got := strings.SplitAfter(string(readFile(t, filepath.Join(out, "fru"))), "\n")
@@ -825,13 +823,13 @@ func ipmiRules(t *testing.T, ipmi, mapDir string) {
 	})
 
 	t.Run("an unclassed shape left in a dump is reported with its file, exit 1", func(t *testing.T) {
-		clean, _ := sanitized(t, ipmi, testKey, "--map-in", mapDir)
+		clean, _ := sanitized(t, ipmi, testKey)
 		residue := copyTree(t, ipmi)
 		for name, line := range map[string]string{"sdr": "Aux Mail         | ops@rv-sdr.example | ok\n",
 			"mc-info": "Aux Address             : 0E:11:22:33:44:56\n"} {
 			writtenFile(t, filepath.Join(residue, name), append(readFile(t, filepath.Join(residue, name)), line...))
 		}
-		out, r := sanitized(t, residue, testKey, "--map-in", mapDir)
+		out, r := sanitized(t, residue, testKey)
 		if r.code != 1 {
 			t.Errorf("exited %d, want 1", r.code)
 		}
@@ -846,132 +844,6 @@ func ipmiRules(t *testing.T, ipmi, mapDir string) {
 			}
 		}
 	})
-}
-
-// mapVariant is a copy of the map at dir with its file rewritten by edit, given the header and the other lines.
-func mapVariant(t *testing.T, dir string, edit func(head []byte, rest []byte) []byte) string {
-	t.Helper()
-	to := copyTree(t, dir)
-	head, rest, _ := bytes.Cut(readFile(t, filepath.Join(to, identityMapFile)), []byte("\n"))
-	writtenFile(t, filepath.Join(to, identityMapFile), edit(slices.Clip(head), rest))
-	return to
-}
-
-// mapRules holds the map reader's refusals, its lines, and when --emit-map is judged and undone.
-func mapRules(t *testing.T, in string) {
-	key := keyFile(t, testKey)
-	mapDir := filepath.Join(t.TempDir(), "map")
-	if _, r := sanitized(t, in, testKey, "--emit-map", mapDir); r.code != 0 && r.code != 1 {
-		t.Fatalf("exited %d", r.code)
-	}
-
-	t.Run("a map that is malformed, of an unknown field or class, too large or not a file is refused", func(t *testing.T) {
-		if _, r := sanitized(t, in, testKey, "--map-in", mapDir); r.code != 0 && r.code != 1 {
-			t.Fatalf("the map itself: exited %d", r.code)
-		}
-		// The last part is the rest of the file, which ends in its own newline.
-		join := func(parts ...[]byte) []byte { return bytes.Join(parts, []byte("\n")) }
-		same := mapVariant(t, mapDir, func(h, rest []byte) []byte { return join(h, rest) })
-		if _, r := sanitized(t, in, testKey, "--map-in", same); r.code != 0 && r.code != 1 {
-			t.Fatalf("the map rewritten as it was: exited %d", r.code)
-		}
-		notFile := copyTree(t, mapDir)
-		if err := os.Remove(filepath.Join(notFile, identityMapFile)); err != nil {
-			t.Fatal(err)
-		}
-		mkdirs(t, filepath.Join(notFile, identityMapFile))
-		for what, dir := range map[string]string{
-			"a header with an unknown field": mapVariant(t, mapDir, func(h, rest []byte) []byte {
-				return join(append(bytes.TrimSuffix(h, []byte("}")), []byte(`, "extra": 1}`)...), rest)
-			}),
-			"a line of an unknown class": mapVariant(t, mapDir, func(h, rest []byte) []byte {
-				return join(h, []byte(`{"class": "bogus", "original": "S-PLANTED-0001", "pseudonym": "S-QWERTYU-0001"}`), rest)
-			}),
-			"a line that is not JSON": mapVariant(t, mapDir, func(h, rest []byte) []byte {
-				return join(h, []byte("not json"), rest)
-			}),
-			"a map over 64 MiB": mapVariant(t, mapDir, func(h, rest []byte) []byte {
-				return join(append(h, bytes.Repeat([]byte(" "), 64<<20)...), rest)
-			}),
-			"a map that is a directory": notFile,
-			"a header with no keyId": mapVariant(t, mapDir, func(h, rest []byte) []byte {
-				return join(rekeyed(t, h, func(m map[string]any) { delete(m, "keyId") }), rest)
-			}),
-		} {
-			refused(t, what, "--in", in, "--out", filepath.Join(t.TempDir(), "out"), "--key", key, "--map-in", dir)
-		}
-	})
-
-	t.Run("an original collected as a number and as a string is one line", func(t *testing.T) {
-		p := planted()
-		p.Edits = append(p.Edits, fixtures.Set{Path: "/redfish/v1/Chassis/1U", Pointer: "/SerialNumber", JSON: `98765432`},
-			fixtures.Add{Path: managerURL, Member: "SerialNumber", JSON: `"98765432"`})
-		twice, _ := build(t, p)
-		at := filepath.Join(t.TempDir(), "map")
-		sanitized(t, twice, testKey, "--emit-map", at)
-		_, lines := identityMapOf(t, at)
-		if n := len(slices.DeleteFunc(lines, func(l mapLine) bool { return l.Original != "98765432" })); n != 1 {
-			t.Errorf("%d lines for the original, want 1", n)
-		}
-	})
-
-	t.Run("--emit-map is judged before anything is written, and a later failure leaves nothing", func(t *testing.T) {
-		existing := t.TempDir()
-		writtenFile(t, filepath.Join(existing, "kept"), []byte("kept"))
-		repo := aRoost(t)
-		readOnly := t.TempDir()
-		if err := os.Chmod(readOnly, 0o500); err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { os.Chmod(readOnly, 0o700) })
-		for what, at := range map[string]string{
-			"an --emit-map that exists":         existing,
-			"an --emit-map git does not ignore": filepath.Join(repo, "maps", "map"),
-			"an --emit-map it cannot make":      filepath.Join(readOnly, "map"),
-		} {
-			before := snapshot(t, at)
-			out := filepath.Join(t.TempDir(), "out")
-			r := runSanitize(t, "--in", in, "--out", out, "--key", key, "--emit-map", at)
-			if r.code == 0 || r.code == 1 {
-				t.Errorf("%s: exited %d, want a refusal", what, r.code)
-			}
-			late := at == filepath.Join(readOnly, "map")
-			if r.code != 2 || !late && strings.Contains(r.stderr, `"msg":"config"`) {
-				t.Errorf("%s: exited %d or dumped its settings; want 2, judged before the run", what, r.code)
-			}
-			if !absent(t, out) || !absent(t, defaultReport(out)) {
-				t.Errorf("%s: the output or the report was left", what)
-			}
-			sameSnapshot(t, what, before, snapshot(t, at))
-		}
-		if !absent(t, filepath.Join(repo, "maps")) {
-			t.Error("a map was made where git does not ignore it")
-		}
-		inside := copyTree(t, in)
-		refused(t, "an --emit-map inside the input", "--in", inside, "--out", filepath.Join(t.TempDir(), "out"), "--key", key,
-			"--emit-map", filepath.Join(inside, "map"))
-		around := filepath.Join(t.TempDir(), "map")
-		refused(t, "an --emit-map around the output", "--in", in, "--out", filepath.Join(around, "out"), "--key", key,
-			"--emit-map", around)
-		aroundReport := filepath.Join(t.TempDir(), "map")
-		refused(t, "an --emit-map around the report", "--in", in, "--out", filepath.Join(t.TempDir(), "out"), "--key", key,
-			"--report", filepath.Join(aroundReport, "report.json"), "--emit-map", aroundReport)
-	})
-}
-
-// rekeyed is a map header line with its members changed by edit.
-func rekeyed(t *testing.T, head []byte, edit func(map[string]any)) []byte {
-	t.Helper()
-	var m map[string]any
-	if err := json.Unmarshal(head, &m); err != nil {
-		t.Fatal(err)
-	}
-	edit(m)
-	out, err := json.Marshal(m)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return out
 }
 
 // A capture that says it is complete, and whose requests.jsonl was cut between two lines, is refused by what is left of the

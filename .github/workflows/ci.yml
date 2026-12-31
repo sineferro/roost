@@ -26,10 +26,12 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
-          # A key is saved once, by the first job to end that has it, so each job has its own.
+          # A key is saved once, by the first job to end that has it, so each job has its own. The Makefile names the linter's
+          # version, and has the linter keep its cache in the directory that is saved.
           cache-dependency-path: |
             go.sum
             .golangci.yml
+            Makefile
       - if: ${{ !cancelled() }}
         run: make lint
       - if: ${{ !cancelled() }}
@@ -140,7 +142,8 @@ jobs:
         run: make test-container
   ci:
     needs: [lint, unit, race, release, arm64]
-    if: ${{ !cancelled() }}
+    # Of a cancelled run too, which fails here: GitHub counts a required job that was skipped as passed.
+    if: ${{ always() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:

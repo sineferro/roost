@@ -5,6 +5,7 @@ package importer_test
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"maps"
 	"os"
 	"path/filepath"
@@ -21,6 +22,23 @@ import (
 	"github.com/sineferro/roost/testing/machines"
 	"github.com/sineferro/roost/testing/testkit"
 )
+
+// A capture of a part of a service would be served as a BMC that lacks the rest.
+func TestPartRefused(t *testing.T) {
+	in := passesDir(t)
+	file := filepath.Join(in, "capture.json")
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data = bytes.Replace(data, []byte("{"), []byte(`{"only": ["/redfish/v1/Chassis"],`), 1)
+	if err := os.WriteFile(file, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if s, _, err := importer.Import(in, byMarked()); s != nil || !errors.Is(err, importer.ErrPart) {
+		t.Errorf("Import = %v, %v, want %v", s, err, importer.ErrPart)
+	}
+}
 
 func TestCaptureDirectory(t *testing.T) {
 	t.Parallel()

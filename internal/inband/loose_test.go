@@ -212,3 +212,23 @@ func TestPlaces(t *testing.T) {
 		}
 	}
 }
+
+// Each label, in either case and with a letter that folds to one of its own, is found where the expression finds it.
+func TestLabelFrom(t *testing.T) {
+	for _, l := range []string{"sn", "s/n", "xsn", "svc tag", "service-tag", "serial", "asset", "tag", "host", "user", "owner",
+		"password", "pwd", "pw", "secret", "a\u017fset", "u\u017fer", "\u017fecret"} {
+		for _, v := range []string{l, strings.ToUpper(l), "lonely " + l, "lonely " + l + " x"} {
+			m := looseLabel.FindStringIndex(v)
+			if m == nil {
+				t.Fatalf("%q holds no label", v)
+			}
+			k := labelFrom(v)
+			if k < 0 || k > m[0] {
+				t.Errorf("%q is read from %d, and its label starts at %d", v, k, m[0])
+			}
+		}
+	}
+	if k := labelFrom("lonely machine, 4 of them"); k != -1 {
+		t.Errorf("a text with no label is read from %d", k)
+	}
+}

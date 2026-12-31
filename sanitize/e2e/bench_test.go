@@ -51,7 +51,7 @@ func BenchmarkSanitize(b *testing.B) {
 			b.SetBytes(int64(len(body.body)))
 			b.ReportAllocs()
 			for b.Loop() {
-				err := invoked(config.Env{Stdout: io.Discard, Stderr: io.Discard}, "--in", in, "--out",
+				err := invoked(b.Context(), config.Env{Stdout: io.Discard, Stderr: io.Discard}, "--in", in, "--out",
 					filepath.Join(b.TempDir(), "out"), "--key", key)
 				if code := exit.Code(err); code > 1 {
 					b.Fatal(err)

@@ -3,7 +3,10 @@
 package record
 
 import (
+	"fmt"
 	"reflect"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -28,6 +31,26 @@ func TestLinkCount(t *testing.T) {
 		if u.abs != 5 {
 			t.Errorf("in pieces of %d: %d absolute links counted, want 5", piece, u.abs)
 		}
+	}
+}
+
+// Of the targets that a BMC names, the first few alone are learned, one named again taking no other's place.
+func TestUploadTargetsBound(t *testing.T) {
+	var body strings.Builder
+	var want []string
+	for i := range MaxUploadURIs + 1 {
+		path := "/push" + strconv.Itoa(i)
+		fmt.Fprintf(&body, `{"HttpPushUri":%q,"MultipartHttpPushUri":%q}`, path, path)
+		if i < MaxUploadURIs {
+			want = append(want, path)
+		}
+	}
+	var u uploadScanner
+	if _, err := u.Write([]byte(body.String())); err != nil {
+		t.Fatal(err)
+	}
+	if got := u.Paths(); !slices.Equal(got, want) {
+		t.Errorf("learned %q of %d targets, want the first %d", got, MaxUploadURIs+1, MaxUploadURIs)
 	}
 }
 

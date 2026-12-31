@@ -479,6 +479,22 @@ func TestAdd(t *testing.T) {
 			t.Errorf("read back %+v", got.Lines)
 		}
 	})
+	t.Run("a part whose sidecar could not be made is recorded with that reason, and its line with its other parts",
+		func(t *testing.T) {
+			dir := newDir(t)
+			w := create(t, dir)
+			l := line(1)
+			l.ReqBody = &trace.Body{Len: 58, SHA256: sum([]byte("req")), Type: "multipart/form-data", Reason: trace.ReasonUpload,
+				Parts: []trace.Part{{Headers: []trace.Field{}, Len: 2, SHA256: sum([]byte("{}")), Reason: trace.ReasonError},
+					{Headers: []trace.Field{}, Len: 9, SHA256: sum([]byte("firmware!")), Reason: trace.ReasonUpload}}}
+			if err := w.Add(l); err != nil {
+				t.Errorf("the line is refused: %v", err)
+			}
+			got := read(t, filepath.Join(dir, trace.File))
+			if len(got.Lines) != 1 || !reflect.DeepEqual(got.Lines[0].ReqBody, l.ReqBody) {
+				t.Errorf("read back %+v", got.Lines)
+			}
+		})
 	t.Run("seq is unique, not ordered: lines complete out of arrival order", func(t *testing.T) {
 		dir := newDir(t)
 		w := create(t, dir)

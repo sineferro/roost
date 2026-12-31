@@ -46,7 +46,10 @@ func (s *Store) Relay(rules profile.CaptureRules, id string) Shown {
 		}
 		links, _ := redfish.Links(r.Body)
 		for _, l := range links {
-			if _, answered := s.Resource(bare(l.Raw)); names(l.Raw) && !answered {
+			if !names(l.Raw) {
+				continue
+			}
+			if _, answered := s.held(bare(l.Raw)); !answered {
 				return Dark
 			}
 		}

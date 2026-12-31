@@ -3,8 +3,6 @@
 package e2e_test
 
 import (
-	"encoding/json"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -81,32 +79,5 @@ func TestPaddedPartNumberKept(t *testing.T) {
 			c[2] == "BoardSerial" && (len(got) != len(part+c[1]) || !strings.HasSuffix(got, c[1])) {
 			t.Errorf("%s: the other member became %q", name, got)
 		}
-	}
-}
-
-// A map from before keeps the pseudonym that it gave a padded number, for that spelling alone.
-func TestPaddedSerialOfAMap(t *testing.T) {
-	t.Parallel()
-	const padded = "QX88RT0456      "
-	in := small(t, nil, jsonAt(sys, `{"SerialNumber": "`+padded+`", "Description": "QX88RT0456 is up"}`))
-	mapped := filepath.Join(t.TempDir(), "map")
-	first, _ := sanitized(t, in, testKey, "--emit-map", mapped)
-	old, err := identity.Pseudonyms(testKey, []identity.Original{{Class: identity.Serial, Value: padded}}, identity.Options{})
-	testkit.Must(t, err)
-	line, err := json.Marshal(map[string]string{"class": "serial", "original": padded, "pseudonym": old[0]})
-	testkit.Must(t, err)
-	file := filepath.Join(mapped, "identity-map.jsonl")
-	head, _, _ := strings.Cut(string(readFile(t, file)), "\n")
-	writtenFile(t, file, []byte(head+"\n"+string(line)+"\n"))
-	out, r := sanitized(t, in, testKey, "--map-in", mapped)
-	if r.code != 0 {
-		t.Fatalf("exit %d (%s), want 0", r.code, r.stderr)
-	}
-	body, now := decoded(t, bodyFor(t, out, sys)), decoded(t, bodyFor(t, first, sys))
-	if got := stringAt(t, body, "/SerialNumber"); got != old[0] || got == stringAt(t, now, "/SerialNumber") {
-		t.Errorf("the padded number became %q, want %q, as in the map", got, old[0])
-	}
-	if got, want := stringAt(t, body, "/Description"), stringAt(t, now, "/Description"); got != want {
-		t.Errorf("the number in a text became %q, want %q, as without a map", got, want)
 	}
 }

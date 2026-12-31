@@ -377,6 +377,7 @@ func writeTemp(t *testing.T, name, data string) string {
 type ran struct {
 	code           int
 	stdout, stderr string
+	draws          *draws
 }
 
 func (r ran) text() string { return r.stdout + r.stderr }
@@ -384,7 +385,7 @@ func (r ran) text() string { return r.stdout + r.stderr }
 // invoked runs tyto capture verify when argv names verify first, tyto record sanitize when it names a trace or
 // metrics file or output and no --in, and tyto capture sanitize otherwise, with the command line argv, as the binary
 // parses and reports it. Its error carries the exit code.
-func invoked(env config.Env, argv ...string) error {
+func invoked(ctx context.Context, env config.Env, argv ...string) error {
 	path := []string{"capture", "sanitize"}
 	switch {
 	case len(argv) > 0 && argv[0] == "verify":
@@ -394,7 +395,7 @@ func invoked(env config.Env, argv ...string) error {
 		path = []string{"record", "sanitize"}
 	}
 	root := cli.New(tyto, "", commands.Tools(), os.Environ())
-	if code := cli.Run(context.Background(), root, append(path, argv...), nil, env.Stdout, env.Stderr); code != 0 {
+	if code := cli.Run(ctx, root, append(path, argv...), nil, env.Stdout, env.Stderr); code != 0 {
 		return exit.Child(code, nil)
 	}
 	return nil
@@ -419,8 +420,9 @@ var tyto = config.Program{Name: "tyto", Env: "TYTO_"}
 func runCommand(t *testing.T, args ...string) ran {
 	t.Helper()
 	var stdout, stderr bytes.Buffer
-	err := invoked(config.Env{Stdout: &stdout, Stderr: &stderr}, fileArgs(t, args)...)
-	return ran{exit.Code(err), stdout.String(), stderr.String()}
+	ctx, d := withDraws(context.Background())
+	err := invoked(ctx, config.Env{Stdout: &stdout, Stderr: &stderr}, fileArgs(t, args)...)
+	return ran{exit.Code(err), stdout.String(), stderr.String(), d}
 }
 
 func flagValue(args []string, name string) string {
@@ -550,10 +552,11 @@ func holdsFiles(dir string, snap map[string]entry) bool {
 	return false
 }
 
-// runSanitize runs tyto capture sanitize and holds what every run keeps: the input unchanged; the output of a marked
-// input keeps its input's marker line unless it exited 0, and that of an unmarked input has none; a run with an
-// output adds nothing beside it but its report; a refusal leaves the directories of the output and the report as
-// they were, bar empty ones it made above them; a report is 0600, outside the output; a refusal never quotes the input.
+// runSanitize runs tyto capture sanitize and holds what every run keeps: the input unchanged; the output of a marked input keeps
+// its input's marker line unless it exited 0, and that of an unmarked input has none; a run with an output adds nothing beside it
+// but its report and its map, by which a clean one can be filled and filled back; a refusal leaves the directories of the output
+// and the report as they were, bar empty ones it made above them; a report is 0600, outside the output; a refusal never quotes
+// the input.
 func runSanitize(t *testing.T, args ...string) ran {
 	t.Helper()
 	in, out, report := flagValue(args, "--in"), flagValue(args, "--out"), flagValue(args, "--report")
@@ -602,13 +605,17 @@ func runSanitize(t *testing.T, args ...string) ran {
 			var added []string
 			for _, n := range entries(t, dir) {
 				p := filepath.Join(dir, n)
-				if !slices.Contains(before, n) && p != out && p != report && (r.code != 1 || p != markerAt) {
+				if !slices.Contains(before, n) &&
+					!slices.Contains([]string{out, out + mapSuffix, report}, p) && (r.code != 1 || p != markerAt) {
 					added = append(added, n)
 				}
 			}
 			if len(added) > 0 {
 				t.Errorf("exit %d: the run left %q beside its output and report", r.code, added)
 			}
+		}
+		if r.code == 0 {
+			goesRound(t, out, flagValue(args, "--trace") == "" && flagValue(args, "--metrics") == "")
 		}
 		_, err := os.Lstat(markerAt)
 		switch {
@@ -644,7 +651,7 @@ func TestMain(m *testing.M) {
 		if err := json.Unmarshal([]byte(args), &list); err != nil {
 			os.Exit(99)
 		}
-		os.Exit(exit.Code(invoked(config.Env{Stdout: os.Stdout, Stderr: os.Stderr}, list...)))
+		os.Exit(exit.Code(invoked(context.Background(), config.Env{Stdout: os.Stdout, Stderr: os.Stderr}, list...)))
 	}
 	// Every collection walks the heap profile's records, which a binary of a thousand runs grows enough to cost
 	// much of its CPU; nothing reads them unless a memory profile is asked for.
@@ -787,6 +794,8 @@ type reportFinding struct {
 	Kind    string `json:"kind"`
 	SHA256  string `json:"sha256"`
 	Context string `json:"context"`
+	Length  int    `json:"length"`
+	URL     string `json:"url"`
 	Waived  bool   `json:"waived"`
 }
 
@@ -798,6 +807,8 @@ type waiverLine struct {
 	Name    string `json:"name,omitempty"`
 	Length  int    `json:"length,omitempty"`
 	Reason  string `json:"reason"`
+	URL     string `json:"url,omitzero"`
+	None    bool   `json:"notLogin,omitzero"`
 }
 
 // waiverFor is the waiver of f's place.

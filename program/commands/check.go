@@ -17,8 +17,8 @@ import (
 
 const checkLong = `Check the data of the roost at DIR, the working directory by default: roost.yaml, every family over its
 baseline, every platform tree for each of its bundles, each sanitizer rule file against base and each family's against the
-files there, each machine, each tool file and the source directories it names, which are walked but never built or run, and
-each scenario's own shape. Of a sanitized capture only capture.json is read, for the
+files there, each machine, each rack and hall against what it names, each tool file and the source directories it names, which are
+walked but never built or run, and each scenario's own shape. Of a sanitized capture only capture.json is read, for the
 sanitizer's stamp.
 --roost or {env}ROOST may name the roost in place of DIR.
 

@@ -37,7 +37,7 @@ const (
 	// umaskEnv sets a command child's umask, in octal, before the command starts.
 	umaskEnv = "RECORD_TEST_UMASK"
 	// ipmitoolEnv makes the test binary a stand-in for ipmitool: it prints its arguments as a JSON list and exits
-	// with the variable's value, or kills itself with SIGTERM when the value is "kill".
+	// with the variable's value, or prints its process id and waits to be ended when the value is "wait".
 	ipmitoolEnv = "RECORD_TEST_IPMITOOL"
 )
 
@@ -53,9 +53,9 @@ var childSetup []func()
 var commandSetup []func()
 
 func TestMain(m *testing.M) {
-	if code, ok := os.LookupEnv(ipmitoolEnv); ok {
-		if code == "kill" {
-			_ = syscall.Kill(os.Getpid(), syscall.SIGTERM)
+	if code, ok := os.LookupEnv(ipmitoolEnv); ok && os.Getenv(commandEnv) == "" {
+		if code == "wait" {
+			fmt.Println(os.Getpid())
 			select {}
 		}
 		n, err := strconv.Atoi(code)
@@ -76,6 +76,7 @@ func TestMain(m *testing.M) {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(2)
 		}
+		_ = os.Unsetenv(commandEnv) // a program that the command runs may be this binary, as ipmitool
 		if m, ok := os.LookupEnv(umaskEnv); ok {
 			n, err := strconv.ParseUint(m, 8, 32)
 			if err != nil {

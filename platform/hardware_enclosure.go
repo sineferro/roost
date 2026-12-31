@@ -57,7 +57,6 @@ func (h *Hardware) checkEnclosure(g *signal.Graph) error {
 	}
 	draw := slices.IndexFunc(g.Signals, func(s *signal.Signal) bool { return s.ID == e.Load })
 	share, known := h.Signals[e.Share]
-	const noSignal = "a name of no signal"
 	var err error
 	switch {
 	case e.Load != "" && draw < 0:

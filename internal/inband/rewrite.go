@@ -3,7 +3,6 @@
 package inband
 
 import (
-	"cmp"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -16,6 +15,7 @@ import (
 
 	"github.com/sineferro/libhootl/hwid"
 	"github.com/sineferro/libhootl/redact/credential"
+	"github.com/sineferro/libhootl/redact/replace"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/scan"
 )
@@ -104,25 +104,14 @@ type Writer struct {
 	ips         map[string]string
 	named       map[string]string // serial numbers and names, in lower case
 	domains     map[string]string
-	patterns    map[[prefixLen]byte][]pattern
-	short       map[string]string // names too short for a pattern, which stand for themselves only as a word
+	by          *replace.Replacer // finds the serial numbers and names in a text
 }
-
-// pattern is an original as it is swept from text, in lower case.
-type pattern struct {
-	text, pseudonym string
-	// glued says it is taken where letters or digits touch it too.
-	glued bool
-}
-
-// prefixLen is how much of a pattern is looked up at each byte of a text, and so the least a pattern has.
-const prefixLen = 4
 
 // NewWriter is a writer of the pseudonyms drawn for list.
-func NewWriter(list []identity.Original, drawn []string, listed func(string) bool) *Writer {
+func NewWriter(list []identity.Original, drawn []string, listed func(string) bool) (*Writer, error) {
 	w := &Writer{placeholder: listed, macs: map[string]string{}, uuids: map[string]string{}, ids: map[string]string{},
-		ips: map[string]string{}, named: map[string]string{}, domains: map[string]string{},
-		patterns: map[[prefixLen]byte][]pattern{}, short: map[string]string{}}
+		ips: map[string]string{}, named: map[string]string{}, domains: map[string]string{}}
+	var values []replace.Value
 	for i, o := range list {
 		switch {
 		case o.Class == identity.MAC:
@@ -142,34 +131,33 @@ func NewWriter(list []identity.Original, drawn []string, listed func(string) boo
 		}
 	}
 	for i, o := range list {
-		if o.Class == identity.Name || o.Class == identity.Serial && !o.Shaped {
-			w.sweep(o, drawn[i])
+		if text, within := swept(o); text != "" {
+			values = append(values, replace.Value{Kind: string(o.Class), Text: text, Within: within,
+				Write: func(string) string { return drawn[i] }})
 		}
 	}
-	for k := range w.patterns {
-		slices.SortFunc(w.patterns[k], func(a, b pattern) int {
-			return cmp.Or(len(b.text)-len(a.text), strings.Compare(a.text, b.text))
-		})
-	}
-	return w
+	var err error
+	w.by, err = replace.New(values, replace.Options{})
+	return w, err
 }
 
-// sweep makes the patterns of a serial number or a name. A serial number that is a short number has none, nor has a short
-// name or a serial number of letters that is a word of the tools'.
-func (w *Writer) sweep(o identity.Original, pseudonym string) {
-	if o.Class == identity.Serial {
-		v := canon(o.Value)
-		if distinct(v) || strings.Trim(v, "0123456789") != "" && !outputWord(v) {
-			w.pattern(v, pseudonym, distinct(v))
+// swept is what is looked for of a serial number or a name, and whether it is replaced within a longer word too. A serial number
+// that is a short number is not looked for, nor is a short name or a serial number of letters that is a word of the tools'.
+func swept(o identity.Original) (text string, within bool) {
+	switch {
+	case o.Class == identity.Serial && !o.Shaped:
+		if v := canon(o.Value); distinct(v) || len(v) >= minText && strings.Trim(v, "0123456789") != "" && !outputWord(v) {
+			return v, distinct(v)
 		}
-		return
+	case o.Class == identity.Name:
+		// Two digits of a hexadecimal number are a revision or an address as often as a name.
+		v := lower(o.Value)
+		if len(v) >= minText ||
+			len(v) > 1 && strings.Trim(v, "0123456789") != "" && (len(v) > 2 || hwid.Hex(v) != v) && !outputWord(v) {
+			return v, distinct(v)
+		}
 	}
-	// Two digits of a hexadecimal number are a revision or an address as often as a name.
-	if v := lower(o.Value); len(v) >= prefixLen {
-		w.pattern(v, pseudonym, distinct(v))
-	} else if len(v) > 1 && strings.Trim(v, "0123456789") != "" && (len(v) > 2 || hwid.Hex(v) != v) && !outputWord(v) {
-		w.short[v] = pseudonym
-	}
+	return "", false
 }
 
 // name is the pseudonym of a serial number or a name, one with a domain that of its host and that of its domain.
@@ -195,14 +183,8 @@ func fullName(v string) (host, domain string, ok bool) {
 	return host, domain, ok && alnums(host) > 0 && strings.ContainsFunc(domain, unicode.IsLetter)
 }
 
-func (w *Writer) pattern(v, pseudonym string, glued bool) {
-	if len(v) < prefixLen {
-		return
-	}
-	v = lower(v)
-	k := [prefixLen]byte([]byte(v))
-	w.patterns[k] = append(w.patterns[k], pattern{v, pseudonym, glued})
-}
+// minText is the least characters of a serial number that is looked for, and of a name whatever it is.
+const minText = 4
 
 // minDistinct is the least characters of an original that stands in a longer word only as itself.
 const minDistinct = 6
@@ -320,96 +302,30 @@ func redacted(v string) string {
 	return credential.Redaction(len(v))
 }
 
-// span is a stretch of a text and what stands in its place.
-type span struct {
-	at, end int
-	repl    string
-}
-
-// text is v with what is a site's own by its label or its form, each original and each shape in it replaced. Where two of them
-// overlap, all that they cover is redacted.
+// text is v with what is a site's own by its label or its form, each original and each shape in it replaced.
 func (w *Writer) text(v string, k kind) string {
-	var spans []span
-	add := func(s span) {
-		i := slices.IndexFunc(spans, func(o span) bool { return s.at < o.end && o.at < s.end })
-		if i < 0 {
-			spans = append(spans, s)
-		} else if o := &spans[i]; s.at < o.at || s.end > o.end {
-			o.at, o.end = min(o.at, s.at), max(o.end, s.end)
-			o.repl = credential.Redaction(o.end - o.at)
+	// A URL goes whole, as looseIn finds it, and not first what is a login in it.
+	noLogins := func(string) []replace.Match { return nil }
+	out := w.by.Under(replace.Options{Logins: noLogins, Also: func(t string) (found []replace.Match) {
+		for _, l := range looseIn(t, k != public, w.placeholder) {
+			found = append(found, replace.Match{Start: l.at, End: l.end, Now: w.value(t[l.at:l.end])})
 		}
-	}
-	for _, l := range looseIn(v, k != public, w.placeholder) {
-		add(span{l.at, l.end, w.value(v[l.at:l.end])})
-	}
-	for _, s := range w.found(v) {
-		add(s)
-	}
-	for _, s := range shapesIn(v) {
-		repl := w.shape(v, s)
-		if k.own(v, s) && credential.Marked(repl) { // a known one is no version's
-			continue
+		for _, s := range shapesIn(t) {
+			now := w.shape(t, s)
+			if k.own(t, s) && credential.Marked(now) { // a known one is no version's
+				continue
+			}
+			found = append(found, replace.Match{Start: s.at, End: s.end, Now: now})
 		}
-		add(span{s.at, s.end, repl})
-	}
-	if len(spans) == 0 {
+		return found
+	}}).Text(v).Text
+	if out == v {
 		return v
 	}
-	slices.SortFunc(spans, func(a, b span) int { return a.at - b.at })
-	var b strings.Builder
-	last := 0
-	for _, s := range spans {
-		if s.at < last { // grown over its neighbour
-			if s.end > last {
-				b.WriteString(credential.Redaction(s.end - last))
-				last = s.end
-			}
-			continue
-		}
-		b.WriteString(v[last:s.at])
-		b.WriteString(s.repl)
-		last = s.end
-	}
-	b.WriteString(v[last:])
-	out := b.String()
 	// What was written may join what is left beside it to a run of base64, or part it from what hid an address.
 	for _, s := range slices.Backward(addressesIn(out)) {
 		if s.form == formOther || !drawnAddress(address(out[s.at:s.end])) && !k.own(out, s) {
 			out = out[:s.at] + credential.Redaction(s.end-s.at) + out[s.end:]
-		}
-	}
-	return out
-}
-
-// found are the serial numbers and names in v, from the left and the longest first.
-func (w *Writer) found(v string) []span {
-	if len(w.patterns) == 0 && len(w.short) == 0 {
-		return nil
-	}
-	var out []span
-	low := lower(v)
-	for i := 0; i < len(low); i++ {
-		if len(w.short) > 0 && (i == 0 || !alnum(low[i-1])) {
-			for n := prefixLen - 1; n > 1; n-- {
-				if end := i + n; end <= len(low) && w.short[low[i:end]] != "" && (end == len(low) || !alnum(low[end])) {
-					out = append(out, span{i, end, w.short[low[i:end]]})
-					i = end - 1
-					break
-				}
-			}
-		}
-		if i+prefixLen > len(low) {
-			continue
-		}
-		for _, p := range w.patterns[[prefixLen]byte([]byte(low[i:i+prefixLen]))] {
-			end := i + len(p.text)
-			if !strings.HasPrefix(low[i:], p.text) ||
-				!p.glued && (i > 0 && alnum(low[i-1]) || end < len(low) && alnum(low[end])) {
-				continue
-			}
-			out = append(out, span{i, end, p.pseudonym})
-			i = end - 1
-			break
 		}
 	}
 	return out

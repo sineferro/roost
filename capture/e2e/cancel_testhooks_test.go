@@ -29,6 +29,7 @@ func cancelled(t *testing.T, b *bmc, r *capture.Run, cond func([]stubbmc.Entry) 
 // TestResumeAfterCancel pins that a resource whose answer a signal cut is asked again by the resume, in its place, so
 // the whole capture is the one an uninterrupted run makes but for the cut line.
 func TestResumeAfterCancel(t *testing.T) {
+	t.Parallel()
 	const child = manager1 + "/Child"
 	rules := func() []stubbmc.Rule {
 		return append([]stubbmc.Rule{at(manager1, `{"@odata.id":"`+manager1+`","@odata.type":"#Manager.v1_0_0.Manager","C":`+
@@ -135,7 +136,11 @@ func TestResumeAfterCancel(t *testing.T) {
 				cancel()
 				close(abandon) // the DELETE waits for a second signal
 				w.finish(t)
-				wantClean(t, resumeIn(t, b, r.Out.Path, nil))
+				code := 0
+				if cut.Match.Method == "POST" {
+					code = 12 // that login may have left a session
+				}
+				wantEnded(t, resumeIn(t, b, r.Out.Path, nil), r.Out.Path, code, "complete")
 				wasRead(t, b, manager1, child)
 				if got := captureOf(t, r.Out.Path).HostState.Start; got[host1] != "On" {
 					t.Errorf("hostState.start %v, want %s On", got, host1)

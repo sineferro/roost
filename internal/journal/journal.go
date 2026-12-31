@@ -50,6 +50,9 @@ type Journal struct {
 	// SessionsDropped counts the sessions dropped from Sessions to bound it whose DELETE has not yet come
 	// back ok or gone.
 	SessionsDropped int `json:"sessionsDropped"`
+	// UnnamedLogins counts the logins sent whose answer no line holds, or that a line tells no session of: each may have
+	// left a session that no resume can name, so none deletes it, and the count never goes down for one of an earlier run.
+	UnnamedLogins int `json:"unnamedLogins,omitzero"`
 	// ScrubSalt is the capture's salt, in hex, that a resume draws the key to the earlier runs' secrets from.
 	ScrubSalt string `json:"scrubSalt,omitzero"`
 	// Secrets are, for each token the runs issued and each other credential a header gave them, oldest first, the digests
@@ -82,7 +85,7 @@ type SentProbe struct {
 }
 
 // journalKeys are the settings a journal records, by journal key: the flag name of the build that wrote it.
-var journalKeys = []string{"target", "platform", "role", "note", "auth", "family", "no-probes", "pass2", "interval",
+var journalKeys = []string{"target", "platform", "role", "note", "auth", "family", "only", "no-probes", "pass2", "interval",
 	"timeout", "max-body", "backoff-base", "backoff-cap", "retries", "error-run", "max-requests", "max-runtime",
 	"relogin-window", "latency-factor", "health-fails", "max-unhealthy", "probe-timeout", "log-pages", "log-entries",
 	"max-members", "max-links", "max-link-bytes", "pass2-delay", "pass2-changes", "state", "unit"}
@@ -146,7 +149,7 @@ func checkJournal(j Journal) error {
 	case j.Written.Location() != time.UTC:
 		return errors.New("written is not in UTC with a Z")
 	case j.Seq < 0 || j.Requests < 0 || j.RuntimeMS < 0 || j.UnhealthyMS < 0 || j.Backoff < 0 || j.ErrorRun < 0 ||
-		j.SessionsDropped < 0:
+		j.SessionsDropped < 0 || j.UnnamedLogins < 0:
 		return errors.New("a count below zero")
 	case min(j.Guards.Backoff, j.Guards.Errors, j.Guards.Latency) < 0:
 		return errors.New("a guard below zero")

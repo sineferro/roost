@@ -173,15 +173,16 @@ func (h *Hardware) holds(k statekey.Key, text string) error {
 	return refuse(values != nil && !slices.Contains(values, text), "", "a value that the choice does not have")
 }
 
-// mirrors says whether a guard can read k: a quantity, a slot of a part's firmware or of its choice, a region a chart, a link or
-// a computer has, the health of a part, an item of a computer's mailbox, or a fault that a part or a host takes.
+// mirrors says whether a guard can read k: a quantity that the hardware has, a slot of a part's firmware or of its choice, a
+// region a chart, a link or a computer has, the health of a part, or of a computer that an alarm gives one, an item of a
+// computer's mailbox, or a fault that a part or a host takes.
 func (h *Hardware) mirrors(k statekey.Key) bool {
 	p := k.Parts()
 	_, computer := h.Computers[p.Owner]
 	boots := computer && slices.Contains(h.Statechart[p.Owner].Regions, statekey.BootProgress)
 	switch p.Class {
 	case statekey.QuantityKey:
-		return true
+		return h.quantity(p.Name)
 	case statekey.SlotKey:
 		c := h.Components[p.Owner]
 		ch, chosen := c.Choices[p.Name]
@@ -202,8 +203,14 @@ func (h *Hardware) mirrors(k statekey.Key) bool {
 			return h.powered(k)
 		case statekey.BootProgress, statekey.BootProgressSince:
 			return slices.Contains(h.Statechart[p.Owner].Regions, statekey.BootProgress)
-		case statekey.HealthRegion, statekey.KeptHealth:
+		case statekey.HealthRegion:
+			return h.has(p.Owner) || computer && h.isRated(p.Owner)
+		case statekey.KeptHealth:
 			return h.has(p.Owner)
+		case statekey.Condition:
+			return h.isRated(p.Owner)
+		case statekey.HealthRollup:
+			return h.rates() && (computer || p.Owner == statekey.Unit || h.has(p.Owner))
 		case statekey.LinkSet, statekey.LinkWidth:
 			_, linked := h.Links[p.Owner]
 			return linked

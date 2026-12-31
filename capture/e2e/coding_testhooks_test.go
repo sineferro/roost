@@ -48,6 +48,7 @@ func coded(t *testing.T, coding string, plain []byte) []byte {
 // decode from its start, writes none of its bytes; that one cut short keeps what decoded; and that a body
 // decoding past the cap ends there.
 func TestCodedBodies(t *testing.T) {
+	t.Parallel()
 	const echo, child = "/redfish/v1/Echo", "/redfish/v1/Echo/Child"
 	plain := `{"@odata.id":"` + echo + `","Description":"` + password + `","Next":` + odata(child) + `}`
 	scrubbed := strings.Replace(plain, password, credential.Redaction(len(password)), 1)

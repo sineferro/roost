@@ -3,8 +3,10 @@
 package platform
 
 import (
+	"cmp"
 	"errors"
 	"io/fs"
+	"strconv"
 	"strings"
 
 	"github.com/sineferro/roost/internal/fault"
@@ -191,6 +193,7 @@ func (r *reader) document(name, kind string, data []byte, v any) error {
 	if e, ok := v.(*Emulation); ok {
 		e.defaultReady(tree)
 		e.lineOrder(tree)
+		e.unnumberedADC(tree)
 	}
 	return nil
 }
@@ -208,14 +211,37 @@ func stated(name, kind string, doc *yaml.Node) error {
 	case kind == "FirmwareSteps" && unwritten(doc, "refusal"):
 		return refusal(name, ErrMalformed, "/refusal: written null or empty")
 	case kind == "Hardware":
-		if at := emptied(doc); at != "" {
+		if at := cmp.Or(emptied(doc), hollow(yamlfile.Below(doc, "physics"), "/physics")); at != "" {
 			return refusal(name, ErrMalformed, at+": a value written empty where leaving it out is the default")
 		}
-		if err := yamlfile.NoNull(yamlfile.Below(doc, "enclosure"), "/enclosure"); err != nil {
-			return said(name, err)
+		for _, block := range []string{"enclosure", "limits", "health", "physics"} {
+			if err := yamlfile.NoNull(yamlfile.Below(doc, block), "/"+block); err != nil {
+				return said(name, err)
+			}
+		}
+	case kind == "Placement":
+		if at := unranged(doc); at != "" {
+			return refusal(name, ErrMalformed, at+": left out")
 		}
 	}
 	return nil
+}
+
+// unranged is the place of the first min or max that an entry of a placement document leaves out, which the decoder reads
+// as 0; "" where each has both.
+func unranged(doc *yaml.Node) string {
+	entries := yamlfile.Below(doc, "entries")
+	if entries == nil {
+		return ""
+	}
+	for name, place := range yamlfile.Pairs(entries) {
+		for _, key := range []string{"min", "max"} {
+			if v := yamlfile.Below(place, key); place.Kind == yaml.MappingNode && (v == nil || yamlfile.IsNull(v)) {
+				return "/entries/" + fault.Key(name.Value) + "/" + key
+			}
+		}
+	}
+	return ""
 }
 
 // emptied is the place at which a hardware document writes an empty string for a host's complete, noBoot, consolePort,
@@ -248,31 +274,62 @@ func emptied(doc *yaml.Node) string {
 	return ""
 }
 
+// hollow is the place of the first text, list or mapping at or below n, at at, that is written empty, "" for none. A part that is
+// behind no mover says so with an empty list.
+func hollow(n *yaml.Node, at string) string {
+	switch {
+	case n == nil:
+		return ""
+	case blank(n), n.Kind != yaml.ScalarNode && len(n.Content) == 0:
+		return at
+	case n.Kind == yaml.MappingNode:
+		for key, v := range yamlfile.Pairs(n) {
+			if key.Value == "behind" {
+				continue
+			}
+			if at := hollow(v, at+"/"+fault.Key(key.Value)); at != "" {
+				return at
+			}
+		}
+	case n.Kind == yaml.SequenceNode:
+		for i, v := range n.Content {
+			if at := hollow(v, at+"/"+strconv.Itoa(i)); at != "" {
+				return at
+			}
+		}
+	}
+	return ""
+}
+
 // blank says whether v is there and is an empty string.
 func blank(v *yaml.Node) bool {
 	return v != nil && v.Kind == yaml.ScalarNode && v.Tag == "!!str" && v.Value == ""
 }
 
-// nulled refuses a capability named with a null value, which would read as not named, and a null in a surface's life or for a
-// firmware update's lock, which would read as left out.
+// updateLists are the keys of a firmware update whose values may be left out and are never empty.
+var updateLists = [][]string{{"lock"}, {"requires"}, {"targetFirmware"}, {"phases", "activate", "resets"}}
+
+// nulled refuses a capability named with a null value, which would read as not named, and a null in a surface's life or for
+// one of a firmware update's lists, which would read as left out.
 func nulled(caps *yaml.Node) error {
 	if caps == nil {
 		return nil
 	}
 	for name, v := range yamlfile.Pairs(caps) {
 		at := "/capabilities/" + fault.Key(name.Value)
-		switch {
-		case yamlfile.IsNull(v), name.Value == "surface-life":
-		case name.Value == "firmware-update":
-			v, at = yamlfile.Below(v, "lock"), at+"/lock"
-			if !yamlfile.IsNull(v) {
-				continue
+		if yamlfile.IsNull(v) || name.Value == "surface-life" {
+			if err := yamlfile.NoNull(v, at); err != nil {
+				return err
 			}
-		default:
 			continue
 		}
-		if err := yamlfile.NoNull(v, at); err != nil {
-			return err
+		if name.Value != "firmware-update" {
+			continue
+		}
+		for _, list := range updateLists {
+			if held := yamlfile.Below(v, list...); yamlfile.IsNull(held) {
+				return yamlfile.NoNull(held, at+"/"+strings.Join(list, "/"))
+			}
 		}
 	}
 	return nil

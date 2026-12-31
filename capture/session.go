@@ -22,7 +22,7 @@ import (
 )
 
 // login creates the session and makes it the run's. A login that never went out ends the run as
-// whatever kept it, and one with no answer leaves the target unreachable. A session the head names,
+// whatever kept it, and one with no answer, or a 2xx cut short, leaves the target unreachable. A session the head names,
 // whole or cut short, is taken whatever ended the exchange, so the logout deletes it; a 2xx answer
 // with none the run can take, one that cannot be read, none before a signal, or none at all to a
 // login written whole, may have left one, which is reported.
@@ -30,22 +30,31 @@ func (s *state) login(ctx context.Context) *stop {
 	// Before there is a session: without the key no resume could know its token
 	s.secrets.key.Make()
 	body, _ := json.Marshal(map[string]string{"UserName": s.r.Auth.User, "Password": s.r.Auth.Password}) // strings always encode
+	before := s.j.UnnamedLogins
 	rep, st := s.do(ctx, call{phase: capdir.PhaseSession, method: "POST", target: s.collection, body: body, keep: true})
+	defer func() {
+		if s.lost == nil {
+			s.known(s.j.UnnamedLogins - before)
+		}
+	}()
 	refused := stopped(capdir.StopAuth)
+	if rep.resp == nil && !errors.Is(rep.err, wire.ErrMalformed) && !errors.Is(rep.err, wire.ErrInvalid) {
+		refused = stopped(capdir.StopUnreachable) // a 2xx cut short refused nothing, so a resume may ask again
+	}
 	head := cmp.Or(rep.resp, rep.partial)
 	switch {
 	case !rep.sent:
 		return cmp.Or(st, stopped(capdir.StopUnreachable))
 	case head == nil && st != nil:
-		return s.left(st, "no answer came before the run stopped")
+		return s.left(rep, st, "no answer came before the run stopped")
 	case !rep.answered && rep.written:
-		return s.left(stopped(capdir.StopUnreachable), "no answer came")
+		return s.left(rep, stopped(capdir.StopUnreachable), "no answer came")
 	case !rep.answered:
 		return stopped(capdir.StopUnreachable)
 	case head == nil:
-		return s.left(refused, "its answer could not be read")
+		return s.left(rep, refused, "its answer could not be read")
 	case head.Status == http.StatusUnauthorized || head.Status == http.StatusForbidden:
-		return cmp.Or(st, refused)
+		return cmp.Or(st, stopped(capdir.StopAuth)) // however its answer ended: a resume would send the password again
 	case head.Status < 200 || head.Status > 299:
 		return cmp.Or(st, stopped(capdir.StopUnreachable)) // a busy or failing BMC, which a resume can wait out
 	}
@@ -57,11 +66,11 @@ func (s *state) login(ctx context.Context) *stop {
 	}
 	switch {
 	case token == "":
-		return s.left(cmp.Or(st, refused), "its answer carries no token")
+		return s.left(rep, cmp.Or(st, refused), "its answer carries no token")
 	case s.tc.Guard.Created(path) != nil:
-		return s.left(cmp.Or(st, refused), "its answer names no session in the collection")
+		return s.left(rep, cmp.Or(st, refused), "its answer names no session in the collection")
 	}
-	s.token, s.session = token, path
+	s.token, s.session, s.served = token, path, false
 	s.took(path)
 	s.tc.Guard.SetToken(token)
 	if rep.resp == nil {
@@ -91,10 +100,31 @@ func (s *state) keyed() *stop {
 }
 
 // left records why a session a login may have made was not taken, so is reported as left on the BMC,
-// and returns st.
-func (s *state) left(st *stop, why string) *stop {
+// and returns st. With no whole answer in rep, the login's line tells nothing of it.
+func (s *state) left(rep reply, st *stop, why string) *stop {
 	s.lost = fmt.Errorf("a session the login made may be left: %s", why) // the collection is the BMC's to name
+	if rep.resp == nil {
+		s.lost = fmt.Errorf("%w, and %w", s.lost, ErrUnnamed)
+	}
 	return st
+}
+
+// ErrUnnamed is in a Summary's Logout when a session may be left that no line of the capture names, as its login's answer
+// never came.
+var ErrUnnamed = errors.New("the capture cannot name it")
+
+// unnamedBefore is the error that tells of the logins of earlier runs whose answer the capture does not hold, nil with
+// none. Every run tells of them again: a BMC ends such a session in its own time, which no run can see.
+func (s *state) unnamedBefore() error {
+	n := s.j.UnnamedLogins
+	if s.lost != nil {
+		n-- // this run's own, which logout tells of
+	}
+	if n <= 0 {
+		return nil
+	}
+	return fmt.Errorf("%d logins of earlier runs have no answer on record, so each may have left a session, and %w", n,
+		ErrUnnamed)
 }
 
 // sessionPath is the path that a login's Location names, whatever scheme, host and port it gives before it: a BMC behind a

@@ -88,11 +88,12 @@ func TestSweep(t *testing.T) {
 	out := sanitized(t, map[Tool][]byte{
 		DMIDecode: []byte("System Information\n\tSerial Number: QB7Y2231904\n\tAsset Tag: A12\n" +
 			"\tRedfish Service Hostname: marble.rack.example.net\n"),
-		LSPCI: []byte("00:01.0 B\n\tDeviceName: xqb7y2231904x A12 MARBLE marbles nodes.rack.example.net\n"),
+		LSPCI: []byte("00:01.0 B\n\tDeviceName: xqb7y2231904x A12 MARBLE marbles nodes.rack.example.net" +
+			" %20marble%20\n"),
 	})
 	line := string(out[LSPCI].Data)
 	want := regexp.MustCompile(`^00:01\.0 B\n\tDeviceName: xserial-[0-9a-f]{6}-[0-9a-f]{6}x A12 ` +
-		`host-[0-9a-f]{8} marbles <redacted:22>\n$`)
+		`host-[0-9a-f]{8} marbles <redacted:22> %20host-[0-9a-f]{8}%20\n$`)
 	if !want.MatchString(line) {
 		t.Errorf("%q", line)
 	}

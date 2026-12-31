@@ -38,7 +38,9 @@ var (
 	ErrTree   = errors.New("characterize: the platform tree or machine is not named as an id")
 	ErrExists = errors.New("characterize: a file to write is there already")
 	ErrBounds = errors.New("characterize: the files to write pass the bounds on a scaffold")
-	ErrWrite  = errors.New("characterize: a file cannot be written")
+	// ErrMany is a run over every capture of a roost that holds too many for one.
+	ErrMany  = errors.New("characterize: the roost holds more captures than a run over them all reads: name one with --capture")
+	ErrWrite = errors.New("characterize: a file cannot be written")
 	// ErrFinding is ErrReport where the verify finds a value in the capture: a leak, which refuses a run over every
 	// capture as the marker does.
 	ErrFinding = fmt.Errorf("%w: its verify finds a value the sanitizer should have taken out", ErrReport)
@@ -215,7 +217,13 @@ func verify(r *roostdir.Roost, req Request, name string) error {
 			waivers = filepath.Join(abs, filepath.FromSlash(own))
 		}
 	}
-	for _, file := range []string{req.Denylist, waivers} {
+	return verifyAt(req, name, sanitize.Output{In: filepath.Join(abs, roostdir.SanitizedDir, name), Roost: abs,
+		Denylist: req.Denylist, Waivers: waivers})
+}
+
+// verifyAt verifies the capture name, which out finds with the lists it is held to.
+func verifyAt(req Request, name string, out sanitize.Output) error {
+	for _, file := range []string{out.Denylist, out.Waivers} {
 		if file == "" {
 			continue
 		}
@@ -223,8 +231,7 @@ func verify(r *roostdir.Roost, req Request, name string) error {
 			return ErrLists
 		}
 	}
-	v, err := verifyReport(sanitize.Output{In: filepath.Join(abs, roostdir.SanitizedDir, name), Roost: abs,
-		Denylist: req.Denylist, Waivers: waivers})
+	v, err := verifyReport(out)
 	if err == nil && req.Verified != nil {
 		req.Verified(name, v)
 	}

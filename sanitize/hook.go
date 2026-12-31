@@ -5,8 +5,11 @@
 package sanitize
 
 import (
+	"context"
+
 	"github.com/sineferro/libhootl/clock"
 	"github.com/sineferro/roost/format/capdir"
+	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/trace"
 )
 
@@ -38,3 +41,6 @@ func traceCost() int64 { return trace.RunLimits.Cost }
 
 // drewKey passes a key a run drew to the tests, which may read or fix it.
 func drewKey([]byte) {}
+
+// drew passes the originals that the run of ctx collected, and their pseudonyms, to the tests.
+func drew(context.Context, []identity.Original, *plan) {}

@@ -20,7 +20,7 @@ func faultedTree(keys string) string {
 func TestLinksAndFaults(t *testing.T) {
 	t.Run("the links and the fault data are read as written", func(t *testing.T) {
 		hw := faultedTree("links: {gpu1: {width: 16, misseated: 4}, psu1: {width: 1}}\nfaults: {poweredReseat: misseat, " +
-			"conditionClearedOn: [ac-cycle, reseat], keptClearedOn: [controller-reset]}\n")
+			"conditionClearedOn: [ac-cycle, reseat], keptClearedOn: [controller-reset], keptReadings: [\"gpu*.temp\"]}\n")
 		p, err := platform.Load(tree(map[string]string{"hardware.yaml": hw}), b1)
 		if err != nil {
 			t.Fatal(err)
@@ -31,9 +31,12 @@ func TestLinksAndFaults(t *testing.T) {
 			t.Errorf("Links = %+v, want %+v", p.Hardware.Links, want)
 		}
 		want := platform.Faults{PoweredReseat: platform.ReseatMisseats, ConditionClearedOn: []string{"ac-cycle", "reseat"},
-			KeptClearedOn: []string{"controller-reset"}}
+			KeptClearedOn: []string{"controller-reset"}, KeptReadings: []string{"gpu*.temp"}}
 		if !reflect.DeepEqual(p.Hardware.Faults, want) {
 			t.Errorf("Faults = %+v, want %+v", p.Hardware.Faults, want)
+		}
+		if !p.Hardware.KeepsReading("gpu1.temp") || p.Hardware.KeepsReading("gpu1.power") {
+			t.Error("another signal than gpu1.temp keeps its reading")
 		}
 	})
 	t.Run("a tree that states neither loads with no links and every fault on its default", func(t *testing.T) {
@@ -52,6 +55,15 @@ func TestLinksAndFaults(t *testing.T) {
 	}
 }
 
+// What is no part is never out.
+func TestKeptReadingOfNoPart(t *testing.T) {
+	hw := with("hardware.yaml", "signals:\n", "faults: {keptReadings: [\"host.*\"]}\nsignals:\n  host.temp: {from: 20}\n")
+	if _, err := platform.Load(tree(map[string]string{"hardware.yaml": hw}), b1); !errors.Is(err, platform.ErrReference) ||
+		!strings.Contains(err.Error(), "/faults/keptReadings/0") {
+		t.Errorf("Load = %v, want %v at the pattern", err, platform.ErrReference)
+	}
+}
+
 var faultRefusals = []struct {
 	name, keys string
 	want       error
@@ -66,6 +78,9 @@ var faultRefusals = []struct {
 	{"an outcome of a reseat with power that is none", "faults: {poweredReseat: wobble}\n", platform.ErrMalformed},
 	{"an event no part goes through", "faults: {conditionClearedOn: [brownout]}\n", platform.ErrMalformed},
 	{"an event named twice", "faults: {keptClearedOn: [ac-cycle, ac-cycle]}\n", platform.ErrMalformed},
+	{"kept readings of a pattern that is none", "faults: {keptReadings: [\"gpu[.temp\"]}\n", platform.ErrMalformed},
+	{"kept readings of a pattern given twice", "faults: {keptReadings: [gpu1.temp, gpu1.temp]}\n", platform.ErrMalformed},
+	{"kept readings of no signal", "faults: {keptReadings: [gpu1.tempo]}\n", platform.ErrReference},
 	{"a fault key the platform does not take", "faults: {heals: [ac-cycle]}\n", platform.ErrMalformed},
 }
 

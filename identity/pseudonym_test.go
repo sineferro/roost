@@ -316,27 +316,6 @@ func TestPseudonyms(t *testing.T) {
 				}
 			}
 		})
-		t.Run("a pseudonym an earlier run gave 16 hex digits is held, and one it did not give is not", func(t *testing.T) {
-			for _, c := range []struct{ value, before, never string }{
-				{"0123456789abcdef", "1738121864joxdjd", "1738121864joxdjx"},
-				{"0x0123456789abcdef", "6z2035911761kbkzvo", "6z2035911761kbkzvx"},
-				{"naa.5000c500a1b2c3d4", "nzx.5228l862q4n6f8d1", "nzx.5228l862q4n6f8dx"},
-				{"4f:01:9b:5a:02:c4:5b:6c", "o3:h7:i2:o1:uf:ma:t9:yb", "o3:h7:i2:o1:uf:ma:t9:yx"},
-				// Hex, and another in each spelling, as each was before a GUID had one.
-				{"02:00:5e:03:00:a1:b2:c3", "5a:5a:5a:5a:87:47:9c:53", "5a:5a:5a:5a:87:47:9c:54"},
-				{"02005E0300A1B2C3", "17014F3721C9F7C5", "17014F3721C9F7C6"},
-				{"0200:5e03:00a1:b2c3", "5044:7f97:04f5:d6l4", "5044:7f97:04f5:d6l5"},
-			} {
-				v := of(identity.Serial, c.value)
-				held := func(p string) identity.Options { return identity.Options{Held: map[string]string{c.value: p}} }
-				if p := drawn(t, drawKey, held(c.before), v...)[0]; p != c.before {
-					t.Errorf("%s became %q, want the %q it had", c.value, p, c.before)
-				}
-				if p := drawn(t, drawKey, held(c.never), v...)[0]; p != plain(t, v...)[0] {
-					t.Errorf("a pseudonym this key never drew was held: %q", p)
-				}
-			}
-		})
 		t.Run("a rule's prefix is not kept on a value that lacks it", func(t *testing.T) {
 			p := plain(t, identity.Original{Class: identity.Serial, Value: "WXYZ-1234", Prefix: "ABCD-"})[0]
 			if !sameShape("WXYZ-1234", p) || strings.HasPrefix(p, "WXYZ") || strings.HasPrefix(p, "ABCD") {
@@ -1055,14 +1034,6 @@ func TestGUIDsOfMACs(t *testing.T) {
 		got := plain(t, values...)
 		if want := pseudonymOf(identity.Options{}, other); got[1] != want || got[0] == guidOf(want, "fffe", true) {
 			t.Errorf("beside a GUID the address became %s, want %s and not in the GUID, %s", got[1], want, got[0])
-		}
-		// The next run is given what this one drew of the GUID alone.
-		held := plain(t, values[0])[0]
-		if got := drawn(t, drawKey, identity.Options{Carried: 1}, values...); got[0] != held || got[1] == held[:6]+held[10:] {
-			t.Errorf("carried, the GUID became %s, want %s as before, and the new address another, %s", got[0], held, got[1])
-		}
-		if got := drawn(t, drawKey, identity.Options{Carried: 2}, values...); got[1] != pseudonymOf(identity.Options{}, other) {
-			t.Errorf("carried with the GUID, the address became %s, want what it had", got[1])
 		}
 	})
 	t.Run("one whose pseudonym is not free is drawn as another, in every spelling", func(t *testing.T) {

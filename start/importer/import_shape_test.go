@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"syscall"
 	"testing"
-	"time"
 
+	"github.com/sineferro/libhootl/testing/await"
 	"github.com/sineferro/roost/format/marker"
 	"github.com/sineferro/roost/start/importer"
 )
@@ -43,13 +43,8 @@ func TestImportShape(t *testing.T) {
 			_, _, err := importer.Import(fifo, byMarked())
 			done <- err
 		}()
-		select {
-		case err := <-done:
-			if !errors.Is(err, importer.ErrMalformed) {
-				t.Errorf("a FIFO: %v, want ErrMalformed", err)
-			}
-		case <-time.After(10 * time.Second):
-			t.Fatal("the import of a FIFO did not return")
+		if err := await.Within(t, done, "the import of a FIFO"); !errors.Is(err, importer.ErrMalformed) {
+			t.Errorf("a FIFO: %v, want ErrMalformed", err)
 		}
 	})
 }

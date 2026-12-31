@@ -19,6 +19,7 @@ func TestStopExit(t *testing.T) {
 		{capdir.StopMaxRequests, 10}, {capdir.StopMaxRuntime, 10}, {capdir.StopSignal, 10}, {capdir.StopWriteError, 10},
 		{capdir.StopMaxLinks, 10}, {capdir.StopMaxLog, 10}, {capdir.StopMaxBodies, 10}, {capdir.StopMaxLine, 10},
 		{capdir.StopUnhealthy, 10}, {capdir.StopUnhealthyTime, 10},
+		{capdir.StopSessionDropped, 10},
 		{capdir.StopUnreachable, exit.Unreachable}, {capdir.StopPin, exit.Unreachable},
 		{capdir.StopAuth, 11}, {capdir.StopPolicy, exit.Policy},
 		{"killed", exit.Internal}, {"", exit.Internal}, {"no-such-stop", exit.Internal},
@@ -27,8 +28,8 @@ func TestStopExit(t *testing.T) {
 			t.Errorf("stop %q exits %d, want %d", c.stop, got, c.want)
 		}
 	}
-	if got := len(capdir.Stops()); got != 15 {
-		t.Errorf("%d stops, want the 15 the table above gives", got)
+	if got := len(capdir.Stops()); got != 16 {
+		t.Errorf("%d stops, want the 16 the table above gives", got)
 	}
 	if ExitPartial != 10 || ExitAuth != 11 || ExitLogout != 12 {
 		t.Errorf("tool exits %d, %d, %d, want 10, 11, 12", ExitPartial, ExitAuth, ExitLogout)

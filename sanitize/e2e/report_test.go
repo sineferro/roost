@@ -378,7 +378,8 @@ func TestReport(t *testing.T) {
 		for _, e := range entries {
 			names = append(names, e.Name())
 		}
-		if want := []string{".git", ".gitignore", "sanitized", "sanitized.sanitize-report.json"}; !slices.Equal(names, want) {
+		if want := []string{".git", ".gitignore", "sanitized", "sanitized" + mapSuffix,
+			"sanitized.sanitize-report.json"}; !slices.Equal(names, want) {
 			t.Errorf("the work tree holds %q, want %q", names, want)
 		}
 		if head, err := gitOut(t, repo, "rev-parse", "-q", "--verify", "HEAD"); err == nil {
@@ -461,8 +462,8 @@ func TestReport(t *testing.T) {
 			insertMembers(t, worded, "/redfish/v1", [2]string{"PowerState", "Umbrellacorp"}, [2]string{"IndicatorLED", back})
 			deny := writeTemp(t, "deny.txt", denyWord+"\n")
 			both := writeTemp(t, "both.jsonl", waivers(append(slimPinned(t),
-				waiverLine{file, "/PowerState", 0, "denylist", "", 0, "r"},
-				waiverLine{file, "/IndicatorLED", 0, "mac", "", 0, "r"})...))
+				waiverLine{File: file, Pointer: "/PowerState", Matcher: "denylist", Reason: "r"},
+				waiverLine{File: file, Pointer: "/IndicatorLED", Matcher: "mac", Reason: "r"})...))
 			before := map[string]map[string]entry{}
 			for _, dir := range []string{filepath.Dir(worded), filepath.Dir(deny), filepath.Dir(both)} {
 				before[dir] = snapshot(t, dir)
@@ -706,7 +707,7 @@ func TestReport(t *testing.T) {
 			miss(residues[5].member, "off by pointer", func(w *waiverLine) { w.Pointer += "X" }),
 			miss(residues[6].member, "off by offset", func(w *waiverLine) { w.Offset++ }),
 			miss(residues[7].member, "off by matcher", func(w *waiverLine) { w.Matcher += "x" }),
-			{"capture.json", "/nothing", 0, "mac", "", 0, "matches nothing"},
+			{File: "capture.json", Pointer: "/nothing", Offset: 0, Matcher: "mac", Reason: "matches nothing"},
 		}
 		out, r := sanitized(t, in, testKey, "--denylist", deny, "--waivers",
 			writeTemp(t, "waivers.jsonl", waivers(append(lines, misses...)...)))

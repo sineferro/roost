@@ -12,6 +12,7 @@
   "fan3-failed"
  ],
  "unit": "u1",
+ "only": ["/redfish/v1/Systems/*/LogServices"],
  "auth": "",
  "family": "",
  "tls": {

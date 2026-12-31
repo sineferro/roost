@@ -230,3 +230,16 @@ func TestScaffoldSaysRelays(t *testing.T) {
 		}
 	})
 }
+
+// A scaffold says of a system whose power state is neither on nor off that the tree does not bind it.
+func TestScaffoldSaysAnUnboundSystem(t *testing.T) {
+	t.Parallel()
+	dir := authortest.Empty(t)
+	authortest.CaptureOf(t, dir, machines.Crafted(t, authortest.PowerOf("PoweringOn")), "plain", "cap")
+	var stdout, stderr bytes.Buffer
+	code := program([]string{"scaffold", "--roost", dir, "--capture", "cap", "--platform", "scaf"}, &stdout, &stderr)
+	want := "roost scaffold: the tree does not bind the power of /redfish/v1/Systems/1: its power state is neither On nor Off\n"
+	if code != 0 || stderr.String() != want {
+		t.Errorf("scaffold exited %d, saying %q, want %q", code, stderr.String(), want)
+	}
+}

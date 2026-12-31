@@ -69,7 +69,7 @@ func TestHostInstall(t *testing.T) {
 	})
 	t.Run("a computer that shows no boot progress has none", func(t *testing.T) {
 		hw := strings.Replace(installing("{"+whole+"}", kept), "regions: [power, boot-progress]", "regions: [power]", 1)
-		_, err := platform.Load(tree(map[string]string{"hardware.yaml": hw}), b1)
+		_, err := platform.Load(tree(map[string]string{"hardware.yaml": hw, "topology.yaml": answering}), b1)
 		if !errors.Is(err, platform.ErrReference) || !strings.HasSuffix(err.Error(),
 			"/hosts/host/install: an install of a computer whose chart has no boot-progress region") {
 			t.Errorf("Load = %v, want it refused", err)

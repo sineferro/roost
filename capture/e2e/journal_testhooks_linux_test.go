@@ -14,8 +14,8 @@ import (
 )
 
 func init() {
-	journalRenames = append(journalRenames, trip{"the journal is renamed into place, once at the start and after each line",
-		inBubble(func(t *testing.T) {
+	journalRenames = append(journalRenames, trip{
+		"the journal is renamed into place, once at the start, before a login and after each line", inBubble(func(t *testing.T) {
 			b := serve(t, nil)
 			r := killable(t, b)
 			seen := journalEvents(t, r.Out.Path)
@@ -30,9 +30,9 @@ func init() {
 					t.Errorf("the journal was written in place: inotify mask %#x", m)
 				}
 			}
-			if moved != len(wholeRun(session1))+1 {
-				t.Errorf("the journal was replaced %d times, want once at the start and once after each line, %d", moved,
-					len(wholeRun(session1))+1)
+			if moved != len(wholeRun(session1))+2 {
+				t.Errorf("the journal was replaced %d times, want once at the start, before the login and after each line, %d",
+					moved, len(wholeRun(session1))+2)
 			}
 		})})
 }

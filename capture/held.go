@@ -17,6 +17,7 @@ type heldBack struct {
 	sent    []*exchange
 	drop    bool   // their bodies are dropped, not written: a token the run refused may be in them
 	session string // the one a held login made
+	known   int    // the held logins, one at most, whose outcome tells what became of their session
 }
 
 // commit writes the requests do held, in order, and holds no more: their body files and lines, the journal
@@ -39,6 +40,8 @@ func (s *state) commit() (*capdir.Body, bool) {
 		s.took(s.held.session)
 		s.held.session = ""
 	}
+	s.j.UnnamedLogins -= s.held.known
+	s.held.known = 0
 	return first, shorter
 }
 

@@ -46,6 +46,9 @@ type Capture struct {
 	Runs       []Run     `json:"runs,omitzero"`   // every run, once the capture was resumed
 	States     []string  `json:"states,omitzero"` // the named states the operator says the capture shows
 	Unit       string    `json:"unit,omitempty"`  // the opaque label of the unit the capture is of
+	// Only are the paths the run was held to, a * in one standing for any one segment: what lies elsewhere was not read, and
+	// the BMC may have it. None is a capture of the whole service.
+	Only []string `json:"only,omitzero"`
 	// Sanitized is the sanitizer's stamp, which Stamp alone writes; nil in a raw capture, and in one that a build before the
 	// stamp sanitized.
 	Sanitized *Sanitized `json:"sanitized,omitzero"`

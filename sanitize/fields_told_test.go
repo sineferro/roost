@@ -3,6 +3,7 @@
 package sanitize
 
 import (
+	"github.com/sineferro/libhootl/redact/replace"
 	"slices"
 	"strings"
 	"testing"
@@ -29,7 +30,15 @@ func TestToldSerials(t *testing.T) {
 		"<SerialNumber>RVB2K9Q7741</SerialNumber>":       {"RVB2K9Q7741"},
 		`{\"SerialNumber\":\"RVB2K9Q7741\"} ok`:          {"RVB2K9Q7741"},
 
+		"service tag 7RV2K93 is out of warranty": {"7RV2K93"},
+		"The Service Tag 7RV2K93, bay 2":         {"7RV2K93"},
+
 		"Serial over LAN started at 115200":           nil,
+		"serial 7RV2K93 seen":                         nil, // too short with nothing but a blank
+		"service tag 7rv2k93 seen":                    nil,
+		"service tag 7RV2K9 seen":                     nil,
+		"service tag 7741200 seen":                    nil,
+		"service tag CHANGED by the operator":         nil,
 		"serial: 115200n8, console=ttyS0,115200":      nil,
 		"Serial number: not specified":                nil,
 		"serial number changed":                       nil,
@@ -96,14 +105,14 @@ func TestPairsOfLongLines(t *testing.T) {
 
 // Of a text swept already, the places after a redaction move with it, and those in it go.
 func TestWithoutPairsMovesPlaces(t *testing.T) {
-	r := swept{text: "password=rv-Pass-4471 at=192.0.2.7", pseudo: [][2]int{{9, 12}, {25, 34}},
+	r := swept{text: "password=rv-Pass-4471 at=192.0.2.7", found: []replace.Found{{Start: 9, End: 12}, {Start: 25, End: 34}},
 		places: []leftover{{text: "Pass", at: 12}, {text: "192.0.2.7", at: 25}}}.withoutPairs()
 	want := "password=" + redaction(12) + " at=192.0.2.7"
 	at := len(want) - len("192.0.2.7")
 	if len(r.places) != 1 || r.places[0].at != at {
 		t.Errorf("originals are left at %+v, want one at %d", r.places, at)
 	}
-	if r.text != want || r.redacted != 1 || !slices.Equal(r.pseudo, [][2]int{{at, len(want)}}) {
-		t.Errorf("got %q, %d redacted, pseudonyms at %v; want %q and one at %d", r.text, r.redacted, r.pseudo, want, at)
+	if r.text != want || r.redacted != 1 || !slices.Equal(r.spans(), [][2]int{{at, len(want)}}) {
+		t.Errorf("got %q, %d redacted, pseudonyms at %v; want %q and one at %d", r.text, r.redacted, r.spans(), want, at)
 	}
 }

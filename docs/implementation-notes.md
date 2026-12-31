@@ -107,6 +107,10 @@ sanitize did.
 sessions still open on the BMC. It never holds a credential, only a digest by which a run knows one again. A resume takes the
 directory's lock, holds the target to the recorded one, and refuses a capture of another build.
 
+A login is counted in the journal before it is sent, at the cost of one more journal, synced and renamed, for each login. Until
+its answer is in a line, a kill would leave a session on the BMC that nothing tells of. The count of an earlier run never goes
+down, as no run can see such a session end.
+
 **Why.** The order of a crawl and what it skips are decided by the code. Two builds in one capture would give a directory that
 neither would have written.
 

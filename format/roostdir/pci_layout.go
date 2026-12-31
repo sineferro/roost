@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 
+	"github.com/sineferro/libhootl/files/wholefile"
 	"go.yaml.in/yaml/v3"
 
 	"github.com/sineferro/roost/format/naming"
@@ -91,21 +92,9 @@ func put(root *os.Root, name string, body []byte, replace bool) error {
 	if err := root.MkdirAll(path.Dir(name), 0o750); err != nil {
 		return err
 	}
-	beside := path.Dir(name) + "/." + path.Base(name) + ".new"
-	f, err := root.OpenFile(beside, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o640)
-	if err != nil {
-		return err
+	in := wholefile.NewIn
+	if replace {
+		in = wholefile.ReplaceIn
 	}
-	_, err = f.Write(body)
-	if err == nil {
-		err = f.Sync()
-	}
-	if err = errors.Join(err, f.Close()); err == nil && replace {
-		if err = root.Rename(beside, name); err == nil {
-			return nil
-		}
-	} else if err == nil {
-		err = root.Link(beside, name)
-	}
-	return errors.Join(err, root.Remove(beside))
+	return in(root, name, func(f *os.File) error { _, err := f.Write(body); return err })
 }

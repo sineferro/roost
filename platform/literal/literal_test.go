@@ -35,6 +35,8 @@ func TestNumber(t *testing.T) {
 		{"a literal that is no number is not written", `"abc"`, "1", profile.AsCaptured, "", false},
 		{"a lone quote is not written", `"`, "1", profile.AsCaptured, "", false},
 		{"a reading that is no plain decimal is not written", "44", "9e401", profile.AsCaptured, "", false},
+		{"a quoted literal in exponent form is not written", `"2.5e+1"`, "12", profile.AsCaptured, "", false},
+		{"nor is one as an integer string", "2.5e+1", "12", profile.IntString, "", false},
 		{"a negative zero is written without its sign", "-0.4", "-0.0", profile.AsCaptured, "0.0", true},
 	} {
 		t.Run(c.what, func(t *testing.T) {
@@ -102,6 +104,7 @@ func TestPlain(t *testing.T) {
 		{"-0.0e+00", "", false},
 		{"1e401", "", false},
 		{"1e99999999999999999999", "", false},
+		{"1e-401", "", false},
 		{"25", "", false},
 		{"null", "", false},
 		{`"2.5e+01"`, "", false},
@@ -110,6 +113,15 @@ func TestPlain(t *testing.T) {
 	} {
 		if got, ok := Plain(c.lit); got != c.want || ok != c.ok {
 			t.Errorf("Plain(%q) = %q, %v; want %q, %v", c.lit, got, ok, c.want, c.ok)
+		}
+	}
+}
+
+// A reading has one sign to its exponent at most.
+func TestNumberOfTwoSigns(t *testing.T) {
+	for _, v := range []string{"1e++5", "1e+-5", "1e-+5", "1e--5"} {
+		if got, ok := Number(profile.AsCaptured, []byte("44"), v); ok {
+			t.Errorf("%s is written as %q, want it refused as no number", v, got)
 		}
 	}
 }

@@ -1,0 +1,21 @@
+# The formats this package reads: each file, the keys of the types it decodes into, the forms of the types that
+# decode themselves, the free nodes, and the closed word lists its checks hold. A test holds it to the code.
+# Rewrite it with: go test -tags testhooks -run '^TestRoostSchema$' -update
+
+file series.yaml kind Series reader yaml type seriesfile.Series
+
+type seriesfile.Capture
+  act string omitempty
+  dir string
+  fault string omitempty
+  of string omitempty
+  round int omitempty
+  signal string omitempty
+  step int omitempty
+  trouble string omitempty
+  value string omitempty
+
+type seriesfile.Series
+  apiVersion string
+  captures []seriesfile.Capture
+  kind string

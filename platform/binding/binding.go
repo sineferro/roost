@@ -17,6 +17,9 @@ import (
 var (
 	ErrRow      = errors.New("is not in the row grammar")
 	ErrTooLarge = errors.New("is over the bound")
+	// ErrTwoWays is of a pattern alone.
+	ErrTwoWays = errors.New("can be read in two ways: a hole for a number needs a character that is neither a digit nor a dot " +
+		"after it, before the next hole, where another number follows")
 )
 
 // MaxText is the most bytes of a row's place and of its source, as written and as expanded. A place has at most maxHoles holes.
@@ -25,10 +28,12 @@ const (
 	maxHoles = 8
 )
 
-// The prefixes of a source that shows a component's presence, and of one that shows a quantity.
+// The prefixes of a source that shows a component's presence, of one that shows a quantity, and of one that shows the health that
+// the limits of a signal, which it names, give the signal's own sensor.
 const (
 	PartPrefix     = "c:"
 	QuantityPrefix = "q:"
+	LimitPrefix    = "l:"
 )
 
 // Form is how a row writes its value.
@@ -52,13 +57,24 @@ var (
 	Transforms = []Transform{Floor}
 )
 
-// Segment is one segment of a template: literal text, a hole that binds the text between Pre and Post, or a selector that
+// Segment is one segment of a template: literal text, a hole that binds the text between Pre and Post, which is a number unless
+// the hole takes Any text, or a selector that
 // binds the index of the array member whose string member Prop equals Value. A pointer's literal text and Prop are as the
 // pointer escapes them; Value is the string itself.
 type Segment struct {
 	Pre, Hole, Post string
 	Prop, Value     string
-	Selector        bool
+	Any, Selector   bool
+}
+
+// Takes says whether the hole of s takes text.
+func (s Segment) Takes(text string) bool { return text != "" && (s.Any || isNumber(text)) }
+
+// isNumber says whether s is digits, or digits with one point and digits after it.
+func isNumber(s string) bool {
+	whole, part, pointed := strings.Cut(s, ".")
+	digits := func(s string) bool { return s != "" && strings.Trim(s, "0123456789") == "" }
+	return digits(whole) && (!pointed || digits(part))
 }
 
 // Place is the place of a row: the templates of a path and of a pointer.
@@ -75,6 +91,28 @@ func (p Place) Holes() []string {
 		}
 	}
 	return names
+}
+
+// PatternOf is source, that of a row at p, as a pattern of the sources that the row may have.
+func (p Place) PatternOf(source string) string {
+	for _, s := range slices.Concat(p.Path, p.Pointer) {
+		if s.Any {
+			source = strings.ReplaceAll(source, "{"+s.Hole+"}", "{"+s.Hole+"*}")
+		}
+	}
+	return source
+}
+
+// sameKind says whether each hole that segs have twice takes the same kind of text both times.
+func sameKind(segs []Segment) bool {
+	any := map[string]bool{}
+	for _, s := range segs {
+		if was, twice := any[s.Hole]; s.Hole != "" && twice && was != s.Any {
+			return false
+		}
+		any[s.Hole] = s.Any
+	}
+	return true
 }
 
 // ParsePlace reads a row's place, "<path>#<pointer>".
@@ -97,6 +135,9 @@ func ParsePlace(at string) (Place, error) {
 	if len(p.Holes()) > maxHoles {
 		return Place{}, ErrTooLarge
 	}
+	if !sameKind(slices.Concat(p.Path, p.Pointer)) {
+		return Place{}, ErrRow
+	}
 	return p, nil
 }
 
@@ -107,7 +148,7 @@ func ParseSource(source string, holes []string) ([]Segment, error) {
 		return nil, ErrTooLarge
 	}
 	prefix := ""
-	for _, p := range []string{QuantityPrefix, PartPrefix} {
+	for _, p := range []string{QuantityPrefix, PartPrefix, LimitPrefix} {
 		if strings.HasPrefix(source, p) {
 			prefix = p
 		}
@@ -135,11 +176,22 @@ func ParseSource(source string, holes []string) ([]Segment, error) {
 // keyStart is the owner that a key other than a quantity's starts with.
 var keyStart = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*\.`)
 
-// IsSource says whether text, with no hole left in it, is a source: a component's presence, or a key of the machine within
-// the characters that a hole may write.
+// LimitedSignal is the signal whose limits' health a source shows, and whether it shows one.
+func LimitedSignal(source string) (string, bool) {
+	signal, ok := strings.CutPrefix(source, LimitPrefix)
+	return signal, ok
+}
+
+// IsSource says whether text, with no hole left in it, is a source: a component's presence, the health of a signal's limits, or a
+// key of the machine within the characters that a hole may write. That one limit is passed is no source, as its key has no text
+// while it is not.
 func IsSource(text string) bool {
 	if part, ok := strings.CutPrefix(text, PartPrefix); ok {
 		return statekey.IsName(part)
+	}
+	if signal, ok := LimitedSignal(text); ok {
+		_, _, one := statekey.CutLimit(signal)
+		return signal != "" && !one && statekey.IsHoleText(signal)
 	}
 	k, err := statekey.Parse(text)
 	return err == nil && (k.Class() == statekey.QuantityKey || statekey.IsHoleText(text))
@@ -189,10 +241,11 @@ func parseSegment(s string, pointer bool) (Segment, bool) {
 		return Segment{Pre: s}, true
 	}
 	i, j := strings.IndexByte(s, '{'), strings.IndexByte(s, '}')
-	if open != 1 || shut != 1 || j < i || !holeName(s[i+1:j]) || strings.Contains(s, `"`) {
+	if open != 1 || shut != 1 || j < i || strings.Contains(s, `"`) {
 		return Segment{}, false
 	}
-	return Segment{Pre: s[:i], Hole: s[i+1 : j], Post: s[j+1:]}, true
+	name, any := strings.CutSuffix(s[i+1:j], "*")
+	return Segment{Pre: s[:i], Hole: name, Post: s[j+1:], Any: any}, holeName(name)
 }
 
 // holeName says whether s names a hole: a lower-case letter, then up to 15 lower-case letters or digits.

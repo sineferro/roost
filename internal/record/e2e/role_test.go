@@ -302,6 +302,27 @@ func TestRoleRead(t *testing.T) {
 			t.Errorf("over the cap: %d of %d stored, truncated %v; want it cut at the cap", b.Stored, b.Len, b.Truncated)
 		}
 	})
+	t.Run("a member's answer over the size cap gives no role, and the next member is read on another connection",
+		func(t *testing.T) {
+			head := `{"UserName":"` + acctUser + `","RoleId":"Hostile","Pad":"`
+			over := head + strings.Repeat("p", record.MaxRoleBody+1-len(head)-2) + `"}`
+			r := newRig(t, authScript(accounts(accountsPath+"/1", accountsPath+"/2"),
+				answer("GET", accountsPath+"/1", 200, over, jsonType), account(accountsPath+"/2", acctUser, acctRole)), nil)
+			if status, _ := login(t, r, acctUser, acctPassword); status != 201 {
+				t.Fatalf("the create: %d", status)
+			}
+			r.bmc.readEnded(t, accountsPath+"/2")
+			tr := r.finish()
+			wantReads(t, r.bmc.Log(), accountsPath+"/1", accountsPath+"/2")
+			wantRole(t, tr, acctRole)
+			var conns []int
+			for _, l := range proxyLines(tr) {
+				conns = append(conns, l.Conn)
+			}
+			if len(conns) != 3 || conns[0] != conns[1] || conns[1] == conns[2] {
+				t.Errorf("the reads came on the connections %v; want that of the answer over the cap dropped", conns)
+			}
+		})
 	t.Run("members that are not one plain segment under the collection, and its next link, are never followed",
 		func(t *testing.T) {
 			hostile := []string{"https://other.example" + accountsPath + "/1", "//other.example" + accountsPath + "/1",

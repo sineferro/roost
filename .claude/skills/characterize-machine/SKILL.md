@@ -69,6 +69,6 @@ a capability gap taken to tyto.
 
 ## Rules that bind
 
-- Captures, identity maps and keys stay in the roost and on this machine: never in this repository, never committed, never
-  uploaded. Read `CLAUDE.md`'s raw-data rules first.
+- Captures and keys stay in the roost and on this machine: never in this repository, never committed, never uploaded. Read
+  `CLAUDE.md`'s raw-data rules first.
 - Nothing in this repository names the machine, its vendor, its serials or its site. The roost holds that.

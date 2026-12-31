@@ -47,6 +47,7 @@ func withRelogin(ordinal int, second stubbmc.Rule, more ...stubbmc.Rule) func(*s
 }
 
 func TestLoginBroken(t *testing.T) {
+	t.Parallel()
 	t.Run("a signal after the login's head: the session taken, deleted, the run stopped on the signal",
 		inBubble(func(t *testing.T) {
 			b := serve(t, scripted(session1, stalled(loginHead(session1, `{"a":1}`))))
@@ -101,6 +102,20 @@ func TestLoginBroken(t *testing.T) {
 		}
 	})
 
+	t.Run("a refusal cut short in its head ends the capture, so that no resume sends the password again", func(t *testing.T) {
+		for _, status := range []int{401, 403} {
+			refusal := answer("POST", coll, 0, status, []wire.Header{{Name: "Content-Length", Value: "2"}}, "{}")
+			refusal.Fault = stubbmc.FaultCloseInHead
+			b := serve(t, scripted(session1, refusal))
+			r, _ := newRun(t, b)
+			res := complete(t, r)
+			wantEnded(t, res, r.Out.Path, 11, "auth")
+			if _, err := os.Lstat(filepath.Join(r.Out.Path, "journal")); err == nil || !res.sum.Ended {
+				t.Errorf("%d: ended %v, journal: %v; want no resume possible", status, res.sum.Ended, err)
+			}
+		}
+	})
+
 	t.Run("a signal before the login is written: logout none", func(t *testing.T) {
 		b := serve(t, scripted(session1, answerThenClose("/redfish/v1/")))
 		r, d := newRun(t, b)
@@ -135,7 +150,7 @@ func TestLoginBroken(t *testing.T) {
 		b := serve(t, scripted(session1, cut))
 		r, _ := newRun(t, b)
 		res := complete(t, r)
-		wantEnded(t, res, r.Out.Path, 11, "auth")
+		wantEnded(t, res, r.Out.Path, 3, "unreachable")
 		onlyRequests(t, b, getReq("/redfish/v1/"), postReq(coll), deleteReq(session1))
 		if logout := captureOf(t, r.Out.Path).Logout; logout != "ok" || res.sum.Logout != nil {
 			t.Errorf("logout %q, %v; want ok", logout, res.sum.Logout)
@@ -153,7 +168,7 @@ func TestLoginBroken(t *testing.T) {
 			word   string
 		}{
 			"then a signal":  {true, 10, "signal", "cancelled"},
-			"to the timeout": {false, 11, "auth", "timeout"},
+			"to the timeout": {false, 3, "unreachable", "timeout"},
 		} {
 			t.Run(name+": the session taken and deleted", inBubble(func(t *testing.T) {
 				stall := delayed(loginHead(session1, "{}"), time.Second)

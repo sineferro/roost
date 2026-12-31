@@ -28,7 +28,6 @@ var (
 	KindFamily   = NewKind("family", "the capture's family is not among the profiles", exit.Policy)
 	KindRelays   = NewKind("relays", "the family's profile relays a controller the node does not serve, or none the "+
 		"capture relays", exit.Policy)
-	KindJoin   = NewKind("join", "a join's readiness needs a host that boots", exit.Policy)
 	KindLimits = NewKind("limits", "the family's profile has a negative limit, or a surface trigger or load step "+
 		"waits for more connections or sessions than it allows", exit.Policy)
 	KindModel = NewKind("model", "the platform cannot model the capture", exit.Policy)

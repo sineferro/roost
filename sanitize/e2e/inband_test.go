@@ -128,17 +128,6 @@ func TestInband(t *testing.T) {
 			t.Errorf("waived: exit %d (%q)", r.code, r.stderr)
 		}
 	})
-	t.Run("a machine's identity map carries its pseudonyms into a later run with the same key", func(t *testing.T) {
-		m := filepath.Join(t.TempDir(), "map")
-		first, _ := sanitized(t, inbandDir(t), testKey, "--emit-map", m)
-		later := ipmiDir(t, map[string]string{"lspci": "00:01.0 Bridge: board QB7Y2231904\n"})
-		out, r := sanitized(t, later, testKey, "--map-in", m)
-		serial := regexp.MustCompile(`serial-[0-9a-f]{6}-[0-9a-f]{6}`)
-		a, b := serial.Find(outputFiles(t, first)["dmidecode"]), serial.Find(outputFiles(t, out)["lspci"])
-		if r.code != 0 || len(a) == 0 || !slices.Equal(a, b) {
-			t.Errorf("exit %d, %q then %q", r.code, a, b)
-		}
-	})
 	t.Run("refusals quote nothing of the input and leave nothing", func(t *testing.T) {
 		in, key := inbandDir(t), keyFile(t, testKey)
 		writtenFile(t, filepath.Join(in, "other"), []byte("marble\n"))

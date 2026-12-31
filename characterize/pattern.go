@@ -72,26 +72,25 @@ func fitted(src profile.Source, names []string) (string, string) {
 		if err != nil {
 			return false
 		}
-		var first string
+		levels := make([]string, len(names))
 		for i, n := range names {
 			_, _, level, ok := rule.Cut(n)
-			switch {
-			case !ok || level == "":
-				return false
-			case unitsWord(level):
-				why = unitsOwn
-				return false
-			case cut && level != versions[i]:
-				return false
-			case versions != nil && i > 0 && (level == first) != (versions[i] == versions[0]):
-				return false
-			case versions == nil && i > 0 && level != first:
-				why = differs
+			if !ok || level == "" {
 				return false
 			}
-			if i == 0 {
-				first = level
-			}
+			levels[i] = level
+		}
+		switch {
+		case slices.ContainsFunc(levels, unitsWord):
+			why = unitsOwn
+			return false
+		case cut:
+			return slices.Equal(levels, versions)
+		case versions != nil:
+			return sameParting(levels, versions)
+		case slices.ContainsFunc(levels, func(l string) bool { return l != levels[0] }):
+			why = differs
+			return false
 		}
 		return true
 	}
@@ -207,14 +206,25 @@ func differing(names []string) (versions []string, cut bool, why string) {
 		prefix = w[k][:m[2]]
 		runs = append(runs, w[k][m[2]:m[3]])
 	}
-	for i := range runs {
-		for j := range i {
-			if (runs[i] == runs[j]) != (whole[i] == whole[j]) {
-				return whole, false, ""
-			}
-		}
+	if !sameParting(runs, whole) {
+		return whole, false, ""
 	}
 	return runs, !slices.Equal(runs, whole), ""
+}
+
+// sameParting says whether a and b, of one length, tell the same places apart: any two are alike in a where they are in b.
+func sameParting(a, b []string) bool {
+	ofA, ofB := map[string]string{}, map[string]string{}
+	for i := range a {
+		if v, ok := ofA[a[i]]; ok && v != b[i] {
+			return false
+		}
+		if v, ok := ofB[b[i]]; ok && v != a[i] {
+			return false
+		}
+		ofA[a[i]], ofB[b[i]] = b[i], a[i]
+	}
+	return true
 }
 
 // nthWord is the pattern whose version is word k of a name, counted from 0.

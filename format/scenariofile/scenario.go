@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -486,7 +487,10 @@ func ReadWithin(data []byte, shared *yamlfile.Reader) (*Scenario, error) {
 	var doc *yaml.Node
 	err := y.Document(data, "Scenario", &s, func(is *yaml.Node) error {
 		doc = is
-		return checksFit(doc)
+		if err := checksFit(doc); err != nil {
+			return err
+		}
+		return nullData(doc)
 	})
 	if err == nil && shared != nil {
 		err = shared.Charge(maxNodes - y.NodesLeft())
@@ -499,6 +503,20 @@ func ReadWithin(data []byte, shared *yamlfile.Reader) (*Scenario, error) {
 		return nil, yamlfile.Refused(ErrInvalid, err, data)
 	}
 	return &s, nil
+}
+
+// nullData refuses a client's data that is written as null, which the decoder leaves as one not written.
+func nullData(doc *yaml.Node) error {
+	steps := yamlfile.Below(doc, "steps")
+	if steps == nil {
+		return nil
+	}
+	for i, n := range steps.Content {
+		if data := yamlfile.Below(n, "client", "data"); yamlfile.IsNull(data) {
+			return yamlfile.NoNull(data, "/steps/"+strconv.Itoa(i)+"/client/data")
+		}
+	}
+	return nil
 }
 
 // nullBodies marks as written the body of each request of s that doc writes as null, which the decoder leaves as one not

@@ -5,6 +5,7 @@
 package e2e_test
 
 import (
+	"context"
 	"testing"
 
 	"github.com/sineferro/roost/format/capdir"
@@ -27,5 +28,26 @@ func lowerVolatile(t testing.TB, n int64) {
 			t.Errorf("the %s is read with volatile.json bounded to %d bytes, want %d", at, b.Volatile, volatileCap)
 		}
 		b.Volatile = n
+	})
+}
+
+type drawsKey struct{}
+
+// withDraws is ctx for a run, and what the run will have drawn.
+func withDraws(ctx context.Context) (context.Context, *draws) {
+	d := &draws{}
+	return context.WithValue(ctx, drawsKey{}, d), d
+}
+
+func init() {
+	sanitize.OnDrawn(func(ctx context.Context, all []sanitize.Drawn) {
+		d, ok := ctx.Value(drawsKey{}).(*draws)
+		if !ok {
+			return
+		}
+		d.drew, d.all = true, nil
+		for _, x := range all {
+			d.all = append(d.all, drawnFor{string(x.Class), x.Value, x.Pseudonym, x.Shaped, x.Word, x.Image})
+		}
 	})
 }

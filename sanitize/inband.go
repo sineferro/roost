@@ -187,7 +187,7 @@ func placeholders(set *rules.Set) func(string) bool {
 	return func(v string) bool { return set.Skip(identity.UUID, v) }
 }
 
-// inband collects the originals of the files. Those of a carried map are known already.
+// inband collects the originals of the files.
 func (c *collector) inband(ctx context.Context, files []inbandFile) error {
 	from := &inband.Collector{Placeholder: placeholders(c.set)}
 	for _, f := range files {
@@ -208,7 +208,10 @@ func (c *collector) inband(ctx context.Context, files []inbandFile) error {
 
 // writeInband writes each file to dir under its tool's name, and tells of what no reader knew.
 func (j *job) writeInband(dir string) ([]inbandFile, error) {
-	w := inband.NewWriter(j.c.list, j.plan.drawn, placeholders(j.set))
+	w, err := inband.NewWriter(j.c.list, j.plan.drawn, placeholders(j.set))
+	if err != nil {
+		return nil, err
+	}
 	var out []inbandFile
 	for _, f := range j.inband {
 		if err := stopped(j.ctx); err != nil {

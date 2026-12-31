@@ -101,13 +101,12 @@ func readKey(path string) ([]byte, error) {
 	return key, nil
 }
 
-// input is the input a run names, read: where it is, what form it is in, the options that shape the run, and the
-// identity map it carries in.
+// input is the input a run names, read: where it is, what form it is in, and the options that shape
+// the run.
 type input struct {
 	options
 	abs, resolved string
 	form          form
-	carried       []mapLine
 }
 
 // options are the key, the rule set and the lists a run reads before anything else of its own.
@@ -148,22 +147,7 @@ func readOptions(s *settings) (*options, error) {
 	return &options{key: key, set: set, deny: deny, waivers: waivers}, nil
 }
 
-// readCarried reads the identity map --map-in names, if any, made with the key.
-func readCarried(s *settings, key []byte) ([]mapLine, error) {
-	if s.MapIn == "" {
-		return nil, nil
-	}
-	carried, err := readMap(s.MapIn, key)
-	switch {
-	case errors.Is(err, errMapVersion), errors.Is(err, errMapScheme), errors.Is(err, errMapKey):
-		return nil, exit.Usagef("%v", err)
-	case err != nil:
-		return nil, exit.Usagef("the identity map is not usable")
-	}
-	return carried, nil
-}
-
-// readInput resolves --in, detects its form and reads the options, unless the caller has them, and the identity map.
+// readInput resolves --in, detects its form and reads the options, unless the caller has them.
 func readInput(s *settings, o *options) (*input, error) {
 	abs, err := filepath.Abs(s.in)
 	if err != nil {
@@ -190,11 +174,7 @@ func readInput(s *settings, o *options) (*input, error) {
 	if frm == formInband && (s.Trace != "" || s.Metrics != "") {
 		return nil, exit.Usagef("--trace and --metrics are of a capture, and not of in-band output")
 	}
-	carried, err := readCarried(s, o.key)
-	if err != nil {
-		return nil, err
-	}
-	return &input{options: *o, abs: abs, resolved: inR, form: frm, carried: carried}, nil
+	return &input{options: *o, abs: abs, resolved: inR, form: frm}, nil
 }
 
 var formatNames = map[string]bool{"UNSANITIZED": true, "capture.json": true, "requests.jsonl": true, "links.jsonl": true,

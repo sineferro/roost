@@ -13,6 +13,7 @@ import (
 	"regexp/syntax"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/identity"
@@ -135,8 +136,15 @@ func reader() *yamlfile.Reader {
 		Depth: maxDepth, KeyWork: 2 * maxWidth * maxWidth})
 }
 
-// Embedded is the rule file shipped in the binary under name.
+// parsed holds each File that Embedded has read, by its name.
+var parsed sync.Map
+
+// Embedded is the rule file shipped in the binary under name. It is parsed once in a process, and its callers share it, so none
+// may change what its lists hold.
 func Embedded(name string) (File, error) {
+	if f, ok := parsed.Load(name); ok {
+		return f.(File), nil
+	}
 	if !naming.ValidSanitizer(name) {
 		return File{}, ErrName
 	}
@@ -146,7 +154,11 @@ func Embedded(name string) (File, error) {
 			return File{}, fmt.Errorf("rules: file %s %w", name, yamlfile.ErrMissing)
 		}
 	}
-	return Parse(name, data, Bundled)
+	f, err := Parse(name, data, Bundled)
+	if err == nil {
+		parsed.Store(name, f)
+	}
+	return f, err
 }
 
 // Read is the rule file name in a roost's sanitizer directory, read as a roost's.

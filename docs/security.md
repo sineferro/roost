@@ -9,7 +9,6 @@ against what, and where the lines are drawn. Read it before you capture a BMC.
 |---|---|
 | Credentials | A BMC login grants control of the machine |
 | Identifiers | Serials, MAC and IP addresses, hostnames, UUIDs, certificates. They identify a real machine and site |
-| The identity map | Says which original became which pseudonym. It holds every original |
 | The sanitizer key | Seeds the pseudonyms; with it, a guessed original can be confirmed. A keyless run discards it |
 | Raw captures and traces | All of the above, unsanitized |
 
@@ -70,18 +69,22 @@ not.
    and check that it exits 0 and does not say that it cannot vouch for the output. `capture verify` does not compare the
    capture with the report's `outputSha256`: compare them yourself if the capture may have been changed after its run.
 3. Confirm no `UNSANITIZED` marker remains in the directory (a trace output keeps it until `record verify` is clean).
-4. Keep the identity map, the key file (if you gave one) and the raw capture out of what you share, and out of any git
+4. [The map of variables](reference/sanitize-map.md) beside a capture holds no original and may go with it. If you
+   [filled](guides/fill.md) the capture, its values are those that you gave: be sure that none is a real machine's.
+5. Keep the key file (if you gave one) and the raw capture out of what you share, and out of any git
    work tree. A run with no key throws its key away, so its pseudonyms cannot be matched or confirmed later; give
    `--key` only when you need the same pseudonyms across runs.
-5. Search the output for your own site's names, domains and hostnames, which no generic rule can know; give the sanitizer
-   a denylist of them.
-6. Read the free text yourself, the output's `note` and `platformId` among it. The sanitizer knows a credential by the
+6. Search the output for your own site's names, domains and hostnames, which no generic rule can know; give the sanitizer
+   a denylist of them. The event log of IPMI can hold the names of users and the ids of sessions in its texts, which no rule
+   knows when the dumps are sanitized apart from the Redfish capture: `kept` lists those texts, and a denylist finds the names.
+7. Read the free text yourself, the output's `note` and `platformId` among it. The sanitizer knows a credential by the
    member that holds it, by a name paired with it in an object, by a name right beside it in a text (`password=...`,
    `X-Auth-Token: ...`), or by its own shape, and a serial number in a text by its label (`S/N`, `SN`,
-   `serial number`, `service tag`). One in
-   prose, or in a list of arguments such as `MessageArgs` apart from its name, is not found, unless the same value also stands
-   where it is known.
-7. Share only what you have reviewed. A clean run means that what the rules name, what a member's name says is an identifier,
+   `serial number`, `service tag`). The escapes of JSON and URLs, the colors of a console and what a syslog daemon writes for a
+   control character are read through; an HTML entity or a line break between a name and its value is not. One in prose, or in a list of arguments such as `MessageArgs` apart from its name, is not found, unless the same value also stands
+   where it is known. Of a distinguished name in prose the domain is replaced where it is known from elsewhere, and what stands
+   before it, such as `CN=...,OU=...`, stays unless it is known too.
+8. Share only what you have reviewed. A clean run means that what the rules name, what a member's name says is an identifier,
    and every known shape is replaced. It does not mean that nothing is left: a name in a sentence, in a resource's `Id` or in a
    vendor's own field is known to nobody but you.
 

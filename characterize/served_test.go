@@ -206,7 +206,7 @@ func TestBesideOf(t *testing.T) {
 			run                bool
 		}{
 			{"a row of the place alone", `{at: "/r/a#/Reading", source: "q:a"}`, l2, l2, "", "a", l1, nil, false},
-			{"a row of a pattern", `{at: "/r/{x}#/Reading", source: "q:a"}`, l2, l2, pattern, "", l1, nil, false},
+			{"a row of a pattern", `{at: "/r/{x*}#/Reading", source: "q:a"}`, l2, l2, pattern, "", l1, nil, false},
 			{"a row of a signal the run proposes", `{at: "/r/a#/Reading", source: "q:b"}`, l2, l2, "", "b", l1, nil, true},
 			{"a row of a bundle that does not select the set", `{at: "/r/a#/Reading", source: "q:a"}`, l2, "", "", "", "",
 				[]bundleOf{{file: "b1", sets: map[string]string{"bmc": l1}},

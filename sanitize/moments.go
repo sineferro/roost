@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sineferro/libhootl/redact/replace"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/httpdate"
 	"github.com/sineferro/roost/internal/instant"
@@ -107,26 +108,14 @@ func (p *plan) copied(n string) (moved string, ok bool) {
 	return moved, ok
 }
 
-// addTimes has the sweep move the copies of the times of m.
-func (s *sweeper) addTimes(m *moments) {
-	if m == nil {
-		return
-	}
-	s.times, s.timePat = m, len(s.pats)
-	s.texts = append(s.texts, "") // the matcher finds none by it
-	s.pats = append(s.pats, pattern{class: string(identity.Timestamp), repl: func(found string) string {
-		f, _ := instant.Whole(found)
-		to, _ := f.Move(found, m.by) // timesIn has only those that can be moved
-		return to
-	}})
-}
-
 // timesIn are the times in t that the sweep moves.
-func (s *sweeper) timesIn(t string) (out []hit) {
+func (s *sweeper) timesIn(t string) (out []replace.Match) {
 	if s.settled {
 		return nil
 	}
-	s.times.moved(t, func(at instant.Found, _ string) { out = append(out, hit{at: at.At, end: at.End, pat: s.timePat}) })
+	s.times.moved(t, func(at instant.Found, to string) {
+		out = append(out, replace.Match{Start: at.At, End: at.End, Kind: string(identity.Timestamp), Now: to})
+	})
 	return out
 }
 

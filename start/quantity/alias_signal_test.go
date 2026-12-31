@@ -54,8 +54,9 @@ func TestSignalOfQuantity(t *testing.T) {
 		"a sensor and an old member that agree": {map[string]string{cpuTemp: sensor("S", "Temperature", "Cel", "52", 1),
 			thermal: legacy("Thermal", `"Temperatures":[{"SensorNumber":1,"ReadingCelsius":52}]`)},
 			cpuTemp + "#/Reading", platform.SignalTemperature},
-		"a sensor and an old member that do not": {map[string]string{cpuTemp: sensor("S", "Power", "W", "52", 1),
-			thermal: legacy("Thermal", `"Temperatures":[{"SensorNumber":1,"ReadingCelsius":52}]`)},
+		"a sensor and a reading that names it as its source that do not": {map[string]string{
+			cpuTemp: sensor("S", "Power", "W", "52", 1), c1 + "/ThermalMetrics": legacy("ThermalMetrics",
+				`"TemperatureReadingsCelsius":[{"Reading":52,"DataSourceUri":"`+cpuTemp+`"}]`)},
 			cpuTemp + "#/Reading", ""},
 	} {
 		t.Run(name, func(t *testing.T) {

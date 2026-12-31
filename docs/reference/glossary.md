@@ -128,8 +128,8 @@ that did.
 - `provisional`: nothing the roost holds says what the machine does, so tyto chose a default. The status lists it as a
   value to read before trusting a result.
 
-**Raw.** Output that may hold real names, addresses, serials or secrets: a capture or trace before it is sanitized, an
-identity map, a sanitizer key. Raw output carries the marker and is never served.
+**Raw.** Output that may hold real names, addresses, serials or secrets: a capture or trace before it is sanitized, a
+sanitizer key. Raw output carries the marker and is never served.
 
 **Readiness.** When a joined controller answers: `host-boot-complete`, once the host has booted, or `always`.
 
@@ -183,7 +183,8 @@ them.
 **Unit.** One physical machine of its model, which a capture and a set's entry for it may name by an opaque label, `unit`,
 that is never a serial number, an asset tag, a host name or an address.
 
-**Waiver.** A line of a waiver file that says a finding was read and is no leak, with the reason.
+**Waiver.** A line of a waiver file that says a finding was read and is no leak, with the reason. That of a text that may be a login
+can say that it is none, by `notLogin`, and the text is then not hidden.
 
 **Wiring.** What each controller of a tree can reach in its hardware: the sensors it reads, the computer it powers,
 the components it flashes, and how long it boots.

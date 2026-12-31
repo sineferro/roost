@@ -73,7 +73,7 @@ func (p *proposer) imageKey(g Gap) {
 				return
 			}
 			m := p.familyAt(g, "/key/"+part.name)
-			m.Value = Map{{"role", rs.role(part.role, at)}, {"pointer", "/Model"}}
+			m.Value, m.Judgements = Map{{"role", rs.role(part.role, at)}, {"pointer", "/Model"}}, p.readsAlone()
 			key = append(key, m)
 		}
 	}
@@ -126,7 +126,7 @@ func (p *proposer) setKey(g Gap, file string, m imageMember, rule profile.ImageS
 		f.Judgements = []string{"the family's key does not cut the name of the image its captures run: write its version"}
 	default:
 		for v := range versions {
-			f.Value = Map{{"image", Map{{"version", v}}}}
+			f.Value, f.Judgements = Map{{"image", Map{{"version", v}}}}, p.readsAlone()
 		}
 	}
 	return f
@@ -185,18 +185,29 @@ func textOf(texts []imageText, path, pointer string) string {
 	return ""
 }
 
-// shownBMCs says whether the capture of texts shows that its member at path names the BMC's own image: by a relation to a
-// manager, and by that or the dotted version of the one manager that gives one.
-func shownBMCs(texts []imageText, path string) (related, shown bool) {
-	var versions []string
+// inventory is a capture's inventory members that give a version, by path, and the dotted versions its managers give.
+type inventory struct {
+	members  map[string]imageText
+	managers []string
+}
+
+func inventoryOf(texts []imageText) inventory {
+	out := inventory{members: map[string]imageText{}}
 	for _, t := range texts {
-		run := dottedRun.FindString(t.text)
-		if t.pointer == managerVersion && run != "" {
-			versions = append(versions, run)
+		if t.pointer == memberVersion {
+			out.members[t.path] = t
+		} else if run := dottedRun.FindString(t.text); run != "" {
+			out.managers = append(out.managers, run)
 		}
-		related = related || t.path == path && t.related
 	}
-	return related, related || len(versions) == 1 && versions[0] == dottedRun.FindString(textOf(texts, path, memberVersion))
+	return out
+}
+
+// shownBMCs says whether the capture shows that its member at path, of the dotted version run, names the BMC's own image:
+// by a relation to a manager, and by that or the dotted version of the one manager that gives one.
+func (i inventory) shownBMCs(path, run string) (related, shown bool) {
+	related = i.members[path].related
+	return related, related || len(i.managers) == 1 && i.managers[0] == run
 }
 
 // imageSources are the members the captures could each name the BMC's image by, in the order a key is tried over them: the
@@ -205,10 +216,16 @@ func shownBMCs(texts []imageText, path string) (related, shown bool) {
 // at a path every unit of a model gives it, or one of the family's roles, and by an id that does not hold the version, as
 // one that does is another at the next image. It says what rules the inventory's out, by count.
 func imageSources(captures []shapes, roles map[string]string) ([]imageMember, string) {
-	stable := func(at string) bool { return unitPath(at) || slices.Contains(slices.Collect(maps.Values(roles)), at) }
+	named := map[string]bool{}
+	for _, at := range roles {
+		named[at] = true
+	}
+	stable := func(at string) bool { return named[at] || unitPath(at) }
 	var paths []string
 	managers := map[string]bool{}
-	for _, s := range captures {
+	inventories := make([]inventory, len(captures))
+	for i, s := range captures {
+		inventories[i] = inventoryOf(s.images)
 		n := 0
 		for _, t := range s.images {
 			switch {
@@ -230,13 +247,14 @@ func imageSources(captures []shapes, roles map[string]string) ([]imageMember, st
 	for _, at := range paths {
 		m := imageMember{path: at, pointer: memberVersion, shown: true}
 		held, plain, related := false, false, true
-		for _, s := range captures {
-			if t := textOf(s.images, at, memberVersion); t != "" {
-				run := dottedRun.FindString(t)
+		for _, inv := range inventories {
+			run := ""
+			if t := inv.members[at].text; t != "" {
+				run = dottedRun.FindString(t)
 				held, plain = held || run != "" && idHolds(at, run), plain || run == ""
 				m.texts = append(m.texts, t)
 			}
-			r, shown := shownBMCs(s.images, at)
+			r, shown := inv.shownBMCs(at, run)
 			related, m.shown = related && r, m.shown && shown
 		}
 		switch {
@@ -367,11 +385,12 @@ func (p *proposer) unkeyed(g Gap) {
 	switch {
 	case relay && ruled && why == uncut:
 		f.At, f.Replace = g.Pointer+"/pattern", true
-		pattern, judged := fitted(rule.Source, p.relayNames(id, rules.Roles[rule.Role], rule.Pointer))
+		names, notes := p.relayNames(id, rules.Roles[rule.Role], rule.Pointer)
+		pattern, judged := fitted(rule.Source, names)
 		if pattern != "" {
 			f.Value = pattern
 		}
-		f.Judgements = []string{judged}
+		f.Judgements = append([]string{judged}, notes...)
 		p.put(f)
 		return
 	case !relay || ruled:
@@ -391,43 +410,51 @@ func (p *proposer) unkeyed(g Gap) {
 		return
 	}
 	judged := ""
+	var notes []string
 	for _, m := range members {
-		pattern, why := fitted(profile.Source{Role: id, Pointer: m[1]}, p.relayNames(id, m[0], m[1]))
+		var names []string
+		names, notes = p.relayNames(id, m[0], m[1])
+		pattern, why := fitted(profile.Source{Role: id, Pointer: m[1]}, names)
 		if pattern == "" {
 			judged = cmp.Or(judged, why)
 			continue
 		}
 		rs := p.roles(g)
 		f.Value = Map{{"role", rs.role(id, m[0])}, {"pointer", m[1]}, {"pattern", pattern}}
-		f.Judgements = []string{why}
+		f.Judgements = append([]string{why}, notes...)
 		rs.put([]Fragment{f})
 		return
 	}
-	p.judge(f, judged)
+	p.judge(f, append([]string{judged}, notes...)...)
 }
 
 // relayNames are the texts the member at path and pointer gives where relay id answered it: in the capture, and in each
-// other capture of the roost of its family that holds it, so that a pattern fitted to them reads them all.
-func (p *proposer) relayNames(id, path, pointer string) []string {
+// other capture of the roost of its family that holds it, so that a pattern fitted to them reads them all; and the judgement
+// on those that are not read, none where all are.
+func (p *proposer) relayNames(id, path, pointer string) ([]string, []string) {
 	var out []string
 	if t, ok := memberText(p.o.store, id, path, pointer); ok {
 		out = append(out, t)
 	}
 	names, err := capturesOf(p.o.req.Roost)
 	if err != nil {
-		return out
+		return out, []string{readAlone}
 	}
+	left := 0
 	for _, name := range names {
 		if name == p.o.name {
 			continue
 		}
-		if o := p.other(name, true); o.read && o.family == p.o.store.Family() {
+		switch o := p.other(name, true); {
+		case o.refused:
+			left++
+		case o.read && o.family == p.o.store.Family():
 			if t, ok := o.texts[memberKey(id, path, pointer)]; ok {
 				out = append(out, t)
 			}
 		}
 	}
-	return out
+	return out, leftOut(left)
 }
 
 // valued says whether a fragment with a value is proposed at the pointer at of file.

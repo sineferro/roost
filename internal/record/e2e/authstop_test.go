@@ -117,15 +117,15 @@ func TestAuthStop(t *testing.T) {
 			answered(t, r, get(system, r.run.Addr(), basic(acctUser, "wrong")), 401)
 			limited(t, r, get(system, r.run.Addr(), "Authorization: Bearer abc"))
 			limited(t, r, get("/redfish/v1/", r.run.Addr(), "authorization: Basic Zm9vOmJhcg=="))
-			for _, target := range []string{sessionsPath, sessionsPath + "/", sessionsPath + "?x=1"} {
+			for _, target := range []string{sessionsPath, sessionsPath + "/", sessionsPath + "?x=1", sessionsPath + "/Members"} {
 				limited(t, r, createRequest(r, target, acctPassword))
 			}
 			tr, e := r.stop()
 			if got := withCredentials(r.bmc.Log()); got != 1 {
 				t.Errorf("%d requests with credentials reached the stub, want the refused one", got)
 			}
-			if got := limitLines(tr); len(got) != 5 {
-				t.Errorf("refused-auth-limit lines %q, want 5", got)
+			if got := limitLines(tr); len(got) != 6 {
+				t.Errorf("refused-auth-limit lines %q, want 6", got)
 			}
 			if e.code != 11 {
 				t.Errorf("the run ended %d, want 11", e.code)
@@ -158,13 +158,14 @@ func TestAuthStop(t *testing.T) {
 			limited(t, r, createRequest(r, sessionsPath, acctPassword))
 			wantExit(t, r.exit(), 11)
 		})
-		t.Run("a create is a POST to the session path, with a slash, empty or dot segments or a query, not case; a path "+
-			"below or beside it is none", func(t *testing.T) {
+		t.Run("a create is a POST to the session path or its Members, with a slash, empty or dot segments or a query, not "+
+			"case; a path below or beside it is none", func(t *testing.T) {
 			counted := []string{sessionsPath, sessionsPath + "/", sessionsPath + "?x=1", sessionsPath + "//",
-				"/redfish/v1//SessionService/Sessions", "/redfish/v1/Systems/../SessionService/Sessions"}
+				"/redfish/v1//SessionService/Sessions", "/redfish/v1/Systems/../SessionService/Sessions",
+				sessionsPath + "/Members", sessionsPath + "/Members/?x=1"}
 			r := newRig(t, authScript(), maxFailures(len(counted)))
 			for _, target := range []string{strings.ToLower(sessionsPath), sessionsPath + "/1",
-				"/redfish/v1/SessionService/Sessions2", sessionsPath + "/1?x"} {
+				"/redfish/v1/SessionService/Sessions2", sessionsPath + "/1?x", sessionsPath + "/Members/1"} {
 				answered(t, r, createRequest(r, target, "wrong"), 401)
 			}
 			for _, target := range counted {

@@ -45,7 +45,7 @@ func TestSecretWords(t *testing.T) {
 		const fan = sys + "/Fan"
 		t.Run("a ruled secret that is a vocabulary word, in any case, is kept and listed where a string holds it whole, "+
 			"and replaced inside longer strings", func(t *testing.T) {
-			for v, w := range map[string]string{"Automatic": "Automatic", "automatic": "Automatic", "OVERRIDE": "Override"} {
+			for v, w := range map[string]string{"Override": "Override", "OVERRIDE": "Override"} {
 				fanBody := `{"Id": "` + w + `", "ControlMode": "` + w + `", "Description": "Mode ` + w + ` or Manual.",
   "Oem": {"Rv": {"Rv_` + w + `_Mode": true}}}`
 				in := small(t, nil, jsonAt(sys, secretAt(v)), jsonAt(fan, fanBody), jsonAt(shapeSchema, enumSchema))
@@ -86,29 +86,58 @@ func TestSecretWords(t *testing.T) {
 				}
 			}
 		})
+		t.Run("an ordinary word that is a password is redacted where something names it and stays in text", func(t *testing.T) {
+			const events = sys + "/RvEvents"
+			text := map[string]string{"/Message": "Admin login successful", "/RvBase": "YWRtaW4gbG9naW4gb2s=",
+				"/RvLink": "/a/admin/b"}
+			in := small(t, nil, jsonAt("/redfish/v1/AccountService/Accounts/1", `{"UserName": "rvop", "Password": "admin"}`),
+				jsonAt(events, `{"Message": "`+text["/Message"]+`", "RvBase": "`+text["/RvBase"]+`",
+  "RvLink": "`+text["/RvLink"]+`", "RvLine": "ipmitool -U rvop -P admin; password=admin",
+  "RvURL": "http://rvop:admin@192.0.2.9/x"}`))
+			out, ran := sanitized(t, in, testKey)
+			if got := stringAt(t, bodyFor0(t, out, "/redfish/v1/AccountService/Accounts/1"), "/Password"); got != "<redacted:5>" {
+				t.Errorf("the password became %q", got)
+			}
+			e := bodyFor0(t, out, events)
+			for ptr, want := range text {
+				if got := stringAt(t, e, ptr); got != want {
+					t.Errorf("%s became %q, want it kept", ptr, got)
+				}
+			}
+			for _, ptr := range []string{"/RvLine", "/RvURL"} {
+				if got := stringAt(t, e, ptr); strings.Contains(got, "admin") {
+					t.Errorf("%s kept the password: %q", ptr, got)
+				}
+			}
+			r := reportOf(t, out)
+			// The login of the URL is a word too, and so is listed as well.
+			if got := reviewedIn(r, fileOf(t, out, events)); got != len(text)+1 || ran.code != 0 || len(r.Findings) != 0 {
+				t.Errorf("exit %d, %d places listed for review, want %d; findings %+v", ran.code, got, len(text)+1, r.Findings)
+			}
+		})
 		t.Run("a word password echoed in a message, a note and its encodings is replaced inside text, kept and listed whole",
 			func(t *testing.T) {
 				const acct, events, note = "/redfish/v1/AccountService/Accounts/1", sys + "/RvEvents", sys + "/RvNote"
-				in := small(t, nil, jsonAt(acct, `{"UserName": "rvop", "Password": "ADMIN"}`),
-					jsonAt(events, `{"Message": "password set to ADMIN by rvop", "RvText": "pw QURNSU4= set",
-  "RvBase": "QURNSU4=", "RvEscaped": "set%20to%20%41DMIN"}`),
-					jsonAt(note, `{"Oem": {"Rv": {"Note": "ADMIN", "RvWhole": "%41DMIN"}}}`))
+				in := small(t, nil, jsonAt(acct, `{"UserName": "rvop", "Password": "LOCATION"}`),
+					jsonAt(events, `{"Message": "password set to LOCATION by rvop", "RvText": "pw TE9DQVRJT04= set",
+  "RvBase": "TE9DQVRJT04=", "RvEscaped": "set%20to%20%4COCATION"}`),
+					jsonAt(note, `{"Oem": {"Rv": {"Note": "LOCATION", "RvWhole": "%4COCATION"}}}`))
 				out, ran := sanitized(t, in, testKey)
 				e := bodyFor0(t, out, events)
 				for _, ptr := range []string{"/Message", "/RvText", "/RvBase", "/RvEscaped"} {
-					if got := stringAt(t, e, ptr); holdsFold(got, "ADMIN") || strings.Contains(got, "QURNSU4") ||
-						strings.Contains(got, "%41DMIN") {
+					if got := stringAt(t, e, ptr); holdsFold(got, "LOCATION") || strings.Contains(got, "TE9DQVRJT04") ||
+						strings.Contains(got, "%4COCATION") {
 						t.Errorf("%s kept the password: %q", ptr, got)
 					}
 				}
-				if got := stringAt(t, e, "/Message"); !strings.HasPrefix(got, "password set to <redacted:5> by ") {
+				if got := stringAt(t, e, "/Message"); !strings.HasPrefix(got, "password set to <redacted:8> by ") {
 					t.Errorf("the message became %q", got)
 				}
 				n := bodyFor0(t, out, note)
-				if got := stringAt(t, n, "/Oem/Rv/Note"); got != "ADMIN" {
+				if got := stringAt(t, n, "/Oem/Rv/Note"); got != "LOCATION" {
 					t.Errorf("the note became %q, want the whole word kept", got)
 				}
-				if got := stringAt(t, n, "/Oem/Rv/RvWhole"); got != "%41DMIN" {
+				if got := stringAt(t, n, "/Oem/Rv/RvWhole"); got != "%4COCATION" {
 					t.Errorf("the escaped whole word became %q, want it kept", got)
 				}
 				r := reportOf(t, out)
@@ -125,23 +154,24 @@ func TestSecretWords(t *testing.T) {
 		t.Run("a word password in a link is kept and listed only as a whole segment of its path, and replaced in text "+
 			"after a link or a file's path", func(t *testing.T) {
 			const acct, events, image = "/redfish/v1/AccountService/Accounts/1", sys + "/RvEvents", sys + "/RvImage"
-			in := small(t, nil, jsonAt(acct, `{"UserName": "rvop", "Password": "ADMIN"}`),
-				jsonAt(events, `{"Message": "fetched https://h.example/fw.bin, password set to ADMIN",
-  "RvLog": "/var/log/auth: password ADMIN accepted", "RvAfter": "see https://h.example/a/ADMIN then ADMIN",
-  "RvInside": "/a/x.ADMIN/b", "RvSaved": "fetched https://h.example/fw.bin to x/ADMIN",
-  "RvFile": "/a/ADMIN.bin", "RvWide": "https://h.example/a\u0161x/ADMIN"}`),
-				jsonAt(image, `{"Image": "nfs://h.example/export/ADMIN/img.iso"}`))
+			in := small(t, nil, jsonAt(acct, `{"UserName": "rvop", "Password": "LOCATION"}`),
+				jsonAt(events, `{"Message": "fetched https://h.example/fw.bin, password set to LOCATION",
+  "RvLog": "/var/log/auth: password LOCATION accepted", "RvAfter": "see https://h.example/a/LOCATION then LOCATION",
+  "RvInside": "/a/x.LOCATION/b", "RvSaved": "fetched https://h.example/fw.bin to x/LOCATION",
+  "RvFile": "/a/LOCATION.bin", "RvWide": "https://h.example/a\u0161x/LOCATION"}`),
+				jsonAt(image, `{"Image": "nfs://h.example/export/LOCATION/img.iso"}`))
 			out, ran := sanitized(t, in, testKey)
 			e := bodyFor0(t, out, events)
-			for ptr, want := range map[string]string{"/Message": ".invalid/fw.bin, password set to <redacted:5>",
-				"/RvLog": "/var/log/auth: password <redacted:5> accepted", "/RvInside": "/a/x.<redacted:5>/b",
-				"/RvAfter": ".invalid/a/ADMIN then <redacted:5>", "/RvSaved": " to x/<redacted:5>",
-				"/RvWide": "x/<redacted:5>", "/RvFile": "/a/<redacted:5>.bin"} {
+			for ptr, want := range map[string]string{"/Message": ".invalid/fw.bin, password set to <redacted:8>",
+				"/RvLog": "/var/log/auth: password <redacted:8> accepted", "/RvInside": "/a/x.<redacted:8>/b",
+				"/RvAfter": ".invalid/a/LOCATION then <redacted:8>", "/RvSaved": " to x/<redacted:8>",
+				"/RvWide": "x/<redacted:8>", "/RvFile": "/a/<redacted:8>.bin"} {
 				if got := stringAt(t, e, ptr); !strings.HasSuffix(got, want) {
 					t.Errorf("%s became %q, want %q", ptr, got, want)
 				}
 			}
-			if got := stringAt(t, bodyFor0(t, out, image), "/Image"); !strings.HasSuffix(got, ".invalid/export/ADMIN/img.iso") {
+			got := stringAt(t, bodyFor0(t, out, image), "/Image")
+			if !strings.HasSuffix(got, ".invalid/export/LOCATION/img.iso") {
 				t.Errorf("the image link became %q, want its segment kept", got)
 			}
 			r := reportOf(t, out)
@@ -182,7 +212,7 @@ func TestSecretWords(t *testing.T) {
 			d := openCapture(t, out)
 			got := bodyAt(t, d, 2)
 			for ptr, want := range map[string]string{"/Password": "<redacted:5>", "/Id": "Power", "/Name": "Power",
-				"/Note": "<redacted:5> on"} {
+				"/Note": "Power on"} {
 				if g := stringAt(t, got, ptr); g != want {
 					t.Errorf("%s became %q, want %q", ptr, g, want)
 				}

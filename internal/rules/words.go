@@ -136,7 +136,9 @@ var ipVersion = regexp.MustCompile(`(?i)ipv[46]`)
 // Words are the words of a name, in lower case: runs of letters or of digits, a word starting at a capital too, and capitals
 // in a run being one word with a plural's s after them.
 func Words(name string) []string {
-	name = ipVersion.ReplaceAllString(name, "IP ")
+	if strings.ContainsAny(name, "46") { // few names do, and the expression is most of what a name costs
+		name = ipVersion.ReplaceAllString(name, "IP ")
+	}
 	var out []string
 	rs := []rune(name)
 	start := 0
