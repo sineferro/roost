@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/sineferro/roost/ipmi"
+	"github.com/sineferro/libhootl/ipmi"
 )
 
 // OEMCommand is a row of the OEM and group-extension commands: the requests it takes, and what it answers and does.
@@ -73,7 +73,7 @@ type OEMForm struct {
 const DeviceVersion = "device"
 
 const (
-	// maxOEMRows is under the 256 up to which ipmi.OEMMatch.Covers tells every row that no request gets to.
+	// maxOEMRows is under the 256 up to which ipmi.Match.Covers tells every row that no request gets to.
 	maxOEMRows = 128
 	// maxOEMData is the most bytes of a request that a row may tell of.
 	maxOEMData = 255
@@ -95,8 +95,8 @@ func (f OEMForm) Size() int {
 }
 
 // Match is the requests that the row, which loaded, takes.
-func (c OEMCommand) Match() ipmi.OEMMatch {
-	m := ipmi.OEMMatch{NetFn: *c.NetFn, Command: *c.Command, Length: -1}
+func (c OEMCommand) Match() ipmi.Match {
+	m := ipmi.Match{NetFn: *c.NetFn, Command: *c.Command, Length: -1}
 	m.Data, _ = hex.DecodeString(c.StartsWith)
 	if g := c.Group; g != nil {
 		m.Group = binary.LittleEndian.AppendUint32(nil, *g)[:ipmi.GroupSize(*c.NetFn)]
@@ -120,19 +120,19 @@ func (i IPMI) checkOEM(bad func(place, says string) error) error {
 	case len(rows) > maxOEMRows:
 		return bad("/oem/value", fmt.Sprintf("over %d rows", maxOEMRows))
 	}
-	matches := make([]ipmi.OEMMatch, len(rows))
+	matches := make([]ipmi.Match, len(rows))
 	for n, c := range rows {
 		at := fmt.Sprintf("/oem/value/%d", n)
 		if key, err := c.check(); err != nil {
 			return bad(at+key, err.Error())
 		}
 		matches[n] = c.Match()
-		if slices.ContainsFunc(matches[:n], func(m ipmi.OEMMatch) bool { return m.Covers(matches[n]) }) {
+		if slices.ContainsFunc(matches[:n], func(m ipmi.Match) bool { return m.Covers(matches[n]) }) {
 			return bad(at, "a row that no request gets to, as one before it takes them all")
 		}
 	}
 	for n, l := range i.CommandLevels.V {
-		if slices.ContainsFunc(matches, func(m ipmi.OEMMatch) bool { return m.NetFn == *l.NetFn && m.Command == *l.Command }) {
+		if slices.ContainsFunc(matches, func(m ipmi.Match) bool { return m.NetFn == *l.NetFn && m.Command == *l.Command }) {
 			return bad(fmt.Sprintf("/commandLevels/value/%d", n), "a level for a command of oem, whose rows have their own")
 		}
 	}

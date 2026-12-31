@@ -354,8 +354,8 @@ var ErrNumber = errors.New("a number that is neither decimal digits nor 0x and h
 // Numbers refuses a node n at at, which a t is to be read from, with ErrNumber and the place, where a number that t holds as a
 // whole number is not written as Whole has it, after a minus sign where the type is a signed one of a stated size, as only
 // those hold what may be below zero. A t of a single value that reads its node itself is held to that for a number of any
-// kind; one of many values reads them as it will, and is left. A fraction's type and a duration are left, and so is
-// what is read from a text. n may be a document, whose one value is read.
+// kind; one of many values reads them as it will, and is left. A type of fractions also takes a point and an exponent. A
+// duration is left, and so is what is read from a text. n may be a document, whose one value is read.
 func Numbers(t reflect.Type, n *yaml.Node, at string) error {
 	t = pointed(t)
 	if n.Kind == yaml.DocumentNode && len(n.Content) == 1 {
@@ -369,8 +369,10 @@ func Numbers(t reflect.Type, n *yaml.Node, at string) error {
 		return nil
 	}
 	if n.Kind == yaml.ScalarNode {
-		own, signed := self, false
+		own, signed, parts := self, false, false
 		switch t.Kind() {
+		case reflect.Float32, reflect.Float64:
+			own, signed, parts = true, true, true
 		case reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
 			own, signed = true, true
 		case reflect.Int, reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
@@ -381,7 +383,9 @@ func Numbers(t reflect.Type, n *yaml.Node, at string) error {
 		}
 		digits := *n
 		digits.Value = strings.TrimPrefix(n.Value, "-")
-		if _, ok := Whole(&digits); !ok || !signed && digits.Value != n.Value {
+		_, ok := Whole(&digits)
+		ok = ok || parts && n.ShortTag() == "!!float" && decimals.MatchString(digits.Value)
+		if !ok || !signed && digits.Value != n.Value {
 			return &fault.Error{Kind: ErrNumber, Line: n.Line, At: at}
 		}
 		return nil

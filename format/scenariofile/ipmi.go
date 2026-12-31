@@ -6,16 +6,16 @@ import (
 	"cmp"
 	"encoding/hex"
 	"fmt"
-	"github.com/sineferro/libhootl/net/rmcp"
 	"slices"
 	"strconv"
 	"strings"
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/sineferro/libhootl/ipmi"
+	"github.com/sineferro/libhootl/net/rmcp"
 	"github.com/sineferro/roost/format/machinefile"
 	"github.com/sineferro/roost/internal/fault"
-	"github.com/sineferro/roost/ipmi"
 	"github.com/sineferro/roost/yamlfile"
 )
 
@@ -90,11 +90,11 @@ func (s *Scenario) EachIPMI(f func(step int, at string, c *IPMI) error) error {
 }
 
 // Privilege is the level of the step's session, an administrator's where it names none.
-func (s *IPMI) Privilege() rmcp.Privilege {
+func (s *IPMI) Privilege() ipmi.Privilege {
 	if s.Level == "" {
-		return rmcp.PrivilegeAdministrator
+		return ipmi.PrivilegeAdministrator
 	}
-	return rmcp.Privilege(slices.Index(privileges, s.Level) + 1) //nolint:gosec // one of four
+	return ipmi.Privilege(slices.Index(privileges, s.Level) + 1) //nolint:gosec // one of four
 }
 
 // Cipher is the cipher suite of the step's session, and whether IPMI defines it. That a client computes its algorithms it

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/hwid"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/facts"
 )
@@ -129,11 +130,11 @@ func pairRuns(v string, drawn drawnFunc, add func(int, string, string)) {
 		}
 		switch {
 		case k >= 8 && (j >= len(v) || !alnum(v[j])):
-			if !drawn(identity.Serial, identity.Hex(v[i:j])) {
+			if !drawn(identity.Serial, hwid.Hex(v[i:j])) {
 				add(i, v[i:j], Hex)
 			}
 		case k == 6 && !glued(v, i, j, "") && joined(v, i, j):
-			if d := identity.Hex(v[i:j]); !drawn(identity.MAC, d) && !uniform(d) {
+			if d := hwid.Hex(v[i:j]); !drawn(identity.MAC, d) && !uniform(d) {
 				add(i, v[i:j], MAC)
 			}
 		}
@@ -150,7 +151,7 @@ func dotted(v string, drawn drawnFunc, add func(int, string, string)) {
 		if glued(v, i, i+14, ".") {
 			continue
 		}
-		if d := identity.Hex(g); !drawn(identity.MAC, d) && !uniform(d) {
+		if d := hwid.Hex(g); !drawn(identity.MAC, d) && !uniform(d) {
 			add(i, g, MAC)
 		}
 	}
@@ -182,7 +183,7 @@ func uuids(v string, drawn drawnFunc, add func(int, string, string)) {
 		if !guidAt(v, i) || glued(v, i, i+36, "") {
 			continue
 		}
-		if d := identity.Hex(g); !drawn(identity.UUID, d) && !uniform(d) {
+		if d := hwid.Hex(g); !drawn(identity.UUID, d) && !uniform(d) {
 			add(i, g, UUID)
 		}
 	}
@@ -251,10 +252,6 @@ var pciVendors = map[string]bool{"1000": true, "1002": true, "1014": true, "1022
 	"1a03": true, "1af4": true, "1b36": true, "1b4b": true, "1bd4": true, "1c5c": true, "1d0f": true, "1e0f": true, "1f24": true,
 	"8086": true, "9005": true}
 
-// fromMAC says whether the 16 digits of a GUID have in their middle what one made from a MAC address has there. Some makers'
-// addresses start as a PCI vendor's number does.
-func fromMAC(d string) bool { return d[6:10] == "fffe" || d[6:10] == "0300" }
-
 // grouped says whether a colon joins the groups at [i, j) of v to more of an address: another colon, a further group, or
 // nothing before it. A label, as in GUID:, is none of these.
 func grouped(v string, i, j int) bool {
@@ -282,11 +279,12 @@ func quads(v string, drawn drawnFunc, add func(int, string, string)) {
 		if g[4] != ':' || g[9] != ':' || g[14] != ':' || glued(v, i, i+size, "") || grouped(v, i, i+size) {
 			continue
 		}
-		d := identity.Hex(g)
+		d := hwid.Hex(g)
 		if len(d) != 16 || uniform(d) || drawn(identity.Serial, d) {
 			continue
 		}
-		if fromMAC(d) || !pciVendors[d[:4]] && !pciVendors[d[8:12]] {
+		// Some makers' addresses start as a PCI vendor's number does.
+		if hwid.Digits(d).FromMAC() || !pciVendors[d[:4]] && !pciVendors[d[8:12]] {
 			add(i, g, Hex)
 		}
 	}
@@ -307,11 +305,11 @@ func hexRuns(v string, drawn drawnFunc, add func(int, string, string)) {
 		run := v[i:j]
 		switch {
 		case len(run) == 12 && label(v, i) && (j >= len(v) || !alnum(v[j])):
-			if d := identity.Hex(run); !drawn(identity.MAC, d) && !uniform(d) && strings.Trim(run, "0123456789") != "" {
+			if d := hwid.Hex(run); !drawn(identity.MAC, d) && !uniform(d) && strings.Trim(run, "0123456789") != "" {
 				add(i, run, MAC)
 			}
 		case len(run) == 12 && AfterKernelName(v, i) && (j >= len(v) || !alnum(v[j])):
-			if d := identity.Hex(run); !drawn(identity.MAC, d) && !uniform(d) {
+			if d := hwid.Hex(run); !drawn(identity.MAC, d) && !uniform(d) {
 				add(i, run, MAC)
 			}
 		case (len(run) == 16 || len(run) == 32) && named(v, i) >= 0 && (j >= len(v) || !alnum(v[j])):
@@ -322,7 +320,7 @@ func hexRuns(v string, drawn drawnFunc, add func(int, string, string)) {
 		case len(run) >= 32 && !drawn(identity.Serial, run):
 			add(i, run, Hex)
 		case len(run) == 12 && strings.ContainsAny(run, "0123456789") && strings.Trim(run, "0123456789") != "":
-			if d := identity.Hex(run); !drawn(identity.MAC, d) && !uniform(d) {
+			if d := hwid.Hex(run); !drawn(identity.MAC, d) && !uniform(d) {
 				add(i, run, MAC)
 			}
 		}

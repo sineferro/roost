@@ -6,7 +6,7 @@ import (
 	"cmp"
 	"slices"
 
-	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/encoding/jsondoc"
 	"github.com/sineferro/roost/internal/fault"
 	"github.com/sineferro/roost/platform/binding"
 	"github.com/sineferro/roost/platform/statekey"

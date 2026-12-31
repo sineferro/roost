@@ -7,7 +7,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/encoding/jsondoc"
 )
 
 // errRoot is a service root that a tolerant reader takes for JSON and the strict one refuses: a name given twice

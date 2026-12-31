@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/hwid"
 	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/facts"
@@ -47,7 +48,7 @@ type sweeper struct {
 	secrets map[string]int
 	// made are the pseudonyms of the GUIDs that may be made from the MAC addresses, by their digits: a pattern for each spelling
 	// of each would take many times the memory of all others. madePat is the pattern of them all, and met those replaced.
-	made    map[string]string
+	made    map[hwid.Digits]hwid.Digits
 	madePat int
 	met     map[string]bool
 	// spelled finds the secrets however they are written, and spelledPat is the pattern of those that stand in no plain spelling.
@@ -426,7 +427,7 @@ func oneKind(text string) bool {
 // hex digits or more. A short name part, a domain or a word is none.
 func distinct(text, class string) bool {
 	c := identity.Class(class)
-	return mixed(text) || longDigits(text) || (sweeps[c] == sweepHex || c == identity.Cert) && len(identity.Hex(text)) >= 12
+	return mixed(text) || longDigits(text) || (sweeps[c] == sweepHex || c == identity.Cert) && len(hwid.Hex(text)) >= 12
 }
 
 // hexBeside says whether a hex digit stands right before or after [i, j) of t, which makes an address there part

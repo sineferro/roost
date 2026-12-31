@@ -604,7 +604,10 @@ func decodeText(data []byte, v any) error {
 	return nil
 }
 
-var whole = regexp.MustCompile(`^(0|[1-9][0-9]*|0x[0-9a-fA-F]+)$`)
+var (
+	whole    = regexp.MustCompile(`^(0|[1-9][0-9]*|0x[0-9a-fA-F]+)$`)
+	decimals = regexp.MustCompile(`^(0|[1-9][0-9]*)?(\.[0-9]*)?([eE][-+]?[0-9]+)?$`)
+)
 
 // Whole is the whole number from zero up that n writes, in decimal digits with no zero before them or as 0x and hexadecimal
 // digits, and the greatest int for one past that. The other forms that YAML has are none, as some of them are another number to

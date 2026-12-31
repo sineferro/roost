@@ -2,10 +2,12 @@
 
 <img src="docs/roost.svg" alt="" width="150" align="right">
 
-[![unit tests][tests badge]][tests] [![release][release badge]][releases]
+[![ci][ci badge]][ci] [![integration][integration badge]][integration] [![release][release badge]][releases]
 
-[tests badge]: https://github.com/sineferro/roost/actions/workflows/unit.yml/badge.svg?branch=main
-[tests]: https://github.com/sineferro/roost/actions/workflows/unit.yml?query=branch%3Amain
+[ci badge]: https://github.com/sineferro/roost/actions/workflows/ci.yml/badge.svg?branch=main
+[ci]: https://github.com/sineferro/roost/actions/workflows/ci.yml?query=branch%3Amain
+[integration badge]: https://github.com/sineferro/roost/actions/workflows/integration.yml/badge.svg?branch=main
+[integration]: https://github.com/sineferro/roost/actions/workflows/integration.yml?query=branch%3Amain
 [release badge]: https://img.shields.io/github/v/release/sineferro/roost
 [releases]: https://github.com/sineferro/roost/releases
 

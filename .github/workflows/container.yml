@@ -1,8 +1,8 @@
 name: container
 # The container image of a release, when the release is published, or by hand for one published before. It holds the
-# release's own binaries, not a new build. Dispatch uses the Dockerfile of the branch it runs on. An image that is there
-# is never built or pushed again, since its digest is in use: then a run only attests it, if that is what an earlier one
-# failed to do, and sees to latest.
+# release's own binaries, not a new build, and is not tried again: release.yml ran the same before there was
+# a draft. Dispatch uses the Dockerfile of the branch it runs on. An image that is there is never built or pushed again, since
+# its digest is in use: then a run only attests it, if that is what an earlier one failed to do, and sees to latest.
 on:
   release:
     types: [published]
@@ -44,11 +44,6 @@ jobs:
             -p LICENSES.txt -p SHA256SUMS
           (cd dist && sha256sum --ignore-missing -c SHA256SUMS)
           [ "$(find dist -type f | wc -l)" -eq 4 ]
-      - name: build and run the image
-        if: steps.there.outputs.digest == ''
-        run: |
-          docker build --build-arg VERSION="$RELEASE" -t "local:$RELEASE" .
-          scripts/check-container.sh "local:$RELEASE" "$RELEASE-"
       - name: push both architectures
         id: push
         if: steps.there.outputs.digest == ''

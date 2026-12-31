@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/sineferro/roost/ipmi"
-	"github.com/sineferro/roost/ipmi/records"
+	"github.com/sineferro/libhootl/ipmi"
+	"github.com/sineferro/libhootl/ipmi/records"
 	"github.com/sineferro/roost/platform/binding"
 )
 

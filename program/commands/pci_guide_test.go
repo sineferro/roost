@@ -1,18 +1,22 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-package pci_test
+package commands_test
 
 import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/sineferro/libhootl/pcie/pci"
+	"go.yaml.in/yaml/v3"
 )
 
-// The guide's own commands list a computer whose directories hold what sysfs has, and Read takes what they print.
+// The guide's own commands list a computer whose directories hold what sysfs has, and the command reads what they print.
 func TestGuideLists(t *testing.T) {
-	guide, err := os.ReadFile(filepath.Join("..", "docs", "guides", "characterize.md"))
+	guide, err := os.ReadFile(filepath.Join("..", "..", "docs", "guides", "characterize.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,16 +56,43 @@ func TestGuideLists(t *testing.T) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	var listings []string
+	var listings []*pci.Listing
 	for _, name := range []string{"functions", "paths"} {
 		data, err := os.ReadFile(filepath.Join(home, name))
 		if err != nil {
 			t.Fatal(err)
 		}
-		listings = append(listings, string(data))
+		l, err := pci.Read(strings.NewReader(string(data)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		listings = append(listings, l)
 	}
-	wantTold(t, join(t, listings...),
-		"0000:00:01.0 root=0000:00 bus=60 id=aaaa:0001 class=060400 subsystem=0000:0000 revision=02 numa=none "+
-			"link=8GT/sx|||| max=16GT/sx||||||||",
-		"0000:60:00.0 parent=0000:00:01.0 id=bbbb:0002 class=020000 subsystem=bbbb:0003 revision=00 numa=none")
+	functions, err := pci.Join(listings...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = `- address: "0000:00:01.0"
+  root: "0000:00"
+  bus: "60"
+  id: aaaa:0001
+  class: "060400"
+  subsystem: "0000:0000"
+  revision: "02"
+  numa: none
+  link: {speed: 8GT/s, width: 4}
+  maxLink: {speed: 16GT/s, width: 8}
+- address: "0000:60:00.0"
+  parent: "0000:00:01.0"
+  id: bbbb:0002
+  class: "020000"
+  subsystem: bbbb:0003
+  revision: "00"
+  numa: none
+`
+	var wanted []pci.Function
+	if err := yaml.Unmarshal([]byte(want), &wanted); err != nil || !reflect.DeepEqual(functions, wanted) {
+		got, _ := yaml.Marshal(functions)
+		t.Errorf("%v, got\n%s\nwant\n%s", err, got, want)
+	}
 }

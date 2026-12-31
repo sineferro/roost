@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	hootl "github.com/sineferro/libhootl/cli/yamlfile"
+	hootl "github.com/sineferro/libhootl/files/yamlfile"
 	"go.yaml.in/yaml/v3"
 
 	"github.com/sineferro/roost/yamlfile"
@@ -84,6 +84,13 @@ func TestAgreesWithLibhootl(t *testing.T) {
 		{"m: {a: 1_000}", refused, refused},
 		{"rooms: {a: {doors: 010}}", refused, refused},
 		{"f: -1.50", taken, taken},
+		{"f: 8", taken, taken},
+		{"f: .5e-3", taken, taken},
+		{"f: 1_0.5", refused, refused},
+		{"f: 010", refused, refused},
+		{"f: 08", refused, refused},
+		{"f: +1.5", refused, refused},
+		{"f: .inf", refused, refused},
 		{"t: 010", taken, taken},
 		{"t: 1.10", taken, taken},
 		{"t: 'true'", taken, taken},

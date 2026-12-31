@@ -45,20 +45,21 @@ From the top down.
   capture alike. The linter keeps the tools and `characterize` out of them.
 - **The roost.** `format/roostdir` lays a roost out and checks all that it holds, each file against the others.
 - **What a roost says of a machine.** `platform` is a platform tree and `platform/profile` a controller family.
-  `platform/statekey` has the names of a machine's state, `platform/signal` the expressions its signals are defined by, and
-  `platform/literal` how a number is written.
+  `platform/statekey` has the names of a machine's state and what may be a number of a part, `platform/signal` the expressions its signals are defined by,
+  `platform/literal` how a number is written, and `platform/lanvalue` how a parameter of IPMI's LAN configuration is.
   `format/machinefile`, `format/scenariofile` and `format/toolfile` are the other hand-written files.
 - **What the tools write.** `format/capdir` is a capture directory, `internal/trace` a trace, and `format/marker` the marker of
   raw output.
-- **PCI.** `pci` is the functions of a server and the tree they form, which a platform tree holds, and how two such trees
-  differ.
-- **Protocols.** `crawl` says which links of a service a capture follows, and `ipmi` has the numbers of IPMI. Redfish itself is in
-  [libhootl](https://github.com/sineferro/libhootl).
+- **Protocols.** `crawl` says which links of a service a capture follows. Redfish itself, IPMI and the listings of PCI functions
+  are in [libhootl](https://github.com/sineferro/libhootl).
 - **Underneath.** `yamlfile` and `internal/strictjson` are the bounded readers, and `internal/rules` the sanitizer's rule files.
-  `identity` and `internal/scan` say what identifies a machine, and `internal/atrest` writes protected files.
+  `identity` and `internal/scan` say what identifies a machine and what stands in for it, and `internal/atrest` writes protected
+  files.
 - **Shared with other projects.** [libhootl](https://github.com/sineferro/libhootl) has what describes no hardware: `wire` is
-  HTTP/1.1 kept byte for byte, `credential` knows a secret and takes it out of what is written, `rmcp` has the cipher suites
-  and privilege levels of IPMI, `tlscert` makes a certificate, `dirlock` locks a directory, and `clock` is time.
+  HTTP/1.1 kept byte for byte, `credential` knows a secret and takes it out of what is written, `ipmi` has the
+  numbers and records of IPMI and `rmcp` its cipher suites, `pci` is the functions of a server and the tree they form, `hwid`
+  reads and writes MAC addresses, GUIDs and UUIDs, `tlscert` makes a certificate, `dirlock` locks a directory, and `clock` is
+  time.
 
 Three packages of `program/` serve the layers above the formats too. `program/config` settles a tool's settings from flags,
 environment and file, `program/exit` says how a run ends, and `program/version` names the build in what it writes.

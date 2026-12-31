@@ -221,7 +221,8 @@ of memory.
   at most 16 GiB in all (`platform.MaxWritten`). tyto holds the drives it then builds to the same 16 GiB.
 
 - The listings that a PCI layout is made of, or is compared with: 16 (`platform.MaxPCIListings`). `roost pci` reads each as a
-  stream: at most 64 MiB (`pci.maxBytes`), 64 KiB in one line (`pci.maxLine`) and 16 Ki functions (`pci.maxFunctions`). Past
+  stream, by libhootl's `pci`: at most 64 MiB (`pci.maxBytes`), 64 KiB in one line (`pci.maxLine`) and 16 Ki functions
+  (`pci.maxFunctions`). Past
   any of these, the listing is refused by its line, and nothing is written. The listings of one computer have no more functions
   together than one may, each counted once, or they are refused before a layout is made of them. A comparison takes at most
   1024 root buses on either side (`pci.maxRoots`), and prints at most 20 lines for a class of difference (`commands.pciShown`),

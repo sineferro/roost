@@ -14,6 +14,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/sineferro/libhootl/hwid"
 	"github.com/sineferro/libhootl/redact/credential"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/scan"
@@ -36,7 +37,7 @@ func (k kind) own(v string, s shape) bool {
 	case version:
 		return dotted(v, s) || strings.Trim(v[s.at:s.end], "0123456789") == ""
 	case partNumber:
-		return identity.Hex(v[s.at:s.end]) == lower(v[s.at:s.end]) &&
+		return hwid.Hex(v[s.at:s.end]) == lower(v[s.at:s.end]) &&
 			(s.at > 0 && alnum(v[s.at-1]) || s.end < len(v) && alnum(v[s.end]))
 	}
 	return false
@@ -125,13 +126,13 @@ func NewWriter(list []identity.Original, drawn []string, listed func(string) boo
 	for i, o := range list {
 		switch {
 		case o.Class == identity.MAC:
-			w.macs[identity.Hex(o.Value)] = identity.Hex(drawn[i])
+			w.macs[hwid.Hex(o.Value)] = hwid.Hex(drawn[i])
 		case o.Class == identity.UUID:
-			w.uuids[identity.Hex(o.Value)] = identity.Hex(drawn[i])
+			w.uuids[hwid.Hex(o.Value)] = hwid.Hex(drawn[i])
 		case o.Class == identity.IP:
 			w.ips[o.Value] = drawn[i]
 		case o.Class == identity.Serial && o.Shaped:
-			w.ids[identity.Hex(o.Value)] = drawn[i]
+			w.ids[hwid.Hex(o.Value)] = drawn[i]
 		case o.Domain:
 			w.domains[lower(o.Value)] = drawn[i]
 		case o.Class == identity.Serial:
@@ -166,7 +167,7 @@ func (w *Writer) sweep(o identity.Original, pseudonym string) {
 	// Two digits of a hexadecimal number are a revision or an address as often as a name.
 	if v := lower(o.Value); len(v) >= prefixLen {
 		w.pattern(v, pseudonym, distinct(v))
-	} else if len(v) > 1 && strings.Trim(v, "0123456789") != "" && (len(v) > 2 || identity.Hex(v) != v) && !outputWord(v) {
+	} else if len(v) > 1 && strings.Trim(v, "0123456789") != "" && (len(v) > 2 || hwid.Hex(v) != v) && !outputWord(v) {
 		w.short[v] = pseudonym
 	}
 }
@@ -439,7 +440,7 @@ func (w *Writer) shape(v string, s shape) string {
 	if !ok {
 		return credential.Redaction(len(old))
 	}
-	return written(old, digits)
+	return hwid.Overwrite(old, digits)
 }
 
 func (w *Writer) id64(id string) (string, bool) {
@@ -459,22 +460,6 @@ func portPrefix(digits string) string {
 		return "00000000" + link
 	}
 	return "00000000" + markedID + markedID
-}
-
-// written is digits in the notation and the case of old.
-func written(old, digits string) string {
-	if strings.ContainsAny(old, "ABCDEF") && !strings.ContainsAny(old, "abcdef") {
-		digits = strings.ToUpper(digits)
-	}
-	b := []byte(old)
-	k := 0
-	for i, c := range b {
-		if isHex(c) {
-			b[i] = digits[k]
-			k++
-		}
-	}
-	return string(b)
 }
 
 // shapeOf is the shape of a text's first bytes.

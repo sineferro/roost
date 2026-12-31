@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/encoding/jsondoc"
 	"github.com/sineferro/libhootl/net/wire"
 	"github.com/sineferro/roost/crawl"
 	"github.com/sineferro/roost/format/capdir"

@@ -53,7 +53,8 @@ directories are optional; a roost without one has none of its kind. `roost check
 - Decoding is strict: a key this page does not list is refused, and so is a value of the wrong type.
 - A whole number is decimal digits with no leading zero, or `0x` and hexadecimal digits, as `0x3d`. Any other form,
   as `010`, `00`, `0o10`, `0b1`, `1_0` or `+8`, is refused at its place, so `010` is never read as 8. A `-` is refused
-  where the value is a count, a size or an offset, which none is below zero.
+  where the value is a count, a size or an offset, which none is below zero. A value that may be a fraction also takes a
+  point and an exponent, as `0.5` and `1e-3`.
 - Every file opens with `apiVersion` and `kind`, below. A file of another kind or version is refused.
 - A key is camelCase (`perPage`, `shutdownTime`). A word a value takes and a name the author chooses are
   kebab-case (`as-captured`, `host-boot-complete`, `duplicate-name`). A map key that is a word, as the capabilities of
@@ -670,7 +671,7 @@ Each key is required.
 | Key | Holds |
 |---|---|
 | `netFn` | the network function of the request: even, at most `0x3e`, and neither `0x2c` nor `0x2e`, whose commands are named by the body of the request too |
-| `command` | the command's number. The two that a client asks before it has a session, `0x38` and `0x54` of function `0x06`, are refused |
+| `command` | the command's number. Those that a client may ask before it has a session, `0x37`, `0x38` and `0x54` of function `0x06`, are refused |
 | `level` | the level a session needs for it |
 
 Stating a level below administrator for `0x43`, `0x45` or `0x47` of function `0x06` hands the account table over to

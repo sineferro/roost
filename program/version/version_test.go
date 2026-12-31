@@ -12,6 +12,7 @@ import (
 	"runtime/debug"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/sineferro/roost/testing/testkit"
@@ -24,13 +25,22 @@ func vcs(revision, modified string) []debug.BuildSetting {
 		{Key: "vcs.time", Value: "2026-11-25T10:00:00Z"}, {Key: "vcs.modified", Value: modified}}
 }
 
+// workspace is the one that this module is in, if any, which a repository elsewhere needs to find the same libhootl.
+var workspace = sync.OnceValue(func() string {
+	out, err := exec.Command("go", "env", "GOWORK").Output()
+	if err != nil {
+		panic(err)
+	}
+	return strings.TrimSpace(string(out))
+})
+
 // inRepo is the environment for git in the work tree at dir: no configuration but the repository's, no
 // repository above it, and an identity of its own.
 func inRepo(dir string) []string {
 	return append(slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "GIT_") }),
-		"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1", "GIT_CEILING_DIRECTORIES="+filepath.Dir(dir),
-		"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.invalid", "GIT_COMMITTER_NAME=t",
-		"GIT_COMMITTER_EMAIL=t@example.invalid")
+		"GOWORK="+workspace(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1",
+		"GIT_CEILING_DIRECTORIES="+filepath.Dir(dir), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.invalid",
+		"GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.invalid")
 }
 
 func git(t *testing.T, dir string, args ...string) string {
@@ -71,6 +81,16 @@ func stampOf(t *testing.T, dir string) string {
 	return out
 }
 
+// modFiles puts what names this module's libhootl, whose script the stamping script runs, into dir.
+func modFiles(t *testing.T, dir string) {
+	t.Helper()
+	for _, name := range []string{"go.mod", "go.sum"} {
+		text, err := os.ReadFile(filepath.Join("..", "..", name))
+		testkit.Must(t, err)
+		testkit.Must(t, os.WriteFile(filepath.Join(dir, name), text, 0o600))
+	}
+}
+
 // newRepo is a git work tree holding a module, its go.mod staged.
 func newRepo(t *testing.T) string {
 	t.Helper()
@@ -79,8 +99,8 @@ func newRepo(t *testing.T) string {
 	git(t, dir, "init", "-q")
 	// git's short hash follows core.abbrev; the stamp's is seven whatever it says.
 	git(t, dir, "config", "core.abbrev", "12")
-	testkit.Must(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.invalid/m\n"), 0o600))
-	git(t, dir, "add", "go.mod")
+	modFiles(t, dir)
+	git(t, dir, "add", ".")
 	return dir
 }
 
@@ -135,7 +155,7 @@ func TestVersion(t *testing.T) {
 			dir := newRepo(t)
 			first := commit(t, dir, "one")
 			if got := stampOf(t, dir); got != first+"\n" {
-				t.Errorf("no tag reachable: stamp %q, want %q, the short hash alone", got, first+"\n")
+				t.Errorf("no tag: stamp %q, want %q, the short hash alone", got, first+"\n")
 			}
 			git(t, dir, "tag", "v1.2.0")
 			if got := stampOf(t, dir); got != "v1.2.0-"+first+"\n" {
@@ -143,16 +163,16 @@ func TestVersion(t *testing.T) {
 			}
 			second := commit(t, dir, "two")
 			got := stampOf(t, dir)
-			if got != "v1.2.0-"+second+"\n" {
-				t.Errorf("past a tag: stamp %q, want %q, with no count and no g", got, "v1.2.0-"+second+"\n")
+			if got != second+"\n" {
+				t.Errorf("past a tag: stamp %q, want %q, as it is not the release", got, second+"\n")
 			}
-			if !regexp.MustCompile(`^v1\.2\.0-[0-9a-f]{7}\n$`).MatchString(got) {
-				t.Errorf("past a tag: stamp %q, want the tag and seven hex characters", got)
+			if !regexp.MustCompile(`^[0-9a-f]{7}\n$`).MatchString(got) {
+				t.Errorf("past a tag: stamp %q, want seven hex characters", got)
 			}
 			git(t, dir, "checkout", "-q", "-b", "side", "HEAD~1")
 			git(t, dir, "tag", "v1.3.0", second)
 			if got := stampOf(t, dir); got != "v1.2.0-"+first+"\n" {
-				t.Errorf("with a later tag not reachable: stamp %q, want %q", got, "v1.2.0-"+first+"\n")
+				t.Errorf("with a later tag on another commit: stamp %q, want %q", got, "v1.2.0-"+first+"\n")
 			}
 			testkit.Must(t, os.WriteFile(filepath.Join(dir, "f"), []byte("changed"), 0o600))
 			if got := stampOf(t, dir); got != "v1.2.0-"+first+"-dirty\n" {
@@ -194,8 +214,8 @@ func TestVersion(t *testing.T) {
 			}
 			second := commit(t, dir, "two")
 			git(t, dir, "tag", "-a", "-m", "stable", "stable")
-			if got := stampOf(t, dir); got != "v1.2.0-"+second+"\n" {
-				t.Errorf("past v1.2.0, a newer annotated stable: stamp %q, want %q", got, "v1.2.0-"+second+"\n")
+			if got := stampOf(t, dir); got != second+"\n" {
+				t.Errorf("past v1.2.0, on an annotated stable: stamp %q, want %q", got, second+"\n")
 			}
 			git(t, dir, "tag", "-a", "-m", "v1.3.0", "v1.3.0")
 			if got := stampOf(t, dir); got != "v1.3.0-"+second+"\n" {
@@ -220,7 +240,7 @@ func TestVersion(t *testing.T) {
 			git(t, outer, "tag", "v1.2.0")
 			inner := filepath.Join(outer, "unpacked")
 			testkit.Must(t, os.Mkdir(inner, 0o700))
-			testkit.Must(t, os.WriteFile(filepath.Join(inner, "go.mod"), []byte("module example.invalid/n\n"), 0o600))
+			modFiles(t, inner)
 			if out, ok := stampIn(t, inner, outer); ok || out != "" {
 				t.Errorf("a module unpacked inside another repository: stamp %q, ok %v; want the script to fail", out, ok)
 			}

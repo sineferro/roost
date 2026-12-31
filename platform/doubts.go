@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/ipmi/records"
 	"github.com/sineferro/roost/internal/fault"
-	"github.com/sineferro/roost/ipmi/records"
 	"github.com/sineferro/roost/platform/profile"
 	"github.com/sineferro/roost/platform/statekey"
 )

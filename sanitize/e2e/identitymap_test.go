@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/hwid"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/program/version"
@@ -335,7 +336,7 @@ func drawInputs(t *testing.T) {
 		dir := filepath.Join(t.TempDir(), "map")
 		out, _ := sanitized(t, in, testKey, "--emit-map", dir)
 		now, prefixed := guidsOf(out)
-		if now == digits || identity.Digits(now) != now || prefixed != "0x"+now {
+		if now == digits || string(hwid.Read(now)) != now || prefixed != "0x"+now {
 			t.Fatalf("the GUID became %q and %q, want 16 hex digits, and those after 0x", now, prefixed)
 		}
 		const before, prefixedBefore = "8s60s614182v6u0k", "7f8p54g543027a8o7e"
@@ -350,7 +351,7 @@ func drawInputs(t *testing.T) {
 		more, r := sanitized(t, small(t, nil, jsonAt("/redfish/v1/Chassis/x", `{"IBGUID": "9c63:c003:004f:1a2b"}`)), testKey,
 			"--map-in", old)
 		got := stringAt(t, decoded(t, bodyFor(t, more, "/redfish/v1/Chassis/x")), "/IBGUID")
-		if r.code != 0 || got != identity.WriteAs("9c63:c003:004f:1a2b", now) {
+		if r.code != 0 || got != hwid.Digits(now).WriteAs("9c63:c003:004f:1a2b") {
 			t.Errorf("exit %d (%s), and beside the map's the GUID in groups became %q, want the digits %s", r.code, r.stderr,
 				got, now)
 		}
@@ -402,7 +403,7 @@ func mapsEveryPosition(t *testing.T, m fixtures.Manifest, din, dout *capdir.Dir,
 			}
 			same := func(a, b string) bool {
 				if e.Class == identity.MAC || e.Class == identity.UUID {
-					return identity.Hex(a) == identity.Hex(b)
+					return hwid.Hex(a) == hwid.Hex(b)
 				}
 				return strings.EqualFold(a, b)
 			}

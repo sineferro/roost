@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sineferro/roost/ipmi/records"
+	"github.com/sineferro/libhootl/ipmi/records"
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/testing/testkit"
 )
@@ -113,9 +113,9 @@ var sdrCases = []struct {
 	{"a quantity for a compact record", "{id: 1, compact: {" + discrete + "1}, reading: {source: \"q:a.b\"}}",
 		"0/reading/source: a quantity for a compact record, which has no factors"},
 	{"factors that cannot be inverted", "{id: 1, full: {owner: 0x20, eventType: 1, number: 1}, reading: {source: \"q:a.b\"}}",
-		"0/reading/source: ipmi: no conversion: no two readings"},
+		"0/reading/source: records: no conversion: no two readings"},
 	{"factors without a formula", "{id: 1, full: {" + analog + "1, linearization: 0x70}, reading: {source: \"q:a.b\"}}",
-		"0/reading/source: ipmi: no conversion: linearization without a formula"},
+		"0/reading/source: records: no conversion: linearization without a formula"},
 	{"a reading of another's sensor", "{id: 1, full: {" + foreign + "1}, reading: {source: \"q:a.b\"}}",
 		"0/reading: a sensor of another owner than the controller, 0x20 on channel 0"},
 	{"a reading on another channel", "{id: 1, full: {channel: 1, " + analog + "1}, reading: {source: \"q:a.b\"}}",

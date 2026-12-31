@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sineferro/roost/ipmi"
+	"github.com/sineferro/libhootl/ipmi"
 	"github.com/sineferro/roost/platform/profile"
 )
 
@@ -184,11 +184,11 @@ func TestIPMIOEMLoads(t *testing.T) {
 func TestIPMIOEMRead(t *testing.T) {
 	p := loads(t, withIPMI(oemRows(oemWhole))).Defaults["fam"]
 	rows := p.IPMI.OEM.V
-	var got []ipmi.OEMMatch
+	var got []ipmi.Match
 	for _, r := range rows {
 		got = append(got, r.Match())
 	}
-	want := []ipmi.OEMMatch{{NetFn: 0x30, Command: 1, Length: -1, Data: []byte{}},
+	want := []ipmi.Match{{NetFn: 0x30, Command: 1, Length: -1, Data: []byte{}},
 		{NetFn: 0x2e, Command: 1, Group: []byte{0x0c, 0x0b, 0x0a}, Length: 2, Data: []byte{1}},
 		{NetFn: 0x2c, Command: 2, Group: []byte{0x51}, Length: -1, Data: []byte{}},
 		{NetFn: 0x3e, Command: 3, Length: 5, Data: []byte{2}}}

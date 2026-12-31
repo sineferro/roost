@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/hwid"
 	"github.com/sineferro/roost/identity"
 )
 
@@ -141,7 +142,7 @@ func FuzzPlanted(f *testing.F) {
 				}
 			}
 			for _, id := range []string{mac, mac[4:], uuid, wwn} {
-				if strings.Contains(bare, id) && !strings.Contains(identity.Hex(before+after), id) {
+				if strings.Contains(bare, id) && !strings.Contains(hwid.Hex(before+after), id) {
 					t.Fatalf("%s: %q is left in %q", tool, id, r.Data)
 				}
 			}

@@ -17,6 +17,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/sineferro/libhootl/hwid"
 	"github.com/sineferro/libhootl/redfish/dmtf"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/facts"
@@ -559,7 +560,7 @@ func (s *scanner) pseudonym(c identity.Class, text string) bool {
 // unproved says whether a match is an address or a GUID that may be a pseudonym, where those written are not known.
 func (s *scanner) unproved(m scan.Found) bool {
 	return s.opts.macs == nil && m.Matcher == scan.MAC && identity.MAC.Drawn(m.Text) ||
-		s.opts.guids == nil && m.Matcher == scan.Hex && len(identity.Digits(m.Text)) == identity.GUIDDigits
+		s.opts.guids == nil && m.Matcher == scan.Hex && len(hwid.Read(m.Text)) == hwid.GUIDDigits
 }
 
 // where is the place of a string: its file, the path in it, and which of the path's segments are indexes.
@@ -611,7 +612,7 @@ func (s *scanner) text(w where, str string, o textOpts) error {
 				case s.guards.skip(v.text, m), o.registry && versionQuad(v.text, m):
 				// An example in a registry's prose is no identifier unless the output holds it elsewhere.
 				case o.static && !s.live[shapeKey(m)]:
-				case s.prints[identity.Hex(m.Text)]:
+				case s.prints[hwid.Hex(m.Text)]:
 				case within(regen, m.At, m.At+len(m.Text)):
 				default:
 					hits = append(hits, m)

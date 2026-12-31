@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/sineferro/roost/identity"
+	"github.com/sineferro/libhootl/hwid"
 	"github.com/sineferro/roost/internal/scan"
 )
 
@@ -115,7 +115,7 @@ func numbers(out []shape, s string, i int) ([]shape, int) {
 		i = j + 1
 	}
 	add := func(from, to int, f form) bool {
-		digits := identity.Hex(s[from:to])
+		digits := hwid.Hex(s[from:to])
 		if strings.Trim(digits, "0") != "" && strings.Trim(digits, "f") != "" {
 			out = append(out, shape{from, to, f, digits})
 			return true
@@ -272,9 +272,9 @@ func whole(s string) (shape, bool) {
 	return shape{}, false
 }
 
-// The bytes that stand between the two halves of a MAC address in a number of 64 bits made of it: those of an EUI-64, those
-// of a device's serial number, and those of a GUID of an InfiniBand card.
-var fillers = map[string]bool{"fffe": true, "ffff": true, "0300": true}
+// serialFiller is what the serial number of a PCI Express device may have between the two halves of the MAC address that it is
+// made of, where a GUID that is made of one has what FromMAC of hwid knows.
+const serialFiller = "ffff"
 
 // macIn is the MAC address that an identifier of 64 bits is made of, and how to write one of another address, when known
 // says that the address is one or its form does.
@@ -283,7 +283,7 @@ func macIn(id string, known func(mac string) bool) (mac string, write func(mac s
 	flipped := func(m string) string { return split(flip(m)) }
 	tail := func(m string) string { return id[:4] + m }
 	halves := id[:6] + id[10:]
-	filler := fillers[id[6:10]]
+	filler := hwid.Digits(id).FromMAC() || id[6:10] == serialFiller
 	blank := func(m string) bool { return strings.Trim(m, "0") == "" || strings.Trim(m, "f") == "" }
 	switch {
 	case known(id[4:]):

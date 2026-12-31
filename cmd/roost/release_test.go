@@ -63,13 +63,15 @@ func TestReleaseBinary(t *testing.T) {
 		return bin
 	}
 	released, hooked := build("released"), build("hooked", "-tags", "testhooks")
-	must(t, "scripts/check-release-binary.sh", released, stamp)
-	if out, err := output(t, "scripts/check-release-binary.sh", hooked, stamp); err == nil ||
+	must(t, "go", "tool", "release", "check", released, stamp)
+	must(t, "scripts/check-mark.sh", released)
+	if out, err := output(t, "go", "tool", "release", "check", hooked, stamp); err == nil ||
 		!strings.Contains(out, "built with the tags testhooks") {
 		t.Errorf("the check lets the hooks build pass: %v\n%s", err, out)
 	}
-	if out, err := output(t, "scripts/check-release-binary.sh", released, "v0.0.0-3c2b1a0"); err == nil {
-		t.Errorf("the check lets a binary of another stamp pass:\n%s", out)
+	if out, err := output(t, "go", "tool", "release", "check", released, "v0.0.0-3c2b1a0"); err == nil ||
+		!strings.Contains(out, "does not hold the version") {
+		t.Errorf("the check lets a binary of another stamp pass: %v\n%s", err, out)
 	}
 	in, with := must(t, "go", "tool", "nm", released), must(t, "go", "tool", "nm", hooked)
 	// A release build may hold a function of the same name, so only a data symbol is a variable that can be written.

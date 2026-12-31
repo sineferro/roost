@@ -12,7 +12,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/sineferro/roost/ipmi"
+	"github.com/sineferro/libhootl/ipmi"
 	"github.com/sineferro/roost/platform/profile"
 )
 
@@ -143,6 +143,9 @@ func (c IPMIControl) Rows() []ControlRow {
 		row("soft", c.Soft, ActShutdown)}
 }
 
+// defaultChannel is the number of the LAN channel where a set does not state it.
+const defaultChannel = 1
+
 // IPMIChannel is the LAN channel.
 type IPMIChannel struct {
 	Number *uint8        `yaml:"number,omitempty"`
@@ -151,7 +154,7 @@ type IPMIChannel struct {
 
 // InEffect is the channel's number and limit, each a default where the set does not state it.
 func (c IPMIChannel) InEffect() (number uint8, limit profile.Level) {
-	number, limit = ipmi.DefaultChannel, profile.NoAccess+profile.Level(ipmi.DefaultLimit)
+	number, limit = defaultChannel, profile.NoAccess+profile.Level(ipmi.PrivilegeAdministrator)
 	if c.Number != nil {
 		number = *c.Number
 	}

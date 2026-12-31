@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/sineferro/libhootl/hwid"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/rules"
 	"github.com/sineferro/roost/internal/scan"
@@ -181,7 +182,7 @@ func staticText(path []string, index []bool) bool {
 func shapeKey(m scan.Found) string {
 	switch m.Matcher {
 	case scan.MAC, scan.UUID, scan.Hex:
-		return m.Matcher + ":" + identity.Hex(m.Text)
+		return m.Matcher + ":" + hwid.Hex(m.Text)
 	case scan.IPv4, scan.IPv6:
 		text := m.Text
 		if plain, ok := identity.Unpad(text); ok {

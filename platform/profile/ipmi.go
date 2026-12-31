@@ -4,7 +4,6 @@ package profile
 
 import (
 	"fmt"
-	"github.com/sineferro/libhootl/net/rmcp"
 	"maps"
 	"reflect"
 	"regexp"
@@ -15,8 +14,9 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/sineferro/libhootl/ipmi"
+	"github.com/sineferro/libhootl/net/rmcp"
 	"github.com/sineferro/roost/internal/fault"
-	"github.com/sineferro/roost/ipmi"
 	"github.com/sineferro/roost/yamlfile"
 )
 
@@ -203,7 +203,7 @@ const (
 func (l Level) String() string { return levelNames[l] }
 
 // Privilege is the level as IPMI numbers it, zero for no access and where none is given.
-func (l Level) Privilege() rmcp.Privilege { return rmcp.Privilege(max(l, NoAccess) - NoAccess) }
+func (l Level) Privilege() ipmi.Privilege { return ipmi.Privilege(max(l, NoAccess) - NoAccess) }
 
 // IPMIUsers is whose the users of IPMI are. The zero IPMIUsers is none given.
 type IPMIUsers uint8
@@ -549,7 +549,7 @@ func checkCommandLevels(levels Value[[]CommandLevel], bad func(place, says strin
 			return bad(at+"/netFn", "a network function that no request has")
 		case *c.NetFn == ipmi.NetFnGroup || *c.NetFn == ipmi.NetFnOEMGroup:
 			return bad(at+"/netFn", "a command that its netFn and its number do not name whole")
-		case ipmi.Sessionless(*c.NetFn, *c.Command):
+		case (ipmi.Command{NetFn: *c.NetFn, Number: *c.Command}).Sessionless():
 			return bad(at, "a level for a command asked before there is a session")
 		case seen[[2]uint8{*c.NetFn, *c.Command}]:
 			return bad(at, "an item given twice")

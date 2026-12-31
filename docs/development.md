@@ -31,8 +31,9 @@ Formats, those of the files of a roost or a capture under `format/`:
 - `format/machinefile`, `format/scenariofile`, `format/toolfile`: a machine, a scenario and a tool as their files hold
   them, and what each means.
 - `platform`: a platform tree, with `platform/profile` for a family,
-  `platform/statekey` for the names of a machine's state, `platform/signal` for the expressions its signals are defined by
-  and `platform/literal` for how a number is written.
+  `platform/statekey` for the names of a machine's state and what may be a number of a part, whose cases for the tests of other
+  projects are in `platform/statekey/statekeytest`, `platform/signal` for the expressions its signals are defined by,
+  `platform/literal` for how a number is written, and `platform/lanvalue` for how a parameter of IPMI's LAN configuration is.
 - `format/naming`: the one grammar of the names in a roost and a capture.
 - `format/capdir`, `internal/journal`, `internal/trace`: a capture directory, its journal while it can be resumed, and a trace.
 - `internal/inband`: what tools print on a machine's own operating system, taken apart and sanitized in memory.
@@ -40,9 +41,7 @@ Formats, those of the files of a roost or a capture under `format/`:
 
 Underneath:
 
-- `pci`: the PCI functions of a server as its operating system lists them, and the tree they form.
 - `crawl`: which links of a Redfish service a capture follows.
-- `ipmi`: the numbers of IPMI.
 - `yamlfile`, `internal/strictjson`: the one reader of hand-written YAML, and the JSON of a capture directory.
 - `internal/fault`: the refusal of a hand-written file, by its place and one cause.
 - `internal/atrest`, `format/marker`: files protected at rest, and the `UNSANITIZED` marker.
@@ -53,11 +52,14 @@ From [libhootl](https://github.com/sineferro/libhootl), which other projects sha
 - `clock`: time, and `clock/clocktest` clocks for tests.
 - `wire`: HTTP/1.1 kept byte for byte.
 - `credential`: what is a secret, and how it is taken out of what is written.
-- `rmcp`: the cipher suites and privilege levels of IPMI.
+- `ipmi`, with `ipmi/records` and `ipmi/sel`: the numbers of IPMI, its sensor and inventory records, and its event log.
+- `rmcp`: the cipher suites of IPMI.
+- `pci`: the PCI functions of a server as its operating system lists them, and the tree they form.
+- `hwid`: MAC addresses, GUIDs and UUIDs in every way that tools write them.
 - `dirlock`, `tlscert`: the lock on a directory, and a certificate that exists only in memory.
 
-A package outside `internal/` is there because tyto imports it or, as `pci`, because one that tyto imports has its types. One
-that only this module needs goes under `internal/`.
+A package outside `internal/` is there because tyto imports it, or because one that tyto imports has its types. One that
+only this module needs goes under `internal/`.
 
 Test support, under `testing/`:
 
@@ -77,22 +79,43 @@ change that is not released.
 
 `make help` lists them. `make build` writes `./roost`; `make test` runs every test with the testhooks tag and then those that
 only the release build has; `make race` runs the race detector; `make lint` checks style; `make gate`
-judges the cases that `testing/gates.txt` lists.
+judges the cases that `testing/gates.txt` lists. `make dist` builds and checks the binary of each target.
+
+`make check` runs all that CI does but what needs a container or another project, and names that at its end. It runs every test
+again, builds for every system, and needs the network for the schema of the linter's configuration. `make check -j2` runs two of
+its parts at a time. In a work tree with changes the binaries carry the version with `-dirty`, which `make dist` alone
+refuses.
 
 ## CI and releases
 
-CI lints every push. On every pull request and every push to `main` it runs `make gate` and `make test-release`
-(`unit.yml`), `make race` (`race.yml`) and the build of each target's binary (`build.yml`); on a pull request the job `full
-suite` passes only when all three do. The unit and race jobs keep every test's events, as `go test -json`, for two weeks as
-the artifacts `test-timings` and `race-timings`, from a run that failed too. `JSONDIR=<dir>` keeps them of a run of your
-own.
+`ci.yml` runs on every pull request, on every push to `main` and by hand. Its last job, `ci`, passes only if every other did, and
+is the one that branch protection requires. Its steps are make targets, so a failure says by its name what to run here. The name
+of each other job begins with its group: `lint` runs no program of the project, `unit` has the Go tests, and `functional` runs
+what is built:
+
+- `lint`: `make lint lint-config test-image-names`, and `make cross` for each system but Linux
+- `unit / tests`: `make gate` and `make test-release`
+- `unit / race`: `make race`
+- `functional / release (amd64)`: the binary for the container image, the licenses, and the image
+- `functional / release (arm64)`: the binary of each other target, the licenses, and the image
+
+The jobs of `unit` keep every test's events, as `go test -json`, for two weeks as the artifacts `test-timings` and `race-timings`,
+from a run that failed too.
+`JSONDIR=<dir>` keeps them of a run of your own.
 
 A release starts with a pushed tag, `vX.Y.Z`. `release.yml` re-runs no test, but refuses unless the tagged commit is on
-`main` and has passed lint, unit, race and build there. It builds the binaries with the version's stamp and puts them, an
+`main` and has passed `ci` there. It builds the binaries with the version's stamp and puts them, an
 SBOM for each, the licenses of what they hold and the checksums on a draft release, which is then published by hand. A run
 that failed can be run again: it replaces the draft it left. A tag such as `vX.Y.Z-rc.1` rehearses all of it on a draft
 marked as a pre-release. Push the tag once `main` has passed: Go's module proxy keeps a version from the first time it is
 asked for.
+
+`scripts/version.sh` prints the version: the first seven characters of the commit, after the tag only if the commit itself has
+one, and with `-dirty` after it if a file was changed or added. It runs a script of
+[libhootl](https://github.com/sineferro/libhootl/blob/main/docs/guides/release.md). `go tool release check`, a tool of libhootl,
+refuses a binary with a build tag, so with a test hook, with cgo, with another version, or that links other modules than
+`scripts/release-modules.txt` lists. A new module gets its line there, and one that is gone loses it. `scripts/check-mark.sh`
+then checks that what the binary writes names the version of roost. Script and tool are of the version that `go.mod` names.
 
 When the release is published, `container.yml` puts its Linux binaries into an image and pushes it to `ghcr.io/sineferro/roost`
 under the release's tag, with a build provenance attestation, which GitHub keeps. Then it puts `latest` on the same digest, if
@@ -102,21 +125,24 @@ none, or whose run failed: an image that is there is left as it is, and only wha
 decides that, and `scripts/test-image-names.sh` tests it.
 
 Nothing else pushes an image, and the registry holds the releases' tags and `latest` alone, with an entry without a tag for each
-of a release's two architectures. `build.yml` builds the same image from every change's binary, for both, and runs it by
-`scripts/check-container.sh`; a release runs that before its draft.
+of a release's two architectures. `ci.yml` builds the same image from every change's binary, on a machine
+of each, and runs it by `scripts/check-container.sh`; a release runs that on amd64 before its draft.
 
 ## The projects that are built on this roost
 
 What roost changes can break the projects that use it, so each is tried on the change at hand. A script takes the directory
-with the project's source, and a workflow runs it for every pull request and every push to main:
+with the project's source, and `integration.yml` runs both on every pull request, and once a day on `main`:
 
-| Project | Script and workflow | What runs |
+| Project | Script | What runs |
 |---|---|---|
-| tyto, its latest release | `scripts/check-tyto.sh DIR`, `tyto.yml` | It is built and vetted on this checkout, by a workspace of its own, and the tests of its packages that import roost |
-| parliament, its latest release | `scripts/check-parliament.sh DIR`, `parliament.yml` | The same. No real node runs |
+| tyto, its latest release | `scripts/check-tyto.sh DIR` | It is built and vetted on this checkout, by a workspace of its own, and the tests of its packages that import roost |
+| parliament, its latest release | `scripts/check-parliament.sh DIR` | The same. No real node runs |
 
-A change may break one on purpose, so these jobs stand alone: branch protection need not require them, and a release does not
-wait on them. Where one is red, say in the pull request what the next release of that project must change.
+owlet, whose inventory of a host roost sanitizes, is tried from its own side alone, by its `scripts/check-roost.sh`. What roost
+changes in the reading of one shows there, and not here.
+
+A change may break one on purpose, so branch protection need not require this workflow, and a release does not wait on it.
+Where it is red, say in the pull request what the next release of that project must change.
 
 tyto's test roost, `testing/roost`, is this one's files with some of its own beside them. A test there fails where a shared file
 is not that of the release of roost that tyto requires, so change a shared file here, and tyto takes it with the release. tyto

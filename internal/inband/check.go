@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/hwid"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/scan"
 )
@@ -176,7 +177,7 @@ func replaced(p part, v string, listed func(string) bool) bool {
 
 // pseudonym says whether v is one, or a number in any notation that names nothing.
 func pseudonym(v string) bool {
-	d := identity.Hex(v)
+	d := hwid.Hex(v)
 	return checkDrawn.MatchString(v) || checkFull.MatchString(v) || drawnAddress(v) ||
 		drawnHex(d) && strings.Trim(lower(v), "0123456789abcdef:-_.") == ""
 }
@@ -262,7 +263,7 @@ func checkValue(name, v string, at int, listed func(string) bool) []Finding {
 	})
 	for _, m := range checkHex.FindAllStringIndex(digits, -1) {
 		t := v[m[0]:m[1]]
-		if drawnHex(identity.Hex(t)) || ofVersion && strings.Trim(t, "0123456789") == "" ||
+		if drawnHex(hwid.Hex(t)) || ofVersion && strings.Trim(t, "0123456789") == "" ||
 			strings.HasPrefix(name, "[PN]") && (m[0] > 0 && alnum(v[m[0]-1]) || m[1] < len(v) && alnum(v[m[1]])) {
 			continue
 		}
@@ -270,7 +271,7 @@ func checkValue(name, v string, at int, listed func(string) bool) []Finding {
 	}
 	for _, m := range checkHalves.FindAllStringIndex(digits, -1) {
 		inside := slices.ContainsFunc(out, func(f Finding) bool { return f.Offset <= at+m[0] && at+m[1] <= f.Offset+f.Length })
-		if apart(v, m[0], m[1]) && !drawnHex(identity.Hex(v[m[0]:m[1]])) && !inside {
+		if apart(v, m[0], m[1]) && !drawnHex(hwid.Hex(v[m[0]:m[1]])) && !inside {
 			found(m[0], m[1], matchHex)
 		}
 	}
@@ -279,7 +280,7 @@ func checkValue(name, v string, at int, listed func(string) bool) []Finding {
 			continue
 		}
 		// So few digits, as in ::1, are of a register or of a class of address.
-		if m.Matcher == scan.IPv6 && len(identity.Hex(m.Text)) <= 4 {
+		if m.Matcher == scan.IPv6 && len(hwid.Hex(m.Text)) <= 4 {
 			continue
 		}
 		found(m.At, m.At+len(m.Text), m.Matcher)

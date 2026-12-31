@@ -11,7 +11,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/encoding/jsondoc"
 	"github.com/sineferro/roost/platform/answerer"
 	"github.com/sineferro/roost/start/quantity"
 	"github.com/sineferro/roost/yamlfile"

@@ -18,6 +18,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/sineferro/libhootl/hwid"
 )
 
 // Original is one collected value: its class, its text as written, and what its rule says of it.
@@ -93,8 +95,8 @@ type drawer struct {
 	cap4      [2]int // addresses of each reserved network no original holds
 	net6      map[[8]byte][8]byte
 	redraws   int
-	cards     map[string][]CardAddress // the addresses whose distances are kept, by the maker's prefix
-	moves     map[string]CardAddress   // how those move
+	cards     map[string][]hwid.CardAddress // the addresses whose distances are kept, by the maker's prefix
+	moves     map[string]hwid.Move          // how those move
 }
 
 var errNotOfClass = errors.New("identity: not a value of its class")
@@ -104,14 +106,14 @@ var errNotOfClass = errors.New("identity: not a value of its class")
 func Pseudonyms(key []byte, values []Original, o Options) ([]string, error) {
 	d := &drawer{key: key, o: o, originals: map[string]bool{}, macs: map[string]bool{},
 		taken: map[Class]map[string]bool{}, memo: map[ck]string{}, net6: map[[8]byte][8]byte{}, cap4: [2]int{254, 254},
-		cards: map[string][]CardAddress{}, moves: map[string]CardAddress{}}
+		cards: map[string][]hwid.CardAddress{}, moves: map[string]hwid.Move{}}
 	v4 := map[netip.Addr]bool{}
 	for _, v := range values {
 		mac := addressIn(v)
 		if v.Class == MAC {
-			mac = Digits(v.Value)
+			mac = hwid.Read(v.Value)
 		}
-		if a, ok := CardAddressIn(mac, mac); ok {
+		if a, ok := mac.Address(); ok {
 			d.cards[a.Maker] = append(d.cards[a.Maker], a)
 		}
 		d.originals[strings.ToLower(v.Value)] = true
@@ -119,9 +121,9 @@ func Pseudonyms(key []byte, values []Original, o Options) ([]string, error) {
 		case Serial:
 			d.originals[heldSerial(v.Value)] = true
 		case MAC, UUID:
-			d.originals[Hex(v.Value)] = true
+			d.originals[hwid.Hex(v.Value)] = true
 			if v.Class == MAC {
-				d.macs[Hex(v.Value)] = true
+				d.macs[hwid.Hex(v.Value)] = true
 			}
 		case IP:
 			if a, _, _, ok := ParseAddr(v.Value); ok && a.Is4() && !Kept(a) && a.As4()[3] != 0 && a.As4()[3] != 255 {
@@ -158,17 +160,6 @@ func Pseudonyms(key []byte, values []Original, o Options) ([]string, error) {
 		out[i] = p
 	}
 	return out, nil
-}
-
-// Hex is the hex digits of s in lower case, all else dropped.
-func Hex(s string) string {
-	var b strings.Builder
-	for i := range len(s) {
-		if c := s[i]; isHexByte(c) {
-			b.WriteByte(c | 0x20)
-		}
-	}
-	return b.String()
 }
 
 func (d *drawer) render(v Original) (string, error) {
@@ -226,10 +217,13 @@ func hexRun(v string) bool {
 	return len(v) >= 32 && strings.Trim(v, "0123456789abcdefABCDEF") == ""
 }
 
-// hexID is an identifier of 64 bits in hex, 16 hex digits, and the 0x or 0X before them, if any. Without one a letter must be
-// among the digits: digits alone are told from a decimal number by nothing, and any draw of them is hex already.
+// hexID is what v is after the 0x or 0X that it starts with, if any, and whether that is an identifier of 64 bits, 16 hex
+// digits. With no 0x a letter must be among them: digits alone are told from a decimal number by nothing, and any draw
+// of them is hex already.
 func hexID(v string) (mark, digits string, ok bool) {
-	mark, v = cutMark(v)
+	if strings.HasPrefix(v, "0x") || strings.HasPrefix(v, "0X") {
+		mark, v = v[:2], v[2:]
+	}
 	ok = len(v) == 16 && strings.Trim(v, "0123456789abcdefABCDEF") == "" && (mark != "" || strings.ContainsAny(v, "abcdefABCDEF"))
 	return mark, v, ok
 }
@@ -273,8 +267,8 @@ func wrappedHex(key []byte, v Original, n int) (string, bool) {
 	if pairs < 6 {
 		return serial(key, v, n, hexLetters), true
 	}
-	digits.Value = Hex(v.Value)
-	return writeHex(v.Value, markedHex(key, digits, n)), true
+	digits.Value = hwid.Hex(v.Value)
+	return hwid.Overwrite(v.Value, markedHex(key, digits, n)), true
 }
 
 func hex8(s *stream) string {
@@ -283,24 +277,16 @@ func hex8(s *stream) string {
 	return string(b)
 }
 
-func isHexByte(c byte) bool {
-	return c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F'
-}
-
 // isHexPairRun says whether v is hex digits in eight pairs or more, which the scan reports.
 func isHexPairRun(v string) bool { return len(v) >= 8*3-1 && isHexPairs(v) }
 
 func isHexPairs(v string) bool {
-	if (len(v)+1)%3 != 0 {
+	pairs := (len(v) + 1) / 3
+	if (len(v)+1)%3 != 0 || len(hwid.Hex(v)) != 2*pairs {
 		return false
 	}
-	for i := 0; i < len(v); i++ {
-		c := v[i]
-		if i%3 == 2 {
-			if c != ':' && c != '-' {
-				return false
-			}
-		} else if !isHexByte(c) {
+	for i := 2; i < len(v); i += 3 {
+		if v[i] != ':' && v[i] != '-' {
 			return false
 		}
 	}
@@ -371,30 +357,8 @@ func serial(key []byte, v Original, n int, letters byte) string {
 	return string(b) + exponent
 }
 
-// upperStyle says whether a notation is written in upper case: it has letters, and none is lower case.
-func upperStyle(v string) bool {
-	return strings.ContainsAny(v, "ABCDEF") && !strings.ContainsAny(v, "abcdef")
-}
-
-// writeHex writes digits in v's notation and case.
-func writeHex(v, digits string) string {
-	if upperStyle(v) {
-		digits = strings.ToUpper(digits)
-	}
-	mark, bare := cutMark(v)
-	b := []byte(bare)
-	k := 0
-	for i, c := range b {
-		if isHexByte(c) {
-			b[i] = digits[k]
-			k++
-		}
-	}
-	return mark + string(b)
-}
-
 func (d *drawer) hex(v Original) (string, error) {
-	canon := Hex(v.Value)
+	canon := hwid.Hex(v.Value)
 	want := 12
 	if v.Class == UUID {
 		want = 32
@@ -409,7 +373,7 @@ func (d *drawer) hex(v Original) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return writeHex(v.Value, core), nil
+	return hwid.Overwrite(v.Value, core), nil
 }
 
 func (d *drawer) hexCore(c Class, canon string) (string, error) {

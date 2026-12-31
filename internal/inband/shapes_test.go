@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sineferro/roost/identity"
+	"github.com/sineferro/libhootl/hwid"
 )
 
 // A line of each layout, and what it becomes with the pseudonyms of the MAC address 00:00:5e:a1:b2:c3, of the UUID and of
@@ -71,7 +71,7 @@ func TestShapes(t *testing.T) {
 		seeds := strings.Fields(strings.TrimPrefix(first, "00:01.0 Bridge: "))
 		draws := map[rune]string{'d': seeds[0][9:], 'i': strings.TrimPrefix(seeds[1], "0x"), 'u': seeds[2]}
 		for r, d := range draws {
-			digits := identity.Hex(d)
+			digits := hwid.Hex(d)
 			if strings.ContainsRune(want, r-'a'+'A') {
 				r, digits = r-'a'+'A', strings.ToUpper(digits)
 			}
