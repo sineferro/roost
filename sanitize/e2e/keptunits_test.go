@@ -4,7 +4,6 @@ package e2e_test
 
 import (
 	"bytes"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -111,22 +110,6 @@ func TestUnitsUnderKeptMembers(t *testing.T) {
 			t.Errorf("verify exits %d (%s); want 1 and one finding", v.code, v.stderr)
 		}
 	})
-}
-
-// A map of an earlier run that replaced the SKU has it replaced again.
-func TestSKUOfAMap(t *testing.T) {
-	t.Parallel()
-	const text = "RVLONGWORD-100"
-	dir := t.TempDir()
-	first, _ := sanitized(t, small(t, nil, jsonAt(sys, `{"SKU": "`+text+`"}`)), testKey, "--emit-map", filepath.Join(dir, "map"))
-	want := stringAt(t, decoded(t, bodyFor(t, first, sys)), "/SKU")
-	out, r := sanitized(t, small(t, nil, jsonAt(sys, `{"SKU": "`+text+`", "PartNumber": "`+text+`"}`)), testKey,
-		"--map-in", filepath.Join(dir, "map"))
-	body := decoded(t, bodyFor(t, out, sys))
-	if sku, part := stringAt(t, body, "/SKU"), stringAt(t, body, "/PartNumber"); r.code != 0 || want == text || sku != want ||
-		part != want {
-		t.Errorf("exit %d (%s), the SKU became %q and the part number %q; want both %q", r.code, r.stderr, sku, part, want)
-	}
 }
 
 // A SKU that the part number beside it repeats names the product. It stays, as does any other SKU with its text, unless the

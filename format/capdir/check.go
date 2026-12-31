@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/sineferro/roost/format/marker"
@@ -181,6 +182,10 @@ func checkCapture(c Capture) error {
 	}
 	if c.Unit != "" && !ValidUnit(c.Unit) {
 		return errors.New("unit is not a label of at most 32 characters")
+	}
+	odd := func(p string) bool { return !strings.HasPrefix(p, "/") }
+	if c.Only != nil && (len(c.Only) == 0 || slices.ContainsFunc(c.Only, odd)) {
+		return errors.New("only is not a list of paths")
 	}
 	if z := c.Sanitized; z != nil && (!stamp.Valid(z.Sanitizer, z.Rules) || !z.Pseudonyms.Named()) {
 		return errors.New("a stamp the sanitizer does not write")

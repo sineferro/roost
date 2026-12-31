@@ -11,6 +11,7 @@ import (
 	"syscall"
 
 	"github.com/sineferro/libhootl/redact/credential"
+	"github.com/sineferro/libhootl/redact/textset"
 	"github.com/sineferro/libhootl/redfish/dmtf"
 	"github.com/sineferro/roost/format/marker"
 	"github.com/sineferro/roost/internal/trace"
@@ -43,7 +44,7 @@ type traceIn struct {
 	last   ownSearch
 	all    map[string]bool   // every secret, of any strength
 	forced []string          // numeric secrets, swept everywhere
-	held   *matcher          // the common secrets, for finding their echoes
+	held   *textset.Set      // the common secrets, for finding their echoes
 	strong *credential.Scrub // the secrets of the run that no text holds by chance, blanked wherever they stand
 	// dropped are the records whose lines are log entries, left out; cleared those whose answers are log entry
 	// collections, which keep no member.

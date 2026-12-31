@@ -16,6 +16,8 @@ func written(segs []binding.Segment) string {
 		switch {
 		case s.Selector:
 			out[i] = "{" + s.Hole + ":" + s.Prop + `="` + s.Value + `"}`
+		case s.Any:
+			out[i] = s.Pre + "{" + s.Hole + "*}" + s.Post
 		case s.Hole != "":
 			out[i] = s.Pre + "{" + s.Hole + "}" + s.Post
 		default:
@@ -51,12 +53,43 @@ func TestBounds(t *testing.T) {
 	}
 }
 
+// What is outside of the grammar by one character is refused, and what is in it is taken.
+func TestGrammar(t *testing.T) {
+	for _, c := range []struct {
+		what, at, source string
+		taken            bool
+	}{
+		{"one hole of two kinds", "/a/{x}#/{x*}", "q:{x}", false},
+		{"one hole twice", "/a/{x*}#/{x*}", "q:{x}", true},
+		{"a pointer that is relative", "/a#b", "q:x", false},
+		{"a selector", `/a#/{i:Name="x"}`, "q:t{i}", true},
+		{"a selector with no member", `/a#/{i:="x"}`, "q:t{i}", false},
+		{"a hole named by a digit first", "/a#/{1a}", "q:x", false},
+		{"a quote beside a hole", `/a#/{h}"`, "q:x", false},
+		{"a key", "/a#/b", "host.power", true},
+		{"a hole in place of the owner", "/{c}#/b", "{c}.power", false},
+		{"a hole after the owner", "/{c}#/b", "host.{c}", true},
+		{"a hole that the place has not", "/{c}#/b", "q:{x}", false},
+		{"a key with a space", "/a#/b", "host.media.x y", false},
+		{"a quantity with a slash", "/a#/b", "q:x/y", true},
+	} {
+		place, err := binding.ParsePlace(c.at)
+		if err == nil {
+			_, err = binding.ParseSource(c.source, place.Holes())
+		}
+		if want := map[bool]error{false: binding.ErrRow}[c.taken]; err != want {
+			t.Errorf("%s, %s from %s: %v, want %v", c.what, c.at, c.source, err, want)
+		}
+	}
+}
+
 // A row that is taken loses nothing of what was written, and a source has the holes of its place alone.
 func FuzzParse(f *testing.F) {
 	f.Add("/redfish/v1/Systems/1#/PowerState", "host.power")
 	f.Add(`/redfish/v1/Chassis/{c}/Thermal#/Temperatures/{i:Name="GPU/1"}/ReadingCelsius`, "q:gpu{c}.temp{i}")
 	f.Add("/a/x{n}y#/b~1c", "c:{n}")
 	f.Add("/a#/{b", "q:{c}")
+	f.Add("/a/{port*}#/{port*}", "q:nic1.mac.{port}")
 	f.Fuzz(func(t *testing.T, at, source string) {
 		place, err := binding.ParsePlace(at)
 		if err != nil {

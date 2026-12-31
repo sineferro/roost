@@ -17,7 +17,7 @@ import (
 )
 
 // journalSettings are the settings a journal records, by flag name.
-var journalSettings = []string{"target", "platform", "role", "note", "auth", "family", "no-probes", "pass2", "interval",
+var journalSettings = []string{"target", "platform", "role", "note", "auth", "family", "only", "no-probes", "pass2", "interval",
 	"timeout", "max-body", "backoff-base", "backoff-cap", "retries", "error-run", "max-requests", "max-runtime",
 	"relogin-window", "latency-factor", "health-fails", "max-unhealthy", "probe-timeout", "log-pages", "log-entries",
 	"max-members", "max-links", "max-link-bytes", "pass2-delay", "pass2-changes", "state", "unit"}
@@ -128,6 +128,15 @@ func TestJournalWithoutLeaf(t *testing.T) {
 	j.LeafSHA256 = ""
 	if err := journal.Write(dir, j); err != nil {
 		t.Errorf("a journal with no leaf fingerprint refused: %v", err)
+	}
+}
+
+// The shortest secret has one byte.
+func TestJournalOfAShortSecret(t *testing.T) {
+	j := sampleJournal()
+	j.Secrets[0][0].Len = 1
+	if err := journal.Write(newDir(t), j); err != nil {
+		t.Errorf("a digest of one byte refused: %v", err)
 	}
 }
 

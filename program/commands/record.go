@@ -64,8 +64,8 @@ const recordShimLong = `Log an ipmitool call, then run it.
 
 Appends to --log one JSON line of the call's sub-command words and option names, never a value: a word is logged
 only from ipmitool's own sub-command vocabulary, and the first other word ends what is logged. The log is created
-0600 and must be a private regular file. ipmitool then runs with the arguments, environment and standard streams
-unchanged, and its exit code is this command's.`
+0600 and must be a private regular file. ipmitool then takes this command's place, with the arguments, environment and
+standard streams unchanged: a signal sent to the command reaches it, and its exit code is the command's.`
 
 var (
 	recordExits = []exit.Row{
@@ -101,7 +101,7 @@ var (
 	recordShimExits = []exit.Row{
 		{Kind: exit.Usage,
 			Words: "usage error, an ipmitool that is not there, or a log that cannot be written; ipmitool is not run"},
-		{Kind: -1, Words: "ipmitool's own, or 128 and the signal's number when a signal killed it"},
+		{Kind: -1, Words: "ipmitool's own"},
 	}
 )
 
@@ -113,6 +113,7 @@ func recordTool() cli.Tool {
 		Exits: recordExits,
 		Flags: record.Flags(),
 		Run: func(ctx context.Context, env config.Env, set map[string]string, _ []string) error {
+			outliveReaders(env)
 			return record.Main(ctx, env, set)
 		},
 		Sub: []cli.Tool{

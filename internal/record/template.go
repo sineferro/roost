@@ -57,7 +57,11 @@ func (t *Templater) Path(raw string) string {
 		if err != nil {
 			v = seg
 		}
-		if seg != "" && (err != nil || strings.ContainsAny(v, "{}") || slices.Contains(collections, prev) || t.matches(v)) {
+		member := slices.Contains(collections, prev)
+		if member && (v == "Members" || v == "$count") { // of the collection, which its members may follow
+			continue
+		}
+		if seg != "" && (err != nil || strings.ContainsAny(v, "{}") || member || t.matches(v)) {
 			segs[i] = t.token(v)
 		}
 		prev = v

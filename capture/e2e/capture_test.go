@@ -1037,6 +1037,7 @@ func TestOutput(t *testing.T) {
 var guardTrips []trip
 
 func TestTLSPin(t *testing.T) {
+	t.Parallel()
 	cert, leaf := testCertificate(t)
 	sum := sha256.Sum256(leaf.Raw)
 	t.Run("by default a leaf no trusted CA issued ends the run before a request, exit 3, naming the leaf, its output gone",

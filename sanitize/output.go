@@ -30,6 +30,9 @@ type written struct {
 	// place noted twice being one finding.
 	keptOf map[[2]string]int
 	keptAt map[keptPlace]bool
+	// doubts are the texts that may be logins, and doubtsOf counts the places of each by its mark.
+	doubts   []doubted
+	doubtsOf map[string]int
 	// words are the places of word originals, each replaced where it was classed.
 	words []placeRef
 	// times are the places of times that a shift leaves, by member, and line the record of a trace being written, which stands
@@ -112,22 +115,22 @@ const maxKeptOf = 64
 // note records what a sweep of a field left, each a finding at file and path.
 func (w *written) note(file string, path []string, index []bool, left []leftover) {
 	for _, l := range left {
-		if l.class == string(identity.Timestamp) {
+		if l.class == identity.Timestamp {
 			continue // dates lists it, with those that are no copy
 		}
-		of := [2]string{l.class, strings.ToLower(l.text)}
+		of := [2]string{string(l.class), strings.ToLower(l.text)}
 		if w.keptOf == nil {
 			w.keptOf, w.keptAt = map[[2]string]int{}, map[keptPlace]bool{}
 		}
 		// Past the first maxKeptOf, the next place stands for the rest.
-		at := keptPlace{file, pointerOf(path), l.at, l.class}
+		at := keptPlace{file, pointerOf(path), l.at, string(l.class)}
 		if w.keptOf[of] > maxKeptOf || w.keptAt[at] {
 			continue
 		}
 		w.keptOf[of]++
 		w.keptAt[at] = true
 		ref := placeRef{file, slices.Clone(path), slices.Clone(index)}
-		w.kept = append(w.kept, keptText{placeRef: ref, offset: l.at, length: len(l.text), class: l.class, by: l.by,
+		w.kept = append(w.kept, keptText{placeRef: ref, offset: l.at, length: len(l.text), class: string(l.class), by: l.by,
 			more: w.keptOf[of] > maxKeptOf})
 	}
 }
@@ -141,7 +144,7 @@ func (p *plan) field(w *written, file string, path []string, s string, pointer b
 		if path == nil {
 			at.path = w.line
 		}
-		p.dates(w, at, lastName(path, nil), r.text, r.pseudo, false)
+		p.dates(w, at, lastName(path, nil), r.text, r.spans(), false)
 	}
 	return r.text
 }
@@ -186,6 +189,7 @@ func (p *plan) noted(w *written, file string, path []string, s string, r swept) 
 func (w *written) swept(r swept, at placeRef) {
 	w.redacted += r.redacted
 	w.note(at.file, at.path, at.index, r.places)
+	w.doubt(at.file, at.path, at.index, r.doubts)
 	w.reviewed(r, at)
 }
 
@@ -204,7 +208,7 @@ func (p *plan) rawField(w *written, file string, path []string, header, s string
 		s = raw
 	}
 	r := p.told(w, file, path, s, false)
-	p.dates(w, placeRef{file: file, path: path}, header, r.text, r.pseudo, header != "")
+	p.dates(w, placeRef{file: file, path: path}, header, r.text, r.spans(), header != "")
 	if !escaped {
 		return r.text, false
 	}
@@ -267,7 +271,7 @@ func (p *plan) headers(w *written, line int, field string, hs [][2]string, raw [
 	out := make([][2]string, len(hs))
 	var still []int
 	for i, h := range hs {
-		w.note("requests.jsonl", []string{at(line), field, at(i), "0"}, nil, p.sw.found(h[0], nil))
+		w.note("requests.jsonl", []string{at(line), field, at(i), "0"}, nil, p.sw.found(h[0]))
 		escaped := slices.Contains(raw, i)
 		name := h[0]
 		challenge := credential.Challenge(name)
@@ -294,7 +298,7 @@ func (p *plan) headers(w *written, line int, field string, hs [][2]string, raw [
 		if h[1], stays = p.headerMoment(name, h[1]); stays {
 			w.time(placeRef{"requests.jsonl", place, nil}, name, 1)
 		}
-		if h[1], named = p.own(h[1], headerOriginals(p.set, name, h[1])); named {
+		if h[1], named = p.own(h[1], p.sw.logins.headerOriginals(p.set, name, h[1])); named {
 			w.words = append(w.words, placeRef{"requests.jsonl", place, nil})
 		}
 		settled := p.settledIn(name)
@@ -339,7 +343,10 @@ func (p *plan) dn(w *written, name, s string) string {
 		// A value is collected whole, so its sweep leaves nothing.
 		v, word := p.words[identity.Original{Class: identity.Name, Value: a.value}]
 		if !word {
-			v = p.sw.str(a.value)
+			r := p.sw.sweep(a.value, false)
+			if v = r.text; w != nil {
+				w.doubt("capture.json", []string{"tls", name}, nil, r.doubts)
+			}
 		}
 		if a.opaque {
 			v = opaqueValue
@@ -397,6 +404,10 @@ func (p *plan) capture(c capdir.Capture, w *written) capdir.Capture {
 		c.States[i] = p.field(w, "capture.json", []string{"states", at(i)}, c.States[i], false)
 	}
 	c.Unit = p.field(w, "capture.json", []string{"unit"}, c.Unit, false)
+	c.Only = slices.Clone(c.Only)
+	for i := range c.Only {
+		c.Only[i] = p.field(w, "capture.json", []string{"only", at(i)}, c.Only[i], false)
+	}
 	c.HostState.Start, c.HostState.End = p.keys(w, "start", c.HostState.Start), p.keys(w, "end", c.HostState.End)
 	c.Caps = slices.Clone(c.Caps)
 	for i := range c.Caps {
@@ -462,8 +473,8 @@ func (p *plan) sweepDoc(w *written, d docSweep, body []byte) ([]byte, int, error
 			if h.Kind != rules.Identify || h.Offset < 0 || h.Original.Value == "" {
 				return
 			}
-			if o := asRead(h.Original); p.words[o] != "" {
-				classedAt, classedTo = h.Offset, constant(p.words[o])
+			if o := p.sw.logins.asRead(h.Original); p.words[o] != "" {
+				classedAt, classedTo = h.Offset, func(string) string { return p.words[o] }
 				if o.Class == identity.Serial {
 					classedTo = func(v string) string { return strings.Replace(v, o.Value, p.words[o], 1) }
 				}
@@ -508,10 +519,11 @@ func (p *plan) sweepDoc(w *written, d docSweep, body []byte) ([]byte, int, error
 		}
 		if n := len(path); n > 0 && path[n-1] == "@odata.context" {
 			// The context names the schema, so only its URL's credentials and query values go.
-			r, _, _, n := p.sw.inURLs(v)
-			w.redacted += n
-			w.note(d.file, path, index, p.sw.found(r, nil))
-			return r
+			r := p.sw.inURLs(v)
+			w.redacted += r.redacted
+			w.note(d.file, path, index, p.sw.found(r.text))
+			w.doubt(d.file, path, index, r.doubts)
+			return r.text
 		}
 		if n := len(path); n > 0 && path[n-1] == "Model" && !num && p.vendor != nil && p.vendor(strings.ToLower(v)) {
 			return v
@@ -523,6 +535,10 @@ func (p *plan) sweepDoc(w *written, d docSweep, body []byte) ([]byte, int, error
 		if at == classedAt && !num {
 			w.words = append(w.words, placeRef{d.file, slices.Clone(path), slices.Clone(index)})
 			return classedTo(v)
+		}
+		if !num && p.sw.confirmed(v, path) {
+			w.redacted++
+			return redaction(len(v))
 		}
 		if at == roughAt && num {
 			w.words = append(w.words, placeRef{d.file, slices.Clone(path), slices.Clone(index)})
@@ -572,6 +588,10 @@ func (p *plan) sweepDoc(w *written, d docSweep, body []byte) ([]byte, int, error
 					r := p.sw.sweep(string(out), false)
 					settled()
 					w.redacted += in.redacted + r.redacted
+					for _, d := range in.doubts {
+						w.doubt(d.file, d.path, d.index, []doubt{d.doubt})
+					}
+					w.doubt(d.file, path, index, r.doubts)
 					w.words = append(w.words, in.words...)
 					for _, t := range in.times {
 						w.time(t.placeRef, t.what, t.count)
@@ -590,7 +610,7 @@ func (p *plan) sweepDoc(w *written, d docSweep, body []byte) ([]byte, int, error
 			}
 		}
 		if num && !p.numbers[v] {
-			left := []leftover{{v, string(identity.Serial), 0, nil}}
+			left := []leftover{{v, identity.Serial, 0, nil}}
 			if !p.tokens[v] {
 				left = p.sw.gluedIn(v)
 			}
@@ -603,26 +623,27 @@ func (p *plan) sweepDoc(w *written, d docSweep, body []byte) ([]byte, int, error
 		}
 		w.redacted += r.redacted
 		if num && r.text != v && (d.verbatim || !number.MatchString(r.text)) {
-			w.note(d.file, path, index, []leftover{{v, string(identity.Serial), 0, nil}})
+			w.note(d.file, path, index, []leftover{{v, identity.Serial, 0, nil}})
 			return v
 		}
 		w.note(d.file, path, index, r.places)
+		w.doubt(d.file, path, index, r.doubts)
 		if n := len(path); n > 0 && !num && p.versionQuad(path[n-1], v) {
 			w.words = append(w.words, placeRef{d.file, slices.Clone(path), slices.Clone(index)})
 		}
 		var read, low string
 		if len(d.placed[at]) > 0 {
-			read, low = strings.ToLower(inPlace(v)), strings.ToLower(v)
+			read, low = strings.ToLower(p.sw.logins.inPlace(v)), strings.ToLower(v)
 		}
 		for _, o := range d.placed[at] {
 			// An original is held as written or as read once its query values are redacted.
 			if ov := strings.ToLower(o.Value); (strings.Contains(read, ov) || strings.Contains(low, ov)) &&
 				!p.sw.replaced(r, o.Value) {
-				w.note(d.file, path, index, []leftover{{o.Value, string(o.Class), 0, nil}})
+				w.note(d.file, path, index, []leftover{{o.Value, o.Class, 0, nil}})
 			}
 		}
 		w.reviewed(r, placeRef{d.file, slices.Clone(path), slices.Clone(index)})
-		p.dates(w, here, member, r.text, r.pseudo, namesTime(member))
+		p.dates(w, here, member, r.text, r.spans(), namesTime(member))
 		return r.text
 	}, func(name string, path []string, index []bool) string {
 		if d.only > 0 {
@@ -641,6 +662,7 @@ func (p *plan) sweepDoc(w *written, d docSweep, body []byte) ([]byte, int, error
 		r := p.sw.sweep(name, false)
 		w.redacted += r.redacted
 		w.note(d.file, d.outer, d.outerIndex, r.places)
+		w.doubt(d.file, d.outer, d.outerIndex, r.doubts)
 		return r.text
 	})
 }
@@ -721,7 +743,7 @@ func (p *plan) sweptBody(res *written, c *collector, i int, r capdir.Request, da
 			take = p.text
 		}
 		t := take(res, r.Body.File, nil, string(body), false)
-		p.dates(res, placeRef{file: r.Body.File}, "", t.text, t.pseudo, true)
+		p.dates(res, placeRef{file: r.Body.File}, "", t.text, t.spans(), true)
 		return []byte(t.text), ob, nil
 	}
 	b := body
@@ -887,7 +909,7 @@ func write(ctx context.Context, out string, mark []byte, d *capdir.Dir, c *colle
 		k := at(len(v.Resources))
 		r.URL = p.field(res, "volatile.json", []string{"resources", k, "url"}, r.URL, false)
 		// A reason is a word of the format's own vocabulary, so one equal to an original stays and is noted.
-		res.note("volatile.json", []string{"resources", k, "reason"}, nil, p.sw.found(r.Reason, nil))
+		res.note("volatile.json", []string{"resources", k, "reason"}, nil, p.sw.found(r.Reason))
 		r.Changes = slices.Clone(r.Changes)
 		for i := range r.Changes {
 			r.Changes[i].Pointer = p.field(res, "volatile.json", []string{"resources", k, "changes", at(i), "pointer"},

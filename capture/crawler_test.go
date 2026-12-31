@@ -21,7 +21,7 @@ const sessionsPath = "/redfish/v1/SessionService/Sessions"
 // queued was sent, as the crawl records them.
 func linksOfRoot(t *testing.T, body string) []capdir.Link {
 	t.Helper()
-	c, root := newCrawler(sessionsPath, crawl.Seeds)
+	c, root := newCrawler(sessionsPath, crawl.Seeds, crawl.Scope{})
 	if err := c.intake(Limits{MaxLinks: math.MaxInt - 1, MaxLinkBytes: math.MaxInt64}, root, []byte(body)); err != nil {
 		t.Fatal(err)
 	}

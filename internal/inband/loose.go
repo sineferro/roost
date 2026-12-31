@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/sineferro/libhootl/redact/credential"
 )
@@ -50,10 +51,44 @@ var labelWords = wordSet(`adapter adaptor address and are area assignment ata at
 	 secondary service services settings space spi system tag to type
 	uart upgradeable usb wire with`)
 
+// labelFrom is an offset of v that no match of looseLabel starts before, or -1 where v has none. The expression takes long to
+// pass over a text with no label, which most are, so the first two letters of each are looked for, or one that may fold to such.
+func labelFrom(v string) int {
+	for i := 1; i < len(v); i++ {
+		a, b := v[i-1]|0x20, v[i]|0x20
+		var found bool
+		switch a {
+		case 's':
+			found = b == 'n' || b == '/' || b == 'v' || b == 'e'
+		case 'a':
+			found = b == 's'
+		case 't':
+			found = b == 'a'
+		case 'h':
+			found = b == 'o'
+		case 'u':
+			found = b == 's'
+		case 'o':
+			found = b == 'w'
+		case 'p':
+			found = b == 'a' || b == 'w'
+		}
+		if found || a >= utf8.RuneSelf {
+			return max(i-2, 0) // a serial number's label may have a letter before it
+		}
+	}
+	return -1
+}
+
 // looseIn finds what of a text is a site's own, in order and apart. Hosts says whether a name with dots may be a host's.
 func looseIn(v string, hosts bool, listed func(string) bool) []loose {
 	var out []loose
 	for at := 0; at < len(v); {
+		k := labelFrom(v[at:])
+		if k < 0 {
+			break
+		}
+		at += k
 		m := looseLabel.FindStringSubmatchIndex(v[at:])
 		if m == nil {
 			break
@@ -117,7 +152,7 @@ func looseIn(v string, hosts bool, listed func(string) bool) []loose {
 
 // another says whether a word after a serial number and a comma is one more: it has as many letters and digits, and a digit.
 func another(first, next string) bool {
-	return len(next) > prefixLen && len(next) == len(first) && digitsIn(next) > 0
+	return len(next) > minText && len(next) == len(first) && digitsIn(next) > 0
 }
 
 func isLower(b byte) bool { return b >= 'a' && b <= 'z' }
@@ -151,9 +186,9 @@ func (l label) joined(word string) bool {
 	case l.inner || l.tag:
 		return false
 	case strings.HasSuffix(name, "tag"):
-		return digits > 0 && len(word) > prefixLen
+		return digits > 0 && len(word) > minText
 	case name == "asset":
-		return digits >= 4 && len(word) > prefixLen && isDigit(word[0])
+		return digits >= 4 && len(word) > minText && isDigit(word[0])
 	}
 	return l.sure && digits >= 4 && len(word) >= 7
 }

@@ -25,7 +25,7 @@ func Main(args []string, stdout, stderr io.Writer) int {
 
 func Run(ctx context.Context, args, environ []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	tools := append(commands.Tools(), cli.Tool{Use: "roost", Sub: []cli.Tool{commands.Init(), commands.Check(),
-		commands.Scaffold(), commands.Gaps(nil), commands.PCI()}})
+		commands.Scaffold(), commands.Gaps(nil), commands.PCI(), commands.Layout()}})
 	root := cli.New(config.Program{Name: "tyto", Env: "TYTO_", Roost: "tyto roost"}, "", tools, environ)
 	return cli.Run(ctx, root, args, stdin, stdout, stderr)
 }
@@ -44,3 +44,6 @@ func staleLine(name, path string) string {
 
 // malformed is why a flag or an argument is refused whose words may hold a value.
 const malformed = "a flag or an argument is unknown or malformed"
+
+// noIpmitool is no program. One that could be run would take the place of the tests.
+const noIpmitool = "/dev/null/ipmitool"

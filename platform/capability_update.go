@@ -85,7 +85,7 @@ type FirmwareUpdate struct {
 	// never empty.
 	Lock []string `yaml:"lock,omitempty"`
 	// Requires is what must hold for an update to be taken, in order: the first that does not hold refuses it, before the
-	// controller reads or fetches any image.
+	// controller reads or fetches any image, and once more when it has the image.
 	Requires []UpdateRequirement `yaml:"requires,omitempty"`
 }
 
@@ -503,7 +503,8 @@ func (r UpdateRefusal) check() error {
 	if n := r.Now; n != nil {
 		return fault.Under(cmp.Or(refuse(n.Status < 100 || n.Status > 599, "/status", "outside 100 to 599"),
 			refuse(n.Form != profile.Empty && n.Form != profile.Redfish, "/form", "neither empty nor redfish"),
-			refuse(len(n.Message) > maxCapValue, "/message", "over 512 bytes"), n.checkArgs()), "now")
+			refuse(len(n.Message) > maxCapValue, "/messageId", "over 512 bytes"),
+			n.checkArgs()), "now")
 	}
 	return fault.Under(cmp.Or(word("/phase", r.Task.Phase, updatePhases), messages("messages", r.Task.Messages)), "task")
 }

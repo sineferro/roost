@@ -360,27 +360,28 @@ func TestResolveRelays(t *testing.T) {
 			t.Errorf("relays %+v, want one that answers always", rs)
 		}
 	})
-	t.Run("a dark capture, which no relayed controller answers, is admitted", func(t *testing.T) {
-		for _, tree := range []string{"", "relay"} {
-			got, err := startOn(t, admission.Request{Platform: tree, Capture: &admission.Capture{Machine: "relay", On: early}})
-			if err != nil || len(got.Relays()) != 1 {
-				t.Errorf("platform %q: %v, %v; want it admitted with its relay listed", tree, got, err)
-			}
+	t.Run("a dark capture, which no relayed controller answers, is replayed", func(t *testing.T) {
+		got, err := startOn(t, admission.Request{Capture: &admission.Capture{Machine: "relay", On: early}})
+		if err != nil || len(got.Relays()) != 1 {
+			t.Errorf("%v, %v; want it admitted with its relay listed", got, err)
 		}
 	})
-	t.Run("a relay is answered where the capture holds a resource it answered, and dark where it holds none", func(t *testing.T) {
-		for _, c := range []struct {
-			on   []string
-			want bool
-		}{{nil, true}, {early, false}} {
-			got, err := startOn(t, admission.Request{Platform: "relay", Capture: &admission.Capture{Machine: "relay", On: c.on}})
-			if err != nil {
-				t.Fatal(err)
+	t.Run("T-MODEL-240", func(t *testing.T) {
+		t.Run("a relay is answered where the capture holds a resource it answered, and dark where not", func(t *testing.T) {
+			for _, c := range []struct {
+				on   []string
+				want bool
+			}{{nil, true}, {early, false}} {
+				got, err := startOn(t, admission.Request{Platform: "relay",
+					Capture: &admission.Capture{Machine: "relay", On: c.on}})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if rs := got.Relays(); len(rs) != 1 || rs[0].Answered != c.want {
+					t.Errorf("switches %v: relays %+v, want the one listed with answered %v", c.on, rs, c.want)
+				}
 			}
-			if rs := got.Relays(); len(rs) != 1 || rs[0].Answered != c.want {
-				t.Errorf("switches %v: relays %+v, want the one listed with answered %v", c.on, rs, c.want)
-			}
-		}
+		})
 	})
 	t.Run("what the profile and the topology do not agree on is refused for its relays", func(t *testing.T) {
 		for _, c := range machines.ModelCases() {
@@ -454,20 +455,13 @@ func TestResolveRelayKeys(t *testing.T) {
 
 func TestResolveJoin(t *testing.T) {
 	t.Parallel()
-	var cases []machines.ModelCase
-	for _, c := range machines.ModelCases() {
-		if c.Refusal == machines.Join {
-			cases = append(cases, c)
-		}
-	}
-	if len(cases) == 0 {
-		t.Fatal("no crafted case reaches a join refusal")
-	}
-	t.Run("a relay that opens with the host needs a BMC that powers a computer that boots", func(t *testing.T) {
-		for _, c := range cases {
-			_, err := admission.Resolve(openRoost(t, machines.Crafted(t, c.Changes...)), admission.Request{Platform: "relay",
-				Capture: &admission.Capture{Machine: "relay"}})
-			wantKind(t, c.Name, err, admission.KindJoin, "platforms/relay")
+	t.Run("a tree whose relay opens with a host that does not boot does not load, and says so", func(t *testing.T) {
+		noBoot := machines.Replace("platforms/relay/hardware.yaml", "regions: [power, boot-progress]", "regions: [power]")
+		_, err := admission.Resolve(openRoost(t, machines.Crafted(t, noBoot)), admission.Request{Platform: "relay",
+			Capture: &admission.Capture{Machine: "relay"}})
+		if r := wantKind(t, "a host that does not boot", err, admission.KindPlatform, "platforms/relay"); r != nil &&
+			!errors.Is(r, platform.ErrReference) {
+			t.Errorf("the refusal is for %v, want %v", errors.Unwrap(r), platform.ErrReference)
 		}
 	})
 	t.Run("a relay that always answers is no matter of the host, and nor is a replay", func(t *testing.T) {

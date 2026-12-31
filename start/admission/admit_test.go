@@ -239,15 +239,6 @@ func TestResolveRelayedLevels(t *testing.T) {
 			wantKind(t, "a level with no rule", err, admission.KindKey, "platforms/relay")
 		})
 	})
-	t.Run("T-MODEL-240", func(t *testing.T) {
-		t.Run("one that does not answer is admitted unchecked", func(t *testing.T) {
-			got, err := startOn(t, admission.Request{Platform: "relay", Bundle: "b1",
-				Capture: &admission.Capture{Machine: "relay", On: []string{"early"}}})
-			if err != nil || got.Platform() == nil {
-				t.Fatalf("the relay dark: %v", err)
-			}
-		})
-	})
 }
 
 func TestResolveTemplates(t *testing.T) {
@@ -341,6 +332,49 @@ func TestHostOff(t *testing.T) {
 	}
 	if on(system, map[string]string{system: "On", system + "/": "Off"}) {
 		t.Error("where both forms were captured, the one without the slash is not the one read")
+	}
+}
+
+// A row of a pattern binds the host's power at each place that it is written out as over the capture, and the host is off where
+// every one of them reads off.
+func TestHostOffByPattern(t *testing.T) {
+	const one, two = "/redfish/v1/Systems/1", "/redfish/v1/Systems/2"
+	const systems, keyed = "/redfish/v1/Systems/{sys}#/PowerState", "/redfish/v1/Systems/{key*}#/PowerState"
+	table := admitted.Own(t)
+	paused := map[string]string{"off": "Paused"}
+	for _, c := range []struct {
+		name  string
+		row   platform.StatedRow
+		power map[string]string // by path
+		want  bool
+	}{
+		{"a system that is off", platform.StatedRow{At: systems, Source: "host.power"}, map[string]string{one: "Off"}, true},
+		{"one that is on", platform.StatedRow{At: systems, Source: "host.power"}, map[string]string{one: "On"}, false},
+		{"two, and one is on", platform.StatedRow{At: systems, Source: "host.power"},
+			map[string]string{one: "Off", two: "On"}, false},
+		{"the row's word for off", platform.StatedRow{At: systems, Source: "host.power", Words: paused},
+			map[string]string{one: "Paused"}, true},
+		{"a source written out as the host's power", platform.StatedRow{At: keyed, Source: "host.{key}"},
+			map[string]string{"/redfish/v1/Systems/power": "Off", "/redfish/v1/Systems/halted": "On"}, true},
+		{"a source written out as other keys alone", platform.StatedRow{At: keyed, Source: "host.{key}"},
+			map[string]string{"/redfish/v1/Systems/halted": "Off"}, false},
+		{"no place that it binds", platform.StatedRow{At: "/redfish/v1/Systems/n{sys}#/PowerState", Source: "host.power"},
+			map[string]string{one: "Off"}, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			recs := []answerer.Record{{Path: "/redfish/v1", Status: 200, Body: []byte(`{"@odata.id":"/redfish/v1"}`)}}
+			for path, power := range c.power {
+				recs = append(recs, answerer.Record{Path: path, Status: 200, Body: []byte(`{"PowerState":"` + power + `"}`)})
+			}
+			s, _, err := importer.ImportRecords(recs, importer.Options{Family: "plain", Families: table})
+			if err != nil {
+				t.Fatal(err)
+			}
+			set := &platform.Set{ControllerSet: platform.ControllerSet{Stated: []platform.StatedRow{c.row}}}
+			if got := admission.HostOff(&platform.Platform{Sets: map[string]*platform.Set{"bmc": set}}, s); got != c.want {
+				t.Errorf("HostOff = %v, want %v", got, c.want)
+			}
+		})
 	}
 }
 

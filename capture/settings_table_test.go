@@ -236,3 +236,15 @@ func TestResumeRefusesASettingItHasNoRowFor(t *testing.T) {
 		t.Error("--roost, which a resume takes afresh, is refused")
 	}
 }
+
+func TestSizeHasOneUnit(t *testing.T) {
+	for v, want := range map[string]int64{"5": 5, "5KiB": 5 << 10, "5MiB": 5 << 20, "5MiBKiB": -1, "5KiBMiB": -1, "5KiBKiB": -1} {
+		n, ok := parseSize(v)
+		if !ok {
+			n = -1
+		}
+		if n != want {
+			t.Errorf("%s: %d, want %d", v, n, want)
+		}
+	}
+}

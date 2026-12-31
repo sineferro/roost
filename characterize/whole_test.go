@@ -10,7 +10,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/roost/format/roostdir"
+	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/sanitize"
+	"github.com/sineferro/roost/start/admission"
 	"github.com/sineferro/roost/start/importer"
 	"github.com/sineferro/roost/testing/authortest"
 	"github.com/sineferro/roost/testing/machines"
@@ -73,6 +76,87 @@ func TestScaffoldLeavesOutAnOddPath(t *testing.T) {
 	m, err := os.ReadFile(filepath.Join(dir, "machines/mach.yaml"))
 	if err != nil || strings.Contains(string(m), odd) || !strings.Contains(string(m), "/redfish/v1/Systems/1") {
 		t.Errorf("%v; the machine holds the odd path, or lacks the others", err)
+	}
+}
+
+// A system, and the member that names the BMC's image, are bound where the capture keeps them, in either form of their path,
+// and the capture starts on the tree. What no row can bind of a system that shows its power is told.
+func TestScaffoldBindsThePathThatIsKept(t *testing.T) {
+	const system, manager = "/redfish/v1/Systems/1", "/redfish/v1/Managers/1"
+	const unnamed, between = "its path is one that no row can name", "its power state is neither On nor Off"
+	for _, c := range []struct {
+		name, power, system, manager string
+		out                          []Odd
+	}{
+		{"bare paths", "Off", system, manager, nil},
+		{"paths that close with a slash", "Off", system + "/", manager + "/", nil},
+		{"a system that is on, with a slash", "On", system + "/", manager, nil},
+		{"an escaped id", "Off", "/redfish/v1/Systems/Node%20A:1", manager, nil},
+		{"an id with a brace", "Off", "/redfish/v1/Systems/{1}", manager, []Odd{{"/redfish/v1/Systems/?1?", unnamed}}},
+		{"a system between on and off", "PoweringOn", system, manager, []Odd{{system, between}}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dir := authortest.Empty(t)
+			authortest.Edit(t, dir, "families/plain.yaml", "defaults:\n", "key:\n  image: {role: manager, "+
+				"pointer: /FirmwareVersion, pattern: '^(?P<version>[0-9.]+)$'}\n"+
+				"  model: {role: manager, pointer: /ManagerType}\n  board: {role: manager, pointer: /Name}\ndefaults:\n")
+			authortest.CaptureOf(t, dir, machines.Crafted(t, authortest.PowerOf(c.power)), "plain", "cap")
+			moved(t, dir, system, c.system)
+			moved(t, dir, manager, c.manager)
+			was := verifyReport
+			t.Cleanup(func() { verifyReport = was })
+			verifyReport = func(sanitize.Output) (sanitize.Verdict, error) { return sanitize.Verdict{}, nil }
+			res, err := Scaffold(t.Context(), Request{Roost: dir, Capture: "cap", Platform: "scaf"})
+			if err != nil || !slices.Equal(res.Unbound, c.out) {
+				t.Fatalf("Scaffold = %v, systems left out %v, want %v", err, res.Unbound, c.out)
+			}
+			r, err := roostdir.Open(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer r.Close()
+			pl, err := r.Platform("scaf", "b1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			var got []string
+			off := false
+			for _, set := range pl.Sets {
+				for _, row := range set.Stated {
+					got = append(got, row.Source+" "+row.At)
+				}
+				off = off || set.Captures[0].HostPower == platform.PowerOff
+			}
+			want := []string{"bmc.image.active " + c.manager + "#/FirmwareVersion"}
+			if c.out == nil {
+				want = append(want, "host.power "+c.system+"#/PowerState")
+			}
+			slices.Sort(got)
+			if !slices.Equal(got, want) || off != (c.out == nil && c.power == "Off") {
+				t.Errorf("rows %q, tagged off %v; want %q", got, off, want)
+			}
+			if err := Bound(r, admission.Request{Platform: "scaf", Bundle: "b1",
+				Capture: &admission.Capture{Sanitized: "cap"}}); err != nil {
+				t.Errorf("a start of the capture on the tree = %v", err)
+			}
+		})
+	}
+}
+
+// moved is the capture cap of the roost at dir with every request of the path from made of the path to.
+func moved(t *testing.T, dir, from, to string) {
+	t.Helper()
+	at := filepath.Join(dir, "captures/sanitized/cap/requests.jsonl")
+	data, err := os.ReadFile(at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	was, is := `"url":"`+from+`"`, `"url":"`+to+`"`
+	if !strings.Contains(string(data), was) {
+		t.Fatalf("the capture asked for no %s", from)
+	}
+	if err := os.WriteFile(at, []byte(strings.ReplaceAll(string(data), was, is)), 0o600); err != nil {
+		t.Fatal(err)
 	}
 }
 

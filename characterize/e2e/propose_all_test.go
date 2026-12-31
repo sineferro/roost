@@ -3,6 +3,7 @@
 package e2e_test
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -11,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/sineferro/roost/characterize"
+	"github.com/sineferro/roost/program/exit"
 	"github.com/sineferro/roost/start/importer"
 	"github.com/sineferro/roost/testing/authortest"
 )
@@ -37,6 +39,14 @@ func TestProposeAll(t *testing.T) {
 			_, err := characterize.Propose(characterize.Request{Roost: dir})
 			if !errors.Is(err, importer.ErrUnsanitized) || !strings.HasSuffix(err.Error(), ": capture cap") {
 				t.Errorf("Propose = %v, want the capture refused as unsanitized, by name", err)
+			}
+			for _, args := range [][]string{{"gaps", "--roost", dir}, {"gaps", "--propose", "--roost", dir}} {
+				var stdout, stderr bytes.Buffer
+				code := program(args, &stdout, &stderr)
+				want := "roost gaps: the input carries the UNSANITIZED marker: capture cap\n"
+				if code != int(exit.Policy) || stderr.String() != want {
+					t.Errorf("%q exited %d, saying %q, want %q", args, code, stderr.String(), want)
+				}
 			}
 		})
 	})

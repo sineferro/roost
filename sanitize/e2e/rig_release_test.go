@@ -4,7 +4,10 @@
 
 package e2e_test
 
-import "testing"
+import (
+	"context"
+	"testing"
+)
 
 // limitTraceCost skips a test that lowers the cost a trace is read under: only the hooks can.
 func limitTraceCost(t testing.TB, _ int64) func() {
@@ -18,3 +21,6 @@ func lowerVolatile(t testing.TB, _ int64) {
 	t.Helper()
 	t.Skip("lowering the bound volatile.json is read under needs the test hooks")
 }
+
+// withDraws gives nothing: only the hooks show what a run draws.
+func withDraws(ctx context.Context) (context.Context, *draws) { return ctx, nil }

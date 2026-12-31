@@ -6,11 +6,15 @@ package sanitize
 
 import (
 	"cmp"
+	"context"
 	"sync"
 	"sync/atomic"
+	"unicode/utf8"
 
 	"github.com/sineferro/libhootl/clock"
 	"github.com/sineferro/roost/format/capdir"
+	"github.com/sineferro/roost/identity"
+	"github.com/sineferro/roost/internal/facts"
 	"github.com/sineferro/roost/internal/trace"
 )
 
@@ -141,4 +145,36 @@ func drewKey(key []byte) {
 	if f := drawing.Load(); f != nil && *f != nil {
 		(*f)(key)
 	}
+}
+
+// Drawn is an original that a run replaces, with its pseudonym. Word says that it is replaced only where it is classed.
+type Drawn struct {
+	identity.Original
+	Pseudonym string
+	Word      bool
+}
+
+// OnDrawn sets f to see what each run drew for the originals of the classes that its map of variables has, one for each
+// original, in the order they were collected, with the context of the run. A run that draws twice calls it twice. nil clears it.
+func OnDrawn(f func(ctx context.Context, all []Drawn)) { drawnTo.Store(&f) }
+
+var drawnTo atomic.Pointer[func(ctx context.Context, all []Drawn)]
+
+func drew(ctx context.Context, list []identity.Original, p *plan) {
+	f := drawnTo.Load()
+	if f == nil || *f == nil {
+		return
+	}
+	var all []Drawn
+	done := map[string]bool{}
+	for i, o := range list {
+		k := string(o.Class) + "\x00" + o.Class.Canon(o.Value)
+		if !facts.Carried(o.Class) || p.drawn[i] == o.Value || !utf8.ValidString(o.Value) || done[k] {
+			continue
+		}
+		done[k] = true
+		_, word := p.words[o]
+		all = append(all, Drawn{o, p.drawn[i], word})
+	}
+	(*f)(ctx, all)
 }

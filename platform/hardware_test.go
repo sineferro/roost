@@ -165,6 +165,7 @@ func TestModelErrors(t *testing.T) {
 			"joins:\n  - {from: bmc, to: rly, mode: redirect, readiness: host-boot-complete}\n",
 			"joins:\n  - {from: bmc, to: rly, mode: redirect, link: usb-net, readiness: host-boot-complete}\n"),
 			platform.ErrMalformed, "topology.yaml"},
+		{"a computer named for the node", hw("  host: {}", "  host: {}\n  node: {}"), platform.ErrMalformed, "hardware.yaml"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p, err := platform.Load(tree(c.edits), b1)

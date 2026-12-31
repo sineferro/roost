@@ -46,7 +46,7 @@ func readMetricsIn(path string) ([]byte, error) {
 func sweepMetrics(p *plan, w *written, data []byte) []byte {
 	// A finding is noted at its line and its place in the line, as the scan of the output notes one, so that no two are one.
 	out, _ := metricsPlaced(data, func(s, label string, line, at int) string {
-		s, own := p.own(s, labelOriginals(p.set, label, s))
+		s, own := p.own(s, p.sw.logins.labelOriginals(p.set, label, s))
 		r := p.sw.sweep(s, false)
 		if w != nil {
 			path := []string{strconv.Itoa(line)}
@@ -62,10 +62,8 @@ func sweepMetrics(p *plan, w *written, data []byte) []byte {
 			for i := range r.places {
 				r.places[i].at = at + len(escapes.Replace(r.text[:r.places[i].at]))
 			}
-			w.redacted += r.redacted
-			w.note("metrics.prom", path, nil, r.places)
-			w.reviewed(r, placeRef{"metrics.prom", path, nil})
-			p.dates(w, placeRef{"metrics.prom", path, nil}, label, r.text, r.pseudo, namesTime(label))
+			w.swept(r, placeRef{"metrics.prom", path, nil})
+			p.dates(w, placeRef{"metrics.prom", path, nil}, label, r.text, r.spans(), namesTime(label))
 		}
 		return r.text
 	})
@@ -79,7 +77,7 @@ var owners = map[string]bool{"instance": true, "node": true, "pod": true, "names
 
 // labelOriginals are what a label's value holds by the label's name: a host, whose port is none of it, or what the rules or the
 // words of the name say. An identifier with a word before it is left to the shapes, so that it stays the one a body holds.
-func labelOriginals(set *rules.Set, label, v string) []identity.Original {
+func (l *logins) labelOriginals(set *rules.Set, label, v string) []identity.Original {
 	low := strings.TrimPrefix(strings.ToLower(label), "exported_")
 	if label == "" || len(scan.Raw(v, false)) > 0 {
 		return nil
@@ -89,14 +87,14 @@ func labelOriginals(set *rules.Set, label, v string) []identity.Original {
 		v = rules.Host(v)
 	}
 	if h, ok := set.Under(label, v); ok && !rules.Setting(v) {
-		return []identity.Original{asRead(h.Original)}
+		return []identity.Original{l.asRead(h.Original)}
 	}
 	return nil
 }
 
 // label collects what a label's value holds, or a help's, which has no label.
 func (c *collector) label(name, v string) error {
-	for _, o := range labelOriginals(c.set, name, v) {
+	for _, o := range c.logins.labelOriginals(c.set, name, v) {
 		if err := c.add(o); err != nil {
 			return err
 		}

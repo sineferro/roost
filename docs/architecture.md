@@ -46,8 +46,9 @@ From the top down.
 - **The roost.** `format/roostdir` lays a roost out and checks all that it holds, each file against the others.
 - **What a roost says of a machine.** `platform` is a platform tree and `platform/profile` a controller family.
   `platform/statekey` has the names of a machine's state and what may be a number of a part, `platform/signal` the expressions its signals are defined by,
-  `platform/literal` how a number is written, and `platform/lanvalue` how a parameter of IPMI's LAN configuration is.
-  `format/machinefile`, `format/scenariofile` and `format/toolfile` are the other hand-written files.
+  `platform/physics` the numbers by which a machine draws power and warms, `platform/literal` how a number is written, and `platform/lanvalue` how a parameter of IPMI's LAN configuration is.
+  `format/layoutfile` is where things are in a machine, a rack and a hall. The ranges of names in it are read by libhootl.
+  `format/machinefile`, `format/scenariofile`, `format/seriesfile` and `format/toolfile` are the other hand-written files.
 - **What the tools write.** `format/capdir` is a capture directory, `internal/trace` a trace, and `format/marker` the marker of
   raw output.
 - **Protocols.** `crawl` says which links of a service a capture follows. Redfish itself, IPMI and the listings of PCI functions

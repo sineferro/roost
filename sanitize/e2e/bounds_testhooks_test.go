@@ -48,8 +48,8 @@ func init() {
 				case at != "" && (r.code != 5 || len(left) != 0 || strings.Contains(r.text(), "RVSER21799")):
 					t.Errorf("a fault while %s: exit %d, left %d entries, said %q; want 5, none and no detail", at, r.code,
 						len(left), r.text())
-				case at == "" && (r.code != 0 || bodies != 2 || len(left) != 2):
-					t.Errorf("no fault: exit %d after %d bodies, %d entries; want 0, both bodies, output and report", r.code,
+				case at == "" && (r.code != 0 || bodies != 2 || len(left) != 3):
+					t.Errorf("no fault: exit %d after %d bodies, %d entries; want 0, both bodies, output, map and report", r.code,
 						bodies, len(left))
 				}
 			}
@@ -465,7 +465,7 @@ func TestTraceOpaqueByBudget(t *testing.T) {
 	}
 }
 
-// A run that fails after its report, in the identity map's write, the capture output's marker removal or the move
+// A run that fails after its report, in the capture output's marker removal or the move
 // of a default output, writes no stamp: the stamp is the last thing a clean run writes.
 func TestTraceStampLast(t *testing.T) {
 	unstamped := func(t *testing.T, r ran, reached bool, tout string) {
@@ -477,21 +477,6 @@ func TestTraceStampLast(t *testing.T) {
 			t.Errorf("the trace output is stamped: %s", first)
 		}
 	}
-	t.Run("the identity map cannot be written", func(t *testing.T) {
-		parent := t.TempDir()
-		tout, mapAt := filepath.Join(parent, "trace"), filepath.Join(t.TempDir(), "map")
-		reached := false
-		atPoint(t, "reported", func(string) {
-			reached = true
-			if err := os.Chmod(mapAt, 0o500); err != nil {
-				t.Error(err)
-			}
-			t.Cleanup(func() { os.Chmod(mapAt, 0o700) })
-		})
-		r := runCommand(t, "--trace", plainTrace(t), "--trace-out", tout, "--key", keyFile(t, testKey), "--report",
-			filepath.Join(parent, "report.json"), "--emit-map", mapAt)
-		unstamped(t, r, reached, tout)
-	})
 	t.Run("the capture output's marker cannot be removed", func(t *testing.T) {
 		in, _ := slimBuild(t)
 		waivers := slimWaivers(t)
@@ -525,11 +510,11 @@ func TestTraceStampLast(t *testing.T) {
 			waivers, "--roost", repo)
 		unstamped(t, r, reached, tout)
 	})
-	t.Run("the stamp cannot be written: exit 5, the capture marked, the trace unstamped, no map", func(t *testing.T) {
+	t.Run("the stamp cannot be written: exit 5, the capture marked, the trace unstamped", func(t *testing.T) {
 		in, _ := slimBuild(t)
 		waivers := slimWaivers(t)
 		parent := t.TempDir()
-		out, tout, mapAt := filepath.Join(parent, "capture"), filepath.Join(parent, "trace"), filepath.Join(t.TempDir(), "map")
+		out, tout := filepath.Join(parent, "capture"), filepath.Join(parent, "trace")
 		reached := false
 		atPoint(t, "reported", func(string) {
 			reached = true
@@ -538,13 +523,10 @@ func TestTraceStampLast(t *testing.T) {
 			}
 		})
 		r := runCommand(t, "--in", in, "--out", out, "--trace", plainTrace(t), "--trace-out", tout, "--key",
-			keyFile(t, testKey), "--report", filepath.Join(parent, "report.json"), "--waivers", waivers, "--emit-map", mapAt)
+			keyFile(t, testKey), "--report", filepath.Join(parent, "report.json"), "--waivers", waivers)
 		unstamped(t, r, reached, tout)
 		if !hasMarker(out) {
 			t.Error("the capture output lost its marker on exit 5")
-		}
-		if !absent(t, mapAt) {
-			t.Error("a run that exited 5 left its identity map")
 		}
 	})
 	t.Run("the stamp of a default output's trace cannot be written: the move undone, the output staged and marked",

@@ -20,6 +20,9 @@ var (
 	ErrVersion   = errors.New("importer: the input's format version is not one this build reads")
 	ErrLimit     = errors.New("importer: the input passes a limit")
 	ErrMalformed = errors.New("importer: the input is not in its format")
+	// ErrPart is a capture taken with --only: what it lacks may be what the run left out, so nothing can be served or concluded
+	// from it as from a whole one.
+	ErrPart = errors.New("importer: the capture is only of a part of the service: --only was given")
 	// ErrAbsent is a capture the roost does not hold, which is not a capture refused.
 	ErrAbsent = errors.New("importer: the capture is not held")
 	// ErrDefect is a declared defect that does not hold: a path the input lacks, or a body that is not broken in the way
@@ -72,7 +75,8 @@ func placed(cause error, place string) error { return &Refusal{Cause: cause, Pla
 // file of the format and a line of it, never the reader's error, which can quote the input or name a local path.
 func refusal(err error) error {
 	switch {
-	case errors.Is(err, ErrUnsanitized), errors.Is(err, ErrLimit), errors.Is(err, ErrDefect), errors.Is(err, ErrMalformed):
+	case errors.Is(err, ErrUnsanitized), errors.Is(err, ErrLimit), errors.Is(err, ErrDefect), errors.Is(err, ErrMalformed),
+		errors.Is(err, ErrPart):
 		return err
 	case errors.Is(err, capdir.ErrLimit), errors.Is(err, capdir.ErrLong):
 		return ErrLimit

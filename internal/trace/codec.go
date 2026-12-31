@@ -311,7 +311,7 @@ func validBody(b *Body, seq int, side string) error {
 			if !ok || s != seq || sd != side || n == 0 || n > MaxParts {
 				return bad("part file")
 			}
-		case p.File == "" && (p.Reason == ReasonUpload || p.Reason == ReasonSize):
+		case p.File == "" && (p.Reason == ReasonUpload || p.Reason == ReasonSize || p.Reason == ReasonError):
 		default:
 			return bad("part stored")
 		}

@@ -104,7 +104,11 @@ func (t *Tree) Shut(body []byte) error {
 		if err != nil {
 			return err
 		}
-		r.Obj = obj.(machinefile.Object)
+		edited, ok := obj.(machinefile.Object)
+		if !ok {
+			return errors.New("build: a host-off edit that leaves no object")
+		}
+		r.Obj = edited
 		t.Files[e.Path] = machinefile.Encode(r.Obj, t.m.Styles[r.Style])
 	}
 	return nil

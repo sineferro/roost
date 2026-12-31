@@ -99,7 +99,8 @@ func knows(table profile.Table, role string) bool {
 // checkScenarios reads each scenario of the roost and checks it against the roost's machines, families and tools: its roles
 // are some family's, the machines it names are the roost's, a bundle or switch it names is the tree's or the machine's
 // of each machine that would run it, each tool it runs is the roost's and is used as its file allows, and each golden it
-// names is one the roost holds. What a scenario gives to nobody is a notice.
+// names is one the roost holds. What a scenario gives to nobody is a notice, and so is a machine that it cannot start, as
+// the tree has several bundles and the scenario names none.
 func (r *Roost) checkScenarios(table profile.Table, ms []*seen, held map[string]*toolfile.Tool,
 	named []string) (kept []*scenarioActs, notices []string, err error) {
 	err = r.EachScenario(func(name string, s *scenariofile.Scenario) error {
@@ -125,6 +126,7 @@ func (r *Roost) checkScenarios(table profile.Table, ms []*seen, held map[string]
 				return refused(file, placed(ErrNoMachine, "/machines/%s", n))
 			}
 		}
+		var startless []string
 		for _, m := range ms {
 			if !m.runs(s, table) {
 				continue
@@ -147,10 +149,20 @@ func (r *Roost) checkScenarios(table profile.Table, ms []*seen, held map[string]
 			if lacks != "" {
 				return refused(file, placed(ErrNoBundle, "%s, for machine %s", lacks, m.name))
 			}
+			if start == nil && len(m.bundles) > 1 {
+				startless = append(startless, m.name)
+			}
 			m.starts = append(m.starts, bundles...)
 			acts.runs = append(acts.runs, actRun{m.name, with, table.Rules[m.family].Roles})
 		}
 		notices = append(notices, idle(file, s, ms, table)...)
+		if n := len(startless); n > 0 {
+			on := "machine " + startless[0]
+			if n > 1 {
+				on += fmt.Sprintf(" and %d more", n-1)
+			}
+			notices = append(notices, file+" has no start for "+on+", of a platform tree of several bundles, so it fails there")
+		}
 		if len(acts.runs) == 0 {
 			acts.runs = []actRun{{with: s.With}}
 		}

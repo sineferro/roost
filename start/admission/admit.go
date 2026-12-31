@@ -15,6 +15,7 @@ import (
 	"github.com/sineferro/roost/platform/profile"
 	"github.com/sineferro/roost/platform/statekey"
 	"github.com/sineferro/roost/start/importer"
+	"github.com/sineferro/roost/start/quantity"
 )
 
 // admit holds the capture to the tree it is modelled on: it is the capture the set of the exposing controller is keyed by,
@@ -124,16 +125,13 @@ func (r *Resolved) shows(e platform.Capture, beside bool) bool {
 func (r *Resolved) hostOff() bool { return HostOff(r.pl, r.store) }
 
 // HostOff says whether the capture s shows the host off on the platform pl: every place pl binds the host's power to by a
-// stated row is off in it. A platform that binds none, or a capture with none of those places, shows nothing, which is
-// not off.
+// stated row is off in it, those of a row of a pattern as a binding writes it out over s. A platform that binds none, or a
+// capture with none of those places, shows nothing, which is not off.
 func HostOff(pl *platform.Platform, s *importer.Store) bool {
 	state, off := s.HostState(), false
 	for _, set := range pl.Sets {
-		for _, row := range set.Stated {
+		for _, row := range hostPower(set.Stated, s) {
 			path, pointer, _ := strings.Cut(row.At, "#")
-			if row.Source != hostPowerSource {
-				continue
-			}
 			// The capture keeps a path as the service linked it, so either side may close with a slash.
 			path = strings.TrimSuffix(path, "/")
 			held, ok := state[path]
@@ -150,6 +148,35 @@ func HostOff(pl *platform.Platform, s *importer.Store) bool {
 		}
 	}
 	return off
+}
+
+// hostPower are the rows that bind the host's power, each of one place: a row of a pattern once for each place that it binds
+// that power to in s.
+func hostPower(rows []platform.StatedRow, s *importer.Store) []platform.StatedRow {
+	var out, patterns []platform.StatedRow
+	for _, row := range rows {
+		row.Stated = true
+		fixed, _, holed := strings.Cut(row.Source, "{")
+		switch {
+		case quantity.Literal(row):
+			if row.Source == hostPowerSource {
+				out = append(out, row)
+			}
+		case row.Source == hostPowerSource, holed && strings.HasPrefix(hostPowerSource, fixed):
+			patterns = append(patterns, row)
+		}
+	}
+	if len(patterns) == 0 {
+		return out
+	}
+	for at, bound := range quantity.Bindings(quantity.Of(s.Lent()), patterns) {
+		if string(bound.Source) == hostPowerSource {
+			row := patterns[bound.Index]
+			row.At, row.Source = at, hostPowerSource
+			out = append(out, row)
+		}
+	}
+	return out
 }
 
 // textAt is the text that the capture s shows at pointer of the resource at path, in either slash form; "" for none.

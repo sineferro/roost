@@ -432,9 +432,10 @@ func TestContainment(t *testing.T) {
 					t.Errorf("gaps %+v, exit %d; want none, a sidecar's loss alone, and 10", tr.Gaps, e.code)
 				}
 			})
-		t.Run("the queue holds at most 64 MiB: lines of large heads past it are lost to a gap, small ones are not",
+		t.Run("the queue holds at most its bytes: lines of large heads past them are lost to a gap, small ones are not",
 			func(t *testing.T) {
 				const sends = 90
+				t.Cleanup(record.LimitQueueBytes(8 << 20))
 				// pads are header lines of 60 KiB each, under the head's per-line cap, n of them.
 				pads := func(n int) []string {
 					out := make([]string, n)
@@ -455,7 +456,7 @@ func TestContainment(t *testing.T) {
 					release()
 					return r.stop()
 				}
-				tr, e := run(pads(15))
+				tr, e := run(pads(2))
 				kept := len(tr.Lines)
 				if kept < 30 || kept >= sends || len(tr.Gaps) != 1 || tr.Gaps[0].Lost != sends-kept || e.code != 10 {
 					t.Errorf("large heads: %d lines kept, gaps %+v, exit %d; want 30 to %d kept, the rest in one gap, and 10",

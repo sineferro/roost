@@ -190,6 +190,8 @@ func TestRuleRefusals(t *testing.T) {
 			valid("a name mark that is no token"), false},
 		{"a generated path of 257 bytes", "fingerprint: {generated: {pathContains: " + strings.Repeat("a", 257) + "}}\n",
 			valid("a generated path over 256 bytes"), false},
+		{"a generated path of 256 bytes", "fingerprint: {generated: {pathContains: " + strings.Repeat("a", 256) + "}}\n", "",
+			true},
 		{"257 seeds", seeds(257), valid("more than 256 seeds"), false},
 		{"256 seeds", seeds(256), "", true},
 		{"a seed with a query", "seeds: ['/redfish/v1/A?x=1']\n", valid("a seed the crawl would not fetch"), false},

@@ -67,16 +67,23 @@ What is written, always as new files:
   stage, or none at all, the join answers `always`, a stand-in listed as `relay-readiness`;
 - the hardware: the computer, a signal for each measure the capture shows that holds its reading, and the wiring and
   statechart a run needs. A reading in exponent form is held as its plain decimal, where serving that gives the form the
-  capture has and it has no more than 9 digits before the point and 6 after. One past those digits, such as `1.5e-254`, is
-  held as it is captured, by a signal that never moves and that no other may read. A signal has a
-  [`kind`](../reference/roost.md#hardwareyaml) where the capture proves one: a sensor by its type and units, an old fan by its
-  units, any other by a property whose name has the unit, such as `ReadingCelsius`, and by no place that shows another. One that serving does not give back as
-  captured, such as a quoted one or `12.5e-9`, gives no signal, as a reading that is no number does, and a proposal judges
-  its measure in words of its shape. The boot completes at the last state the capture shows only where the host is on and
-  past its POST: a host that is off shows the state it was left at, and one mid-POST a stage, so neither gives one, and
-  the tree then models no boot progress;
+  capture has and it has no more than 9 digits before the point and 6 after. One past those digits, such as `1.5e-254`,
+  is held as it is captured, by a signal that never moves and that no other may read. A signal has a
+  [`kind`](../reference/roost.md#hardwareyaml) where the capture proves one: a sensor by its type and units, an old fan
+  by its units, any other by a property whose name has the unit, such as `ReadingCelsius`, and by no place that shows
+  another. One that serving does not give back as captured, such as `12.5e-9`, gives no signal, and a proposal judges
+  its measure in words of its shape. A sensor whose `Reading` is null, quoted or left out is no measure: it gives no
+  signal, and `gaps` neither lists nor judges it. The same holds of an old temperature, voltage, power or fan. So a
+  capture taken with the host off says nothing of the sensors that read null: bind those by a capture with the host on,
+  or by hand. Only where the entry of a metric report names a null reading by its pointer, or a `ThermalMetrics` gives a
+  quoted one beside a `DataSourceUri` that leads to no sensor with a number, is it a measure, which `gaps` lists. The
+  boot completes at the last state the capture shows only where the host is on and past its POST: a host that is off
+  shows the state it was left at, and one mid-POST a stage, so neither gives one, and the tree then models no boot
+  progress;
 - a bundle, and one controller set for each controller at the level the capture shows, naming the capture and binding
-  the places that show the host's power, the BMC image and the measures. A relayed controller that answered is at the
+  the places that show the host's power, the BMC image and the measures. A system that shows a power state other than `On`
+  and `Off`, or at a path that no row can name, as one with a brace, is not bound, and is said on standard error,
+  `roost scaffold: the tree does not bind the power of <path>: <why>`. A relayed controller that answered is at the
   level the family's `key.relays` rule reads from the capture; where the rule is missing or does not read it, no tree can
   be keyed by the capture, and the scaffold is refused until the family's key reads it;
 - the states the capture records, when it records any, and the unit it records, as `roost capture tag --unit` gives it,
@@ -197,7 +204,8 @@ proposal and `tyto roost compare` all hold the tree to the capture. Where neithe
 image, or a machine shows another model or none, it is judged. A capture keyed by an image, at a level of its BMC that
 the tree of its model holds no set of, joins that tree as a further level set: the proposal makes
 `controllers/bmc/<level>.yaml`, keyed by the image and listing the capture, with the rows of its host's power and image;
-adds the level to the topology's `levels`; and makes a bundle at it, each relay at the level the capture shows, its
+adds the level to the topology's `levels`, last, and judges that, as they are listed oldest first and no capture shows
+which is older; and makes a bundle at it, each relay at the level the capture shows, its
 `components` left out and judged for you to state, as a firmware's version is the capture's own text. The tree
 is the one whose listed captures and machines each show the capture's model; the set is proposed only where the tree
 holds a set of each relay at that level, takes the entry, and `tyto roost check` would model the capture on the new bundle,
@@ -237,6 +245,116 @@ that names the capture and does not bind it.
 prints the line `the roost holds no captures to compare` (`--json` adds an `empty` member with the same words) and exits
 0: that is no error, and it is no claim that anything is covered.
 
+### A series: what a BMC says of a fault
+
+A capture shows what a BMC says now. To learn what it says when a part gets hot or is pulled, take a series: two captures at rest, then
+one after each step of a trouble, each trouble in two rounds or more, and a last capture of each round after the trouble was
+ended. Captures of [a part of the service](capture.md#a-part-of-the-service) do, with one key, the same `time-shift` if any, and
+`keep-logs: true` for them all. Say in a [`series.yaml`](../reference/roost.md#a-series-seriesyaml) what was done before each, and ask
+what followed:
+
+```
+$ roost gaps --roost site --series hot
+rest captures 2, entries 127 in 22 shapes, restless sensors 1
+rest restless - /redfish/v1/Chassis/1/Sensors/P5V
+fan-hot said, rounds 3
+fan-hot followed - /redfish/v1/Chassis/1/Sensors/FAN1_TEMP
+fan-hot entry 2 /redfish/v1/Systems/1/LogServices/EventLog/Entries
+fan-hot change 2 /redfish/v1/Chassis/1/Sensors/FAN1_TEMP#/Status/Health "OK" to "Critical"
+fan-hot aside - 70 of chatter, 0 not in every round
+```
+
+A line holds the trouble, what it says, the step and the place. These rules tell an answer from noise:
+
+- What is new in a log is what the capture before did not show, so both have to have read the log. Two captures at rest, one right after
+  the other, have to have read each log, or every trouble that shows the log is `void`. `rest why - <reason>` tells what is wrong with a
+  capture at rest.
+- What comes between two captures at rest that follow each other is chatter, in whatever trouble it comes again. Entries that differ
+  only in their numbers are one. Take the two at rest far enough apart to hear the BMC out: some minutes.
+- A sensor that changed its health, crossed a limit of its own or was named by an entry at rest is restless. Whatever names it is
+  chatter, so a trouble of a restless sensor's own is not seen.
+- A sensor may be quiet at rest and still swing now and then. Where an entry or a change of a sensor came in some rounds only of any
+  trouble of the series, and the sensor did not follow that trouble, it is irregular (`rounds irregular - <sensor>`), and is chatter in every
+  trouble that it does not follow. So a series of several troubles tells more than one trouble alone, and three rounds more than two.
+- What does not come at the same steps of every round is no answer. It is counted. One round alone cannot tell, and is `void`. Take three.
+
+The verdict of a trouble is one of these:
+
+- `said`: an entry or a change came of it in every round.
+- `silent`: a sensor followed it, and nothing was said.
+- `unreached`: nothing shows that the BMC got it.
+- `void`: the series does not tell, with why on lines of their own: one round alone; a log that lost entries, was not read or not
+  to its end, was first read after the series had begun, or gave an entry's id to another, as one does that numbers its entries by their
+  place, or anew once it is cleared; a round that did not end where it began; or a sensor of the trouble that was named at other steps in
+  other rounds.
+
+`--json` gives the texts of the entries too, with a number that was the value set as `{value}`, one that is a limit of the sensor's as
+`{upper-critical}` or the like, a number of decimals after a colon where it has any, and `{?}` for one that is neither and differs. That
+output is as private as the captures.
+
+Two things a BMC may say are in no capture, so they are not looked at: the event log it keeps for IPMI and does not show over Redfish, and the
+events it sends to those who subscribe.
+
+#### Hold the roost to a series
+
+Where the hardware file of one platform has the signals that the troubles set, the series is held to that platform's controller set.
+Name the set with `--set platforms/<tree>/controllers/<controller>/<level>.yaml` where more than one has them. Lines after the
+others tell how the two compare:
+
+```
+held to platforms/site/controllers/bmc/L1.yaml
+fan-hot alike - /redfish/v1/Chassis/1/Sensors/FAN1_TEMP#/Reading
+fan-hot otherwise - /redfish/v1/Chassis/1/Sensors/FAN1_TEMP#/Thresholds/UpperCritical/Reading
+fan-hot unstated 2 /redfish/v1/Systems/1/LogServices/EventLog/Entries
+fan-hot unheard 2 /redfish/v1/Chassis/1/Sensors/FAN1_TEMP#/Status/Health
+```
+
+- `alike`: both say the same. `otherwise`: both say something, and not the same.
+- `unheard`: the roost states it, and the BMC did not say it. `unstated`: the BMC said it, and the roost does not state it.
+- `unheld`: it cannot be compared. The hardware file may lack the signal or the part, or the sensor may swing by itself.
+- `nothing`: nothing came of the trouble, and the roost states nothing of it. That is an answer too: the firmware may be silent
+  there, or the trouble may never have reached it.
+
+`otherwise`, `unheard` and `unstated` are differences, and the exit is 1 where there is one. The roost's side is worked out from the
+values that were set, by the limits, alarms, log entries and rows it states. No node is started for it.
+
+`--propose` prints what would close them, to be judged and applied as any other proposal:
+
+```
+$ roost gaps --roost site --series hot --propose
+---
+# proposed: fan-hot limit 1
+# file: platforms/site/hardware.yaml
+# at: /limits/fan-hot
+# judgement: upper-critical: past it at 96 and not at 94, and the sensor publishes 95
+# judgement: upper-critical: over at 91 and not at 93, so the hysteresis is from 2 to under 4, and the least is given
+of: fan1.temp
+from: captured
+upper-critical: 95
+hysteresis: 2
+```
+
+Closer steps give a closer bracket: a step on each side of the limit on the way up, and two below it on the way down. Limits
+that no step passed are named in a judgement and left out. Entries of the log get `{value}` and `{limit}` for the numbers that
+were these. Each is told of by an alarm, which is proposed
+with the entries. Where a message of DMTF stood in for the words of the firmware, the stand-in is taken out of the alarm's `log`. That
+ends it for the other signals that the alarm fits too, which a judgement says.
+Run `roost check` after, and the series again: it should find no difference.
+
+The fragments hold the firmware's own texts, and are as private as the captures.
+
+#### Hold a simulated BMC to a real one
+
+Take the same steps on the simulated machine, sanitize that series the same way, and give both:
+
+```
+$ roost gaps --roost site --series hot --against hot-simulated
+```
+
+The lines are the same, with the simulated BMC in the place of the roost: `unstated` is what only the first said. Compared is what followed from
+each trouble, by step. Times, and what either does at rest, are not. A trouble that only one of the two has is told (`unheld`,
+`untried`), and is no difference.
+
 ### The identity of a part
 
 The programs that play a card or a GPU take its serial number, part number, UUID, MAC addresses and GUIDs from
@@ -259,7 +377,7 @@ proposed only where it is the one in use, or where no other is shown.
 
 What is not certain is not listed:
 
-- a placeholder, as zeros, `N/A` or a group's address;
+- a placeholder, as zeros, `N/A` or a group's address or a GUID made from one;
 - a serial number, UUID, address or GUID that another part shows too, and places that show two values for one name. Two parts of
   one model do share a part number, which is proposed for each;
 - a MAC address that two interfaces have in use, or that no interface shows and the function shows with no GUID beside it, and
@@ -341,6 +459,63 @@ signals:
   chassis.slot: {from: 7, kind: slot}
 ```
 
+### Fans that go by a curve
+
+A controller speeds its fans up as its parts warm. State that with [a table](../reference/roost.md#curves), the points from the
+maker's documents or from what you read of a unit at several loads, and otherwise invented and said to be so in a comment:
+
+```yaml
+signals:
+  chassis.hottest: {from: "max(gpu1.temp0, gpu2.temp0)", kind: temperature}
+  chassis.warmth: {from: "hysteresis(chassis.hottest, 2)", kind: temperature}
+  chassis.fans: {from: "on(host.power, table(chassis.warmth, 30: 0.30, 60: 0.60, 75: 1.00), 0.30)"}
+```
+
+The fans turn faster at once and slower only when it is more than 2 degrees cooler, and with a GPU that is not read they turn as
+fast as they can. It does something where the temperatures move: by [`physics`](../reference/roost.md#physics), whose `movers` name
+the signal as their `speed`, or by a value from outside. The test roost's `gpu-node` has such a curve.
+Keep the `on(host.power, ...)`, and most where the GPUs have a power of their own: no GPU can be read while the host is off, and a
+curve alone then has the fans at full speed.
+
+### Supplies that are missing
+
+[`physics`](../reference/roost.md#physics) shares what a machine draws among the supplies that are left. What comes of too few is
+for you to state, as nothing goes off by itself: without a rule a host runs on with no supply at all, and every sensor says OK.
+
+```yaml
+signals:
+  chassis.draw: {from: 1255.2, kind: power}
+  psu1.load: {from: 0.10}
+  psu2.load: {from: 0.10}
+limits:
+  no-supply: {of: chassis.draw, from: invented, lower-fatal: 1, turnsOff: {lower-fatal: host}}
+  supply-over: {of: "psu{n}.load", from: invented, upper-critical: 1, hysteresis: 0.05}
+alarms:
+  supply-overload: {when: {past: "psu{n}.load.upper-critical"}, health: {of: host, is: warning}}
+```
+
+`chassis.draw` and each `load` are told by `tells` in `physics`. Have the draw start `from` what the capture shows and not from 0,
+or a tool that knows no physics finds the machine without power. A controller has power from the feeds in any case and goes on
+answering.
+
+### Alarms
+
+An [alarm](../reference/roost.md#alarms) is what a machine tells while a limit is passed, a part is out, or anything else of it is
+so. A first one, with nothing known of the firmware's words:
+
+```yaml
+alarms:
+  gpu-hot:
+    when: {past: "gpu{i}.temp0.upper-critical"}
+    health: {of: "gpu{i}", is: critical}
+    log: [{in: events}]
+```
+
+`events` is a log of the controller's [`event-log`](../reference/capabilities.md#event-log). DMTF's message stands in there until you
+have the firmware's own. Then write them as entries of that log, and name them: `log: [{in: events, entry: hot, clear: cool}]`. The
+entries stay in the set of the controller, as each level of firmware may say it in its own way. A firmware that waits before it tells
+has a `for`, such as `for: 30s`, and one that tells in a property of its own has a `set`.
+
 ### Proposals
 
 `roost gaps --propose` prints, in place of the gaps, the YAML that would close each, and writes nothing:
@@ -355,22 +530,24 @@ from: capture
 ```
 
 Each fragment goes in its `file` at its `at` (a JSON Pointer; a list's entries are appended to the list there), replaces
-what is at its `replaces`, or is a new file where it says `create`. Put it in by hand, then run `gaps` and `roost
-check`. A `# judgement:` line is a call for you to make: a counter's rate, what a state is, which of several members
-names the image. A `# needs capability:` line names what a roost cannot state yet; where nothing can be, the fragment
-holds no YAML. A value the family states `from: capture` or `manual`, or a key a file states that is no value, is never
-proposed again, so change one that differs by hand. A value it states `provisional` or `emulated` is proposed again, as
-each is read over every capture of the family, as below: where the captures show the value stated, its `from` alone is
-replaced, with `capture` or, for a page size no full page shows and tags no body tests, `manual`; where they show
-another, the value is replaced whole. Where the capture's image entry states the value, that is where it is proposed. An
-answer whose captured headers have no form roost knows, as a redacted one, keeps the value the family states of those
-headers, and is still replaced whole `from: capture`, since no capture can show a redacted header; the judgement names
-each header kept.
+what is at its `replaces`, or is a new file where it says `create`. Put it in by hand, then run `gaps` and
+`roost check`. A `# judgement:` line is a call for you to make: a counter's rate, what a state is, which of several
+members names the image. A `# needs capability:` line names what a roost cannot state yet; where nothing can be, the
+fragment holds no YAML. A value the family states `from: capture` or `manual`, or a key a file states that is no value,
+is never proposed again, so change one that differs by hand. A value it states `provisional` or `emulated` is proposed
+again, as each is read over every capture of the family, as below: where the captures show the value stated, its `from`
+alone is replaced, with `capture` or, for a page size no full page shows and drawn tags the bodies do not settle,
+`manual`; where they show another, the value is replaced whole. Where the capture's image entry states the value, that
+is where it is proposed. An answer whose captured headers have no form roost knows, as a redacted one, keeps the value
+the family states of those headers, and is still replaced whole `from: capture`, since no capture can show a redacted
+header; the judgement names each header kept.
 
 An `error-form` proposal is read over every capture of the family that the value stands for (those whose image entry
 does not state it, for a value of the defaults), not only the capture it is proposed for, so it is the same whichever
 capture `--capture` names. Each capture is read as it verifies with its own waivers, the one proposed for too where the
-run is given `--waivers`; a capture that cannot be read so is left out, and the judgement counts it. Its evidence is
+run is given `--waivers`; a capture that cannot be read so is left out, and the judgement counts it. In a roost of more
+captures than `gaps` reads together (64), what is read over the family is read of the capture named alone, and each
+proposal says so: check that the others show the same. Its evidence is
 each error body the controller gave: its failures in the Redfish form and its answers to the unknown path and to no
 credentials. A code or message id prefix is proposed only where every body follows the same one; otherwise the judgement
 names each prefix and how many bodies follow it. A message id of another registry than its body's code, as a lead
@@ -402,19 +579,21 @@ differs, its form, its head or both. A controller's own head is stated only wher
 defaults' over an image's, or a head the family guesses for the form. A head an image's entry states `from: capture` or
 `manual` stands, and is judged. An answer of no form a family states is judged.
 
-The form of the tags (`etag-form`) is read the same way, by what each capture shows evidence of. Its tags are a digest of
-their bodies where most of those with a body to test them by are one, or where more than one tag of 8 digits or more is:
-that is no chance, and a body the sanitizer rewrote is not the one its tag was made of. They are `seeded`
-`from: capture` only where bodies were tested and no tag is a digest, and not `upper` only where one holds a lower-case
-letter. A capture that shows nothing of one of these is read as the others of its count of digits that agree with it in
-the rest show it, and is left out, and counted, where those differ. The tags of the captures of one form are counted
-together, and the judgement gives how many are no digest. Where no capture shows whether they are one, as no tag has a
-body to test it by, they are proposed `seeded` but `from: manual`, with the judgement that this is yours to own. A
-capture with no tag of hex digits is left out, and counted. An image whose tags differ from the default's only in being
-a digest of the path and body, or not, is judged, as a family states neither. A relayed controller's answers and tags
-are proposed only where every capture shows one form: a family states others by the BMC's image, which need not be what
-they differ by. An image the family has no entry for is given one entry a run: where two proposals state it apart, the
-second is judged, `apply that, then propose again`.
+The form of the tags (`etag-form`) is read the same way, by what each capture shows evidence of. Its tags are a digest
+of their bodies where most of those with a body to test them by are one, or where more than one tag of 8 digits or more
+is: that is no chance, and a body the sanitizer rewrote is not the one its tag was made of. They are `seeded`
+`from: capture` only where bodies were tested and no tag is a digest, and `upper` only where one holds an upper-case
+letter and none a lower-case one. All of this is read of the tags of the most common count of digits alone, as is how
+they are quoted and how their bodies repeat them. A capture that shows nothing of one of these is read as the others of
+its count of digits that agree with it in the rest show it, and is left out, and counted, where those differ. The tags
+of the captures of one form are counted together, and the judgement gives how many are no digest. Where no capture shows
+whether they are one, as no tag has a body to test it by, or where some are one but too few to say that all are, they
+are proposed `seeded` but `from: manual`, with the judgement that this is yours to own. A capture with no tag of hex
+digits is left out, and counted. An image whose tags differ from the default's only in being a digest of the path and
+body, or not, is judged, as a family states neither. A relayed controller's answers and tags are proposed only where
+every capture shows one form: a family states others by the BMC's image, which need not be what they differ by. An image
+the family has no entry for is given one entry a run: where two proposals state it apart, the second is judged,
+`apply that, then propose again`.
 
 A `page-size` is read the same way, off each page of the type, the first or a later one, whose body links to the next:
 the size is the members the link's `$skip` steps past the page's own start. It is proposed `from: capture` where some page
@@ -449,7 +628,7 @@ reading and a page size, numbers; JSON pointers to the members a row reads; a re
 channel and version its image key cuts, tokens; collection type names; header names, and the values of those whose form
 roost knows; the member names of the unauthorised answer's body; and the state names and unit label the capture is tagged
 with. Names and forms are at most
-64 characters. Every other text is a form roost knows the shape of, as a registry's code or message id (its version
+64 characters, but a collection's type name 128. Every other text is a form roost knows the shape of, as a registry's code or message id (its version
 dotted, `1.4.0`, or as a schema's, `v1_4_0`), a type, a severity, a content type, or is left blank, and a number in an
 answer's body is 0. A capture read as the `dmtf` baseline gets a new family named for the capture,
 `families/<capture>.yaml` on `baseline: dmtf`, with the `roost capture tag --family` that reads the capture as it. A

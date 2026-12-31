@@ -5,7 +5,6 @@ package record
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"os/exec"
 	"strings"
@@ -109,7 +108,8 @@ var ShimFlags = []config.Flag{
 	{Name: "ipmitool", Default: "ipmitool", Help: "the ipmitool to run"},
 }
 
-// Shim is the record ipmi command, given the flags set, by name, and ipmitool's arguments.
+// Shim is the record ipmi command, given the flags set, by name, and ipmitool's arguments. ipmitool takes the place of the
+// process, so Shim returns only when it did not run.
 func Shim(env Env, set map[string]string, args []string) error {
 	log, tool := set["log"], config.Setting(ShimFlags, set, "ipmitool")
 	total := 0
@@ -126,6 +126,9 @@ func Shim(env Env, set map[string]string, args []string) error {
 	if err != nil {
 		return exit.Usagef("--ipmitool names no program that can be run")
 	}
+	if env.Stdin != os.Stdin || env.Stdout != os.Stdout || env.Stderr != os.Stderr {
+		return exit.Internalf("ipmitool runs on the standard streams of the process alone")
+	}
 	verbs, options := shimLine(args)
 	line, err := json.Marshal(struct {
 		Verbs   []string `json:"verbs"`
@@ -137,21 +140,9 @@ func Shim(env Env, set map[string]string, args []string) error {
 	if err := appendPrivate(log, append(line, '\n')); err != nil {
 		return exit.Usagef("the log cannot be written: a private regular file, made 0600 when new")
 	}
-	x := exec.Command(path, args...) //nolint:gosec // running the ipmitool the operator names, as given, is the shim's job
-	x.Stdin, x.Stdout, x.Stderr = env.Stdin, env.Stdout, env.Stderr
-	err = x.Run()
-	if ee := (*exec.ExitError)(nil); errors.As(err, &ee) {
-		// A program killed by a signal exits as a shell reports it, 128 and the signal's number.
-		if ws, ok := ee.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
-			fmt.Fprintf(env.Stderr, "%s record ipmi: ipmitool was killed by signal %d\n", env.Program.Name, int(ws.Signal()))
-			return exit.Child(128+int(ws.Signal()), errors.New("ipmitool was killed by a signal"))
-		}
-		return exit.Child(ee.ExitCode(), errors.New("ipmitool failed"))
-	}
-	if err != nil {
-		return exit.Usagef("ipmitool cannot be run")
-	}
-	return nil
+	// In this process's place, so that a signal a client sends to the process it started, SIGKILL too, ends ipmitool.
+	_ = syscall.Exec(path, append([]string{path}, args...), os.Environ()) //nolint:gosec // the operator names the ipmitool to run
+	return exit.Usagef("ipmitool cannot be run")
 }
 
 // appendPrivate appends data to the file at path, made 0600 when new; a link, or a file others may read, is refused.

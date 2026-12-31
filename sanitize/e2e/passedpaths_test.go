@@ -56,7 +56,7 @@ func TestLabelsLeftElsewhereAreTold(t *testing.T) {
 	dir := t.TempDir()
 	prom := writeTemp(t, partMetrics, "# HELP rv_up served by rvlab27"+domain+"\n# TYPE rv_up gauge\nrv_up 1\n")
 	out, r := sanitized(t, small(t, nil, jsonAt(sys, `{"HostName": "ex1`+domain+`"}`)), testKey, "--metrics", prom,
-		"--metrics-out", filepath.Join(dir, partMetrics), "--emit-map", filepath.Join(dir, "map"))
+		"--metrics-out", filepath.Join(dir, partMetrics))
 	if kept := reportOf(t, out).Kept; r.code != 0 || !slices.ContainsFunc(kept, func(k keptEntry) bool {
 		return k.Field == "help" && strings.Contains(k.Text, "rvlab27")
 	}) {
@@ -65,7 +65,8 @@ func TestLabelsLeftElsewhereAreTold(t *testing.T) {
 	out, r = sanitized(t, ipmiDir(t, map[string]string{"sdr": "Temp | rvlab06" + domain + " | ok\n",
 		"mc-info": "Manufacturer Name         : rvlab10" + domain +
 			"\nAdditional Device Support :\n    rvlab11" + domain + "\n",
-		"lan-print": "MAC Address             : rvlab15" + domain + "\n"}), testKey, "--map-in", filepath.Join(dir, "map"))
+		"lan-print": "MAC Address             : rvlab15" + domain + "\n"}), testKey,
+		"--trace", handTrace(t, handHost, []handLine{known}, "", nil), "--trace-out", filepath.Join(dir, partTrace))
 	var told []string
 	for _, k := range reportOf(t, out).Kept {
 		label, _, _ := strings.Cut(k.Text, ".")
@@ -73,7 +74,7 @@ func TestLabelsLeftElsewhereAreTold(t *testing.T) {
 	}
 	slices.Sort(told)
 	if want := []string{"Additional Device Support rvlab11", "MAC Address rvlab15", "Manufacturer Name rvlab10",
-		"cell rvlab06"}; r.code != 0 || !slices.Equal(told, want) {
+		"cell rvlab06", "label hand"}; r.code != 0 || !slices.Equal(told, want) {
 		t.Errorf("IPMI: exit %d, told %q, want %q", r.code, told, want)
 	}
 }

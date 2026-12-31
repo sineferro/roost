@@ -78,13 +78,7 @@ func (m *Machine) expand(on []string) *Expanded {
 		if !holds(r.When) {
 			continue
 		}
-		out := Res{Path: r.Path, Style: r.Style, Allow: r.Allow, Build: r.Build, Version: r.Version, Text: r.Text,
-			ContentType: r.ContentType, HeaderTags: r.HeaderTags, Collection: r.Collection}
-		if r.Body.Kind != 0 {
-			body, _ := Value(&r.Body) // checked when the machine was read
-			out.Body = body.(Object)
-		}
-		x.Resources = append(x.Resources, out)
+		x.Resources = append(x.Resources, r.Res())
 	}
 	for _, f := range m.Failures {
 		if !holds(f.When) {
@@ -106,6 +100,17 @@ func (m *Machine) expand(on []string) *Expanded {
 		}
 	}
 	return x
+}
+
+// Res is r as it is in each variant that has it.
+func (r *Resource) Res() Res {
+	out := Res{Path: r.Path, Style: r.Style, Allow: r.Allow, Build: r.Build, Version: r.Version, Text: r.Text,
+		ContentType: r.ContentType, HeaderTags: r.HeaderTags, Collection: r.Collection}
+	if r.Body.Kind != 0 {
+		body, _ := Value(&r.Body) // checked when the machine was read
+		out.Body = body.(Object)
+	}
+	return out
 }
 
 // Value is a body node as JSON: numbers as written, true, false, null, strings, and objects and lists of them.

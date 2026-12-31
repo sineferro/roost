@@ -15,6 +15,7 @@ import (
 // TestShortContentLength pins that the bytes a BMC sends past the length it stated are never the answer to the next
 // request: every resource is read, whenever they come.
 func TestShortContentLength(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct{ after, interval time.Duration }{
 		"arriving before the next request":  {3 * time.Millisecond, 20 * time.Millisecond},
 		"arriving with the next request":    {20 * time.Millisecond, 20 * time.Millisecond},

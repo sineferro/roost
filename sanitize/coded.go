@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/sineferro/libhootl/redact/textset"
 	"github.com/sineferro/roost/identity"
 )
 
@@ -39,6 +40,7 @@ func (s *sweeper) coded(t string) []leftover {
 	if len(s.secrets) == 0 {
 		return nil
 	}
+	low := strings.ToLower(t)
 	var out []leftover
 	layer, room := []reading{{text: t, size: len(t)}}, maxUndone*len(t)
 	for range maxLayers {
@@ -49,8 +51,8 @@ func (s *sweeper) coded(t string) []leftover {
 					return out
 				}
 				next = append(next, d)
-				if s.tells(d, t) {
-					out = append(out, leftover{t[d.at : d.at+d.size], string(identity.Secret), d.at, nil})
+				if s.tells(d, low) {
+					out = append(out, leftover{t[d.at : d.at+d.size], identity.Secret, d.at, nil})
 				}
 			}
 		}
@@ -59,22 +61,26 @@ func (s *sweeper) coded(t string) []leftover {
 	return out
 }
 
-// tells says whether r, read from t, holds a secret: one that a sweep would report glued, or any that stands as the password of
-// user:password. One that t holds as it is the sweep has reported by itself.
-func (s *sweeper) tells(r reading, t string) bool {
+// secretSet are the secrets among known.
+func secretSet(known []sought) *textset.Set {
+	texts := make([]string, len(known))
+	for i, o := range known {
+		texts[i] = o.secret
+	}
+	return textset.New(texts, false)
+}
+
+// tells says whether r, read from a text that is low in lower case, holds a secret: one that is not likely to stand there by
+// chance, or any that stands as the password of user:password. One that the text holds as it is the sweep has reported by itself.
+func (s *sweeper) tells(r reading, low string) bool {
 	found := false
-	s.m.each(r.text, false, func(at, n, pat int) bool {
-		if k, ok := s.secrets[strings.ToLower(r.text[at:at+n])]; ok {
-			pat = k
-		}
-		if s.pats[pat].class != string(identity.Secret) {
+	s.check.Each(r.text, false, func(at, n, k int) bool {
+		text := r.text[at : at+n]
+		if !r.packed && strings.Contains(low, strings.ToLower(text)) {
 			return true
 		}
-		if !r.packed && strings.Contains(strings.ToLower(t), strings.ToLower(r.text[at:at+n])) {
-			return true
-		}
-		h := hit{at: at, end: at + n, pat: pat}
-		found = found || s.reported(r.text, h) || r.packed && at > 0 && r.text[at-1] == ':' && freeAt(r.text, h.end)
+		telling := !s.known[k].word && (n >= minGluedSecret || !oneKind(text))
+		found = found || telling || r.packed && at > 0 && r.text[at-1] == ':' && textset.EndsWord(r.text, at+n)
 		return !found
 	})
 	return found

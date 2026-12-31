@@ -96,13 +96,25 @@ func (p *proposer) etag(g Gap) {
 // withPath is the capability a tag of the path and body waits on.
 const withPath = "etag-with-path"
 
-// tagTally counts the hex tags of a controller's answers by what tells their form: of each count of digits, the tags, those
-// with a body to test them by, and those that are a digest of the body, or of the path and body; and the bodies that
-// repeat their tag, and those of them that repeat it as the head gives it.
-type tagTally struct {
-	digits, bodies, paths, tested map[int]int
-	lower, upper, weak, unquoted  bool
-	repeats, asHead               int
+// tagTally counts the hex tags of a controller's answers by what tells their form, those of each count of digits apart, as
+// what an answer tagged another way shows is not the form of the rest.
+type tagTally struct{ digits map[int]*tagCount }
+
+// tagCount counts tags of one count of digits: the tags, those with a body to test them by, and those that are a digest of
+// the body, or of the path and body; and the bodies that repeat their tag, and those of them that repeat it as the head
+// gives it.
+type tagCount struct {
+	tags, tested, bodies, paths  int
+	lower, upper, weak, unquoted bool
+	repeats, asHead              int
+}
+
+// of is the count of the tags of n digits.
+func (t *tagTally) of(n int) *tagCount {
+	if t.digits[n] == nil {
+		t.digits[n] = &tagCount{}
+	}
+	return t.digits[n]
 }
 
 // tagForm is the form the tags of a controller show: their most common count of digits, and of what else tells forms apart,
@@ -124,33 +136,33 @@ const (
 // digits is, however few, as a body the sanitizer rewrote is not the one its tag was made of; they are none only where no
 // tag tested is one. One alone under half is no evidence either way.
 func (t *tagTally) shows() tagForm {
-	n := 0
-	for d, c := range t.digits {
-		if c > t.digits[n] || c == t.digits[n] && d < n {
-			n = d
+	n, c := 0, &tagCount{}
+	for d, x := range t.digits {
+		if x.tags > c.tags || x.tags == c.tags && d < n {
+			n, c = d, x
 		}
 	}
 	f := tagForm{digits: n}
-	tested, most := t.tested[n], max(t.bodies[n], t.paths[n])
+	tested, most := c.tested, max(c.bodies, c.paths)
 	switch {
 	case most*2 > tested || most > 1 && n >= sureDigits:
 		f.digest = ofBody
-		if t.paths[n] > t.bodies[n] {
+		if c.paths > c.bodies {
 			f.digest = ofPath
 		}
 	case tested > 0 && most == 0:
 		f.digest = noDigest
 	}
 	switch {
-	case t.lower:
+	case c.lower:
 		f.letters = lowerCase
-	case t.upper:
+	case c.upper:
 		f.letters = upperCase
 	}
 	switch {
-	case t.repeats > 0 && t.asHead == t.repeats:
+	case c.repeats > 0 && c.asHead == c.repeats:
 		f.inBody = asInHead
-	case t.repeats > 0 || tested > 0:
+	case c.repeats > 0 || tested > 0:
 		f.inBody = notAsInHead
 	}
 	return f
@@ -210,9 +222,7 @@ func completed(shown []tagForm) []*tagForm {
 	return out
 }
 
-func newTally() *tagTally {
-	return &tagTally{digits: map[int]int{}, bodies: map[int]int{}, paths: map[int]int{}, tested: map[int]int{}}
-}
+func newTally() *tagTally { return &tagTally{digits: map[int]*tagCount{}} }
 
 // add counts the answer r, tagged tag, where the tag is hex.
 func (t *tagTally) add(r importer.Resource, tag string) {
@@ -221,50 +231,49 @@ func (t *tagTally) add(r importer.Resource, tag string) {
 		return
 	}
 	n := len(m[2])
-	t.digits[n]++
-	t.lower = t.lower || strings.ContainsAny(m[2], "abcdef")
-	t.upper = t.upper || strings.ContainsAny(m[2], "ABCDEF")
-	t.weak = t.weak || m[1] != ""
-	t.unquoted = t.unquoted || !strings.Contains(tag, `"`)
+	c := t.of(n)
+	c.tags++
+	c.lower = c.lower || strings.ContainsAny(m[2], "abcdef")
+	c.upper = c.upper || strings.ContainsAny(m[2], "ABCDEF")
+	c.weak = c.weak || m[1] != ""
+	c.unquoted = c.unquoted || !strings.Contains(tag, `"`)
 	if r.Defect != "" || len(r.Body) == 0 {
 		return
 	}
 	if in, ok := textAt(r.Body, "/@odata.etag"); ok {
-		t.repeats++
+		c.repeats++
 		if in == tag {
-			t.asHead++
+			c.asHead++
 		}
 	}
 	want := `"` + strings.ToLower(m[2]) + `"`
-	t.tested[n]++
+	c.tested++
 	byBody := (profile.ETag{Digits: n}).Tag(nil, r.Path, "", nil, r.Body)
 	if byBody == want || `"`+(&machinefile.ETag{Digits: n}).Digest(r.Path, r.Body)+`"` == want {
-		t.bodies[n]++
+		c.bodies++
 	}
 	if `"`+(&machinefile.ETag{Digits: n, WithPath: true}).Digest(r.Path, r.Body)+`"` == want {
-		t.paths[n]++
+		c.paths++
 	}
 }
 
 // join counts what u does.
 func (t *tagTally) join(u *tagTally) {
-	for _, x := range []struct{ to, from map[int]int }{{t.digits, u.digits}, {t.bodies, u.bodies}, {t.paths, u.paths},
-		{t.tested, u.tested}} {
-		for n, c := range x.from {
-			x.to[n] += c
-		}
+	for n, x := range u.digits {
+		c := t.of(n)
+		c.tags, c.tested, c.bodies, c.paths = c.tags+x.tags, c.tested+x.tested, c.bodies+x.bodies, c.paths+x.paths
+		c.lower, c.upper = c.lower || x.lower, c.upper || x.upper
+		c.weak, c.unquoted = c.weak || x.weak, c.unquoted || x.unquoted
+		c.repeats, c.asHead = c.repeats+x.repeats, c.asHead+x.asHead
 	}
-	t.lower, t.upper = t.lower || u.lower, t.upper || u.upper
-	t.weak, t.unquoted = t.weak || u.weak, t.unquoted || u.unquoted
-	t.repeats, t.asHead = t.repeats+u.repeats, t.asHead+u.asHead
 }
 
 // form is the form f of the tags as a family states it and where it is from, with the judgements and capabilities it leaves,
-// counted over them; what f shows no evidence of is as they show it together. Where they show none of a digest, that they are
-// drawn from the controller's seed is a reading that is the characteriser's to own.
+// counted over them; what f shows no evidence of is as they show it together. Where no tag has a body to test it by, or some
+// but too few are a digest, that they are drawn from the controller's seed is a reading that is the characteriser's to own.
 func (t *tagTally) form(f tagForm) (_ Map, from profile.From, judged, needs []string) {
 	from = profile.Capture
-	n := f.digits
+	n, c := f.digits, t.of(f.digits)
 	if len(t.digits) > 1 {
 		judged = append(judged, fmt.Sprintf("the tags have %d counts of digits: the most common is proposed", len(t.digits)))
 	}
@@ -272,7 +281,7 @@ func (t *tagTally) form(f tagForm) (_ Map, from profile.From, judged, needs []st
 	if f.letters == upperCase {
 		v = append(v, Member{"upper", true})
 	}
-	tested, bodies, paths := t.tested[n], t.bodies[n], t.paths[n]
+	tested, bodies, paths := c.tested, c.bodies, c.paths
 	switch digest := cmp.Or(f.digest, t.shows().digest); {
 	case digest == ofPath:
 		judged = append(judged, missed(tested-paths, tested, n, "their path and body")...)
@@ -293,20 +302,28 @@ func (t *tagTally) form(f tagForm) (_ Map, from profile.From, judged, needs []st
 			"the controller's seed, which is yours to own", n))
 	default:
 		v = append(v, Member{"seeded", true})
-		judged = append(judged, fmt.Sprintf("of %d tags of %d digits, %d are a digest of their body and %d of their path "+
-			"and body: they are drawn from the controller's seed", tested, n, bodies, paths))
+		said := fmt.Sprintf("of %d tags of %d digits, %d are a digest of their body and %d of their path and body: they are ",
+			tested, n, bodies, paths)
+		if bodies+paths > 0 {
+			from = profile.Manual
+			said += "taken as drawn from the controller's seed, which is yours to own, as the rest may be of bodies the " +
+				"sanitizer rewrote"
+		} else {
+			said += "drawn from the controller's seed"
+		}
+		judged = append(judged, said)
 	}
 	switch {
-	case t.repeats > 0 && t.asHead == t.repeats:
+	case c.repeats > 0 && c.asHead == c.repeats:
 		v = append(v, Member{"inBody", "header"})
-	case t.repeats > 0:
+	case c.repeats > 0:
 		judged = append(judged, fmt.Sprintf("%d of %d bodies repeat their tag in another form than the head's: say how "+
-			"the controller writes it", t.repeats-t.asHead, t.repeats))
+			"the controller writes it", c.repeats-c.asHead, c.repeats))
 	}
-	if t.weak {
+	if c.weak {
 		needs = append(needs, "etag-weak")
 	}
-	if t.unquoted {
+	if c.unquoted {
 		needs = append(needs, "etag-unquoted")
 	}
 	return v, from, judged, needs

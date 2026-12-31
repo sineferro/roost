@@ -136,6 +136,7 @@ func parseSize(s string) (int64, bool) {
 	}{{"KiB", 1 << 10}, {"MiB", 1 << 20}} {
 		if n, found := strings.CutSuffix(s, u.suffix); found {
 			s, unit = n, u.size
+			break
 		}
 	}
 	if s == "" || s[0] < '0' || s[0] > '9' {

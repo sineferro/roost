@@ -30,6 +30,28 @@ func TestWriteFile(t *testing.T) {
 			t.Fatalf("file %q (%v), mode %v; want data, 0600", data, err, info.Mode().Perm())
 		}
 	})
+	t.Run("a write that fails leaves no file", func(t *testing.T) {
+		path := filepath.Join(t.TempDir(), "f")
+		var was syscall.Rlimit
+		if err := syscall.Getrlimit(syscall.RLIMIT_FSIZE, &was); err != nil {
+			t.Fatal(err)
+		}
+		short := was
+		short.Cur = 2
+		if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &short); err != nil {
+			t.Fatal(err)
+		}
+		err := atrest.WriteFile(path, []byte("data"))
+		if back := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &was); back != nil {
+			t.Fatal(back)
+		}
+		if err == nil {
+			t.Fatal("WriteFile past the limit of a file's size = nil, want an error")
+		}
+		if data, err := os.ReadFile(path); err == nil {
+			t.Fatalf("a file of %q is left", data)
+		}
+	})
 	t.Run("refuses a path that exists, and leaves it", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "f")
 		if err := os.WriteFile(path, []byte("keep"), 0o600); err != nil {

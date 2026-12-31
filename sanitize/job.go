@@ -22,6 +22,7 @@ import (
 	"github.com/sineferro/roost/internal/inband"
 	"github.com/sineferro/roost/internal/rules"
 	"github.com/sineferro/roost/internal/trace"
+	"github.com/sineferro/roost/internal/variables"
 	"github.com/sineferro/roost/program/exit"
 	"github.com/sineferro/roost/program/version"
 )
@@ -58,6 +59,10 @@ type job struct {
 	texts   *passing // of a capture and what is paired with it
 	kept    []finding
 	told    int // the texts of the output that no rule knows
+	// unplaced are the names of the variables that no rule places.
+	unplaced []string
+	leftOut  []variables.Kind // of the variables that are not in the map, as their stand-ins hold a value of the input
+	draft    *mapDraft
 }
 
 // read opens the input, a capture directory, and collects its originals.
@@ -115,7 +120,6 @@ func (j *job) draw() error {
 	if err := c.addSKUs(); err != nil {
 		return exit.Usagef("the input holds too many identifiers")
 	}
-	j.opts.Carried = slices.Max(append([]int{-1}, c.carriedAt...)) + 1
 	draw := func() (*plan, error) {
 		members := names{all: c.names.all, word: c.isWord, vendor: c.isVendor}
 		return buildPlan(draft{key: j.key, opts: j.opts, leaf: j.leaf, set: j.set, list: c.list, aliases: c.aliases,
@@ -126,7 +130,7 @@ func (j *job) draw() error {
 		p, err = draw()
 	}
 	if p != nil {
-		p.versions, p.common = c.guards.versions, c.common
+		p.versions, p.common, p.sw.logins = c.guards.versions, c.common, c.logins
 	}
 	switch {
 	case errors.Is(err, errTooMany):
@@ -144,6 +148,7 @@ func (j *job) draw() error {
 		inband.Mark(j.key, c.list, p.drawn)
 	}
 	j.plan = p
+	drew(j.ctx, c.list, p)
 	return nil
 }
 
@@ -157,8 +162,7 @@ func (j *job) write(out string) error {
 		if err != nil {
 			return refusal(atrest.Kind(err), "the output could not be written")
 		}
-		j.scanned, err = scanIPMI(files, j.scanOptions(j.written))
-		return j.scanFailed(err)
+		return j.scanning(out, func() (*scanResult, error) { return scanIPMI(files, j.scanOptions(j.written)) })
 	}
 	if j.form == formInband {
 		j.written = &written{types: map[string]int{}}
@@ -166,8 +170,7 @@ func (j *job) write(out string) error {
 		if err != nil {
 			return refusal(atrest.Kind(err), "the output could not be written")
 		}
-		j.scanned, err = scanInband(j.ctx, files, j.set, j.scanOptions(j.written))
-		return j.scanFailed(err)
+		return j.scanning(out, func() (*scanResult, error) { return scanInband(j.ctx, files, j.set, j.scanOptions(j.written)) })
 	}
 	e := &etagDrop{}
 	if j.dropETags {
@@ -186,8 +189,9 @@ func (j *job) write(out string) error {
 		return refusal(atrest.Kind(err), "the output could not be written")
 	}
 	j.written = w
-	j.scanned, err = scanTree(j.ctx, out, j.lim, "output", j.set, j.scanOptions(j.written))
-	return j.scanFailed(err)
+	return j.scanning(out, func() (*scanResult, error) {
+		return scanTree(j.ctx, out, j.lim, "output", j.set, j.scanOptions(j.written))
+	})
 }
 
 func (j *job) scanFailed(err error) error {
@@ -208,7 +212,7 @@ func (j *job) scanOptions(w *written) scanOptions {
 		kept:        w.kept, words: w.words,
 		times: w.times, passed: j.texts, opaque: w.opaque, pages: w.pages, live: j.c.liveSet(),
 		stamping: j.set.Files(), macs: listedPseudonyms(j.plan.macs(j.c.list)),
-		guids: listedPseudonyms(j.plan.written()), products: j.c.products}
+		guids: listedPseudonyms(j.plan.written()), products: j.c.products, logins: j.c.logins, doubts: w.doubts}
 }
 
 // unseenMatcher is the matcher of the finding that a file holds texts which the report has no room to show.
@@ -282,8 +286,12 @@ type reportDoc struct {
 	// MACs are the digits of the pseudonyms written for MAC addresses, by which a verify tells one from an original.
 	MACs []string `json:"macs"`
 	// GUIDs are those of the pseudonyms drawn for GUIDs, likewise.
-	GUIDs []string     `json:"guids"`
-	Kept  []passedText `json:"kept,omitzero"`
+	GUIDs []string `json:"guids"`
+	// URLs are the texts of the output that look like a login and are none, as a waiver said, likewise.
+	URLs []string     `json:"urls,omitzero"`
+	Kept []passedText `json:"kept,omitzero"`
+	// Unplaced are the variables of the map that no rule names by a part, which are numbered by their kind.
+	Unplaced []string `json:"unplaced,omitzero"`
 }
 
 // report writes the report and returns the unwaived findings. An output that will lose its marker is hashed
@@ -353,7 +361,9 @@ func (j *job) report(out, reportPath string) (int, error) {
 		UnusedWaivers: append([]Waiver{}, unused(j.waivers, j.scanned.used)...), Rules: j.set.Files(),
 		Pseudonyms: identity.DrawOf(j.key), OutputSHA256: sum,
 		Review: append([]reviewEntry{}, j.scanned.review...), Ignored: j.ignored, Drops: masked(w.drops, p.dropMasks),
-		DroppedETags: masked(w.etags, p.sw.masks), Unread: j.unread, MACs: p.macs(c.list), GUIDs: p.written()}
+		DroppedETags: masked(w.etags, p.sw.masks), Unread: j.unread, Unplaced: j.unplaced, MACs: p.macs(c.list),
+		GUIDs: p.written(),
+		URLs:  c.logins.list()}
 	if j.scanned.listed {
 		doc.Report = reportVersion
 	}

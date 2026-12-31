@@ -9,7 +9,7 @@ and its exit codes in [exit-codes.md](exit-codes.md).
 ## `roost`
 
 ```text
-usage: roost capture [flags], roost capture sanitize|verify|tag [flags], roost record [flags], roost record sanitize|verify|summarize|ipmi [flags], roost init DIR, roost check [DIR], roost scaffold [flags], roost gaps [flags], roost pci [flags] LISTING..., roost version, or roost --version
+usage: roost capture [flags], roost capture sanitize|verify|tag [flags], roost record [flags], roost record sanitize|verify|summarize|ipmi [flags], roost init DIR, roost check [DIR], roost scaffold [flags], roost gaps [flags], roost pci [flags] LISTING..., roost layout [flags] PLACE, roost version, or roost --version
 
 Usage:
   roost [flags]
@@ -22,6 +22,7 @@ Available Commands:
   gaps        List what a capture shows that the roost does not say
   help        Help about any command
   init        Make a directory a roost
+  layout      Print where things are in a machine, a rack or a hall
   pci         Write a platform's PCI layout from listings, or compare them with it
   record      Record a Redfish client's traffic to a BMC
   scaffold    Write a platform tree from a sanitized capture
@@ -48,7 +49,7 @@ writes the raw capture alone, at --out when given, else in the roost, and needs 
 complete is not sanitized; one whose stop allows a resume is sanitized once a resume completes it.
 
 A flag can also be set under its name in the --config YAML file, and a flag beats the file. These
-settings are keys of the file alone, with no flag: ca, interval, timeout, max-body, log-pages, log-entries, max-members, max-links, max-link-bytes, pass2-delay, denylist, waivers. These limits are fixed and no setting:
+settings are keys of the file alone, with no flag: ca, interval, timeout, max-body, log-pages, log-entries, max-members, max-links, max-link-bytes, pass2-delay, denylist, waivers, keep-logs. These limits are fixed and no setting:
 backoff-base, backoff-cap, retries, error-run, relogin-window, latency-factor, health-fails, max-unhealthy, probe-timeout, pass2-changes. The environment sets ROOST_ROOST and ROOST_KEY, as --roost and --key do, and the
 credentials alone. Durations are Go durations (250ms, 5m), counts decimal integers, and a boolean
 given in the file is one of 1, t, T, TRUE, true, True, 0, f, F, FALSE, false or False.
@@ -63,10 +64,10 @@ Exit codes:
   0   complete and sanitized clean; the session deleted
   1   complete, but the sanitized output has residual findings: it stays marked, see the report
   2   usage or configuration error; nothing sent
-  3   target unreachable, a login answered with no 2xx, 401 or 403, or its leaf certificate not pinned or not trusted
+  3   target unreachable, a login answered with no 2xx, 401 or 403 or with a 2xx cut short, or its leaf certificate not pinned or not trusted
   4   refused by policy: the safety guard tripped, a bug; or a --roost that is no roost
   5   internal error
-  10  partial, not sanitized: stopped by the load contract, a request, runtime, log, body or line cap, a signal, or a write error
+  10  partial, not sanitized: stopped by the load contract, a request, runtime, log, body or line cap, a signal, a session the BMC dropped, or a write error
   11  authentication failed: the login answered 401 or 403, a resource read before came to answer 401, or none could be read
   12  complete, but the logout failed: a session may be left on the BMC
   13  complete, but sanitizing did not finish: the raw capture is kept; run roost capture sanitize
@@ -76,6 +77,7 @@ Usage:
   roost capture [command]
 
 Available Commands:
+  fill        Write a sanitized capture again with values of your own
   sanitize    Make a capture directory safe to share
   tag         Record the named states, the unit and the family a complete capture directory shows
   verify      Run the residual scan alone over a sanitized capture directory, IPMI dumps or in-band output
@@ -93,6 +95,7 @@ Flags:
       --max-runtime duration     time after which the run stops (default 2h)
       --no-probes[=true|false]   send no probe
       --note string              an operator note
+      --only string              the part of the service to capture: paths under /redfish/v1, comma-separated, each with all under it; a segment that is * stands for any one, and a path with a query is that one answer
       --out string               the output directory: the sanitized capture, or with --raw the raw one; default: in the roost
       --pass2 string             what the second pass fetches again: default, all or none (default "default")
       --raw[=true|false]         write the raw capture only, and sanitize nothing
@@ -105,6 +108,44 @@ Flags:
       --unit string              the opaque label of the unit the capture is of: lower-case, at most 32 characters
 
 Use "roost capture [command] --help" for more information about a command.
+```
+
+## `roost capture fill`
+
+```text
+Write a sanitized capture again with values of your own for its MAC addresses, serial numbers, names and
+addresses, so that it reads as the capture of a machine that you make up. The map that capture sanitize writes beside its
+output, <output name>.sanitize-map.jsonl, says what each one is, by a name such as gpu1.serial, and where it stands. The new
+value stands at all of those places, in the notation and the base64 that each has, in paths and links too, and what follows from
+it is mended: lengths, hashes, certificates, an IPv6 address that is made from a MAC address.
+
+Begin with --print-variables, which writes a YAML file of every variable and what it is now, and change that:
+
+  roost capture fill --in DIR --print-variables > values.yaml
+  roost capture fill --in DIR --values values.yaml --out NEW
+
+What the file leaves out stays as it is, or with --key is drawn anew. A value that its variable does not take, a name that the
+map does not have, two variables that would become the same, and a map of another capture are refused, and nothing is written.
+The new capture has a map and a report of its own beside it, so it can be verified, and filled again.
+
+Do not give the values of a real machine to a capture that you share: they are then in it, and in its map.
+
+Exit codes:
+  0   the output is written, or the variables
+  2   usage error: a bad flag, value, map or path, or a filesystem the operator must fix
+  5   internal error
+
+Usage:
+  roost capture fill [flags]
+
+Flags:
+  -h, --help[=true|false]              help for fill
+      --in string                      a sanitized capture directory or directory of IPMI dumps or of in-band output; required
+      --key string                     a file of 32 random bytes, private to its owner, outside any git work tree, from which the variables that --values leaves out are drawn anew; without it they stay
+      --map string                     its map; default: <name of --in>.sanitize-map.jsonl beside it
+      --out string                     the output, a new path; required but with --print-variables
+      --print-variables[=true|false]   write the variables and what each is now as a file for --values, and nothing else
+      --values string                  a YAML file with the values of variables of the map; required but with --print-variables
 ```
 
 ## `roost capture sanitize`
@@ -145,11 +186,9 @@ Usage:
 Flags:
       --config string        YAML file of flag values
       --denylist string      a file of words the residual scan reports, one per line
-      --emit-map string      a new directory for the identity map, which holds originals: git-ignored, outside the output
   -h, --help[=true|false]    help for sanitize
       --in string            a capture directory or directory of IPMI dumps or of in-band output; required
       --key string           a file of 32 random bytes, private to its owner, outside any git work tree; optional: without it the run draws a key and throws it away, so its pseudonyms cannot be matched later
-      --map-in string        a directory holding the identity map of an earlier run, whose originals join the sweep
       --metrics string       an exporter /metrics file taken with the input, sanitized with the same mapping
       --metrics-out string   the metrics file's output, a new file; required with --metrics
       --out string           the output, in the input's form; default: staged in the roost and moved into it when clean
@@ -232,8 +271,8 @@ Flags:
 ```text
 Check the data of the roost at DIR, the working directory by default: roost.yaml, every family over its
 baseline, every platform tree for each of its bundles, each sanitizer rule file against base and each family's against the
-files there, each machine, each tool file and the source directories it names, which are walked but never built or run, and
-each scenario's own shape. Of a sanitized capture only capture.json is read, for the
+files there, each machine, each rack and hall against what it names, each tool file and the source directories it names, which are
+walked but never built or run, and each scenario's own shape. Of a sanitized capture only capture.json is read, for the
 sanitizer's stamp.
 --roost or ROOST_ROOST may name the roost in place of DIR.
 
@@ -429,13 +468,57 @@ does not show, but where that capture shows the relay dark and holds none of its
 judged fragment of the set and class. With --propose the exit is 1 where anything is proposed or judged, and 0 where
 there is no gap.
 
+With --series, gaps reads a series in place of the roost's captures: captures of one BMC, taken while somebody made one
+trouble after another in its machine, that its series.yaml lists with what was done before each. They need not be in the
+roost, and may be partial, but each has to be complete and sanitized, with its log entries kept and with one key for
+them all, and its report has to verify as another's does. It prints what the BMC does at rest, and for each trouble what
+came of it in every round: the sensors that followed, the log entries, and the changes of a health, a state, a power
+state, a link or a resource. What the BMC also does at rest is left out, as is what tells of a sensor that showed itself
+irregular, in some rounds only, in any of the troubles; what did not come at the same steps of every round is counted
+alone. The line "<trouble> <verdict>, rounds <n>" says "said" where something came, "silent" where a sensor followed and
+nothing was said, "unreached" where no sign shows that the BMC got it, and "void" where the series does not tell, with
+why in lines of their own. So is a trouble for which a log was first read too late to tell its old entries from new, or gave
+an entry's id to another. What is wrong with the captures at rest is told in the lines "rest why".
+
+What a series shows is held to what one controller set, and the hardware file of its tree, state: to --set, or to the only
+set whose hardware has every signal and part that the troubles name. The line "held to" names it; where there is none, that
+is said on standard error, and the exit is 0. For each trouble, roost works out from the values that were set which limits
+are passed, what the logs then say, and what the rows that show a health show, and prints a line for each answer, with the
+step and the place, "-" for what is of no step:
+
+  alike      the BMC and the roost say the same
+  otherwise  both say something there, and not the same
+  unheard    the roost states it, and the BMC did not say it
+  unstated   the BMC said it, and the roost does not state it
+  unheld     it cannot be held to the roost, with why where that is not the place
+  nothing    nothing came of the trouble, and the roost states nothing of it
+
+"otherwise", "unheard" and "unstated" are differences, for which the exit is 1. With --against it is held to another series
+in place of the roost, trouble by trouble, by the same lines: the series of a simulated BMC that the same steps drove, for
+one. Neither the times nor what either does at rest is compared, and a trouble that one of the two lacks is told and is no
+difference.
+
+With --series and --propose, gaps prints the YAML that would have the roost state what the series shows, in the form that
+--propose gives any other: limits with their number and hysteresis, the rules of a part's health, the rows that show them,
+and the log's entries, with the reading and the limit in their texts as placeholders. A judgement gives the readings between
+which a limit was passed and was over; of the hysteresis they allow, the least is given. The words of DMTF's that stand in
+for a firmware's are taken out where the series tells what the firmware says there, or that it says nothing. The fragments
+of a trouble go together, and each trouble reads the roost as those before it would leave it. Nothing is proposed for a
+trouble that is void, or that did not reach the BMC.
+
+The BMC's own IPMI log and its event stream are in no capture and are not looked at. The lines hold no text of an entry,
+but do hold the paths and names of what followed or changed, and a state as Redfish words it, or "other" for one in
+words of its own. With --json and --propose the texts are there, numbers named where they can be: that output is as private
+as the captures.
+
 This program models no node. Where the text above says that roost check would model a capture, it holds the capture to the
 tree and binds each stated row over it, and says on standard error which capture's proposals no node was started on. tyto
 roost gaps --propose starts one, and may judge what is proposed here.
 
 Exit codes:
   0   the roost says all the capture shows, but for known answers
-  1   gaps were listed, or a capture that cannot be read was, among every capture
+  1   gaps were listed, or a capture that cannot be read was, among every capture; or a series
+      differs from what it is held to
   2   usage error: a bad flag, or a directory, capture, denylist or waivers file that is not
       there or cannot be used
   4   a capture or the roost is refused
@@ -445,12 +528,15 @@ Usage:
   roost gaps [flags]
 
 Flags:
+      --against string         a directory with another series of the same troubles, as of a simulated BMC: hold --series to it in place of the roost; not with --set or --propose
       --capture string         a sanitized capture of the roost, by its name in captures/sanitized or its directory there; every capture of the roost by default
       --denylist string        a file of words the residual scan reports, one per line, as capture verify takes it
   -h, --help[=true|false]      help for gaps
       --json[=true|false]      print the gaps as one JSON object
       --propose[=true|false]   print the YAML that would close each gap, in place of the gaps; not with --json
       --roost string           the roost; the working directory by default (default ".")
+      --series string          a directory with a series.yaml and the captures that it lists: print what followed from each trouble of them, held to what the roost states, in place of the gaps; not with --capture
+      --set string             the controller set that --series is held to, by its file in the roost, platforms/<tree>/controllers/<controller>/<level>.yaml; the only one whose hardware has its signals by default
       --waivers string         a file of waivers for residual findings, as capture verify takes it
 ```
 
@@ -471,6 +557,37 @@ Usage:
 
 Flags:
   -h, --help[=true|false]   help for init
+```
+
+## `roost layout`
+
+```text
+Print where things are at PLACE of the roost, with every range of names written out:
+
+  platforms/NAME  the parts of a machine as boxes, and what its air and its coolant pass in which order, from the
+                  layout.yaml of the platform
+  racks/NAME      what stands in which units of a rack, on which manifold, and whether there is a cooled door behind it
+  halls/NAME      where the racks of a hall stand, and which contained aisle each has in front of it and behind it
+
+All lengths are millimetres: across to the right, up, and away from who looks at the front, from the lower left front corner.
+A hall is seen from its south side.
+
+With --json a program gets the same as one JSON object. A hall names its racks and a rack its platforms: each has a call of
+its own. The file is held to all that roost check holds it to.
+
+Exit codes:
+  0   done
+  2   usage error: a bad flag or argument, or a directory that is not there or cannot be used
+  4   the roost is refused
+  5   internal error
+
+Usage:
+  roost layout PLACE [flags]
+
+Flags:
+  -h, --help[=true|false]   help for layout
+      --json[=true|false]   print one JSON object
+      --roost string        the roost; the working directory by default (default ".")
 ```
 
 ## `roost pci`
@@ -615,12 +732,12 @@ Log an ipmitool call, then run it.
 
 Appends to --log one JSON line of the call's sub-command words and option names, never a value: a word is logged
 only from ipmitool's own sub-command vocabulary, and the first other word ends what is logged. The log is created
-0600 and must be a private regular file. ipmitool then runs with the arguments, environment and standard streams
-unchanged, and its exit code is this command's.
+0600 and must be a private regular file. ipmitool then takes this command's place, with the arguments, environment and
+standard streams unchanged: a signal sent to the command reaches it, and its exit code is the command's.
 
 Exit codes:
   2   usage error, an ipmitool that is not there, or a log that cannot be written; ipmitool is not run
-  else ipmitool's own, or 128 and the signal's number when a signal killed it
+  else ipmitool's own
 
 Usage:
   roost record ipmi --log file [--ipmitool path] [--] <ipmitool arguments> [flags]
@@ -661,10 +778,8 @@ Usage:
 
 Flags:
       --config string        YAML file of flag values
-      --emit-map string      a new directory for the identity map, which holds originals: git-ignored, outside the output
   -h, --help[=true|false]    help for sanitize
       --key string           a file of 32 random bytes, private to its owner, outside any git work tree; optional: without it the run draws a key and throws it away, so its pseudonyms cannot be matched later
-      --map-in string        a directory holding the identity map of an earlier run, whose originals join the sweep
       --metrics string       an exporter /metrics file
       --metrics-out string   the metrics file's output, a new file; required with --metrics
       --report string        the report file; default <output name>.sanitize-report.json beside the output; inside a git work tree it must be git-ignored
@@ -764,14 +879,15 @@ capture shows and no more: the answers to what is missing, and the failures, are
 large for a machine file, or one the roost's machines have no room left for, is refused.
 
 Each relayed controller written is said on standard error, "relay <id> at <level>:", and whether its level is the one
-its answer gives, as the family's key reads it, or a stand-in level, as it answered nothing. A body of the capture
-that strict JSON refuses is declared a defect in the capture's entry, by its path and the way it breaks, and each that
-no set of the roost declared already is said on standard error as "declared a body strict JSON refuses: <path>
-<fault>". A broken body the tree is built from, a system, chassis or manager of any controller, refuses the capture. A
-capture is refused where the family's key does not read its BMC's image, or the level of a relayed controller that
-answered, and where it relays a controller the profile of its image does not. A value the capture cannot give is left
-unstated, and a node served on the files lists it as a stand-in. A platform tree that is there already is never
-written into: if it, or any file to write, is there, nothing is written.
+its answer gives, as the family's key reads it, or a stand-in level, as it answered nothing. A system whose power the
+tree does not bind, for a path that no row can name or a state other than On and Off, is said there too. A body of the
+capture that strict JSON refuses is declared a defect in the capture's entry, by its path and the way it breaks, and
+each that no set of the roost declared already is said on standard error as "declared a body strict JSON refuses:
+<path> <fault>". A broken body the tree is built from, a system, chassis or manager of any controller, refuses the
+capture. A capture is refused where the family's key does not read its BMC's image, or the level of a relayed
+controller that answered, and where it relays a controller the profile of its image does not. A value the capture
+cannot give is left unstated, and a node served on the files lists it as a stand-in. A platform tree that is there
+already is never written into: if it, or any file to write, is there, nothing is written.
 A run that fails part way, or that SIGINT, SIGTERM or SIGHUP ends, removes what it wrote, and says so where it could not.
 Where standard output cannot be written, what was written stays, and each file is named on standard error as
 "wrote <file>".

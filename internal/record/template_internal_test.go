@@ -3,6 +3,7 @@
 package record
 
 import (
+	"net/url"
 	"reflect"
 	"regexp"
 	"strings"
@@ -85,6 +86,8 @@ func FuzzQuery(f *testing.F) {
 	f.Add("$top=2&serial=S-PLANTED-0001&only")
 	f.Add("$expand=.($levels=2)&&only=&$select=Id,Name&")
 	f.Add("%24top=1&a=%ZZ&=x&$skip")
+	f.Add("%2524top=1&%24expand%=.&onl%79=")
+	f.Add(strings.Repeat("a&", trace.MaxParams+1))
 	f.Fuzz(func(t *testing.T, raw string) {
 		ps := QueryParams(raw)
 		if raw == "$top=2&serial=S-PLANTED-0001&only" {
@@ -101,7 +104,11 @@ func FuzzQuery(f *testing.F) {
 			if p.Value == nil {
 				continue
 			}
-			switch p.Name {
+			name, err := url.QueryUnescape(string(p.Name))
+			if err != nil {
+				name = string(p.Name)
+			}
+			switch name {
 			case "$expand", "$select", "$top", "$skip", "only":
 			default:
 				t.Fatalf("the value of %q was kept", p.Name)

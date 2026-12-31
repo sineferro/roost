@@ -9,6 +9,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -303,6 +305,91 @@ func TestRoostGapsPropose(t *testing.T) {
 			}
 		})
 	})
+}
+
+// A run over more captures than it reads says so, and what to do.
+func TestRoostGapsMany(t *testing.T) {
+	dir := authortest.Empty(t)
+	for i := range 65 {
+		if err := os.MkdirAll(filepath.Join(dir, "captures/sanitized", "c"+strconv.Itoa(i)), 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const want = "tyto roost gaps: the roost holds more captures than a run over them all reads: name one with --capture\n"
+	if code, out, said := run([]string{"roost", "gaps", "--roost", dir}); code != int(exit.Policy) || out != "" || said != want {
+		t.Errorf("exited %d, printing %q and saying %q, want %d and %q", code, out, said, exit.Policy, want)
+	}
+}
+
+// A series is read from its own directory, in lines or as JSON, and is no finding.
+func TestRoostGapsSeries(t *testing.T) {
+	dir := authortest.Roost(t, "plain", "c0")
+	authortest.Capture(t, dir, "plain", "c1")
+	series := filepath.Join(dir, "captures/sanitized")
+	authortest.WriteFile(t, dir, "captures/sanitized/series.yaml",
+		"apiVersion: roost/v1\nkind: Series\ncaptures:\n  - {dir: c0}\n  - {dir: c1}\n")
+	gaps := []string{"roost", "gaps", "--roost", dir, "--series", series}
+	if code, out, said := run(gaps); code != 0 || out != "rest captures 2, entries 0 in 0 shapes, restless sensors 0\n" {
+		t.Errorf("exited %d, printing %q and saying %q, want 0 and what is at rest", code, out, said)
+	}
+	const want = `{"rest":{"captures":2,"entries":0,"shapes":0,"restless":[]},"irregular":[],"troubles":[]}` + "\n"
+	if code, out, said := run(append(gaps, "--json")); code != 0 || out != want {
+		t.Errorf("--json exited %d, printing %q and saying %q, want 0 and %q", code, out, said, want)
+	}
+	for _, flags := range [][]string{{"--capture", "c0"}, {"--propose", "--json"}, {"--propose", "--against", series},
+		{"--set", "platforms/plain/controllers/bmc/L1.yaml", "--against", series}, {"--set", "platforms/none.yaml"},
+		{"--propose"}} {
+		if code, out, _ := run(append(slices.Clone(gaps), flags...)); code != int(exit.Usage) || out != "" {
+			t.Errorf("with %q it exited %d, printing %q, want %d and nothing", flags, code, out, exit.Usage)
+		}
+	}
+	if code, _, said := run([]string{"roost", "gaps", "--roost", dir, "--series", dir}); code != int(exit.Usage) ||
+		said != "tyto roost gaps: the directory holds no series.yaml that can be read\n" {
+		t.Errorf("of no series it exited %d, saying %q, want %d and why", code, said, exit.Usage)
+	}
+}
+
+// A series of a GPU that got hot, of which the BMC said nothing though the roost states limits of it, is held to the roost, and
+// to
+// another series.
+func TestRoostGapsSeriesHeld(t *testing.T) {
+	dir := machines.Crafted(t)
+	text := "apiVersion: roost/v1\nkind: Series\ncaptures:\n"
+	for i, more := range []string{"", "", ", round: 1, step: 1, act: machine-hold, value: '95'",
+		", round: 1, step: 2, act: machine-release, value: '60.5'",
+		", round: 2, step: 1, act: machine-hold, value: '95'", ", round: 2, step: 2, act: machine-release, value: '60.5'"} {
+		name := "s" + strconv.Itoa(i)
+		authortest.Capture(t, dir, "limits", name)
+		if text += "  - {dir: " + name; more != "" {
+			text += ", trouble: gpu-hot, signal: gpu1.temp0" + more
+		}
+		text += "}\n"
+	}
+	series := filepath.Join(dir, "captures/sanitized")
+	authortest.WriteFile(t, dir, "captures/sanitized/series.yaml", text)
+	gaps := []string{"roost", "gaps", "--roost", dir, "--series", series}
+	set := []string{"--set", "platforms/limits/controllers/bmc/L1.yaml"}
+	for _, c := range []struct {
+		flags     []string
+		code      exit.Kind
+		has, told string
+	}{
+		{set, exit.Findings, "held to platforms/limits/controllers/bmc/L1.yaml\ngpu-hot unreached, rounds 2\n", "differences"},
+		{set, exit.Findings, "gpu-hot unheard 1 /redfish/v1/Systems/1/LogServices/Events/Entries\n", "differences"},
+		{append(slices.Clone(set), "--json"), exit.Findings, `"held":[{"class":"unheard"`, "differences"},
+		{append(slices.Clone(set), "--propose"), exit.Findings, "# proposed: gpu-hot unassigned ", "1 proposals"},
+		{[]string{"--against", series}, exit.OK, "held to another series\n", ""},
+	} {
+		if code, out, said := run(append(slices.Clone(gaps), c.flags...)); code != int(c.code) || !strings.Contains(out, c.has) ||
+			!strings.Contains(said, c.told) {
+			t.Errorf("with %q it exited %d, printing\n%s\nand saying %q, want %d, %q and %q", c.flags, code, out, said, c.code,
+				c.has, c.told)
+		}
+	}
+	authortest.WriteFile(t, dir, "captures/sanitized/series.yaml", strings.ReplaceAll(text, "gpu1.temp0", "gpu1.warmth"))
+	if code, out, said := run(gaps); code != 0 || strings.Contains(out, "held to") || !strings.Contains(said, "held to nothing") {
+		t.Errorf("of a signal no machine has it exited %d, printing\n%s\nand saying %q, want 0, held to nothing", code, out, said)
+	}
 }
 
 func TestRoostGapsWaivers(t *testing.T) {

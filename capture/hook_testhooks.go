@@ -14,8 +14,8 @@ import (
 // OnKill calls f at each point capture names where a kill would leave its directory as it
 // stands: "body" once request seq's body file is written and before its line, "line" once its line is
 // written and before the journal, "journal" once the journal after line seq is written, and "probe"
-// once the journal records a probe about to be sent after line seq. f may end the run there. nil
-// undoes it.
+// or "login" once the journal records a probe or a login about to be sent after line seq. f may end
+// the run there. nil undoes it.
 func OnKill(f func(event string, seq int)) { killing.Store(&f) }
 
 var killing atomic.Pointer[func(event string, seq int)]

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
 // Package facts holds what the rules, the residual scan and the sanitizer know of a class of identifiers beyond what package
-// identity does: how short a value is no identifier, whether an identity map carries the class, and which scan shapes find
+// identity does: how short a value is no identifier, whether a map of variables has the class, and which scan shapes find
 // it. A class not in the table has no entry: asking for a fact of one panics, so no answer of "no" can stand for a class
 // nobody classified.
 package facts
@@ -38,7 +38,7 @@ type info struct {
 	floor Least
 	// exempt says a value under four letters and digits is not listed as too short to draw.
 	exempt bool
-	// carried says an identity map holds the class.
+	// carried says a map of variables has what the class's originals became.
 	carried bool
 	// shapes are the scan matchers whose findings are of the class, named here since the scan imports this package;
 	// shadows says a kept original of the class is also what a scan finding of one of them is.
@@ -76,7 +76,7 @@ func Floor(c identity.Class) Least { return of(c).floor }
 // short to draw.
 func ListsShort(c identity.Class) bool { return !of(c).exempt }
 
-// Carried says an identity map holds the class.
+// Carried says a map of variables has what the class's originals became.
 func Carried(c identity.Class) bool { return of(c).carried }
 
 // Named says an original of the class is a name a person chose: found as a case-folded word, never as a shape.

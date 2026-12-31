@@ -167,6 +167,9 @@ func runTraced(t *testing.T, args ...string) ran {
 		return r
 	}
 	allowed := append(slices.Clone(outs), report)
+	if o := flagValue(args, "--out"); o != "" {
+		allowed = append(allowed, o+mapSuffix)
+	}
 	if m := flagValue(args, "--metrics-out"); m != "" && r.code == 1 {
 		allowed = append(allowed, m+"."+marker.Name)
 	}
@@ -563,22 +566,15 @@ func heldAt(t *testing.T, out string, p fixtures.Position) string {
 	return stringAt(t, decoded(t, data), p.Pointer)
 }
 
-// pseudonymOf is the pseudonym the identity map in dir gives value of class.
-func pseudonymOf(t *testing.T, dir, class, value string) string {
-	t.Helper()
-	_, lines := identityMapOf(t, dir)
-	return lineFor(t, lines, class, value).Pseudonym
-}
-
 // holdsFold says whether s holds sub, case aside.
 func holdsFold(s, sub string) bool { return strings.Contains(strings.ToLower(s), strings.ToLower(sub)) }
 
-// agrees requires value, planted as class, to have become the pseudonym the map in mapDir gives it in each part
+// agrees requires value, planted as class, to have become the pseudonym that the run r drew for it in each part
 // sanitized: gone from the capture's output, which holds the pseudonym; and at each of its trace and metrics
 // positions, every notation gone and the pseudonym in the place of the planted one.
-func agrees(t *testing.T, m fixtures.Manifest, outs map[string]string, mapDir, class, value string) {
+func agrees(t *testing.T, m fixtures.Manifest, outs map[string]string, r ran, class, value string) {
 	t.Helper()
-	p := pseudonymOf(t, mapDir, class, value)
+	p := pseudonymOf(t, r, class, value)
 	var e fixtures.Entry
 	for _, x := range m {
 		if x.Value == value {
@@ -609,7 +605,8 @@ func agrees(t *testing.T, m fixtures.Manifest, outs map[string]string, mapDir, c
 		seen++
 		s := heldAt(t, out, pos)
 		// A body blanked whole, for the credentials it holds, holds neither, nor does a raw query's redacted value.
-		blanked := strings.HasPrefix(s, "<redacted:") || pos.Pointer == "/rawQuery" && strings.Contains(s, "<redacted:")
+		blanked := strings.HasPrefix(strings.TrimPrefix(s, "echo "), "<redacted:") ||
+			pos.Pointer == "/rawQuery" && strings.Contains(s, "<redacted:")
 		if pos.Notation == value && !strings.Contains(s, p) && !blanked {
 			t.Errorf("%s: %s line %d %s holds %.80q, not its pseudonym %s", value, pos.File, pos.Line, pos.Pointer, s, p)
 		}
@@ -634,9 +631,9 @@ func outsOf(out string, parts ...string) map[string]string {
 }
 
 // sameFamilies requires the metrics output to keep every metric name and label key, in order, and each label
-// value: one equal to an original of the map in mapDir as that original's pseudonym, one holding no original as it
+// value: one equal to an original of the run r as that original's pseudonym, one holding no original as it
 // was.
-func sameFamilies(t *testing.T, mapDir, in, out string) {
+func sameFamilies(t *testing.T, r ran, in, out string) {
 	t.Helper()
 	parse := func(p string) map[string]*dto.MetricFamily {
 		t.Helper()
@@ -656,16 +653,16 @@ func sameFamilies(t *testing.T, mapDir, in, out string) {
 	if !slices.Equal(slices.Sorted(maps.Keys(before)), slices.Sorted(maps.Keys(after))) {
 		t.Fatalf("families %v, want %v", slices.Sorted(maps.Keys(after)), slices.Sorted(maps.Keys(before)))
 	}
-	_, lines := identityMapOf(t, mapDir)
+	lines := drawnIn(t, r)
 	// Every notation of every original, so a label holding one in another notation is not taken as holding none.
 	var forms []string
 	for _, l := range lines {
-		if l.Word {
+		if l.word {
 			continue // it goes only where it stands alone
 		}
-		n, err := fixtures.Notations(identity.Class(l.Class), l.Original)
+		n, err := fixtures.Notations(identity.Class(l.class), l.original)
 		if err != nil {
-			n = []string{l.Original}
+			n = []string{l.original}
 		}
 		forms = append(forms, n...)
 	}
@@ -698,12 +695,12 @@ func sameFamilies(t *testing.T, mapDir, in, out string) {
 			}
 			for k, bl := range bm.Label {
 				al, v := am.Label[k], bl.GetValue()
-				o := slices.IndexFunc(lines, func(l mapLine) bool { return strings.EqualFold(l.Original, v) })
+				o := slices.IndexFunc(lines, func(l drawnFor) bool { return strings.EqualFold(l.original, v) })
 				switch {
 				case al.GetName() != bl.GetName():
 					t.Errorf("%s %d: label %s, want %s", name, i, al.GetName(), bl.GetName())
-				case o >= 0 && !strings.EqualFold(al.GetValue(), lines[o].Pseudonym):
-					t.Errorf("%s %d: %s is %q, want the pseudonym %q", name, i, bl.GetName(), al.GetValue(), lines[o].Pseudonym)
+				case o >= 0 && !strings.EqualFold(al.GetValue(), lines[o].pseudonym):
+					t.Errorf("%s %d: %s is %q, want the pseudonym %q", name, i, bl.GetName(), al.GetValue(), lines[o].pseudonym)
 				case o >= 0:
 					changed++
 				case !holds(v):
@@ -992,20 +989,21 @@ func TestTraceOwnAnswer(t *testing.T) {
 // prose and in any case.
 func TestTraceSecretIdentifier(t *testing.T) {
 	t.Parallel()
-	mapDir := filepath.Join(t.TempDir(), "map")
-	_, out, _ := handled(t, []handLine{
+	r, out, _ := handled(t, []handLine{
 		sent("POST", sessionsURL, jsonType, `{"UserName": "opsadmin", "Password": "opsadmin"}`, 201, jsonType,
 			`{"UserName": "opsadmin"}`),
 		sent("PATCH", accountsURL+"/7", jsonType, `{"Password": "hunter-two"}`, 200, jsonType, `{}`),
 		get(accountsURL+"/opsadmin", 200, jsonType, `{"@odata.id": "`+accountsURL+`/opsadmin", "UserName": "opsadmin", `+
 			`"Description": "user opsadmin logged in with hunter-two", "Other": "OPSADMIN"}`),
-	}, "--emit-map", mapDir)
+	})
 	for name, data := range files(t, out) {
 		if holdsFold(string(data), "opsadmin") {
 			t.Errorf("%s holds the secret that is an account", name)
 		}
 	}
-	nowhere(t, mapDir, []string{"opsadmin", "hunter-two"})
+	if all := drawnIn(t, r); holdsOriginal(all, "opsadmin") || holdsOriginal(all, "hunter-two") {
+		t.Error("a pseudonym is drawn for a secret")
+	}
 	nowhere(t, out, []string{"hunter-two"})
 }
 
@@ -1014,15 +1012,14 @@ func TestTraceSecretIdentifier(t *testing.T) {
 func TestTraceNotJSON(t *testing.T) {
 	t.Parallel()
 	binary := []byte("\x89PNG\r\n\x1a\n\x00\xff\xfe" + fieldSN)
-	carried := fieldMap(t)
 	r, out, _ := handled(t, []handLine{
 		get("/redfish/v1/Text", 200, textType, "plain text\n"),
 		get("/redfish/v1/Missing", 404, textType, "not found\n"),
 		sent("POST", "/redfish/v1/Thing", "application/x-www-form-urlencoded", "a=b", 200, jsonType, `{}`),
 		get("/redfish/v1/Json", 200, jsonType, `{"Name": "x"}`),
 		{line: trace.Line{RawPath: "/redfish/v1/Image", Path: "/redfish/v1/Image", RespHeaderList: fields("Content-Type",
-			"image/png")}, resp: binary, respType: "image/png"},
-	}, "--map-in", carried)
+			"image/png")}, resp: binary, respType: "image/png"}, told,
+	})
 	rep := reportAt(t, out)
 	for file, want := range map[string]bool{"trace/bodies/1.resp": true, "trace/bodies/2.resp": false,
 		"trace/bodies/3.req": true, "trace/bodies/4.resp": false, "trace/bodies/5.resp": true} {
@@ -1033,7 +1030,7 @@ func TestTraceNotJSON(t *testing.T) {
 	if r.code != 1 {
 		t.Errorf("exit %d, want 1 for the notices", r.code)
 	}
-	want := bytes.Replace(binary, []byte(fieldSN), []byte(pseudonymOf(t, carried, "serial", fieldSN)), 1)
+	want := bytes.Replace(binary, []byte(fieldSN), []byte(pseudonymOf(t, r, "serial", fieldSN)), 1)
 	if got := answerAt(t, out, 5); !bytes.Equal(got, want) {
 		t.Errorf("a body that is not text became %q, want %q", got, want)
 	}
@@ -1123,16 +1120,14 @@ func TestTraceEveryLeaf(t *testing.T) {
 			t.Errorf("%s: exit %d, a MAC left with no finding at the trace's lines", name, r.code)
 		}
 	}
-	carried := fieldMap(t)
-	serial := pseudonymOf(t, carried, "serial", fieldSN)
 	l := get("/redfish/v1/Systems", 200, jsonType, `{"Name": "x"}`)
 	l.line.Method = fieldSN
-	dir := handTrace(t, handHost, []handLine{l}, "", nil)
+	dir := handTrace(t, handHost, []handLine{l, told}, "", nil)
 	rewriteLine(t, dir, 1, func(b []byte) []byte {
 		return bytes.Replace(b, []byte(`"proxy":"tyto record test"`), []byte(`"proxy":"tyto `+fieldSN+`"`), 1)
 	})
-	r, out := sanitizeHand(t, dir, testKey, "--map-in", carried)
-	tr := readTraced(t, out)
+	r, out := sanitizeHand(t, dir, testKey)
+	tr, serial := readTraced(t, out), pseudonymOf(t, r, "serial", fieldSN)
 	if string(tr.Lines[0].Method) != serial || tr.Header.Proxy != "tyto "+serial {
 		t.Errorf("method %q, proxy %q: want the serial swept from both", tr.Lines[0].Method, tr.Header.Proxy)
 	}
@@ -1238,66 +1233,6 @@ func TestTraceNumericSecrets(t *testing.T) {
 	}
 }
 
-// A carried map whose account a new run finds as a password is no mismatch: the value is a secret, blanked, and
-// left out of the new map.
-func TestTraceCarriedSecret(t *testing.T) {
-	t.Parallel()
-	login := func(user, pw, resp string) handLine {
-		return sent("POST", sessionsURL, jsonType, `{"UserName": "`+user+`", "Password": "`+pw+`"}`, 201, jsonType, resp)
-	}
-	first := handTrace(t, handHost, []handLine{login("first-user1", "Sup3rS3cretPw99", `{}`),
-		login("svc-account9", "Sup3rS3cretPw99", `{}`), login("third-user3", "Sup3rS3cretPw99", `{}`)}, "", nil)
-	carried := filepath.Join(t.TempDir(), "map")
-	if r, _ := sanitizeHand(t, first, testKey, "--emit-map", carried); r.code != 0 && r.code != 1 {
-		t.Fatalf("the first run: exit %d (%q)", r.code, r.stderr)
-	}
-	second := handTrace(t, handHost, []handLine{login("third-user3", "svc-account9",
-		`{"UserName": "third-user3", "Other": "first-user1 svc-account9"}`)}, "", nil)
-	next := filepath.Join(t.TempDir(), "map")
-	r, out := sanitizeHand(t, second, testKey, "--map-in", carried, "--emit-map", next)
-	if r.code != 0 && r.code != 1 {
-		t.Fatalf("exit %d (%q), want the carried account taken as the secret it now is", r.code, r.stderr)
-	}
-	nowhere(t, out, []string{"svc-account9"}, filepath.Join(next, identityMapFile))
-	if doc := jsonOf(t, answerAt(t, out, 1)); strings.Contains(doc["Other"].(string), "first-user1") {
-		t.Errorf("the carried account is left in %q", doc["Other"])
-	}
-}
-
-// --emit-map stands outside every input and output: inside one it is refused, in the fixed words, and nothing is
-// written.
-func TestTraceEmitMapPlaced(t *testing.T) {
-	t.Parallel()
-	const why = "--emit-map must be a new path outside the inputs, the outputs and the report"
-	for _, where := range []string{"trace-out", "trace", "metrics-out", "metrics", "out", "trace-out beside a capture"} {
-		parent := t.TempDir()
-		dir := plainTrace(t)
-		prom := writeTemp(t, partMetrics, "# TYPE x gauge\nx 1\n")
-		in := small(t, nil, jsonAt(sys, `{"Name": "plain"}`))
-		paths := map[string]string{"trace-out": filepath.Join(parent, "trace"), "trace": dir, "metrics": prom,
-			"metrics-out": filepath.Join(parent, "m.prom"), "out": filepath.Join(parent, "capture")}
-		combined := where == "out" || where == "trace-out beside a capture"
-		where, _, _ = strings.Cut(where, " ")
-		m := filepath.Join(paths[where], "map")
-		if where == "metrics" || where == "metrics-out" {
-			m = paths[where] + "/map"
-		}
-		args := []string{"--trace", dir, "--trace-out", paths["trace-out"], "--metrics", prom, "--metrics-out",
-			paths["metrics-out"], "--key", keyFile(t, testKey), "--report", filepath.Join(parent, "report.json"),
-			"--emit-map", m}
-		if combined {
-			args = append(args, "--in", in, "--out", paths["out"])
-		}
-		r := runTraced(t, args...)
-		if r.code != 2 || !strings.Contains(r.stderr, why) {
-			t.Errorf("--emit-map inside --%s: exit %d (%q), want 2 with %q", where, r.code, r.stderr, why)
-		}
-		if _, err := os.Lstat(m); err == nil {
-			t.Errorf("--emit-map inside --%s was made", where)
-		}
-	}
-}
-
 // A request's secret is blanked in its own answer's trailers and interim headers, touching letters too; in another
 // answer's, a weak one goes only where it is a word.
 func TestTraceOwnHeaders(t *testing.T) {
@@ -1335,8 +1270,6 @@ func TestTraceOwnHeaders(t *testing.T) {
 // whole with an encoded notice.
 func TestTraceCodedBodies(t *testing.T) {
 	t.Parallel()
-	carried := fieldMap(t)
-	serial := pseudonymOf(t, carried, "serial", fieldSN)
 	body := []byte(`{"Note": "unit ` + fieldSN + ` here", "Pad": "` + strings.Repeat("the quick brown fox ", 40) + `"}`)
 	clean := []byte(`{"Note": "nothing here", "Pad": "` + strings.Repeat("jumps over the lazy dog ", 40) + `"}`)
 	cut := gzipped(t, body, "")
@@ -1361,8 +1294,9 @@ func TestTraceCodedBodies(t *testing.T) {
 	req := sent("POST", "/redfish/v1/Thing", jsonType, "", 200, jsonType, `{}`)
 	req.req = gzipped(t, []byte(`{"Password": "Sup3rS3cretPw99", "Note": "`+fieldSN+`"}`), "")
 	req.line.ReqHeaderList = fields("Content-Type", jsonType, "Content-Encoding", "gzip")
-	ls = append(ls, req)
-	r, out := sanitizeHand(t, handTrace(t, handHost, ls, "", nil), testKey, "--map-in", carried)
+	ls = append(ls, req, told)
+	r, out := sanitizeHand(t, handTrace(t, handHost, ls, "", nil), testKey)
+	serial := pseudonymOf(t, r, "serial", fieldSN)
 	if r.code != 1 {
 		t.Errorf("exit %d (%q), want 1 for the encoded notices", r.code, r.stderr)
 	}
@@ -1392,7 +1326,7 @@ func TestTraceCodedBodies(t *testing.T) {
 			}
 		}
 	}
-	plain, _ := gunzipped(readFile(t, filepath.Join(out, "bodies", strconv.Itoa(len(ls))+".req")))
+	plain, _ := gunzipped(readFile(t, filepath.Join(out, "bodies", strconv.Itoa(len(cases)+1)+".req")))
 	if want := `{"Password": "` + redaction(15) + `", "Note": "` + serial + `"}`; string(plain) != want {
 		t.Errorf("the coded request is %q, want %q", plain, want)
 	}
@@ -1706,14 +1640,9 @@ func nowhere(t *testing.T, out string, values []string, others ...string) {
 	}
 }
 
-// fieldMap is the identity map of a small capture whose system has the serial fieldSN and the host name fieldHost.
-func fieldMap(t *testing.T) string {
-	t.Helper()
-	in := small(t, nil, jsonAt(sys, `{"SerialNumber": "`+fieldSN+`", "HostName": "`+fieldHost+`"}`))
-	dir := filepath.Join(t.TempDir(), "map")
-	sanitized(t, in, testKey, "--emit-map", dir)
-	return dir
-}
+// told is an answer that tells of the serial fieldSN and the host name fieldHost, for a trace that has them where no rule
+// finds them.
+var told = get("/redfish/v1/Known", 200, jsonType, `{"SerialNumber": "`+fieldSN+`", "HostName": "`+fieldHost+`"}`)
 
 // reportAt is the report a hand run wrote beside its trace output.
 func reportAt(t *testing.T, out string) wantReport {
@@ -1746,8 +1675,7 @@ func TestTracePathToken(t *testing.T) {
 // the answer to its own request; another echo of a weak one is listed for review.
 func TestTraceWeakSecrets(t *testing.T) {
 	t.Parallel()
-	mapDir := filepath.Join(t.TempDir(), "map")
-	_, out, tr := handled(t, []handLine{
+	r, out, tr := handled(t, []handLine{
 		withHeaders(sent("POST", sessionsURL, jsonType, `{"UserName": "root", "Password": "calvin"}`, 400, jsonType,
 			`{"error": {"@Message.ExtendedInfo": [{"Message": "The password calvin is wrong.", "MessageArgs": ["calvin"]}]}}`),
 			"X-Reason", "password calvin rejected"),
@@ -1755,7 +1683,7 @@ func TestTraceWeakSecrets(t *testing.T) {
 			"password changeme-now too weak\n"),
 		withHeaders(get("/redfish/v1/Oem/Note", 200, jsonType,
 			`{"Name": "calvin", "Description": "the old password calvin is gone"}`), "X-Last", "calvin"),
-	}, "--emit-map", mapDir)
+	})
 	if v := tr.Lines[0].RespHeaderList[1].Value; v != trace.Text("password "+redaction(6)+" rejected") {
 		t.Errorf("a header of its own answer is %q", v)
 	}
@@ -1777,10 +1705,12 @@ func TestTraceWeakSecrets(t *testing.T) {
 	if note["Name"] != redaction(6) || note["Description"] != "the old password "+redaction(6)+" is gone" {
 		t.Errorf("another answer is %v; want the secret blanked whole and in prose", note)
 	}
-	nowhere(t, mapDir, []string{"calvin", "changeme-now"})
+	if all := drawnIn(t, r); holdsOriginal(all, "calvin") || holdsOriginal(all, "changeme-now") {
+		t.Error("a pseudonym is drawn for a secret")
+	}
 }
 
-// A value that is a secret and an identifier at once is a secret: blanked everywhere, never in the map. A number
+// A value that is a secret and an identifier at once is a secret: blanked everywhere, with no pseudonym drawn. A number
 // under a credential name is blanked in place.
 func TestTraceSecretIdentifiers(t *testing.T) {
 	t.Parallel()
@@ -1795,11 +1725,10 @@ func TestTraceSecretIdentifiers(t *testing.T) {
 	create.line.RespHeaderList = append(create.line.RespHeaderList, fields("Location", member, "X-Auth-Token", tok)...)
 	gone := handLine{line: trace.Line{Method: "DELETE", RawPath: trace.Text(member), Path: sessionsURL + "/{id1}",
 		ReqHeaderList: fields("X-Auth-Token", tok)}}
-	mapDir := filepath.Join(t.TempDir(), "map")
-	_, out, tr := handled(t, []handLine{create,
+	r, out, tr := handled(t, []handLine{create,
 		sent("POST", accountsURL, jsonType, `{"UserName": "num-user-1", "Password": `+num+`}`, 400, textType,
 			"rejected "+num+"\n"),
-		get("/redfish/v1/Oem/Echo", 400, textType, "echo "+same+" "+num+" "+tok+"\n"), gone}, "--emit-map", mapDir)
+		get("/redfish/v1/Oem/Echo", 400, textType, "echo "+same+" "+num+" "+tok+"\n"), gone})
 	doc := jsonOf(t, sideOf(t, out, tr.Lines[0].ReqBody))
 	if doc["UserName"] != redaction(len(same)) || doc["Password"] != redaction(len(same)) {
 		t.Errorf("a user name equal to its password: %v", doc)
@@ -1808,26 +1737,28 @@ func TestTraceSecretIdentifiers(t *testing.T) {
 		t.Errorf("a numeric password is %v", p)
 	}
 	// A number is blanked where it stands, never collected: its echo stays.
-	nowhere(t, out, []string{same, tok}, filepath.Join(mapDir, identityMapFile))
+	nowhere(t, out, []string{same, tok})
+	if all := drawnIn(t, r); holdsOriginal(all, same) || holdsOriginal(all, tok) {
+		t.Error("a pseudonym is drawn for a secret")
+	}
 }
 
 // The fields no other case plants take the sweep: a body's type, the flagged Content-Type and Retry-After, a query
 // parameter's name and the label. A header name is kept, and reported where it keeps an original.
 func TestTraceFieldsPlanted(t *testing.T) {
 	t.Parallel()
-	carried := fieldMap(t)
-	serial := pseudonymOf(t, carried, "serial", fieldSN)
 	l := get("/redfish/v1/Systems", 200, "text/plain; unit="+fieldSN, "ok\n", "X-"+fieldSN, "v")
 	l.line.RawQuery, l.line.Query = trace.Text(fieldSN+"=1"), []trace.Param{{Name: trace.Text(fieldSN)}}
 	l.line.ReqHeaders.ContentType = trace.Text("text/plain; unit=" + fieldSN)
 	l.line.RespHeaders.RetryAfter = trace.Text("120 " + fieldSN)
-	dir := handTrace(t, handHost, []handLine{l}, "", nil)
+	dir := handTrace(t, handHost, []handLine{l, told}, "", nil)
 	p := filepath.Join(dir, trace.File)
 	if err := os.WriteFile(p, bytes.ReplaceAll(readFile(t, p), []byte(`"label":"hand"`),
 		[]byte(`"label":"hand `+fieldSN+`"`)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	r, out := sanitizeHand(t, dir, testKey, "--map-in", carried)
+	r, out := sanitizeHand(t, dir, testKey)
+	serial := pseudonymOf(t, r, "serial", fieldSN)
 	if r.code != 1 {
 		t.Fatalf("exit %d (%q), want 1 for the header name it keeps", r.code, r.stderr)
 	}
@@ -2030,27 +1961,23 @@ func TestTraceUnstoredBodies(t *testing.T) {
 
 func itoa(n int) string { return jsonOfAny(n) }
 
-// A trace alone sweeps what its own rules find, though only a JSON answer holds it, and writes its map.
+// A trace alone sweeps what its own rules find, though only a JSON answer holds it.
 func TestTraceAloneJSON(t *testing.T) {
 	t.Parallel()
 	values := []string{"SN-ONLYHERE-77", "only-here-host", "11111111-2222-4333-8444-555555555555",
 		"only-text-host.example"}
-	mapDir := filepath.Join(t.TempDir(), "map")
-	_, out, _ := handled(t, []handLine{get("/redfish/v1/Systems/1", 200, jsonType, `{"SerialNumber": "`+values[0]+
+	r, out, _ := handled(t, []handLine{get("/redfish/v1/Systems/1", 200, jsonType, `{"SerialNumber": "`+values[0]+
 		`", "HostName": "`+values[1]+`", "UUID": "`+values[2]+`"}`),
-		get("/redfish/v1/Help", 404, textType, "see https://"+values[3]+"/help\n")}, "--emit-map", mapDir)
+		get("/redfish/v1/Help", 404, textType, "see https://"+values[3]+"/help\n")})
 	nowhere(t, out, values)
-	_, lines := identityMapOf(t, mapDir)
-	if _, ok := mapEntry(lines, "serial", values[0]); !ok {
-		t.Error("the map of a run with no capture lacks the trace's serial")
-	}
+	pseudonymOf(t, r, "serial", values[0])
 }
 
 // The metrics text keeps its values, types and the label values it escapes; HELP is swept, other comments dropped.
 func TestTraceMetricsText(t *testing.T) {
 	t.Parallel()
-	carried := fieldMap(t)
-	host, serial := pseudonymOf(t, carried, "name", fieldHost), pseudonymOf(t, carried, "serial", fieldSN)
+	_, known := sanitized(t, small(t, nil, jsonAt(sys, string(told.resp))), testKey)
+	host, serial := pseudonymOf(t, known, "name", fieldHost), pseudonymOf(t, known, "serial", fieldSN)
 	text := "# HELP x Gauge of " + fieldHost + " serial " + fieldSN + ".\n# TYPE x gauge\n# scraped from " + fieldHost + "\n" +
 		"x{host=\"" + fieldHost + "\",note=\"a \\\"quoted\\\" " + fieldSN + "\",brace=\"}" + fieldSN + "\"} 1.5\n" +
 		"# TYPE y_total counter\ny_total 5\n"
@@ -2060,7 +1987,8 @@ func TestTraceMetricsText(t *testing.T) {
 	prom := writeTemp(t, partMetrics, text)
 	parent := t.TempDir()
 	r := runTraced(t, "--metrics", prom, "--metrics-out", filepath.Join(parent, partMetrics), "--key", keyFile(t, testKey),
-		"--report", filepath.Join(parent, "report.json"), "--map-in", carried)
+		"--report", filepath.Join(parent, "report.json"), "--trace", handTrace(t, handHost, []handLine{told}, "", nil),
+		"--trace-out", filepath.Join(parent, partTrace))
 	if r.code != 0 && r.code != 1 {
 		t.Fatalf("exit %d (%q)", r.code, r.stderr)
 	}
@@ -2566,9 +2494,6 @@ func TestTraceMetricsHostile(t *testing.T) {
 func TestTraceEveryField(t *testing.T) {
 	t.Parallel()
 	in, _ := tracePlanted(t, hostAuthority)
-	carried := filepath.Join(t.TempDir(), "map")
-	sanitizePair(t, in, testKey, []string{partCapture}, "--emit-map", carried)
-	serial := pseudonymOf(t, carried, "serial", plantedSerial)
 
 	dir := filepath.Join(t.TempDir(), "hand")
 	if err := os.Mkdir(dir, 0o700); err != nil {
@@ -2622,10 +2547,12 @@ func TestTraceEveryField(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	r, out := sanitizeHand(t, dir, testKey, "--map-in", carried)
+	capOut := filepath.Join(t.TempDir(), "capture")
+	r, out := sanitizeHand(t, dir, testKey, "--in", filepath.Join(in, partCapture), "--out", capOut)
 	if r.code != 0 && r.code != 1 {
 		t.Fatalf("exit %d (%q)", r.code, r.stderr)
 	}
+	serial := pseudonymOf(t, r, "serial", plantedSerial)
 	for name, data := range files(t, out) {
 		for _, s := range texts(data) {
 			for _, n := range append(secretForms(t), plantedSerial, "part-pw-1") {

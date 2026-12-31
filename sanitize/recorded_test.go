@@ -40,7 +40,7 @@ func FuzzReportRules(f *testing.F) {
 		f.Add([]byte(s))
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {
-		rec, err := readRecorded(bytes.NewReader(data))
+		rec, err := readRecorded(bytes.NewReader(data), nil)
 		if err != nil {
 			return
 		}
@@ -93,7 +93,7 @@ func TestRecordedPastFindings(t *testing.T) {
 	if err := os.WriteFile(in+reportSuffix, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	got, found, err := recordedBeside(in)
+	got, found, err := recordedBeside(in, nil)
 	if err != nil || !found || !slices.Equal(got.rules, doc.Rules) || !slices.Equal(got.macs, doc.MACs) ||
 		!slices.Equal(got.guids, doc.GUIDs) {
 		t.Errorf("a report of %d bytes: %+v, %v, %v; want its rule files and its addresses", len(data), got, found, err)
@@ -119,7 +119,7 @@ func TestReportVersion(t *testing.T) {
 		"none":                             {`{` + files + `}`, errReport},
 		"a version that is no number":      {`{"report":"2",` + files + `}`, errReport},
 	} {
-		if _, err := readRecorded(strings.NewReader(c.doc)); !errors.Is(err, c.want) {
+		if _, err := readRecorded(strings.NewReader(c.doc), nil); !errors.Is(err, c.want) {
 			t.Errorf("a report of %s: %v, want %v", name, err, c.want)
 		}
 	}

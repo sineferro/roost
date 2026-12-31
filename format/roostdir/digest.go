@@ -3,6 +3,7 @@
 package roostdir
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -15,7 +16,8 @@ import (
 	"path"
 	"slices"
 	"strings"
-	"syscall"
+
+	"github.com/sineferro/libhootl/files/bounded"
 
 	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/yamlfile"
@@ -23,7 +25,7 @@ import (
 
 // digested are the names at a roost's top that its digest covers: the marker and the directories of its kinds. A
 // capture, which a roost keeps out of its history, and whatever a site keeps beside the layout, are not its content.
-var digested = []string{marker, families, goldens, machines, platforms, sanitizer, scenarios, tools}
+var digested = []string{marker, families, goldens, halls, machines, platforms, racks, sanitizer, scenarios, tools}
 
 // The digest's bounds: the entries it walks, the elements of the longest name, and the bytes it reads. Each is above what
 // a roost check admits, so a roost the check passes is never refused them.
@@ -64,6 +66,57 @@ func (r *Roost) Digest() (string, error) {
 		}
 	}
 	return "sha256:" + hex.EncodeToString(w.sum.Sum(nil)), nil
+}
+
+// linkNotices names each link of the tracked content to a file that is none of it, so that the digest stands still as that
+// file changes. It is for a roost that a check has read, which refuses a link to a directory and any link of a tool.
+func (r *Roost) linkNotices() []string {
+	var notices []string
+	left := maxDigestEntries
+	var look func(name string, t fs.FileMode) error
+	look = func(name string, t fs.FileMode) error {
+		if t&fs.ModeSymlink != 0 {
+			to, err := r.root.Readlink(name)
+			if err == nil && !trackedFrom(path.Dir(name), to) {
+				notices = append(notices, name+" is a link to a file that the digest leaves out, so a change to that file does "+
+					"not change the digest")
+			}
+			return err
+		}
+		if !t.IsDir() || name == tools {
+			return nil
+		}
+		es, err := entriesOf(r.root, name, left, yamlfile.Entries)
+		left -= len(es)
+		for _, e := range es {
+			err = cmp.Or(err, look(name+"/"+e.Name(), e.Type()))
+		}
+		return err
+	}
+	for _, name := range digested {
+		fi, err := r.root.Lstat(name)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err == nil {
+			err = look(name, fi.Mode().Type())
+		}
+		if err != nil {
+			return []string{"the roost was not looked through for links to files that the digest leaves out"}
+		}
+	}
+	return notices
+}
+
+// trackedFrom says whether the name that a link in dir holds is one that the digest covers.
+func trackedFrom(dir, to string) bool {
+	for _, element := range strings.Split(to, "/") {
+		if strings.HasPrefix(element, ".") && element != "." && element != ".." {
+			return false
+		}
+	}
+	top, _, _ := strings.Cut(path.Join(dir, to), "/")
+	return slices.Contains(digested, top)
 }
 
 // DigestOf is the content digest of the roost at dir.
@@ -166,7 +219,7 @@ func entriesOf(root *os.Root, name string, most int, list func(fs.File, int) ([]
 // read, is refused without waiting on it. A file with other links is taken, as a roost check takes it, which is why
 // atrest.OpenRegular, refusing those, is not used.
 func fileSum(root *os.Root, name string, left *int64) ([]byte, error) {
-	f, err := root.OpenFile(name, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	f, err := bounded.OpenIn(root, name)
 	if err != nil {
 		return nil, yamlfile.ErrRead
 	}

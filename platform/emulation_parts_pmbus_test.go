@@ -32,6 +32,10 @@ func emuPowered() string {
 			signals.WriteString("  " + of + r + ": {from: \"noise(12.0, 0.0)\"}\n")
 		}
 	}
+	parts.WriteString("  scm: {kind: board}\n")
+	for _, rail := range []string{"p12v", "p5v", "p3v3", "p2v5", "p1v8", "pgppa", "p1v2", "p3v-bat", "p1v0"} {
+		signals.WriteString("  scm." + rail + ": {from: 1, kind: voltage}\n")
+	}
 	hw = strings.Replace(hw, "components:\n", "components:\n"+parts.String(), 1)
 	hw = strings.Replace(hw, "signals:\n", "signals:\n"+signals.String(), 1)
 	return strings.ReplaceAll(hw+charts.String(), "rly", "hmc")

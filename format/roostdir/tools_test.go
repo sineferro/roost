@@ -12,8 +12,8 @@ import (
 	"strings"
 	"syscall"
 	"testing"
-	"time"
 
+	"github.com/sineferro/libhootl/testing/await"
 	"github.com/sineferro/roost/format/machinefile"
 	"github.com/sineferro/roost/format/roostdir"
 	"github.com/sineferro/roost/format/scenariofile"
@@ -72,6 +72,17 @@ func tlRoost(t *testing.T, tools map[string]string, files map[string]string) str
 		all[n] = b
 	}
 	return made(t, all)
+}
+
+// each is what EachTool says of the roost at dir.
+func each(t *testing.T, dir string) error {
+	t.Helper()
+	r, err := roostdir.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	return r.EachTool(func(string, *toolfile.Tool) error { return nil })
 }
 
 // tlSource is a roost of the tool a whose source directory is filled by fill, which is given the directory.
@@ -212,6 +223,10 @@ func TestToolLayout(t *testing.T) {
 			roostdir.ErrToolOrphan, "tools/b"},
 		{"an empty source directory no tool names", map[string]string{"a.yaml": tlOK}, map[string]string{"tools/b/.keep": ""},
 			roostdir.ErrToolOrphan, "tools/b"},
+		{"a source directory in a roost of no tool", nil, map[string]string{"tools/b/x": "x"}, roostdir.ErrToolOrphan, "tools/b"},
+		{"a source directory of a tool whose build copies another", map[string]string{"a.yaml": tlOK,
+			"b.yaml": tlWith(tlOK, "build:\n", "build:\n  src: a\n")}, map[string]string{"tools/a/x": "x", "tools/b/x": "x"},
+			roostdir.ErrToolOrphan, "tools/b"},
 		{"a file that is no tool file", map[string]string{"a.yaml": tlOK}, map[string]string{"tools/notes.txt": "x"},
 			roostdir.ErrLayout, "tools"},
 		{"a tool file of a name that is no tool's", map[string]string{"a b.yaml": tlOK}, nil, roostdir.ErrLayout, "tools"},
@@ -232,6 +247,9 @@ func TestToolLayout(t *testing.T) {
 			if !errors.Is(err, c.want) || !strings.Contains(fmt.Sprint(err), c.in) {
 				t.Errorf("Check = %v, want %v in %q", err, c.want, c.in)
 			}
+			if err := each(t, tlRoost(t, c.tools, c.files)); c.want != roostdir.ErrNoSource && !errors.Is(err, c.want) {
+				t.Errorf("EachTool = %v, want %v", err, c.want)
+			}
 		})
 	}
 	t.Run("a tool names the source directory of another", func(t *testing.T) {
@@ -246,6 +264,16 @@ func TestToolLayout(t *testing.T) {
 			map[string]string{"tools/p/x": "x"})
 		if err := checks(dir); err != nil {
 			t.Errorf("Check = %v", err)
+		}
+	})
+	t.Run("tools share a source directory of no tool's name", func(t *testing.T) {
+		shared := tlWith(tlOK, "build:\n", "build:\n  src: common\n")
+		dir := tlRoost(t, map[string]string{"a.yaml": shared, "b.yaml": shared}, map[string]string{"tools/common/x": "x"})
+		if err := checks(dir); err != nil {
+			t.Errorf("Check = %v", err)
+		}
+		if err := each(t, dir); err != nil {
+			t.Errorf("EachTool = %v", err)
 		}
 	})
 	t.Run("a tool whose source directory is its name's, or another's, or none", func(t *testing.T) {
@@ -305,13 +333,8 @@ func TestToolLayout(t *testing.T) {
 		}
 		done := make(chan error, 1)
 		go func() { done <- checks(dir) }()
-		select {
-		case err := <-done:
-			if !errors.Is(err, roostdir.ErrLayout) {
-				t.Errorf("Check = %v, want %v", err, roostdir.ErrLayout)
-			}
-		case <-time.After(10 * time.Second):
-			t.Fatal("Check waited on the FIFO")
+		if err := await.Within(t, done, "Check to refuse a FIFO"); !errors.Is(err, roostdir.ErrLayout) {
+			t.Errorf("Check = %v, want %v", err, roostdir.ErrLayout)
 		}
 	})
 	t.Run("a dotfile of the tools directory is skipped, and not counted", func(t *testing.T) {

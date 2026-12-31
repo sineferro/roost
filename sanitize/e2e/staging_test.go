@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/sineferro/roost/format/capdir"
+	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/testing/fixtures"
 )
 
@@ -111,6 +112,9 @@ func stagedReport(t *testing.T, r ran, root string, kept ...string) string {
 			return err
 		}
 		for _, k := range kept {
+			if p == k+mapSuffix {
+				return nil
+			}
 			if rel, err := filepath.Rel(k, p); err == nil && !strings.HasPrefix(rel, "..") {
 				return nil
 			}
@@ -159,7 +163,8 @@ func landedAs(t *testing.T, r ran, root, dest string, m fixtures.Manifest) {
 		root:                                   {".git", ".gitignore", "captures", "families", "platforms", "roost.yaml"},
 		filepath.Join(root, "captures"):        {"raw", "sanitized"},
 		filepath.Join(root, "captures", "raw"): nil,
-		filepath.Join(root, "captures", "sanitized"): {filepath.Base(dest), filepath.Base(report)},
+		filepath.Join(root, "captures", "sanitized"): {filepath.Base(dest), filepath.Base(dest) + mapSuffix,
+			filepath.Base(report)},
 	} {
 		for _, n := range entries(t, dir) {
 			if !slices.Contains(allowed, n) {
@@ -306,19 +311,19 @@ func TestDefaultOutput(t *testing.T) {
 		})
 
 		t.Run("IPMI dumps land under captures/sanitized/<name>, refused there when it exists", func(t *testing.T) {
-			// IPMI session and user values are swept only with a Redfish run's map.
-			redfishMap := filepath.Join(t.TempDir(), "map")
-			sanitized(t, in, testKey, "--emit-map", redfishMap)
 			input, m := ipmiBuild(t)
-			extra := []string{"--map-in", redfishMap}
-			clean := ownWaivers(t, input, extra...)
+			// The event log's user and session are found only beside a source that tells them.
+			m = slices.DeleteFunc(m, func(e fixtures.Entry) bool {
+				return e.Class == identity.Account || e.Class == identity.Session
+			})
+			clean := ownWaivers(t, input)
 			repo := aRoost(t)
 			tmp := t.TempDir()
 			t.Setenv("TMPDIR", tmp)
 			dir := filepath.Join(repo, "captures", "sanitized", "ipmi")
 			writtenFile(t, filepath.Join(mkdirs(t, dir), "kept"), []byte("an earlier output"))
 			before := snapshot(t, filepath.Join(repo, "captures"))
-			args := append([]string{"--in", input, "--key", key, "--waivers", clean, "--roost", repo}, extra...)
+			args := []string{"--in", input, "--key", key, "--waivers", clean, "--roost", repo}
 			if r := runCommand(t, args...); r.code != 2 {
 				t.Errorf("over an existing destination: exited %d, want 2 (stderr %q)", r.code, r.stderr)
 			}
@@ -366,7 +371,7 @@ func TestDefaultOutput(t *testing.T) {
 			report := reportNamed(t, r, filepath.Join(repo, "captures", "sanitized"))
 			var staged []string
 			for _, n := range entries(t, raw) {
-				if p := filepath.Join(raw, n); p != report {
+				if p := filepath.Join(raw, n); p != report && !strings.HasSuffix(p, mapSuffix) {
 					staged = append(staged, p)
 				}
 			}
@@ -461,20 +466,6 @@ func TestDefaultOutput(t *testing.T) {
 					sameSnapshot(t, "the directory outside", beforeOut, snapshot(t, outside))
 				})
 		}
-
-		t.Run("--emit-map at or under the destination is refused, captures/ unchanged", func(t *testing.T) {
-			for _, at := range []string{"capture", filepath.Join("capture", "map")} {
-				repo := aRoost(t)
-				mapAt := filepath.Join(repo, "captures", "sanitized", at)
-				r := runCommand(t, "--in", in, "--key", key, "--waivers", own, "--roost", repo, "--emit-map", mapAt)
-				if r.code != 2 {
-					t.Errorf("--emit-map %s: exited %d, want 2 (stderr %q)", at, r.code, r.stderr)
-				}
-				if !absent(t, filepath.Join(repo, "captures")) {
-					t.Errorf("--emit-map %s: captures/ was made", at)
-				}
-			}
-		})
 
 		t.Run("an explicit --out is never moved, and must be git-ignored whatever the input", func(t *testing.T) {
 			ipmi, _ := ipmiBuild(t)

@@ -27,6 +27,6 @@
 //     capability_: the others.
 //   - ipmi.go and the files that begin ipmi_: what a set states for IPMI over LAN.
 //   - emulation.go: how a controller's own firmware is run in an emulator, with emulation_parts.go for the parts on its buses,
-//     emulation_storage.go for what it boots from and emulation_values.go for the sizes and values. emulation_check.go: the
-//     rules it keeps. emulation_file.go: reading that file.
+//     emulation_adc.go for its analog inputs, emulation_storage.go for what it boots from and emulation_values.go for the
+//     sizes and values. emulation_check.go: the rules it keeps. emulation_file.go: reading that file.
 package platform

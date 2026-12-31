@@ -5,6 +5,7 @@ package platform
 import (
 	"cmp"
 	"slices"
+	"strings"
 
 	"github.com/sineferro/libhootl/encoding/jsondoc"
 	"github.com/sineferro/roost/internal/fault"
@@ -118,6 +119,9 @@ func (h *Hardware) checkSet(file string, s *ControllerSet) error {
 	if err := s.Capabilities.check(); err != nil {
 		return refusedBy(file, err)
 	}
+	if err := h.limitThresholds(s.IPMI); err != nil {
+		return refusedBy(file, err)
+	}
 	if s.IPMI != nil {
 		if err := s.IPMI.check(); err != nil {
 			return refusal(file, ErrMalformed, err.Error())
@@ -129,11 +133,15 @@ func (h *Hardware) checkSet(file string, s *ControllerSet) error {
 			return refusal(file, ErrMalformed, err.Error())
 		}
 	}
+	if err := h.checkWaits(s); err != nil {
+		return refusedBy(file, err)
+	}
 	at := map[string]bool{}
 	return refusedBy(file, fault.Each("stated", s.Stated, func(r StatedRow) error {
 		twice := at[r.At]
 		at[r.At] = true
 		return cmp.Or(refuse(r.At == "", "/at", "left out"), refuse(twice, "/at", "the place of another row"), r.checkBinding(),
+			r.checkOwner(h),
 			word("/form", r.Form, slices.Concat([]string{""}, statedForms)),
 			word("/transform", r.Transform, slices.Concat([]string{""}, statedTransforms)), r.checkWords(h), r.checkWhile(h))
 	}))
@@ -165,7 +173,7 @@ func (r StatedRow) checkWhile(h *Hardware) error {
 		return refuse(r.Else != "", "/while", "left out beside else")
 	}
 	_, err := h.Guard(r.While)
-	shows := slices.ContainsFunc(h.states(statekey.Key(r.Source)), func(s string) bool { return r.Text(s) == r.Else })
+	shows := slices.ContainsFunc(h.states(r.key()), func(s string) bool { return r.Text(s) == r.Else })
 	return cmp.Or(fault.Under(err, "while"), refuse(!shows, "/else", "a text that the row shows of no word of its source"))
 }
 
@@ -174,7 +182,38 @@ func (r StatedRow) Text(w string) string {
 	if text, ok := r.Words[w]; ok {
 		return text
 	}
-	return statekey.Rendered(statekey.Key(r.Source), w)
+	return statekey.Rendered(r.key(), w)
+}
+
+// key is the key whose words the row shows: that of its source, and for the health that the limits of a signal give the signal's
+// own sensor, that of a part's health.
+func (r StatedRow) key() statekey.Key {
+	if _, ok := binding.LimitedSignal(r.Source); ok {
+		return statekey.Region(statekey.Unit, statekey.HealthRegion)
+	}
+	return statekey.Key(r.Source)
+}
+
+// checkOwner refuses a row of a health that the hardware gives nobody: of a signal without limits, a rollup where no alarm
+// gives a health, or the health of a computer that no alarm gives one. A source with a hole in it is held to that by who
+// reads the capture.
+func (r StatedRow) checkOwner(h *Hardware) error {
+	if strings.Contains(r.Source, "{") {
+		return nil
+	}
+	if signal, ok := binding.LimitedSignal(r.Source); ok {
+		if _, limited := h.LimitsOf(signal); !limited {
+			return &fault.Error{Kind: ErrReference, At: "/source", Why: "a signal that has no limits"}
+		}
+		return nil
+	}
+	p := statekey.Key(r.Source).Parts()
+	_, computer := h.Computers[p.Owner]
+	ruled := p.Name == statekey.Condition || p.Name == statekey.HealthRollup || computer && p.Name == statekey.HealthRegion
+	if p.Class == statekey.RegionKey && ruled && !h.mirrors(statekey.Key(r.Source)) {
+		return &fault.Error{Kind: ErrReference, At: "/source", Why: "a health that no alarm gives"}
+	}
+	return nil
 }
 
 // checkWords holds the words of a row to those that its source's key may hold, and what the key is shown as to one text for
@@ -183,7 +222,7 @@ func (r StatedRow) checkWords(h *Hardware) error {
 	if r.Words == nil {
 		return nil
 	}
-	states, shown := h.states(statekey.Key(r.Source)), map[string]bool{}
+	states, shown := h.states(r.key()), map[string]bool{}
 	for _, s := range states {
 		text := r.Text(s)
 		if shown[text] {

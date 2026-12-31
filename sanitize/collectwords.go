@@ -56,9 +56,6 @@ func (c *collector) note(set map[string]bool, v string) error {
 // what only a member's name says is an original, where the capture has it as a resource's Id or as a model, a part number or
 // a version too.
 func (c *collector) isWord(o identity.Original) bool {
-	if c.carried[o] {
-		return true
-	}
 	low := strings.ToLower(o.Value)
 	switch {
 	case c.short(o), c.guessed[o] && (c.protected[low] || c.vendors[low] || c.values[low] ||

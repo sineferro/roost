@@ -16,7 +16,7 @@ import (
 	"github.com/sineferro/roost/yamlfile"
 )
 
-// ErrVariants is a roost whose machines hold more variants than a check takes.
+// ErrVariants is a roost whose machines, or whose sets' lists of captures, hold more variants than a check takes.
 var ErrVariants = errors.New("hold more variants than a check takes")
 
 // The refusals of a listed capture: a set of a tree that names a machine the tree does not have, or switches of it that
@@ -265,7 +265,8 @@ func checkCaptures(trees []string, loads map[string]*loaded, ms []*seen) ([]Laun
 		}
 	}
 	if len(entries) > maxVariants {
-		return nil, refused(machines, ErrVariants)
+		return nil, refused(platforms, fmt.Errorf("%w: over %d captures that sets list beside their primary", ErrVariants,
+			maxVariants))
 	}
 	return entries, nil
 }

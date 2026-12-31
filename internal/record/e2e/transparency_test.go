@@ -459,7 +459,7 @@ func TestTransparency(t *testing.T) {
 				End:   stubbmc.RawEndless}}
 			b := serveStub(t, script(endless, sc().Rules[0]), clock.NewDriven(epoch))
 			ch := startChild(t, "https://"+b.Addr())
-			const size = 512 << 20
+			const size = 384 << 20 // well past the ceiling, were it held
 			// A client that never reads an endless answer: the proxy must hold back, not buffer it.
 			stalled := ch.dial(t)
 			send(t, stalled, get("/redfish/v1/Endless", ch.addr))

@@ -1142,7 +1142,7 @@ func TestVendorShapes(t *testing.T) {
 		in := small(t, nil, jsonAt(manager+"/AccountService", classify("EmailAddress", "rvdesk@rvcorp.example")),
 			jsonAt(manager, `{"@odata.id": "/redfish/v1/Managers/1", "Description": `+quoted(text)+`}`),
 			jsonAt(sys, classify("EmailAddress", "support@dell.com")))
-		out, _, lines := withMap(t, in)
+		out, _, lines := withDrawn(t, in)
 		if g := stringAt(t, decoded(t, bodyFor(t, out, manager)), "/Description"); g != text {
 			t.Errorf("the text became %q; want a namespace address's parts, a vendor host and domain left as written", g)
 		}
@@ -1205,7 +1205,7 @@ func TestVendorShapes(t *testing.T) {
 			jsonAt(oem, `{"@odata.type": "#VendorCertificates.v1_0_0.VendorCertificates", "CertificateString": `+
 				quoted(oemPEM)+`}`),
 			jsonAt(manager, `{"@odata.id": "/redfish/v1/Managers/1", "Description": `+quoted(text)+`}`))
-		out, _, lines := withMap(t, in)
+		out, _, lines := withDrawn(t, in)
 		sameBodies(t, in, out, store, oem, manager)
 		for _, w := range []string{"Rvstateland", "Rvoemland"} {
 			if holdsOriginal(lines, w) {
@@ -1216,7 +1216,7 @@ func TestVendorShapes(t *testing.T) {
 		outsidePEM := fixedCert(t, pkix.Name{CommonName: "Rv Keys CA", Province: []string{"Rvkeysland"}})
 		nin := small(t, nil, jsonAt(manager+"/NetworkProtocol/HTTPS/Certificates/1", cert(pem, "Rvoutsider")),
 			jsonAt(sys+"/SecureBoot/Oem/RvVendor/Keys/1", `{"CertificateString": `+quoted(outsidePEM)+`}`))
-		_, _, nlines := withMap(t, nin)
+		_, _, nlines := withDrawn(t, nin)
 		for _, w := range []string{"Rvoutsider", "Rvkeysland"} {
 			if !holdsOriginal(nlines, w) {
 				t.Errorf("%s outside a key store was not collected", w)
@@ -1330,13 +1330,13 @@ func TestVendorShapes(t *testing.T) {
 		const guid = "3F2A9C1D_8B7E_4D2A_9C1B_0A1B2C3D4E5F"
 		url := inventory + "/Rv_FW_" + guid
 		in := small(t, nil, jsonAt(url, inventoryBody(url, guid)))
-		out, r, lines := withMap(t, in)
+		out, r, lines := withDrawn(t, in)
 		report := reportOf(t, out)
-		if got := scanned(report, fileOf(t, out, strings.Replace(url, guid, mappedGUID(lines, guid), 1)), "mac"); len(got) > 0 ||
+		if got := scanned(report, fileOf(t, out, strings.Replace(url, guid, drawnGUID(lines, guid), 1)), "mac"); len(got) > 0 ||
 			r.code != 0 {
 			t.Errorf("an underscore GUID: exit %d with %+v; want no mac finding", r.code, report.Findings)
 		}
-		if _, ok := mapEntry(lines, "uuid", guid); !ok {
+		if _, ok := drawnEntry(lines, "uuid", guid); !ok {
 			t.Errorf("the underscore GUID is not a uuid original: %+v", lines)
 		}
 		if left := remaining(t, out, r, "0A1B2C3D4E5F"); len(left) > 0 {
@@ -1344,8 +1344,8 @@ func TestVendorShapes(t *testing.T) {
 		}
 		const short = "3F2A9C1D_8B7E_4D2A_9C1B_0A1B2C3D4E"
 		nurl := inventory + "/Rv_FW_" + short
-		_, _, nlines := withMap(t, small(t, nil, jsonAt(nurl, inventoryBody(nurl, short))))
-		if _, ok := mapEntry(nlines, "uuid", short); ok {
+		_, _, nlines := withDrawn(t, small(t, nil, jsonAt(nurl, inventoryBody(nurl, short))))
+		if _, ok := drawnEntry(nlines, "uuid", short); ok {
 			t.Error("groups of the wrong widths were read as a GUID")
 		}
 	})
@@ -1423,10 +1423,10 @@ func rvCPER(sig string) string {
 		quoted(sig) + `}]}}`
 }
 
-// mappedGUID is the pseudonym the map gives an original, or the original.
-func mappedGUID(lines []mapLine, v string) string {
-	if l, ok := mapEntry(lines, "uuid", v); ok {
-		return l.Pseudonym
+// drawnGUID is the pseudonym drawn for an original, or the original.
+func drawnGUID(lines []drawnFor, v string) string {
+	if l, ok := drawnEntry(lines, "uuid", v); ok {
+		return l.pseudonym
 	}
 	return v
 }
@@ -1460,18 +1460,16 @@ func moreProbes245(t *testing.T) {
 			t.Errorf("%s: %q left with sanitize %d, verify %d", name, left, r.code, v.code)
 		}
 	}
-	// A genuine registry: an address the live tree holds, written in another form, is still reported.
+	// A genuine registry: an address the live tree holds goes in another form too.
 	msgs := `{"@odata.type": "#MessageRegistry.v1_6_0.MessageRegistry", "Id": "RvMsgs.1.0.0", "RegistryVersion": "1.0.0",` +
 		` "Messages": {"Rv1": {"Message": "Use FD00:0001:0002:0003::5 or ::ffff:a14:1e28."}}}`
 	nic := `{"@odata.type": "#EthernetInterface.v1_10_0.EthernetInterface",` +
 		` "IPv6Addresses": [{"Address": "fd00:1:2:3::5"}],` +
 		` "IPv4Addresses": [{"Address": "10.20.30.40"}]}`
-	// Sanitize reads the live set from its input, so it reports what verify, which sees only pseudonyms, cannot.
-	out, report, r, _ := checked(t, small(t, nil, jsonAt(manager+"/EthernetInterfaces/1", nic), jsonAt(rvMessages, msgs)))
-	if got := scanned(report, fileOf(t, out, rvMessages), "ipv6"); len(got) != 2 || r.code != 1 {
-		t.Errorf("sanitize %d with %+v; want both forms in the registry reported", r.code, report.Findings)
+	out, _, r, v := checked(t, small(t, nil, jsonAt(manager+"/EthernetInterfaces/1", nic), jsonAt(rvMessages, msgs)))
+	if left := remaining(t, out, r, "FD00:0001:0002:0003::5", "::ffff:a14:1e28"); len(left) > 0 || r.code != 0 || v.code != 0 {
+		t.Errorf("sanitize %d, verify %d, %q left; want neither form in the registry", r.code, v.code, left)
 	}
-
 }
 
 // moreProbes247 are the probes beyond the table of its case.
@@ -1525,7 +1523,7 @@ func moreProbes249(t *testing.T) {
 	pem := fixedCert(t, pkix.Name{CommonName: "Rv Fake CA", Province: []string{"Rvfakeland"}})
 	cert := `{"@odata.type": "#Certificate.v1_5_0.Certificate", "CertificateString": ` + quoted(pem) +
 		`, "Subject": {"State": "Rvfakeland"}}`
-	_, _, lines := withMap(t, small(t, nil, jsonAt(sys, `{"@odata.id": "/redfish/v1/Systems/1", "Oem": {"RvVendor": {}}}`),
+	_, _, lines := withDrawn(t, small(t, nil, jsonAt(sys, `{"@odata.id": "/redfish/v1/Systems/1", "Oem": {"RvVendor": {}}}`),
 		jsonAt(sys+"/SecureBoot/Oem/RvFake/Certificates/1", cert)))
 	if !holdsOriginal(lines, "Rvfakeland") {
 		t.Error("a certificate under an unknown vendor segment was taken as a key store's")

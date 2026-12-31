@@ -64,10 +64,14 @@ func (e *StatedError) Error() string {
 func (e *StatedError) Unwrap() error { return e.Err }
 
 // Words are the words of a refusal of stated rows: the row of a set and how it is refused, a row of no set, rows over a
-// bound only together, and none for a cause of no row.
+// bound only together or a limit that they do not show, and none for a cause of no row.
 func Words(err error) string {
-	why := wordsOf(err, binding.ErrRow, ErrUnplaced, ErrConflict, ErrQuantity, ErrReported, binding.ErrTooLarge, ErrWord)
-	over := wordsOf(err, ErrManyRows, ErrManyTries, ErrManyPlaces)
+	if a, ok := errors.AsType[*AlarmError](err); ok {
+		return a.Error()
+	}
+	why := wordsOf(err, binding.ErrRow, ErrUnplaced, ErrConflict, ErrQuantity, ErrReported, binding.ErrTooLarge, ErrWord,
+		ErrLimitNumber, ErrLimitOrder, ErrLimitHealth, ErrLimitless)
+	over := wordsOf(err, ErrManyRows, ErrManyTries, ErrManyPlaces, ErrLimitUnseen)
 	at, ok := errors.AsType[*StatedError](err)
 	switch {
 	case ok:

@@ -7,11 +7,14 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
 
 	"github.com/sineferro/roost/format/roostdir"
+	"github.com/sineferro/roost/testing/machines"
+	"github.com/sineferro/roost/testing/testkit"
 )
 
 // tracked is a roost holding a file of every kind the digest covers, and beside them what it leaves out.
@@ -262,5 +265,47 @@ func TestDigest(t *testing.T) {
 				t.Errorf("Digest = %q, %v; want none and the layout's refusal, quoting no name", d, err)
 			}
 		})
+	})
+}
+
+// The digest takes a link by its name alone, so one to what the digest leaves out is a notice, wherever the check reads it.
+func TestUntrackedLinkNotices(t *testing.T) {
+	t.Parallel()
+	link := func(dir, name, to string) {
+		at := filepath.Join(dir, name)
+		aside := filepath.Join(filepath.Dir(at), to)
+		testkit.Must(t, os.MkdirAll(filepath.Dir(aside), 0o755))
+		testkit.Must(t, os.Rename(at, aside))
+		testkit.Must(t, os.Symlink(to, at))
+	}
+	links := func(ch *roostdir.Checked) []string {
+		other := func(notice string) bool { return !strings.Contains(notice, " is a link to ") }
+		return slices.DeleteFunc(slices.Clone(ch.Notices()), other)
+	}
+	dir := machines.Crafted(t)
+	var want []string
+	for name, to := range map[string]string{"roost.yaml": "networks/r.yaml", "families/relayed.yaml": ".f",
+		"halls/pod.yaml": ".h", "machines/relay.yaml": ".m", "platforms/update/bundles/b1.yaml": ".b",
+		"platforms/update/hardware.yaml": ".d/hw", "racks/gpu-rack.yaml": ".r", "scenarios/boot-override.yaml": ".s"} {
+		link(dir, name, to)
+		want = append(want, name+" is a link to a file that the digest leaves out, so a change to that file does not change "+
+			"the digest")
+	}
+	slices.Sort(want)
+	ch, err := check(dir)
+	if err != nil {
+		t.Fatalf("Check = %v, want the roost taken", err)
+	}
+	if got := slices.Sorted(slices.Values(links(ch))); !slices.Equal(got, want) {
+		t.Errorf("Notices = %q, want %q", got, want)
+	}
+	t.Run("a link to a file that the digest has is none", func(t *testing.T) {
+		dir := machines.Crafted(t)
+		testkit.Must(t, os.Symlink("gpu-rack.yaml", filepath.Join(dir, "racks", "twin.yaml")))
+		testkit.Must(t, os.Symlink("./b1.yaml", filepath.Join(dir, "platforms/relay/bundles", "b9.yaml")))
+		ch, err := check(dir)
+		if err != nil || len(links(ch)) > 0 {
+			t.Errorf("Check = %v, with the notices %q; want none", err, ch.Notices())
+		}
 	})
 }

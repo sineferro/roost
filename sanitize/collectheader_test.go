@@ -28,7 +28,7 @@ func TestHeaderOriginalsOfSeveralWords(t *testing.T) {
 		{"X-Served-By", "rvfront", []identity.Original{host("rvfront")}},
 		{"X-Served-By", "the main node", nil},
 	} {
-		if got := headerOriginals(set, c.name, c.value); !slices.Equal(got, c.want) {
+		if got := (*logins)(nil).headerOriginals(set, c.name, c.value); !slices.Equal(got, c.want) {
 			t.Errorf("%s: %s names %+v, want %+v", c.name, c.value, got, c.want)
 		}
 	}

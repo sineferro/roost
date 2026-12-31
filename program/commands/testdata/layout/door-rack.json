@@ -1,0 +1,133 @@
+{
+  "from": "invented",
+  "size": [
+    600,
+    2300,
+    1330
+  ],
+  "units": 48,
+  "pitch": 44.45,
+  "foot": 90,
+  "spots": [
+    {
+      "name": "node-1",
+      "platform": "gpu-node",
+      "unit": 2,
+      "units": 8,
+      "at": [
+        80,
+        134.45,
+        100
+      ],
+      "size": [
+        440,
+        352,
+        850
+      ],
+      "faces": "front",
+      "breathes": "front"
+    },
+    {
+      "name": "node-2",
+      "platform": "gpu-node",
+      "unit": 10,
+      "units": 8,
+      "at": [
+        80,
+        490.05,
+        100
+      ],
+      "size": [
+        440,
+        352,
+        850
+      ],
+      "faces": "front",
+      "breathes": "front"
+    },
+    {
+      "name": "node-3",
+      "platform": "gpu-node",
+      "unit": 18,
+      "units": 8,
+      "at": [
+        80,
+        845.65,
+        100
+      ],
+      "size": [
+        440,
+        352,
+        850
+      ],
+      "faces": "front",
+      "breathes": "front"
+    },
+    {
+      "name": "node-4",
+      "platform": "gpu-node",
+      "unit": 26,
+      "units": 8,
+      "at": [
+        80,
+        1201.25,
+        100
+      ],
+      "size": [
+        440,
+        352,
+        850
+      ],
+      "faces": "front",
+      "breathes": "front"
+    },
+    {
+      "name": "leaf-1",
+      "platform": "leaf",
+      "unit": 40,
+      "units": 1,
+      "at": [
+        80,
+        1823.55,
+        600
+      ],
+      "size": [
+        440,
+        43,
+        500
+      ],
+      "faces": "rear",
+      "breathes": "front"
+    },
+    {
+      "name": "leaf-2",
+      "platform": "leaf",
+      "unit": 41,
+      "units": 1,
+      "at": [
+        80,
+        1868,
+        600
+      ],
+      "size": [
+        440,
+        43,
+        500
+      ],
+      "faces": "rear",
+      "breathes": "front"
+    }
+  ],
+  "door": {
+    "at": [
+      0,
+      0,
+      1200
+    ],
+    "size": [
+      600,
+      2300,
+      130
+    ]
+  }
+}

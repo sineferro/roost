@@ -1,0 +1,552 @@
+{
+  "from": "invented",
+  "size": [
+    6000,
+    3500,
+    15500
+  ],
+  "stands": [
+    {
+      "row": "row-1",
+      "number": 1,
+      "rack": "gpu-rack",
+      "at": [
+        1200,
+        0,
+        1130
+      ],
+      "size": [
+        600,
+        2300,
+        1200
+      ],
+      "faces": "north",
+      "frontAisle": "cold-1"
+    },
+    {
+      "row": "row-1",
+      "number": 2,
+      "rack": "gpu-rack",
+      "at": [
+        1800,
+        0,
+        1130
+      ],
+      "size": [
+        600,
+        2300,
+        1200
+      ],
+      "faces": "north",
+      "frontAisle": "cold-1"
+    },
+    {
+      "row": "row-1",
+      "number": 3,
+      "rack": "gpu-rack",
+      "at": [
+        2400,
+        0,
+        1130
+      ],
+      "size": [
+        600,
+        2300,
+        1200
+      ],
+      "faces": "north",
+      "frontAisle": "cold-1"
+    },
+    {
+      "row": "row-1",
+      "number": 4,
+      "rack": "door-rack",
+      "at": [
+        3000,
+        0,
+        1000
+      ],
+      "size": [
+        600,
+        2300,
+        1330
+      ],
+      "faces": "north",
+      "frontAisle": "cold-1"
+    },
+    {
+      "row": "row-1",
+      "number": 5,
+      "rack": "door-rack",
+      "at": [
+        3600,
+        0,
+        1000
+      ],
+      "size": [
+        600,
+        2300,
+        1330
+      ],
+      "faces": "north",
+      "frontAisle": "cold-1"
+    },
+    {
+      "row": "row-1",
+      "number": 6,
+      "rack": "door-rack",
+      "at": [
+        4200,
+        0,
+        1000
+      ],
+      "size": [
+        600,
+        2300,
+        1330
+      ],
+      "faces": "north",
+      "frontAisle": "cold-1"
+    },
+    {
+      "row": "row-2",
+      "number": 1,
+      "rack": "gpu-rack",
+      "at": [
+        1200,
+        0,
+        3600
+      ],
+      "size": [
+        600,
+        2300,
+        1200
+      ],
+      "faces": "south",
+      "frontAisle": "cold-1"
+    },
+    {
+      "row": "row-2",
+      "number": 2,
+      "rack": "gpu-rack",
+      "at": [
+        1800,
+        0,
+        3600
+      ],
+      "size": [
+        600,
+        2300,
+        1200
+      ],
+      "faces": "south",
+      "frontAisle": "cold-1"
+    },
+    {
+      "row": "row-2",
+      "number": 3,
+      "rack": "gpu-rack",
+      "at": [
+        2400,
+        0,
+        3600
+      ],
+      "size": [
+        600,
+        2300,
+        1200
+      ],
+      "faces": "south",
+      "frontAisle": "cold-1"
+    },
+    {
+      "row": "row-2",
+      "number": 4,
+      "rack": "door-rack",
+      "at": [
+        3000,
+        0,
+        3600
+      ],
+      "size": [
+        600,
+        2300,
+        1330
+      ],
+      "faces": "south",
+      "frontAisle": "cold-1"
+    },
+    {
+      "row": "row-2",
+      "number": 5,
+      "rack": "door-rack",
+      "at": [
+        3600,
+        0,
+        3600
+      ],
+      "size": [
+        600,
+        2300,
+        1330
+      ],
+      "faces": "south",
+      "frontAisle": "cold-1"
+    },
+    {
+      "row": "row-2",
+      "number": 6,
+      "rack": "door-rack",
+      "at": [
+        4200,
+        0,
+        3600
+      ],
+      "size": [
+        600,
+        2300,
+        1330
+      ],
+      "faces": "south",
+      "frontAisle": "cold-1"
+    },
+    {
+      "row": "row-3",
+      "number": 1,
+      "rack": "gpu-rack",
+      "at": [
+        1200,
+        0,
+        6400
+      ],
+      "size": [
+        600,
+        2300,
+        1200
+      ],
+      "faces": "south",
+      "rearAisle": "hot-1"
+    },
+    {
+      "row": "row-3",
+      "number": 2,
+      "rack": "gpu-rack",
+      "at": [
+        1800,
+        0,
+        6400
+      ],
+      "size": [
+        600,
+        2300,
+        1200
+      ],
+      "faces": "south",
+      "rearAisle": "hot-1"
+    },
+    {
+      "row": "row-3",
+      "number": 3,
+      "rack": "gpu-rack",
+      "at": [
+        2400,
+        0,
+        6400
+      ],
+      "size": [
+        600,
+        2300,
+        1200
+      ],
+      "faces": "south",
+      "rearAisle": "hot-1"
+    },
+    {
+      "row": "row-3",
+      "number": 4,
+      "rack": "door-rack",
+      "at": [
+        3000,
+        0,
+        6400
+      ],
+      "size": [
+        600,
+        2300,
+        1330
+      ],
+      "faces": "south",
+      "rearAisle": "hot-1"
+    },
+    {
+      "row": "row-3",
+      "number": 5,
+      "rack": "door-rack",
+      "at": [
+        3600,
+        0,
+        6400
+      ],
+      "size": [
+        600,
+        2300,
+        1330
+      ],
+      "faces": "south",
+      "rearAisle": "hot-1"
+    },
+    {
+      "row": "row-3",
+      "number": 6,
+      "rack": "door-rack",
+      "at": [
+        4200,
+        0,
+        6400
+      ],
+      "size": [
+        600,
+        2300,
+        1330
+      ],
+      "faces": "south",
+      "rearAisle": "hot-1"
+    },
+    {
+      "row": "row-4",
+      "number": 1,
+      "rack": "gpu-rack",
+      "at": [
+        1200,
+        0,
+        9130
+      ],
+      "size": [
+        600,
+        2300,
+        1200
+      ],
+      "faces": "north",
+      "rearAisle": "hot-1"
+    },
+    {
+      "row": "row-4",
+      "number": 2,
+      "rack": "gpu-rack",
+      "at": [
+        1800,
+        0,
+        9130
+      ],
+      "size": [
+        600,
+        2300,
+        1200
+      ],
+      "faces": "north",
+      "rearAisle": "hot-1"
+    },
+    {
+      "row": "row-4",
+      "number": 3,
+      "rack": "gpu-rack",
+      "at": [
+        2400,
+        0,
+        9130
+      ],
+      "size": [
+        600,
+        2300,
+        1200
+      ],
+      "faces": "north",
+      "rearAisle": "hot-1"
+    },
+    {
+      "row": "row-4",
+      "number": 4,
+      "rack": "door-rack",
+      "at": [
+        3000,
+        0,
+        9000
+      ],
+      "size": [
+        600,
+        2300,
+        1330
+      ],
+      "faces": "north",
+      "rearAisle": "hot-1"
+    },
+    {
+      "row": "row-4",
+      "number": 5,
+      "rack": "door-rack",
+      "at": [
+        3600,
+        0,
+        9000
+      ],
+      "size": [
+        600,
+        2300,
+        1330
+      ],
+      "faces": "north",
+      "rearAisle": "hot-1"
+    },
+    {
+      "row": "row-4",
+      "number": 6,
+      "rack": "door-rack",
+      "at": [
+        4200,
+        0,
+        9000
+      ],
+      "size": [
+        600,
+        2300,
+        1330
+      ],
+      "faces": "north",
+      "rearAisle": "hot-1"
+    },
+    {
+      "row": "row-5",
+      "number": 1,
+      "rack": "liquid-rack",
+      "at": [
+        1200,
+        0,
+        12000
+      ],
+      "size": [
+        600,
+        2300,
+        1200
+      ],
+      "faces": "south"
+    },
+    {
+      "row": "row-5",
+      "number": 2,
+      "rack": "liquid-rack",
+      "at": [
+        1800,
+        0,
+        12000
+      ],
+      "size": [
+        600,
+        2300,
+        1200
+      ],
+      "faces": "south"
+    },
+    {
+      "row": "row-5",
+      "number": 3,
+      "rack": "gpu-rack",
+      "at": [
+        2400,
+        0,
+        12000
+      ],
+      "size": [
+        600,
+        2300,
+        1200
+      ],
+      "faces": "south"
+    },
+    {
+      "row": "row-5",
+      "number": 4,
+      "rack": "gpu-rack",
+      "at": [
+        3000,
+        0,
+        12000
+      ],
+      "size": [
+        600,
+        2300,
+        1200
+      ],
+      "faces": "south"
+    },
+    {
+      "row": "row-5",
+      "number": 5,
+      "rack": "door-rack",
+      "at": [
+        3600,
+        0,
+        12000
+      ],
+      "size": [
+        600,
+        2300,
+        1330
+      ],
+      "faces": "south"
+    },
+    {
+      "row": "row-5",
+      "number": 6,
+      "rack": "door-rack",
+      "at": [
+        4200,
+        0,
+        12000
+      ],
+      "size": [
+        600,
+        2300,
+        1330
+      ],
+      "faces": "south"
+    }
+  ],
+  "aisles": [
+    {
+      "name": "cold-1",
+      "contains": "cold",
+      "rows": [
+        "row-1",
+        "row-2"
+      ],
+      "at": [
+        1200,
+        0,
+        2330
+      ],
+      "size": [
+        3600,
+        2300,
+        1270
+      ]
+    },
+    {
+      "name": "hot-1",
+      "contains": "hot",
+      "rows": [
+        "row-3",
+        "row-4"
+      ],
+      "at": [
+        1200,
+        0,
+        7730
+      ],
+      "size": [
+        3600,
+        2300,
+        1270
+      ]
+    }
+  ]
+}

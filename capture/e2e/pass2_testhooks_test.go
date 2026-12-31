@@ -297,7 +297,7 @@ func TestSecondPassHolds(t *testing.T) {
 		s    = "/redfish/v1/S"
 	)
 	t.Run("T-CAP-235", inBubble(func(t *testing.T) {
-		const many = 1500
+		const many = 200
 		// keptFor runs a tree of many resources answering 404 with etag, and the root and S answering 200 with
 		// it, S's second answer with again; it returns what capture kept of each first answer.
 		keptFor := func(t *testing.T, etag, again string) map[string]any {

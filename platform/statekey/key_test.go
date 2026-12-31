@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/platform/statekey"
@@ -29,6 +30,9 @@ func every(n, m string) []statekey.Key {
 		statekey.Slot(n, m, statekey.Active), statekey.Slot(n, m, statekey.Pending),
 		statekey.Staged(n, m), statekey.Setting(n, m+".x.y"), statekey.Attached(n, m),
 		statekey.Unplugged(n, m), statekey.LinkDown(n, m),
+		statekey.Limit(n+"."+m, statekey.UpperCritical), statekey.Region(n, statekey.HealthRollup),
+		statekey.LimitHysteresis(n+"."+m, statekey.LowerHysteresis), statekey.MetalLimit(n+"."+m, statekey.UpperCritical),
+		statekey.AlarmSet(n), statekey.Alarm(n, statekey.Limit(m+".x", statekey.UpperCritical)),
 	}
 }
 
@@ -55,6 +59,14 @@ func rebuilt(k statekey.Key) statekey.Key {
 		return statekey.Unplugged(k.Owner(), k.Name())
 	case statekey.LinkDownKey:
 		return statekey.LinkDown(k.Owner(), k.Name())
+	case statekey.LimitKey:
+		return statekey.Limit(k.Owner(), k.Name())
+	case statekey.MetalLimitKey:
+		return statekey.MetalLimit(k.Owner(), k.Name())
+	case statekey.AlarmSetKey:
+		return statekey.AlarmSet(k.Owner())
+	case statekey.AlarmKey:
+		return statekey.Alarm(k.Owner(), statekey.Key(k.Name()))
 	}
 	return ""
 }
@@ -97,6 +109,8 @@ func TestParseKey(t *testing.T) {
 			{"host.media.Slot1", statekey.MediaKey, "host", "Slot1", ""},
 			{"host.cable.NIC.Slot.1", statekey.CableKey, "host", "NIC.Slot.1", ""},
 			{"host.link-down.NIC.Slot.1", statekey.LinkDownKey, "host", "NIC.Slot.1", ""},
+			{"a:gpu-hot", statekey.AlarmSetKey, "gpu-hot", "", ""},
+			{"a:gpu-hot:l:gpu1.temp0.upper-critical", statekey.AlarmKey, "gpu-hot", "l:gpu1.temp0.upper-critical", ""},
 		} {
 			got, err := statekey.Parse(c.key.String())
 			if err != nil || got.Class() != c.class || got.Owner() != c.owner || got.Name() != c.name ||
@@ -121,6 +135,10 @@ func TestParseKey(t *testing.T) {
 			"a bare quantity":             "q:",
 			"a bare input":                "i:",
 			"a bare fault":                "f:",
+			"a bare alarm":                "a:",
+			"an alarm by no key":          "a:hot:",
+			"an alarm by an alarm":        "a:hot:a:cold",
+			"an alarm of no name":         "a:h t",
 			"a prefix of no class":        "x:host.power",
 			"a trailing dot":              "host.power.",
 			"a region and a dot":          "host.",
@@ -226,5 +244,49 @@ func TestBootProgressIsTheWordPlatformReads(t *testing.T) {
 		Statechart: map[string]platform.Chart{"host": {Regions: []string{statekey.PowerRegion, statekey.BootProgress}}}}}
 	if !p.Booting("bmc") {
 		t.Error("a computer with the machine's boot progress region does not boot")
+	}
+}
+
+func TestAlarmText(t *testing.T) {
+	at := time.Date(2026, 3, 4, 12, 0, 5, 5e8, time.UTC)
+	for _, value := range []string{"95.0", "", "two words"} {
+		since, got, ok := statekey.Since(statekey.SinceText(at, value))
+		if !ok || !since.Equal(at) || got != value {
+			t.Errorf("%q since %s reads back as %q since %s", value, at, got, since)
+		}
+	}
+	if _, _, ok := statekey.Since("95.0"); ok {
+		t.Error("a text with no time is read")
+	}
+}
+
+// A limit's key ends in one of the six limits after a signal, and its number is a quantity of the same name.
+func TestLimit(t *testing.T) {
+	k, err := statekey.Parse("l:gpu1.temp0.upper-critical")
+	if err != nil || k.Class() != statekey.LimitKey || k.Owner() != "gpu1.temp0" || k.Name() != statekey.UpperCritical {
+		t.Errorf("the key is %+v, %v", k.Parts(), err)
+	}
+	for _, text := range []string{"l:gpu1.temp0", "l:upper-critical", "l:.upper-critical", "l:gpu1.temp0.upper", "l:",
+		"m:gpu1.temp0", "m:gpu1.temp0.upper-hysteresis"} {
+		if _, err := statekey.Parse(text); err == nil {
+			t.Errorf("%q is a key", text)
+		}
+	}
+	if n := statekey.LimitNumber("gpu1.temp0", statekey.UpperCritical); n != "q:gpu1.temp0.upper-critical" {
+		t.Errorf("its number is at %s", n)
+	}
+	h := statekey.LimitHysteresis("gpu1.temp0", statekey.HysteresisOf(statekey.LowerFatal))
+	if h != "q:gpu1.temp0.lower-hysteresis" ||
+		statekey.HysteresisOf(statekey.UpperCaution) != statekey.UpperHysteresis {
+		t.Errorf("the hysteresis of a lower limit is at %s", h)
+	}
+	for _, past := range []bool{false, true} {
+		if number, is := statekey.Metal(statekey.MetalText("90", past)); number != "90" || is != past {
+			t.Errorf("the metal's number is read as %q, past %v, want 90 and %v", number, is, past)
+		}
+	}
+	if statekey.LimitHealth(statekey.LowerCaution) != statekey.HealthWarning ||
+		statekey.LimitHealth(statekey.LowerFatal) != statekey.HealthCritical {
+		t.Error("a caution is no warning, or a fatal limit not critical")
 	}
 }

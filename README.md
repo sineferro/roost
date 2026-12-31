@@ -34,6 +34,7 @@ you want to do:
 4. **Characterize a machine**, from its captures to a roost that describes it:
    [characterize a machine](docs/guides/characterize.md). [Start a platform tree from a capture](docs/guides/author.md) has the
    two commands that write most of it.
+5. **Say where things are** in a machine, a rack and a hall: [layouts](docs/guides/layouts.md).
 
 To serve a node, write and run scenarios, or run a controller's own firmware, go on to
 [tyto's guides](https://github.com/sineferro/tyto#start-here).
@@ -50,6 +51,7 @@ roost init DIR                         make a directory a roost
 roost check [DIR]                      check a roost's data
 roost scaffold                         write a platform tree's repetitive files from a sanitized capture
 roost gaps                             list what a capture shows that the roost does not say, and propose it
+roost layout PLACE                     print where things are in a machine, a rack or a hall
 roost pci                              write a computer's PCI layout from what lspci or sysfs lists, or compare the two
 ```
 
@@ -66,7 +68,7 @@ puts into a tree.
 - Formats: [the roost](docs/reference/roost.md), its [capabilities](docs/reference/capabilities.md) and
   [the keys of a machine](docs/reference/keys.md),
   [the capture directory](docs/reference/capture-format.md), [the trace](docs/reference/trace-format.md),
-  [the sanitize report](docs/reference/sanitize-report.md).
+  [the sanitize report](docs/reference/sanitize-report.md) and [map](docs/reference/sanitize-map.md).
 - References: [commands](docs/reference/cli.md), [settings](docs/reference/config.md),
   [exit codes](docs/reference/exit-codes.md), [glossary](docs/reference/glossary.md).
 - Contributing: [CONTRIBUTING.md](CONTRIBUTING.md), [how roost is laid out and tested](docs/development.md).

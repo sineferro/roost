@@ -28,14 +28,18 @@ What a node starts from, for tyto at each start and for `characterize`:
 Formats, those of the files of a roost or a capture under `format/`:
 
 - `format/roostdir`: a roost's layout, its goldens and its digest, and the check of all that one holds.
-- `format/machinefile`, `format/scenariofile`, `format/toolfile`: a machine, a scenario and a tool as their files hold
+- `format/machinefile`, `format/scenariofile`, `format/seriesfile`, `format/toolfile`: a machine, a scenario, a series and a tool as their files hold
   them, and what each means.
+- `format/layoutfile`: where things are in a machine, a rack and a hall, as files say it and as readers want it. It knows no
+  platform, and is told the parts of one.
 - `platform`: a platform tree, with `platform/profile` for a family,
   `platform/statekey` for the names of a machine's state and what may be a number of a part, whose cases for the tests of other
   projects are in `platform/statekey/statekeytest`, `platform/signal` for the expressions its signals are defined by,
+  `platform/physics` for the numbers by which it draws power and warms,
   `platform/literal` for how a number is written, and `platform/lanvalue` for how a parameter of IPMI's LAN configuration is.
 - `format/naming`: the one grammar of the names in a roost and a capture.
 - `format/capdir`, `internal/journal`, `internal/trace`: a capture directory, its journal while it can be resumed, and a trace.
+- `internal/heard`: what a BMC said because of what was done to its machine, told from what it says by itself, over a series.
 - `internal/inband`: what tools print on a machine's own operating system, taken apart and sanitized in memory.
 - `internal/rules`: the sanitizer's rule files.
 
@@ -56,7 +60,12 @@ From [libhootl](https://github.com/sineferro/libhootl), which other projects sha
 - `rmcp`: the cipher suites of IPMI.
 - `pci`: the PCI functions of a server as its operating system lists them, and the tree they form.
 - `hwid`: MAC addresses, GUIDs and UUIDs in every way that tools write them.
-- `dirlock`, `tlscert`: the lock on a directory, and a certificate that exists only in memory.
+- `jsondoc`: JSON read strictly, compared and pointed into.
+- `redfish`, `redfish/dmtf`: a resource's links and queries, and what the schemas and registries of DMTF say.
+- `bounded`, `wholefile`: files read up to a bound, and written whole or not at all.
+- `dirlock`, `tlscert`, `listen`: the lock on a directory, a certificate that exists only in memory, and a listener at an
+  address that a user gave.
+- `redfishtest`, `await`, `isolate`: DMTF's mockups, waits that fail a test by name, and what keeps tests apart.
 
 A package outside `internal/` is there because tyto imports it, or because one that tyto imports has its types. One that
 only this module needs goes under `internal/`.
@@ -128,10 +137,14 @@ Nothing else pushes an image, and the registry holds the releases' tags and `lat
 of a release's two architectures. `ci.yml` builds the same image from every change's binary, on a machine
 of each, and runs it by `scripts/check-container.sh`; a release runs that on amd64 before its draft.
 
+Dependabot raises the modules of `go.mod`, the actions and the base of the `Dockerfile`. Two pins it does not see
+are raised by hand: golangci-lint in the `Makefile`, and the image of buildkit in `container.yml`. syft, in `release.yml`, is of
+the version that the pinned `sbom-action` picks, and rises with it.
+
 ## The projects that are built on this roost
 
-What roost changes can break the projects that use it, so each is tried on the change at hand. A script takes the directory
-with the project's source, and `integration.yml` runs both on every pull request, and once a day on `main`:
+What roost changes can break the projects that use it, so each is tried on the change at hand. A script takes the directory with
+the project's source, and `integration.yml` runs both on every pull request and at each push to `main`:
 
 | Project | Script | What runs |
 |---|---|---|
@@ -171,7 +184,7 @@ by line, and run the test again without `-update`: a file that changes twice is 
 |---|---|
 | Commands, settings and exit codes in `docs/reference/` | `go test ./cmd/roost -run '^TestReferences$' -update` |
 | The capability reference | `go test ./platform -run '^TestCapabilityReference$' -update` |
-| The schemas of a roost's files | `go test -tags testhooks ./format/{machinefile,roostdir,scenariofile,toolfile} ./platform ./platform/profile -run '^TestRoostSchema$' -update` |
+| The schemas of a roost's files | `go test -tags testhooks ./format/{layoutfile,machinefile,roostdir,scenariofile,seriesfile,toolfile} ./platform ./platform/profile -run '^TestRoostSchema$' -update` |
 
 Five more pages are written by hand and held to the code by a test:
 

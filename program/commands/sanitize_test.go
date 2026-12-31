@@ -13,15 +13,25 @@ import (
 
 	"github.com/sineferro/libhootl/redfish/redfishtest"
 	"github.com/sineferro/roost/testing/fixtures"
+	"github.com/sineferro/roost/testing/machines"
 	"github.com/sineferro/roost/testing/testkit"
 )
 
+// taken are a raw capture and a trace of one BMC, built once and copied for each test.
+func taken(t *testing.T) (capture, trace string) {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "taken")
+	testkit.Must(t, machines.BuiltOnce("a capture and a trace", dir, func(out string) error {
+		now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+		_, err := fixtures.Build(redfishtest.Path(redfishtest.Rackmount), out, fixtures.LocalTrace, 1, now, nil)
+		return err
+	}))
+	return filepath.Join(dir, "capture"), filepath.Join(dir, "trace")
+}
+
 func TestSanitizerCommandsStop(t *testing.T) {
-	taken, out := filepath.Join(t.TempDir(), "taken"), t.TempDir()
-	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
-	_, err := fixtures.Build(redfishtest.Path(redfishtest.Rackmount), taken, fixtures.LocalTrace, 1, now, nil)
-	testkit.Must(t, err)
-	capture, trace := filepath.Join(taken, "capture"), filepath.Join(taken, "trace")
+	out := t.TempDir()
+	capture, trace := taken(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	for name, args := range map[string][]string{

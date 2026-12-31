@@ -20,7 +20,9 @@ import (
 // The schema goldens of every package that decodes a file of a roost, and the pages that document their keys.
 var (
 	schemaGoldens = []string{"testdata/roost-schema.txt", "../machinefile/testdata/roost-schema.txt",
-		"../scenariofile/testdata/roost-schema.txt", "../toolfile/testdata/roost-schema.txt",
+		"../scenariofile/testdata/roost-schema.txt", "../seriesfile/testdata/roost-schema.txt",
+		"../toolfile/testdata/roost-schema.txt",
+		"../layoutfile/testdata/roost-schema.txt",
 		"../../platform/testdata/roost-schema.txt", "../../platform/profile/testdata/roost-schema.txt"}
 	schemaPages = []string{"../../docs/reference/roost.md", "../../docs/reference/capabilities.md"}
 )

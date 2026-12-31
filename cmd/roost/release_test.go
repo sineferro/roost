@@ -3,7 +3,9 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -55,14 +57,15 @@ func must(t *testing.T, name string, args ...string) string {
 // are listed, and it reports its stamp, in the marker of what it writes too. It holds no hook, and one that does is refused:
 // what each package keeps a hook in is reachable from a test build alone.
 func TestReleaseBinary(t *testing.T) {
+	t.Parallel()
 	const stamp = "v0.0.0-0a1b2c3"
-	build := func(name string, args ...string) string {
-		bin := filepath.Join(t.TempDir(), name)
-		must(t, "go", append(append([]string{"build", "-trimpath", "-ldflags", "-X main.stamped=" + stamp, "-o", bin}, args...),
-			"./cmd/roost")...)
-		return bin
-	}
-	released, hooked := build("released"), build("hooked", "-tags", "testhooks")
+	dir := t.TempDir()
+	released, hooked := filepath.Join(dir, "released"), filepath.Join(dir, "hooked")
+	build := []string{"build", "-ldflags", "-X main.stamped=" + stamp}
+	must(t, "go", append(build, "-trimpath", "-o", released, "./cmd/roost")...)
+	// It is compiled as the tests are, so that what they have compiled already is not compiled again.
+	must(t, "env", append(append([]string{"-u", "CGO_ENABLED", "go"}, build...), "-tags", "testhooks", "-o", hooked,
+		"./cmd/roost")...)
 	must(t, "go", "tool", "release", "check", released, stamp)
 	must(t, "scripts/check-mark.sh", released)
 	if out, err := output(t, "go", "tool", "release", "check", hooked, stamp); err == nil ||
@@ -90,9 +93,36 @@ func TestReleaseBinary(t *testing.T) {
 	}
 }
 
-// The release build reads the process environment in two places only: the command, which hands it on as a list, and
-// internal/atrest, which passes it to git. Everything else, libhootl included, is given what it reads, so a variable no
-// setting names is never read. And it links no test support.
+// Only the untagged pass meets a file that the hooks build leaves out, so scripts/release-mutants.sh has to try the pass on each.
+func TestReleaseMutants(t *testing.T) {
+	script, err := os.ReadFile(filepath.Join(root, "scripts/release-mutants.sh"))
+	testkit.Must(t, err)
+	var tried, want []string
+	for _, m := range regexp.MustCompile(`(?m)^mutant '[^']*' (\S+)`).FindAllSubmatch(script, -1) {
+		tried = append(tried, string(m[1]))
+	}
+	only := regexp.MustCompile(`(?m)^//go:build .*!testhooks\b`)
+	for _, name := range strings.Split(strings.TrimSpace(must(t, "git", "ls-files", "--cached", "--others", "--exclude-standard",
+		"--", "*.go", ":!*_test.go")), "\n") {
+		src, err := os.ReadFile(filepath.Join(root, name))
+		if errors.Is(err, fs.ErrNotExist) { // deleted, and still in the index
+			continue
+		}
+		testkit.Must(t, err)
+		if only.Match(src) {
+			want = append(want, name)
+		}
+	}
+	slices.Sort(tried)
+	slices.Sort(want)
+	if tried = slices.Compact(tried); len(want) == 0 || !slices.Equal(tried, want) {
+		t.Errorf("the script has mutants of %q, and the release build alone has %q", tried, want)
+	}
+}
+
+// The release build reads the process environment in three places only: the command, which hands it on as a list,
+// internal/atrest, which passes it to git, and internal/record, which passes it to ipmitool. Everything else, libhootl included,
+// is given what it reads, so a variable no setting names is never read. And it links no test support.
 func TestReleaseReadsNoEnvironment(t *testing.T) {
 	reads := regexp.MustCompile(`\bos\.(Getenv|LookupEnv|Environ|ExpandEnv|Expand)\(|\bsyscall\.Getenv\(`)
 	var read []string
@@ -116,7 +146,7 @@ func TestReleaseReadsNoEnvironment(t *testing.T) {
 		}
 	}
 	slices.Sort(read)
-	if want := []string{"cmd/roost", "internal/atrest"}; !slices.Equal(read, want) {
+	if want := []string{"cmd/roost", "internal/atrest", "internal/record"}; !slices.Equal(read, want) {
 		t.Errorf("the release build reads the environment in %q, want %q", read, want)
 	}
 }

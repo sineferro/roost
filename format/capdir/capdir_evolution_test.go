@@ -49,6 +49,7 @@ var optionalDefaults = map[string]string{
 	"hostState/end":     "conditional: the host state was not read at the end, and then changed is not given either",
 	"hostState/start":   "conditional: the host state was not read at the start, and then changed is not given either",
 	"limits/maxMembers": "no cap on the members followed, as before the cap was",
+	"only":              "the run read the whole service",
 	"runs":              "the capture was never resumed",
 	"runs/clockBack":    "the clock did not step back between the runs",
 	"runs/staleLogout":  "conditional: given by every run of a resumed capture but the first, and absent only from the first",

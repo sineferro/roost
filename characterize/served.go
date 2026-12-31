@@ -26,6 +26,8 @@ const (
 		"are read within, so none of it is proposed: bind the places with a pattern, one row for many"
 	unserved = "a capture the set's bundles start shows no such place, and a stated row must match one in each: bind " +
 		"the places with a pattern each capture matches, or by hand"
+	unimported = "a capture the set's bundles start cannot be read, so whether it shows the place is not known: mend the " +
+		"capture, or bind the place by hand"
 	unread = "the captures the set's bundles start hold more than a run reads of them, so none of it is proposed: bind " +
 		"it by hand"
 )
@@ -91,6 +93,8 @@ func (p *proposer) rowFits(set, place string) string {
 				switch {
 				case err != nil:
 					return unread
+				case s != nil && s.unimported:
+					return unimported
 				case s == nil || s.places[place]:
 					continue
 				}
@@ -211,16 +215,20 @@ func (rd *reads) forget(f Fragment) {
 // the controllers that answered in it.
 type served struct {
 	places, paths, answered map[string]bool
+	unimported              bool // it is there and cannot be read, so nothing is known of it
 }
 
-// served is what the capture of entry e holds, read once a run; nil for one the checkout does not hold or that does not
-// resolve, which a check passes over or refuses, and an error where the run has read as much as it may. Named says that rows
+// served is what the capture of entry e holds, read once a run; nil for one the checkout does not hold,
+// which a check passes over, and an error where the run has read as much as it may. Named says that rows
 // of the tree name parts, whose identities have places too.
 func (p *proposer) served(e platform.Capture, named bool) (*served, error) {
 	rd := p.r()
 	key := strings.Join(append([]string{e.Machine, e.Sanitized}, slices.Sorted(slices.Values(e.On))...), "\x00")
 	if named {
 		key += "\x00\x00"
+	}
+	for _, d := range e.Defects {
+		key += "\x00" + d.Path + "\x00" + string(d.Breaks)
 	}
 	if s, ok := rd.served[key]; ok {
 		return s, nil
@@ -235,25 +243,27 @@ func (p *proposer) served(e platform.Capture, named bool) (*served, error) {
 		}
 		rd.roost, rd.room = r, 2*importer.DefaultLimits().Bytes
 	}
-	res, err := admission.Resolve(rd.roost, admission.Request{Capture: &admission.Capture{Machine: e.Machine,
-		On: e.On, Sanitized: e.Sanitized}, Room: &rd.room})
-	if err != nil && rd.room <= 0 {
+	store, err := p.listedStore(e)
+	switch {
+	case err != nil && rd.room <= 0:
 		rd.full = true
 		return nil, ErrBounds
-	}
-	if err != nil {
+	case errors.Is(err, importer.ErrAbsent), errors.Is(err, yamlfile.ErrMissing):
 		rd.served[key] = nil
 		return nil, nil
+	case err != nil:
+		rd.served[key] = &served{unimported: true}
+		return rd.served[key], nil
 	}
 	s := &served{places: map[string]bool{}, paths: map[string]bool{}, answered: map[string]bool{}}
-	rs := quantity.Of(res.Store().Lent())
+	rs := quantity.Of(store.Lent())
 	bodies := map[string][]byte{}
 	for _, r := range rs {
 		s.paths[r.Path], s.answered[r.Controller], bodies[r.Path] = true, true, r.Body
 		rd.held += len(r.Path)
 	}
 	read := map[string]bool{}
-	for _, q := range quantity.Aliases(rs, res.Table().Rules[res.Store().Family()].Aliases).Quantities {
+	for _, q := range quantity.Aliases(rs, p.o.table.Rules[store.Family()].Aliases).Quantities {
 		path, _, _ := strings.Cut(q.ID(), "#")
 		if read[path] {
 			continue
@@ -280,6 +290,32 @@ func (p *proposer) served(e platform.Capture, named bool) (*served, error) {
 	}
 	rd.served[key] = s
 	return s, nil
+}
+
+// listedStore is what the capture of entry e, a machine's or a sanitized one, imports as, within what the run may still read.
+// A sanitized one is read with the defects that its entry declares, as a start of the set reads it.
+func (p *proposer) listedStore(e platform.Capture) (*importer.Store, error) {
+	rd := p.r()
+	if e.Sanitized == "" {
+		res, err := admission.Resolve(rd.roost, admission.Request{Capture: &admission.Capture{Machine: e.Machine, On: e.On}})
+		if err != nil {
+			return nil, err
+		}
+		return res.Store(), nil
+	}
+	limits := importer.Limits{Bytes: min(rd.room, importer.DefaultLimits().Bytes)}
+	if limits.Bytes <= 0 {
+		return nil, importer.ErrLimit
+	}
+	entry := bound{names: []held{{entry: e}}}
+	store, rep, err := importer.ImportRoot(rd.roost.Dir(), e.Sanitized,
+		importer.Options{Families: p.o.table, Limits: limits, Defects: entry.faults()})
+	if errors.Is(err, importer.ErrLimit) {
+		rd.room -= limits.Bytes
+	} else {
+		rd.room -= rep.Read
+	}
+	return store, err
 }
 
 // statedOf are the stated rows of a set file, as it holds them.

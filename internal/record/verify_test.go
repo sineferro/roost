@@ -5,6 +5,7 @@ package record
 import (
 	"net"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -13,9 +14,27 @@ import (
 
 var (
 	oracleAbsolute = regexp.MustCompile(`(?is)^https?://([^/]*)(/.*)?$`)
-	oracleCreate   = regexp.MustCompile(`(?s)^/redfish/v1/SessionService/Sessions/?(\?.*)?$`)
 	oracleLogout   = regexp.MustCompile(`(?s)^/redfish/v1/SessionService/Sessions/([A-Za-z0-9._~-]+)(\?.*)?$`)
 )
+
+// oracleCreate says whether a target names the session collection or its Members, once its empty and dot segments are gone.
+func oracleCreate(target string) bool {
+	target, _, _ = strings.Cut(target, "?")
+	segs, abs := strings.CutPrefix(target, "/")
+	var left []string
+	for _, s := range strings.Split(segs, "/") {
+		switch {
+		case s == "" || s == ".":
+		case s == ".." && len(left) == 0:
+		case s == "..":
+			left = left[:len(left)-1]
+		default:
+			left = append(left, s)
+		}
+	}
+	coll := []string{"redfish", "v1", "SessionService", "Sessions"}
+	return abs && (slices.Equal(left, coll) || slices.Equal(left, append(coll, "Members")))
+}
 
 // oracleWrite is the write rule as the requirement states it, written apart from the judge: a 2xx answer to anything
 // but a GET, a HEAD, a session's create or its logout, an absolute target taken only with a loopback address and a
@@ -46,7 +65,7 @@ func oracleWrite(method, target string, code int) bool {
 	}
 	switch method {
 	case "POST":
-		return !oracleCreate.MatchString(target)
+		return !oracleCreate(target)
 	case "DELETE":
 		m := oracleLogout.FindStringSubmatch(target)
 		return m == nil || m[1] == "." || m[1] == ".."
@@ -73,6 +92,9 @@ func FuzzWriteRule(f *testing.F) {
 		{"POST", "https://127.0.0.1:8443" + sessionPath, 201}, {"DELETE", "https://bmc.other.example" + sessionPath + "/a", 204},
 		{"PATCH", "/redfish/v1/Systems/1", 299}, {"PATCH", "/redfish/v1/Systems/1", 300}, {"get", "/", 200},
 		{"DELETE", "https://localhost:8443" + sessionPath + "/a", 204}, {"POST", "https://[::1]:8443" + sessionPath, 201},
+		{"POST", sessionPath + "/Members", 201}, {"POST", sessionPath + "/Members//?x=1", 201},
+		{"POST", "/redfish/v1/./SessionService/Sessions//", 201}, {"POST", sessionPath + "/Members/1", 201},
+		{"POST", sessionPath + "/../Subscriptions", 201},
 		{"OPTIONS", "*", 200}, {"PATCH", "/", 100}, {"PUT", "/", 999},
 	} {
 		f.Add(s.method, s.target, s.code)

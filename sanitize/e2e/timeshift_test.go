@@ -515,24 +515,20 @@ func TestTimeShiftOtherInputs(t *testing.T) {
 	}
 }
 
-// The identity map tells no time, nor the shift, and a run that takes one moves its own times.
-func TestTimeShiftMap(t *testing.T) {
+// Times are no originals that a pseudonym is drawn for: a shift moves them beside the pseudonyms.
+func TestTimeShiftBesidePseudonyms(t *testing.T) {
 	t.Parallel()
 	const body = `{"SerialNumber":"SN-RV-00071","CreateTime":"SN-RV-00071","Created":"2026-12-08T07:00:07Z",` +
 		`"ProductionDate":"2026-01-08T07:00:07Z"}`
-	in, dir := small(t, nil, jsonAt(sys, body)), t.TempDir()+"/map"
-	first, _ := sanitized(t, in, testKey, "--emit-map", dir, "--time-shift", "90m")
-	_, lines := identityMapOf(t, dir)
+	out, r, lines := withDrawn(t, small(t, nil, jsonAt(sys, body)), "--time-shift", "90m")
 	for _, l := range lines {
-		if strings.Contains(l.Original+l.Pseudonym, "2026") || l.Class == "timestamp" {
-			t.Errorf("the map holds %+v", l)
+		if strings.Contains(l.original+l.pseudonym, "2026") || l.class == "timestamp" {
+			t.Errorf("a pseudonym is drawn for a time: %+v", l)
 		}
 	}
-	second, r := sanitized(t, in, testKey, "--map-in", dir, "--time-shift", "90m")
-	if a, b := bodyText(t, first, sys), bodyText(t, second, sys); r.code != 0 || strings.Contains(a, "SN-RV") || a != b ||
-		!strings.Contains(a, "2026-12-08T08:30:07Z") ||
-		!strings.Contains(a, "2026-01-08T08:30:07Z") {
-		t.Errorf("exit %d, the body became\n%s, and with the map\n%s", r.code, a, b)
+	if got := bodyText(t, out, sys); r.code != 0 || strings.Contains(got, "SN-RV") ||
+		!strings.Contains(got, "2026-12-08T08:30:07Z") || !strings.Contains(got, "2026-01-08T08:30:07Z") {
+		t.Errorf("exit %d, the body became\n%s", r.code, got)
 	}
 }
 

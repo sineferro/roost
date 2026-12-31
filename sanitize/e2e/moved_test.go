@@ -30,7 +30,7 @@ func TestMovedFlagsAreRefused(t *testing.T) {
 			want := "tyto capture sanitize: unknown flag --" + f.name + ": see tyto capture sanitize --help\n"
 			var stdout, stderr strings.Builder
 			args := []string{"--in", in, "--out", out, "--key", key, "--" + f.name + "=" + f.value}
-			if err := invoked(config.Env{Stdout: &stdout, Stderr: &stderr}, args...); exit.Code(err) != 2 ||
+			if err := invoked(t.Context(), config.Env{Stdout: &stdout, Stderr: &stderr}, args...); exit.Code(err) != 2 ||
 				stderr.String() != want || !absent(t, out) {
 				t.Errorf("--%s: exit %d, stderr %q; want 2, %q and no output", f.name, exit.Code(err), stderr.String(),
 					want)

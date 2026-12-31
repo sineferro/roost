@@ -141,7 +141,7 @@ func TestPairedStopped(t *testing.T) {
 			dir := t.TempDir()
 			st := sanitize.Settings{Key: keyFile(t, testKey), Trace: filepath.Join(recorded, partTrace),
 				TraceOut: filepath.Join(dir, "trace"), Metrics: writeTemp(t, "metrics.prom", "up 1\n"),
-				MetricsOut: filepath.Join(dir, "metrics.prom"), EmitMap: filepath.Join(dir, "map")}
+				MetricsOut: filepath.Join(dir, "metrics.prom")}
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			reached := 0

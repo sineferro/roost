@@ -8,7 +8,7 @@ You need Go 1.27 and a unix system (Linux, macOS or a BSD). Windows is not suppo
 
 ## Keep real data out
 
-BMC captures, recorded traces, identity maps and sanitizer keys hold real names, addresses, serials and secrets.
+BMC captures, recorded traces and sanitizer keys hold real names, addresses, serials and secrets.
 
 - Captures belong in a roost of your own, not in this repository. A raw capture or trace is written only where git
   ignores it, so a run refuses to leave one inside a checkout.

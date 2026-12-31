@@ -12,7 +12,7 @@ import (
 	"unicode"
 
 	"github.com/sineferro/libhootl/redact/credential"
-	"github.com/sineferro/libhootl/redfish/dmtf"
+	"github.com/sineferro/libhootl/redact/textpair"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/rules"
 )
@@ -55,7 +55,7 @@ type suspicion uint8
 const (
 	plain    suspicion = iota
 	numbers            // it holds what may be a serial number
-	likely             // it or its field has a word that a credential's name may have, or it alone looks like one
+	likely             // it or its field has a word that a credential's name may have
 	outright           // it or its field has a word that little but a credential is called by
 )
 
@@ -172,13 +172,13 @@ func (p *passing) kept() (list []passedText, all int) {
 // outrightWords are those of pairWords that are part of no common word: passed and key slot tell of no secret.
 var outrightWords = []string{"password", "passwd", "passphrase", "passcode", "pwd", "secret", "community", "credential", "psk"}
 
-// suspicionOf says how much the text v, under field, looks like a credential or a serial number.
+// suspicionOf says how much the text v, under field, looks like a credential or a serial number. A credential is told by a word
+// beside it alone: most texts of mixed characters are a part's or a machine's.
 func suspicionOf(field, v string) suspicion {
-	one := !strings.ContainsAny(strings.TrimSpace(v), blanks)
 	switch {
-	case hasFold(v, outrightWords...), hasFold(field, outrightWords...):
+	case textpair.HasFold(v, outrightWords...), textpair.HasFold(field, outrightWords...):
 		return outright
-	case hasFold(v, pairWords...), hasFold(field, pairWords...), one && looksSecret(v, dmtf.Words()) && !numbered(v):
+	case textpair.HasFold(v, pairWords...), textpair.HasFold(field, pairWords...):
 		return likely
 	case numbered(v):
 		return numbers

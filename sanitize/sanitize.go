@@ -33,7 +33,6 @@ type runner struct {
 	held   bool     // the caller holds the input, so the run takes no lock of its own
 	temp   []func() // working copies, removed whatever happens
 	undo   []func() // the output and its report, removed when the run is refused or fails
-	maps   []func() // the identity map, removed unless the run exits 0 or 1
 	keep   bool     // the output stays, where it is, whatever fails after
 	// remark puts back the marker a clean output lost, in staging, when the run fails after.
 	remark func()
@@ -104,7 +103,6 @@ func (r *runner) execute(body func() error) (err error) {
 			if !r.keep {
 				each(r.undo)
 			}
-			each(r.maps)
 		}
 		each(r.temp)
 	}()
@@ -146,10 +144,6 @@ func (r *runner) capture(s *settings, o *options) error {
 		}
 		defer lock.Close()
 	}
-	mapDir, err := r.reserveMap(s)
-	if err != nil {
-		return err
-	}
 	if s.Began != nil {
 		s.Began()
 	}
@@ -168,8 +162,15 @@ func (r *runner) capture(s *settings, o *options) error {
 	if err := j.writePaired(pr, s); err != nil {
 		return err
 	}
+	// A name is made of the output's own names, which hold an original where a waiver let one stand.
+	if j.unplaced, err = j.draft.name(func(name string) bool { return len(j.plan.sw.spans(name)) > 0 }); err != nil {
+		return refusal(exit.Internal, "the map of the output's variables could not be made")
+	}
 	open, err := j.report(m.out, m.report)
 	if err != nil {
+		return err
+	}
+	if err := j.writeMap(j.draft.m, m); err != nil {
 		return err
 	}
 	step("reported", m.report)
@@ -180,16 +181,6 @@ func (r *runner) capture(s *settings, o *options) error {
 	// From here the output and its report stay, marked, whatever fails.
 	r.keep = true
 	r.tell(j.lost)
-	if mapDir != "" {
-		if err := writeMap(mapDir, in.key, j.c.list, j.plan, r.clk.Now()); err != nil {
-			j.summary(m.report)
-			// The output is whole by now, so this is no refusal of the run: the output stays, marked.
-			if !pl.explicit {
-				r.say("output left in staging at %s", m.out)
-			}
-			return refusal(exit.Internal, "the identity map could not be written")
-		}
-	}
 	err = r.deliver(pl, m, open)
 	if err == nil && open == 0 {
 		// A clean output's report moved with it, unless the stamp fails and both go back.
@@ -220,10 +211,6 @@ func (r *runner) pairedOnly(s *settings) error {
 	if err != nil {
 		return err
 	}
-	carried, err := readCarried(s, o.key)
-	if err != nil {
-		return err
-	}
 	repR, err := placePaired(s)
 	if err != nil {
 		return err
@@ -235,14 +222,10 @@ func (r *runner) pairedOnly(s *settings) error {
 	if pr.t != nil && pr.t.torn {
 		r.say("the trace's last line is cut short: it is left out")
 	}
-	mapDir, err := r.reserveMap(s)
-	if err != nil {
-		return err
-	}
 	if s.Began != nil {
 		s.Began()
 	}
-	j, err := r.collectPaired(s, o, carried, pr)
+	j, err := r.collectPaired(s, o, pr)
 	if err != nil {
 		return err
 	}
@@ -271,11 +254,6 @@ func (r *runner) pairedOnly(s *settings) error {
 	}
 	r.keep = true
 	j.summary(repR)
-	if mapDir != "" {
-		if err := writeMap(mapDir, o.key, j.c.list, j.plan, r.clk.Now()); err != nil {
-			return refusal(exit.Internal, "the identity map could not be written")
-		}
-	}
 	if open > 0 {
 		return refusal(exit.Findings, strconv.Itoa(open)+" residual findings: see the report")
 	}
@@ -301,13 +279,9 @@ func stopped(ctx context.Context) error {
 func (r *runner) collect(s *settings, in *input, pr *paired) (*job, error) {
 	vocab := dmtf.Words()
 	c := newCollector(in.set, vocab)
+	c.logins = newLogins(in.key, in.waivers)
 	c.times = newMoments(s.TimeShift)
-	if err := c.carry(in.carried); errors.Is(err, errTooMany) {
-		return nil, exit.Usagef("the identity map holds too many identifiers")
-	} else if err != nil {
-		return nil, exit.Usagef("the identity map holds a line no collection makes")
-	}
-	j := &job{runner: r, set: in.set, deny: in.deny, waivers: in.waivers, key: in.key, opts: s.draw(in.carried), c: c,
+	j := &job{runner: r, set: in.set, deny: in.deny, waivers: in.waivers, key: in.key, opts: s.draw(), c: c,
 		form: in.form, in: s.in, inR: in.resolved, keepLogs: s.KeepLogs, dropETags: s.DropETags, lim: s.lim}
 	if in.form == formIPMI {
 		files, ignored, err := readIPMI(in.resolved)
@@ -339,9 +313,6 @@ func (r *runner) collect(s *settings, in *input, pr *paired) (*job, error) {
 	if err := j.draw(); err != nil {
 		return nil, err
 	}
-	if !sameDraw(in.carried, c.carriedAt, c.list, j.plan) {
-		return nil, exit.Usagef("the identity map's pseudonyms are not this run's: another option, rule set or map")
-	}
 	// A state or a unit rewritten would no longer be the one a roost tags the capture with.
 	if j.d != nil {
 		kept := func(s string) bool { return j.plan.field(nil, "", nil, s, false) == s }
@@ -357,52 +328,27 @@ func (r *runner) collect(s *settings, in *input, pr *paired) (*job, error) {
 }
 
 // draw is how a run draws its pseudonyms: a serial or session pseudonym the residual scan would report is drawn
-// again, and the pseudonyms of the carried lines of an identity map are held.
-func (s *settings) draw(carried []mapLine) identity.Options {
-	held := map[string]string{}
-	for _, l := range carried {
-		if l.Class == string(identity.Serial) {
-			held[l.Original] = l.Pseudonym
-		}
-	}
-	return identity.Options{ReplaceOUI: s.ReplaceOUI, TimeShift: s.TimeShift, Held: held,
+// again.
+func (s *settings) draw() identity.Options {
+	return identity.Options{ReplaceOUI: s.ReplaceOUI, TimeShift: s.TimeShift,
 		// In the form of a MAC's pseudonym a serial would be one that the run did not write for an address.
 		Reported: func(t string) bool { return len(scan.Except(t, false, (&scanner{}).pseudonym)) > 0 }}
 }
 
 // collectPaired is collect for a run with no --in: the paired inputs' originals alone.
-func (r *runner) collectPaired(s *settings, o *options, carried []mapLine, pr *paired) (*job, error) {
+func (r *runner) collectPaired(s *settings, o *options, pr *paired) (*job, error) {
 	vocab := dmtf.Words()
 	c := newCollector(o.set, vocab)
+	c.logins = newLogins(o.key, o.waivers)
 	c.times = newMoments(s.TimeShift)
-	if err := c.carry(carried); err != nil {
-		return nil, exit.Usagef("the identity map holds a line no collection makes")
-	}
 	if err := pr.collect(c, o.set, !s.KeepLogs); err != nil {
 		return nil, err
 	}
-	j := &job{runner: r, set: o.set, deny: o.deny, waivers: o.waivers, key: o.key, opts: s.draw(carried), c: c, lim: s.lim}
+	j := &job{runner: r, set: o.set, deny: o.deny, waivers: o.waivers, key: o.key, opts: s.draw(), c: c, lim: s.lim}
 	if err := j.draw(); err != nil {
 		return nil, err
 	}
-	if !sameDraw(carried, c.carriedAt, c.list, j.plan) {
-		return nil, exit.Usagef("the identity map's pseudonyms are not this run's")
-	}
 	return j, nil
-}
-
-// reserveMap makes the directory --emit-map names, and registers it for removal
-// unless the run exits 0 or 1.
-func (r *runner) reserveMap(s *settings) (string, error) {
-	if s.EmitMap == "" {
-		return "", nil
-	}
-	dir, err := makeMapDir(s.EmitMap, r.clk.Now())
-	if err != nil {
-		return "", err
-	}
-	r.maps = append(r.maps, removing(dir))
-	return dir, nil
 }
 
 // deliver takes the marker off an output with no open finding and, for a default output, moves it from staging to its
@@ -420,7 +366,7 @@ func (r *runner) deliver(pl *placement, m *made, open int) error {
 		// A capture's marker comes off only on exit 0: the output goes back where a failed move leaves it, marked.
 		r.remark = func() {
 			if promoted {
-				if uerr := unpromote(pl.root, m.staged, pl.dest, m.report, pl.repDest); uerr != nil {
+				if uerr := unpromote(pl.root, m.staged, pl.dest, pl.beside(m)); uerr != nil {
 					r.say("the output could not be moved back to staging")
 				}
 			}
@@ -440,7 +386,7 @@ func (r *runner) deliver(pl *placement, m *made, open int) error {
 		r.say("output left in staging at %s", m.out)
 		return nil
 	}
-	if err := promote(pl.root, m.staged, pl.dest, m.report, pl.repDest); err != nil {
+	if err := promote(pl.root, m.staged, pl.dest, pl.beside(m)); err != nil {
 		return refusal(exit.Internal, "the output could not be moved to its destination")
 	}
 	promoted = true
@@ -459,6 +405,9 @@ func (j *job) summary(report string) {
 	j.say("review the report before sharing the output")
 	if j.told > 0 {
 		j.say("no rule knows what %d texts of the output hold: read them in the report's kept", j.told)
+	}
+	for _, k := range j.leftOut {
+		j.say("a variable of the kind %s is not in the map, as its stand-in holds a value of the input by chance", k)
 	}
 	for _, k := range j.kept {
 		j.say("kept %s in %q at %q", strings.TrimPrefix(k.Matcher, keptPrefix), k.File, k.Pointer)

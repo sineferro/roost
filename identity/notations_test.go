@@ -10,7 +10,6 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/hex"
-	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"math/big"
@@ -204,31 +203,4 @@ func certificateEdited(t testing.TB, cn string, seed byte, edit func(*x509.Certi
 		t.Fatal(err)
 	}
 	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})), der
-}
-
-// checkEscaped requires escaped, quoted, to decode to s, and each of its escapes to stand for a
-// quote, a backslash or a control character; how an escape is spelt is the encoder's choice.
-func checkEscaped(t *testing.T, s, escaped string) {
-	t.Helper()
-	var back string
-	if err := json.Unmarshal([]byte(`"`+escaped+`"`), &back); err != nil || back != s {
-		t.Errorf("JSON-escaped %q decodes to %q (%v), want %q", escaped, back, err, s)
-		return
-	}
-	for rest := escaped; ; {
-		i := strings.IndexByte(rest, '\\')
-		if i < 0 {
-			return
-		}
-		n := 2
-		if rest[i+1] == 'u' {
-			n = 6
-		}
-		var r string
-		err := json.Unmarshal([]byte(`"`+rest[i:i+n]+`"`), &r)
-		if err != nil || r != `"` && r != `\` && (len(r) != 1 || r[0] >= 0x20) {
-			t.Errorf("JSON-escaped %q escapes %q", escaped, rest[i:i+n])
-		}
-		rest = rest[i+n:]
-	}
 }

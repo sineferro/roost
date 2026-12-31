@@ -164,7 +164,9 @@ type proposer struct {
 	holed  map[string]int // the room the rows of a pattern leave each bundle, by its file, over the capture
 	shapes []shapes       // the shapes of the family's captures, read once
 	left   int            // the captures of the roost that could not be read for shapes, of whatever family
-	out    []Fragment
+	// unlisted says that the roost's captures could not be listed, so that the shapes are of the capture alone.
+	unlisted bool
+	out      []Fragment
 	// unstarted says a tree would list the capture that no node was started on.
 	unstarted bool
 	err       error

@@ -5,7 +5,6 @@ package e2e_test
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -15,7 +14,6 @@ import (
 
 	"github.com/sineferro/libhootl/hwid"
 	"github.com/sineferro/roost/format/capdir"
-	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/record"
 	"github.com/sineferro/roost/program/exit"
 	"github.com/sineferro/roost/testing/testkit"
@@ -142,6 +140,7 @@ func TestVerifyKnowsTheGUIDs(t *testing.T) {
 			report := defaultReport(out)
 			whole := readFile(t, report)
 			testkit.Must(t, os.Remove(report))
+			testkit.Must(t, os.Remove(out+mapSuffix)) // which lists the GUID as well
 			if v := runVerify(t, "--in", out); v.code != 1 || strings.Count(v.stderr, told) != 2 ||
 				strings.Contains(v.stderr, "addresses in the form of one") {
 				t.Errorf("no report: exit %d (%s); want 1, and of both places that the report would tell, as of no address",
@@ -288,34 +287,6 @@ func TestGUIDOfAMAC(t *testing.T) {
 	}
 }
 
-// A map holds the GUID of an address that its run was not shown. A later run is shown another whose first draw is the same: the
-// GUID keeps what it had, and the new address takes another.
-func TestMapOfAGUIDAlone(t *testing.T) {
-	t.Parallel()
-	drawn, one, other := map[string]string{}, "", ""
-	for i := 0; other == ""; i++ {
-		mac := fmt.Sprintf("0200d0%06x", i)
-		p, err := identity.Pseudonyms(testKey, []identity.Original{{Class: identity.MAC, Value: mac}}, identity.Options{})
-		testkit.Must(t, err)
-		if one = drawn[p[0]]; one != "" {
-			other = mac
-		}
-		drawn[p[0]] = mac
-	}
-	guid := `"NodeGUID": "` + one[:6] + "0300" + one[6:] + `"`
-	dir := filepath.Join(t.TempDir(), "map")
-	first, _ := sanitized(t, small(t, nil, jsonAt(sys, "{"+guid+"}")), testKey, "--emit-map", dir)
-	want := stringAt(t, decoded(t, bodyFor(t, first, sys)), "/NodeGUID")
-	out, r := sanitized(t, small(t, nil, jsonAt(sys, `{"MACAddress": "`+other+`", `+guid+"}")), testKey, "--map-in", dir)
-	if r.code != 0 {
-		t.Fatalf("exit %d (%s)", r.code, r.stderr)
-	}
-	body := decoded(t, bodyFor(t, out, sys))
-	if got, mac := stringAt(t, body, "/NodeGUID"), stringAt(t, body, "/MACAddress"); got != want || mac == want[:6]+want[10:] {
-		t.Errorf("the GUID became %s and the address %s; want %s, and an address that is not in it", got, mac, want)
-	}
-}
-
 // A MAC address that a member tells is gone from the GUIDs made from it too, wherever they stand and though none tells them: each
 // is made from the address's pseudonym, and a link still finds its resource.
 func TestGUIDsOfAToldMAC(t *testing.T) {
@@ -326,8 +297,7 @@ func TestGUIDsOfAToldMAC(t *testing.T) {
 		`"}}, "Port": {"@odata.id": "` + sys + "/Ports/" + turned + `"}}`
 	located := [][2]string{{"Content-Type", "application/json"}, {"Location", port}}
 	in := small(t, nil, jsonAt(sys, told), served{port, `{"@odata.id": "` + port + `", "Id": "` + turned + `"}`, located})
-	mapped := filepath.Join(t.TempDir(), "map")
-	out, r := sanitized(t, in, testKey, "--emit-map", mapped)
+	out, r := sanitized(t, in, testKey)
 	if v := runVerify(t, "--in", out); r.code != 0 || v.code != 0 || v.stderr != "" {
 		t.Fatalf("sanitize exited %d (%s), verify %d (%s); want both clean", r.code, r.stderr, v.code, v.stderr)
 	}
@@ -353,10 +323,6 @@ func TestGUIDsOfAToldMAC(t *testing.T) {
 	}
 	if got := reportOf(t, out); got.Report != 2 {
 		t.Errorf("the report is of version %d, want 2, as no GUID is in groups", got.Report)
-	}
-	again, a := sanitized(t, in, testKey, "--map-in", mapped)
-	if a.code != 0 || !bytes.Equal(bodyFor(t, again, sys), bodyFor(t, out, sys)) {
-		t.Errorf("with the map of the first run: exit %d (%s), or another output", a.code, a.stderr)
 	}
 
 	tr, traced, _ := handled(t, []handLine{get(port, 200, jsonType, told, "Location", port)})

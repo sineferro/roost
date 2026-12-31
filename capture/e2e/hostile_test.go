@@ -457,6 +457,7 @@ func TestHostileBMC(t *testing.T) {
 }
 
 func TestConnectionReplaced(t *testing.T) {
+	t.Parallel()
 	t.Run("a reused connection reset before the answer: the request sent again once, on a new connection", func(t *testing.T) {
 		b := serve(t, addRules(fault("GET", "/redfish/v1/odata", 1, stubbmc.FaultReset)))
 		r, _ := newRun(t, b)
@@ -747,6 +748,7 @@ func answerDNS(c net.Conn, as ...netip.Addr) {
 }
 
 func TestLookup(t *testing.T) {
+	t.Parallel()
 	named := func(t *testing.T, b *bmc) (*capture.Run, *dials) {
 		t.Helper()
 		r, d := newRun(t, b)

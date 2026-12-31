@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/sineferro/roost/internal/fault"
+	"github.com/sineferro/roost/platform/physics"
 	"github.com/sineferro/roost/platform/signal"
 	"github.com/sineferro/roost/platform/statekey"
 )
@@ -33,6 +34,10 @@ type Hardware struct {
 	Statechart    map[string]Chart        `yaml:"statechart"`
 	Hosts         map[string]Host         `yaml:"hosts"`
 	Enclosure     *Enclosure              `yaml:"enclosure,omitempty"`
+	Limits        map[string]LimitRule    `yaml:"limits,omitempty"`
+	Thresholds    *Thresholds             `yaml:"thresholds,omitempty"`
+	Alarms        map[string]Alarm        `yaml:"alarms,omitempty"`
+	Physics       *physics.Block          `yaml:"physics,omitempty"`
 }
 
 // Host is how the host of one computer, keyed by its id, boots and stops: its POST states, each held for its time, the
@@ -144,11 +149,13 @@ const maxLinkWidth = 64
 // default, as a reseat without power does; ReseatMisseats, the part badly seated afresh; or ReseatUnchanged. A condition
 // on a part ends at each event of ConditionClearedOn as it reaches the part, beside the operator's clear and a replace;
 // the health a resource keeps after its condition ends falls back to the part's at each event of KeptClearedOn, beside
-// a replace. Each event is one Events names.
+// a replace. Each event is one Events names. A part that is out has no readings, but for the signals that a pattern of
+// KeptReadings fits: they keep what they last read, as does what goes by them, until the part is back or the AC is lost.
 type Faults struct {
 	PoweredReseat      string   `yaml:"poweredReseat,omitempty"`
 	ConditionClearedOn []string `yaml:"conditionClearedOn,omitempty"`
 	KeptClearedOn      []string `yaml:"keptClearedOn,omitempty"`
+	KeptReadings       []string `yaml:"keptReadings,omitempty"`
 }
 
 // The outcomes of a reseat of a part with power.
@@ -264,7 +271,8 @@ func (h *Hardware) Rules() (*Rules, error) {
 	if r.Signals, err = h.graph(); err != nil {
 		return nil, err
 	}
-	if err := cmp.Or(h.requirements(r), h.guards(r), h.runs(r), checkCounters(h, r.Signals),
+	if err := cmp.Or(h.checkLimits(r.Signals), h.checkAlarms(), h.requirements(r), h.guards(r), h.runs(r),
+		checkCounters(h, r.Signals), refusedBy(hardwareFile, fault.Under(h.checkKeptReadings(), "faults")),
 		h.checkEnclosure(r.Signals)); err != nil {
 		return nil, err
 	}
@@ -341,11 +349,14 @@ func (h *Hardware) check() error {
 }
 
 // feedsItself says whether the power graph leads from source back to it.
-func (h *Hardware) feedsItself(source string) bool {
+func (h *Hardware) feedsItself(source string) bool { return h.reaches(source, source) }
+
+// reaches says whether the power graph leads from source to what is fed.
+func (h *Hardware) reaches(source, fed string) bool {
 	seen := map[string]bool{}
 	for next := []string{source}; len(next) > 0; next = next[1:] {
 		for _, part := range h.Power.Graph[next[0]] {
-			if part == source {
+			if part == fed {
 				return true
 			}
 			if !seen[part] {
@@ -528,6 +539,9 @@ const maxPost, maxTiming = 64, 24 * time.Hour
 // The serial ports a host's console can be on.
 var consolePorts = []string{FirstPort, SecondPort}
 
+// DefaultComplete is the state that completes the boot of a host whose Complete is left out.
+const DefaultComplete = "SystemHardwareInitializationComplete"
+
 // checkHosts holds each host's timings to a computer the hardware has, each at most a day and none below zero (a
 // stated delay or boot is over zero: where there is none, it is left out), its console to a port it has, its
 // POST to states named once and apart from the one that completes the boot, none of them the state of no boot, and each
@@ -544,7 +558,7 @@ func checkHosts(h *Hardware) error {
 			own := state != statekey.BootNone && statekey.Own(statekey.Region(c, statekey.BootProgress), state) == nil
 			return refuse(!own, at, "the state of a boot that has not begun")
 		}
-		seen := map[string]bool{host.Complete: true}
+		seen := map[string]bool{cmp.Or(host.Complete, DefaultComplete): true}
 		if err := cmp.Or(refuse(len(host.Post) > maxPost, "/post", "more than 64 states"),
 			refuse(!stated(host.ShutdownTime), "/shutdownTime", outOfBounds),
 			refuse(!stated(host.PowerTime), "/powerTime", outOfBounds),
@@ -572,6 +586,28 @@ func checkHosts(h *Hardware) error {
 	}
 	return refusedBy(hardwareFile, fault.Values("wiring", h.Wiring, func(_ string, w Wiring) error {
 		return refuse(!stated(w.Boot), "/boot", outOfBounds)
+	}))
+}
+
+// KeepsReading says whether a part that is out leaves its signal id at what it last read.
+func (h *Hardware) KeepsReading(id string) bool {
+	return slices.ContainsFunc(h.Faults.KeptReadings, func(p string) bool { ok, _ := path.Match(p, id); return ok })
+}
+
+// checkKeptReadings holds each pattern to a signal of a part, as nothing else can be out.
+func (h *Hardware) checkKeptReadings() error {
+	const key = "keptReadings"
+	return cmp.Or(once(key, h.Faults.KeptReadings), fault.Each(key, h.Faults.KeptReadings, func(p string) error {
+		if _, err := path.Match(p, ""); err != nil {
+			return refuse(true, "", "a pattern that is not one")
+		}
+		for id := range h.Signals {
+			part, _, _ := strings.Cut(id, ".")
+			if ok, _ := path.Match(p, id); ok && h.has(part) {
+				return nil
+			}
+		}
+		return &fault.Error{Kind: ErrReference, Why: "a pattern that fits no signal of a part"}
 	}))
 }
 

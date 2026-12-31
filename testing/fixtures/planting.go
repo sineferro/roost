@@ -193,7 +193,7 @@ type decoded struct {
 // decodedStrings tolerates a repeated name and bad UTF-8, which decodes to U+FFFD, as the unplanted
 // build does.
 func decodedStrings(doc []byte) []decoded {
-	var out []decoded
+	out := make([]decoded, 0, bytes.Count(doc, []byte(`"`))/2) // grown, it was a tenth of a build
 	dec := jsontext.NewDecoder(bytes.NewReader(doc), lenient...)
 	for {
 		before := dec.InputOffset()
@@ -531,8 +531,9 @@ type held struct {
 }
 
 func jsonStrings(data []byte, file string, line int, prefix string) []held {
-	var out []held
-	for _, s := range decodedStrings(data) {
+	strs := decodedStrings(data)
+	out := make([]held, 0, len(strs))
+	for _, s := range strs {
 		out = append(out, held{file, prefix + s.pointer, s.text, line, s.key})
 	}
 	return out

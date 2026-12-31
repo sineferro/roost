@@ -15,6 +15,7 @@ import (
 // TestLogoutWords pins that why a session was not deleted, or may be left, is told in fixed words: the session's path
 // and its collection are the BMC's to choose.
 func TestLogoutWords(t *testing.T) {
+	t.Parallel()
 	const mark = "bmcChosenQ7"
 	collection := "/redfish/v1/" + mark + "/Sessions"
 	session := collection + "/" + mark

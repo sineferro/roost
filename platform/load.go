@@ -51,6 +51,15 @@ func LoadBundles(fsys fs.FS, bundles []string) ([]*Platform, error) {
 	if err != nil {
 		return nil, l.r.lined(err)
 	}
+	if len(out) > 0 {
+		var sets []*ControllerSet
+		for _, s := range l.sets {
+			sets = append(sets, &s.ControllerSet)
+		}
+		if err := out[0].Hardware.checkAlarmsOf(sets); err != nil {
+			return nil, l.r.lined(err)
+		}
+	}
 	all := make(map[string]Bundle, len(out))
 	ipmi := map[string]map[string]*Set{}
 	for i, p := range out {
@@ -107,7 +116,7 @@ func (l *loader) load(sel Selection) (*Platform, error) {
 	if l.whole != nil {
 		p.Topology, p.Hardware, p.Divergences, p.States, p.Images, p.Placement = l.whole.Topology, l.whole.Hardware,
 			l.whole.Divergences, l.whole.States, l.whole.Images, l.whole.Placement
-		p.Steps, p.Emulation = l.whole.Steps, l.whole.Emulation
+		p.Steps, p.Emulation, p.Layout, p.Physics = l.whole.Steps, l.whole.Emulation, l.whole.Layout, l.whole.Physics
 	} else {
 		if err := l.r.decode("topology.yaml", "Topology", &p.Topology, false); err != nil {
 			return nil, err
@@ -145,7 +154,7 @@ func (l *loader) load(sel Selection) (*Platform, error) {
 			return nil, err
 		}
 	}
-	if err := p.Hardware.checkVersions(name, &p.Bundle); err != nil {
+	if err := cmp.Or(p.checkReadiness(), p.Hardware.checkVersions(name, &p.Bundle)); err != nil {
 		return nil, err
 	}
 	if l.whole == nil {
@@ -178,6 +187,12 @@ func (l *loader) load(sel Selection) (*Platform, error) {
 			return nil, err
 		}
 		if err := checkPlacement(&p.Placement); err != nil {
+			return nil, err
+		}
+		if err := l.layout(); err != nil {
+			return nil, err
+		}
+		if p.Physics, err = p.Hardware.device(p.Layout); err != nil {
 			return nil, err
 		}
 		l.whole = p
@@ -342,6 +357,9 @@ func (l *loader) set(sid string) (*setFile, error) {
 			"/capabilities/surface-life/ipmi: a life of the ipmi surface on a set that states no ipmi")
 	}
 	if err := l.p.Hardware.checkSet(file, &s.ControllerSet); err != nil {
+		return nil, err
+	}
+	if err := l.p.Hardware.checkAlarmsIn(file, &s.ControllerSet); err != nil {
 		return nil, err
 	}
 	if i := s.IPMI; i != nil && i.Firmware != nil && !firmwareOf(&l.p.Hardware, *i.Firmware) {

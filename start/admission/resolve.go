@@ -487,10 +487,7 @@ func relays(p profile.Profile, rules profile.CaptureRules, s *importer.Store, pl
 			if i < 0 {
 				return nil, refuse(KindRelays, where, nil)
 			}
-			j := pl.Topology.Joins[i]
-			if ready = j.Readiness; ready == platform.HostBootComplete && !pl.Booting(j.From) {
-				return nil, refuse(KindJoin, where, nil)
-			}
+			ready = pl.Topology.Joins[i].Readiness
 		}
 		out = append(out, Relay{ID: id, Readiness: ready, Profile: p.Relays[id], Answered: answered[id]})
 	}

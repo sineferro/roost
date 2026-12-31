@@ -15,6 +15,7 @@ import (
 
 // TestCodedBodiesKeepTheConnection pins that a run whose every answer is coded reads them all over one connection.
 func TestCodedBodiesKeepTheConnection(t *testing.T) {
+	t.Parallel()
 	const a, b2 = "/redfish/v1/A", "/redfish/v1/B"
 	for how, coding := range map[string]string{"gzip": "gzip", "zlib": "deflate", "flate": "deflate"} {
 		t.Run(how, func(t *testing.T) {

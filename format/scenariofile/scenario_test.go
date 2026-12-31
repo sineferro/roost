@@ -658,6 +658,10 @@ var scRefusals = []scRow{
 	{"a require that polls twice", scHead + "require:\n  - wait: {polls: 2, every: 1s, request: " + scRead +
 		", expect: {outcome: ok}}\n" +
 		"steps:\n  - bundle: {bundle: HUNTER2}\n", bad + "/require/0/wait/polls: a require that is not judged once"},
+	{"data that is null", scTool("t", "{auth: basic, args: [x], data: null}"),
+		bad + "/steps/0/client/data: a null, which would read as left out"},
+	{"data left empty", scTool("t", "{auth: basic, args: [x], data: }"),
+		bad + "/steps/0/client/data: a null, which would read as left out"},
 	{"data that is not JSON as JSON writes it", scClient("{auth: basic, args: [raw, POST, /redfish/v1], data: {a: 0x1F}}"),
 		bad + "/steps/0/client/data: a body that is not JSON as JSON writes it"},
 	{"data with a saved name used before it is saved",
@@ -838,6 +842,7 @@ var scAccepted = []scRow{
 		scReq("{method: GET, path: /redfish/v1, save: [{name: tok, header: X-Auth-Token}, {name: tag, header: ETag}]}") +
 			strings.TrimPrefix(scTool("t", "{auth: token, token: \"{$tok}\", args: [\"{$tag}\"]}"), scHead+"steps:\n"), ""},
 	{"a tool of a dash argument outside the closed list", scTool("t", "{auth: basic, args: [--verbose, -x, -vrHUNTER2]}"), ""},
+	{"data that holds a null", scTool("t", "{auth: basic, args: [x], data: {a: ~}}"), ""},
 	{"a tool of a data body", scTool("t", "{auth: basic, args: [x], data: {a: 1}}"), ""},
 	{"a contains check of a client and of a tool", scClient("{auth: basic, args: [root], expect: {contains: [a, b]}}") +
 		strings.TrimPrefix(scTool("t", "{auth: basic, args: [x], expect: {contains: [\"{root}\"], exit: 0}}"), scHead+"steps:\n"),

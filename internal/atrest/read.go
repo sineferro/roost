@@ -28,7 +28,7 @@ func OpenRegular(root *os.Root, name string) (*os.File, error) {
 
 // OpenToWrite is OpenRegular for a file that is there, to write to as flag says.
 func OpenToWrite(root *os.Root, name string, flag int) (*os.File, error) {
-	f, err := root.OpenFile(name, flag|syscall.O_NONBLOCK, 0)
+	f, err := root.OpenFile(name, flag|atOnce, 0)
 	return only(root, name, f, err)
 }
 

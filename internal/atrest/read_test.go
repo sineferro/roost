@@ -58,38 +58,17 @@ func TestReadRegular(t *testing.T) {
 	}
 }
 
+// How a file is opened and bounded is tested where bounded.File is; here only that the error it gives loses the path.
 func TestReadFile(t *testing.T) {
-	dir := t.TempDir()
-	name := filepath.Join(dir, "four")
+	name := filepath.Join(t.TempDir(), "four")
 	testkit.Must(t, os.WriteFile(name, []byte("abcd"), 0o600))
-	testkit.Must(t, os.Symlink("four", filepath.Join(dir, "link")))
-	testkit.Must(t, syscall.Mkfifo(filepath.Join(dir, "pipe"), 0o600))
-	for _, c := range []struct {
-		name string
-		file string
-		most int64
-		want string
-		err  error
-	}{
-		{"a file of exactly the bound", name, 4, "abcd", nil},
-		{"a file one byte over the bound", name, 3, "", atrest.ErrLimit},
-		{"a symlink to a file is followed", filepath.Join(dir, "link"), 4, "abcd", nil},
-		{"a FIFO is refused, not waited on", filepath.Join(dir, "pipe"), 4, "", atrest.ErrNotRegular},
-		{"a directory", dir, 4, "", atrest.ErrNotRegular},
-		{"a missing file", filepath.Join(dir, "absent"), 4, "", os.ErrNotExist},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			got, err := atrest.ReadFile(c.file, c.most)
-			if c.err == nil && (err != nil || string(got) != c.want) {
-				t.Fatalf("ReadFile = %q, %v; want %q", got, err, c.want)
-			}
-			if c.err != nil && (!errors.Is(err, c.err) || got != nil) {
-				t.Fatalf("ReadFile = %q, %v; want %v", got, err, c.err)
-			}
-			if err != nil && strings.Contains(err.Error(), dir) {
-				t.Errorf("an error that names the file: %v", err)
-			}
-		})
+	if got, err := atrest.ReadFile(name, 4); err != nil || string(got) != "abcd" {
+		t.Errorf("ReadFile = %q, %v; want the file", got, err)
+	}
+	for path, want := range map[string]error{name: atrest.ErrLimit, name + "-absent": os.ErrNotExist} {
+		if got, err := atrest.ReadFile(path, 3); !errors.Is(err, want) || got != nil || strings.Contains(err.Error(), name) {
+			t.Errorf("ReadFile = %q, %v; want %v, and the file not named", got, err, want)
+		}
 	}
 }
 
@@ -101,6 +80,20 @@ func TestReadFileOfUnreportedSize(t *testing.T) {
 	}
 	if got, err := atrest.ReadFile(name, 1<<20); err != nil || len(got) == 0 {
 		t.Errorf("a file under the bound: %d bytes, %v; want its content", len(got), err)
+	}
+}
+
+// A file that opens and then does not read is refused without its name, too.
+func TestReadRegularFails(t *testing.T) {
+	root, err := os.OpenRoot("/proc/self")
+	if err != nil {
+		t.Skip("no /proc/self")
+	}
+	defer root.Close()
+	// Nothing is mapped at the first byte of a process's memory.
+	if got, err := atrest.ReadRegular(root, "mem", 8); !errors.Is(err, syscall.EIO) || got != nil ||
+		strings.Contains(err.Error(), "mem") {
+		t.Errorf("ReadRegular = %q, %v; want an I/O error that names no file", got, err)
 	}
 }
 

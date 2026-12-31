@@ -77,10 +77,9 @@ func hookedDefaultOutput(t *testing.T) {
 		{"a capture, its destination made empty", capture, "capture", false},
 		{"a capture, its destination made with a file", capture, "capture", true},
 	} {
-		t.Run("a destination made during the run: exit 5, it untouched, the output staged and marked, no map: "+c.what,
+		t.Run("a destination made during the run: exit 5, it untouched, the output staged and marked: "+c.what,
 			func(t *testing.T) {
 				waivers := slimWaivers(t)
-				mapAt := filepath.Join(t.TempDir(), "map")
 				repo := aRoost(t)
 				dest := filepath.Join(repo, "captures", "sanitized", c.name)
 				var staged string
@@ -92,7 +91,7 @@ func hookedDefaultOutput(t *testing.T) {
 					}
 					made = snapshot(t, dest)
 				})
-				r := runCommand(t, "--in", c.in, "--key", key, "--waivers", waivers, "--emit-map", mapAt, "--roost", repo)
+				r := runCommand(t, "--in", c.in, "--key", key, "--waivers", waivers, "--roost", repo)
 				if r.code != 5 {
 					t.Errorf("exited %d, want 5 (stderr %q)", r.code, r.stderr)
 				}
@@ -103,15 +102,18 @@ func hookedDefaultOutput(t *testing.T) {
 				if absent(t, staged) {
 					t.Fatal("the output is not left in staging")
 				}
+				if !strings.Contains(r.stdout, "output left in staging at "+staged+"\n") {
+					t.Errorf("stdout %q does not say where the output is", r.stdout)
+				}
+				if absent(t, reportNamed(t, r, dest)) {
+					t.Error("the report is gone")
+				}
 				if c.in == capture {
 					line := readFile(t, filepath.Join(capture, "UNSANITIZED"))
 					got, err := os.ReadFile(filepath.Join(staged, "UNSANITIZED"))
 					if err != nil || string(got) != string(line) {
 						t.Errorf("the output left in staging lacks its input's marker line (%v)", err)
 					}
-				}
-				if !absent(t, mapAt) {
-					t.Error("a run that exited 5 left its identity map")
 				}
 			})
 	}
@@ -414,30 +416,6 @@ func hookedStaging(t *testing.T) {
 			}
 		}
 	})
-	t.Run("a failure after the report leaves the output staged and marked, its report kept, and no map", func(t *testing.T) {
-		repo := aRoost(t)
-		mapAt := filepath.Join(outsideTrees(t), "map")
-		var staged string
-		atPoint(t, "output", func(p string) {
-			staged = p
-			os.WriteFile(filepath.Join(mapAt, "identity-map.jsonl"), []byte("in the way"), 0o600)
-		})
-		r := runCommand(t, "--in", named("e"), "--key", key, "--emit-map", mapAt, "--roost", repo)
-		if r.code != 5 {
-			t.Fatalf("exited %d, want 5 (stderr %q)", r.code, r.stderr)
-		}
-		if absent(t, staged) || absent(t, filepath.Join(staged, "UNSANITIZED")) {
-			t.Error("the output is not left staged and marked")
-		}
-		want := "tyto capture sanitize: output left in staging at " + staged + "\n"
-		if !strings.Contains(r.stdout, want) {
-			t.Errorf("stdout %q does not say where the output is", r.stdout)
-		}
-		dest := filepath.Join(repo, "captures", "sanitized")
-		if absent(t, reportNamed(t, r, dest)) || !absent(t, dest) || !absent(t, mapAt) {
-			t.Error("the report is gone, the output moved, or the map left")
-		}
-	})
 	t.Run("staging that cannot be written is the operator's to fix: exit 2, nothing left", func(t *testing.T) {
 		repo := aRoost(t)
 		atPoint(t, "output", func(p string) { os.Chmod(p, 0o500) })
@@ -519,13 +497,11 @@ func TestMarkedAgainOnFailure(t *testing.T) {
 	}
 }
 
-// A clean output whose emptied staging directory cannot be removed has still moved: the run exits 0, its output at
-// its destination, unmarked; a run that fails after moves it back into that directory, marked, unless something
-// was written there since, which it never replaces. The report is named apart, so its own move is not what fails.
+// A run that fails after its output moved moves it back into a staging directory that stands there again, marked, unless
+// something was written there since, which it never replaces.
 func TestPromotedWithStagingLeft(t *testing.T) {
-	for _, c := range []struct{ fails, written bool }{{false, false}, {true, false}, {true, true}} {
-		fails := c.fails
-		t.Run(fmt.Sprintf("a failure after %v, a file written there %v", c.fails, c.written), func(t *testing.T) {
+	for _, written := range []bool{false, true} {
+		t.Run(fmt.Sprintf("a file written there %v", written), func(t *testing.T) {
 			in := small(t, nil, jsonAt(sys, `{"Name": "clean"}`))
 			repo := aRoost(t)
 			dest := filepath.Join(repo, "captures", "sanitized", filepath.Base(in))
@@ -533,30 +509,23 @@ func TestPromotedWithStagingLeft(t *testing.T) {
 			sanitize.OnStep(func(step, path string) {
 				if step == "staged" {
 					staged = path
-					testkit.Must(t, os.Chmod(filepath.Dir(path), 0o500))
 				}
-				if step == "promoted" && c.written {
+				if step != "promoted" {
+					return
+				}
+				testkit.Must(t, os.Mkdir(staged, 0o700))
+				if written {
 					testkit.Must(t, os.WriteFile(filepath.Join(staged, "capture.json"), []byte("held\n"), 0o600))
 				}
-				if step == "promoted" && fails {
-					panic("injected")
-				}
+				panic("injected")
 			})
-			t.Cleanup(func() {
-				sanitize.OnStep(nil)
-				if staged != "" {
-					os.Chmod(filepath.Dir(staged), 0o700)
-				}
-			})
+			t.Cleanup(func() { sanitize.OnStep(nil) })
 			r := runCommand(t, "--in", in, "--key", keyFile(t, testKey), "--roost", repo, "--report",
 				filepath.Join(t.TempDir(), "report.json"))
-			if !fails && (r.code != 0 || absent(t, dest) || hasMarker(dest)) {
-				t.Errorf("exit %d (%q); want 0, the output at its destination, unmarked", r.code, r.stdout)
-			}
-			if fails && !c.written && (r.code != 5 || !absent(t, dest) || !hasMarker(staged)) {
+			if !written && (r.code != 5 || !absent(t, dest) || !hasMarker(staged)) {
 				t.Errorf("exit %d (%q); want 5, the output back in staging, marked", r.code, r.stdout)
 			}
-			if c.written && (r.code != 5 || string(readFile(t, filepath.Join(staged, "capture.json"))) != "held\n" ||
+			if written && (r.code != 5 || string(readFile(t, filepath.Join(staged, "capture.json"))) != "held\n" ||
 				!strings.Contains(r.stdout, "could not be moved back")) {
 				t.Errorf("exit %d (%q); want 5, what was written in staging kept, the move back refused", r.code, r.stdout)
 			}
@@ -771,9 +740,11 @@ func inflatedOnce(t *testing.T) {
 		doc := []byte(`{"Note": "` + strings.Repeat("rv inflated once ", 4000) + `"}`)
 		in := handmade(t, []reply{encodedReply(sys, "gzip", gzipped(t, doc, ""))})
 		sanitize.ResetWork()
-		sanitized(t, in, testKey)
-		// The collector reads bodies twice, the writer once and the scan twice.
-		if work := sanitize.WorkDone("decoded"); work < int64(len(doc)) || work > 5*int64(len(doc)) {
+		if r := runCommand(t, "--in", in, "--out", filepath.Join(t.TempDir(), "out"), "--key", keyFile(t, testKey)); r.code != 0 {
+			t.Fatalf("exit %d (%q)", r.code, r.stderr)
+		}
+		// The collector reads bodies twice, the writer once, the scan twice and the map once.
+		if work := sanitize.WorkDone("decoded"); work < int64(len(doc)) || work > 6*int64(len(doc)) {
 			t.Errorf("%d bytes inflated for a body of %d", work, len(doc))
 		}
 	})

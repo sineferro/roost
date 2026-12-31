@@ -289,7 +289,8 @@ Parameters take these forms:
 func renderCapabilities(t reflect.Type, d goDoc, words map[string][]string, notes map[string]string) ([]byte, error) {
 	var b bytes.Buffer
 	b.WriteString(capabilityHead)
-	fmt.Fprintf(&b, "- A list or map holds at most %d entries, and a value at most %d bytes.\n", maxCapEntries, maxCapValue)
+	fmt.Fprintf(&b, "- A list or map holds at most %d entries, and a value at most %d bytes, unless "+
+		"its own entry says otherwise.\n", maxCapEntries, maxCapValue)
 	b.WriteString("\n<!-- keys platform.Capabilities -->\n\n")
 	used, seen := map[string]bool{}, map[string]string{}
 	var body bytes.Buffer
@@ -348,6 +349,9 @@ func params(b *bytes.Buffer, pt reflect.Type, d goDoc, words map[string][]string
 	fmt.Fprintf(b, "\n<!-- keys %s -->\n\n", block)
 	var nested []reflect.StructField
 	for f := range pt.Fields() {
+		if !f.IsExported() {
+			continue
+		}
 		kind, err := kindOf(f.Type)
 		if err != nil {
 			return fmt.Errorf("%s.%s: %w", pt.Name(), f.Name, err)

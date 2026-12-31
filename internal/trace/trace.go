@@ -4,6 +4,7 @@ package trace
 
 import (
 	"errors"
+	"net/url"
 	"time"
 
 	"github.com/sineferro/roost/identity"
@@ -66,10 +67,19 @@ type Param struct {
 	Value *Text
 }
 
-// RedfishParam says whether name is a query parameter whose value a line records: one that shapes a request and
-// names no unit.
-func RedfishParam(name string) bool {
-	switch name {
+// ParamName is the name of the query parameter that a client sent as sent: some clients escape its dollar sign, and a
+// server reads both forms alike. One that is not valid percent-encoding is its own name.
+func ParamName(sent string) string {
+	if name, err := url.QueryUnescape(sent); err == nil {
+		return name
+	}
+	return sent
+}
+
+// RedfishParam says whether a query parameter, by its name as sent, is one whose value a line records: one that shapes a
+// request and names no unit.
+func RedfishParam(sent string) bool {
+	switch ParamName(sent) {
 	case "$expand", "$select", "$top", "$skip", "only":
 		return true
 	}

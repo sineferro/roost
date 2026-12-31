@@ -3,9 +3,12 @@
 package record
 
 import (
+	"bytes"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -128,7 +131,7 @@ func FuzzPropertyPaths(f *testing.F) {
 		f.Add([]byte(seed))
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {
-		paths := propertyPaths(data)
+		paths, _ := propertyPaths(data)
 		var doc any
 		if json.Unmarshal(data, &doc) != nil {
 			if len(paths) != 0 {
@@ -171,5 +174,170 @@ func TestSummarySidecar(t *testing.T) {
 				t.Errorf("summary %v, error %v; want refused %v", sum != nil, err, c.refused)
 			}
 		})
+	}
+}
+
+// What a run lost is told in the summary and on standard error, since the figures are of what is left. A whole trace says 0 of
+// each, and nothing on standard error.
+func TestSummaryOfLoss(t *testing.T) {
+	many := make([]int, trace.MaxCut)
+	for i := range many {
+		many[i] = i + 2
+	}
+	for _, c := range []struct {
+		name      string
+		gaps      []int
+		stop      trace.Stop
+		lost, cut int
+		said      string
+	}{
+		{"a whole trace", nil, trace.Stop{T: 9}, 0, 0, ""},
+		{"lines lost in two gaps", []int{4000, 2}, trace.Stop{T: 9}, 4002, 0, "4002 lost lines and 0 cut"},
+		{"requests cut, more than a stop names", nil, trace.Stop{T: 9, Cut: many, CutMore: 3}, 0,
+			trace.MaxCut + 3, "0 lost lines and 515 cut"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w, dir := testTrace(t, "c")
+			testkit.Must(t, w.Add(testLine(1)))
+			for _, n := range c.gaps {
+				testkit.Must(t, w.Gap(trace.Gap{Lost: n, From: 2, To: 3}))
+			}
+			testkit.Must(t, w.Stop(c.stop))
+			testkit.Must(t, w.Close())
+			var out, errs bytes.Buffer
+			testkit.Must(t, Summarize(Env{Stdout: &out, Stderr: &errs}, []string{dir}))
+			var got struct{ Summary, Lost, Cut *int }
+			testkit.Must(t, json.Unmarshal(out.Bytes(), &got))
+			if got.Lost == nil || got.Cut == nil || *got.Lost != c.lost || *got.Cut != c.cut || *got.Summary != 1 {
+				t.Errorf("summary %s; want version 1, %d lost and %d cut", out.Bytes(), c.lost, c.cut)
+			}
+			if (errs.Len() == 0) != (c.said == "") || !strings.Contains(errs.String(), c.said) {
+				t.Errorf("standard error %q, want %q in it", errs.String(), c.said)
+			}
+		})
+	}
+}
+
+// A PATCH whose property names are not all listed says so: past the bounds of a body and of an endpoint, and for a body that is
+// not stored whole or too long to read.
+func TestSummaryPropertiesCut(t *testing.T) {
+	names := func(from, to int) []byte {
+		m := map[string]int{}
+		for i := from; i < to; i++ {
+			m["P"+strconv.Itoa(i)] = 1
+		}
+		b, err := json.Marshal(m)
+		testkit.Must(t, err)
+		return b
+	}
+	nested := func(n int) []byte { return []byte(strings.Repeat(`{"N":`, n) + "1" + strings.Repeat("}", n)) }
+	for _, c := range []struct {
+		name   string
+		bodies [][]byte
+		reason string
+		cut    bool
+	}{
+		{"as many names as are listed", [][]byte{names(0, maxProperties)}, "", false},
+		{"one more", [][]byte{names(0, maxProperties+1)}, "", true},
+		{"one more in a second body", [][]byte{names(0, maxProperties), names(5, maxProperties+1)}, "", true},
+		{"as deep as is read", [][]byte{nested(maxPropertyDepth + 1)}, "", false},
+		{"one deeper", [][]byte{nested(maxPropertyDepth + 2)}, "", true},
+		{"a body that is no JSON", [][]byte{[]byte("AssetTag=a")}, "", false},
+		{"a body too long to be stored", [][]byte{names(0, 1)}, trace.ReasonSize, true},
+		{"no body", [][]byte{nil}, "", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			w, dir := testTrace(t, "c")
+			for i, body := range c.bodies {
+				l := testLine(i + 1)
+				l.Method = "PATCH"
+				switch {
+				case c.reason != "":
+					l.ReqBody = &trace.Body{Len: 9, SHA256: fzSum(body), Reason: c.reason}
+				case body != nil:
+					b, err := w.Put("bodies/"+strconv.Itoa(i+1)+".req", body)
+					testkit.Must(t, err)
+					l.ReqBody = &b
+				}
+				testkit.Must(t, w.Add(l))
+			}
+			testkit.Must(t, w.Close())
+			var out bytes.Buffer
+			testkit.Must(t, Summarize(Env{Stdout: &out, Stderr: io.Discard}, []string{dir}))
+			var got struct {
+				Patched []struct{ PropertiesCut bool }
+			}
+			testkit.Must(t, json.Unmarshal(out.Bytes(), &got))
+			if len(got.Patched) != 1 || got.Patched[0].PropertiesCut != c.cut {
+				t.Errorf("patched %+v, want its names cut: %t", got.Patched, c.cut)
+			}
+		})
+	}
+}
+
+func TestMaxOverlap(t *testing.T) {
+	for name, c := range map[string]struct {
+		spans map[int][2]float64
+		want  int
+	}{
+		"one that took no time":                    {map[int][2]float64{1: {1, 1}}, 1},
+		"one that ends as another begins":          {map[int][2]float64{1: {0, 1}, 2: {1, 2}}, 1},
+		"one that took no time as another ends":    {map[int][2]float64{1: {0, 1}, 2: {1, 1}}, 1},
+		"one that took no time as another goes on": {map[int][2]float64{1: {0, 2}, 2: {1, 1}, 3: {1.5, 3}}, 2},
+	} {
+		if got := maxOverlap(c.spans); got != c.want {
+			t.Errorf("%s: %d open at once, want %d", name, got, c.want)
+		}
+	}
+}
+
+// lined is the summary of a trace of ls, in order a second apart on one connection.
+func lined(t *testing.T, ls []trace.Line) *summary {
+	t.Helper()
+	w, dir := testTrace(t, "c")
+	for i, l := range ls {
+		l.Seq, l.T, l.Label, l.Conn, l.RawPath, l.Auth = i+1, float64(i+1), "c", 1, l.Path, "none"
+		testkit.Must(t, w.Add(l))
+	}
+	testkit.Must(t, w.Close())
+	sum, _, err := summarize(dir)
+	testkit.Must(t, err)
+	return sum
+}
+
+func TestSessionsCreated(t *testing.T) {
+	var ls []trace.Line
+	for _, code := range []int{199, 200, 201, 299, 300, 307, 401} {
+		ls = append(ls, trace.Line{Method: "POST", Path: sessionPath, Status: trace.Status{Code: code}})
+	}
+	if got := lined(t, ls).Concurrency.SessionsCreated; got != 3 {
+		t.Errorf("%d sessions made, want one for each 2xx answer alone, 3", got)
+	}
+}
+
+// Each action or upload within the window after the last starts the window again.
+func TestFlowWindowStartsAgain(t *testing.T) {
+	plain := func(n int) trace.Line {
+		return trace.Line{Method: "GET", Path: trace.Text("/redfish/v1/P" + strconv.Itoa(n)), Status: trace.Status{Code: 200}}
+	}
+	action := trace.Line{Method: "POST", Path: "/redfish/v1/A/Actions/X", Status: trace.Status{Code: 200}}
+	ls := []trace.Line{action}
+	for n := range flowWindow - 1 {
+		ls = append(ls, plain(n))
+	}
+	ls = append(ls, action)
+	for n := range flowWindow + 1 {
+		ls = append(ls, plain(flowWindow+n))
+	}
+	var want []flowStep
+	for _, l := range ls[:len(ls)-1] {
+		kind := kindNone
+		if l.Method == "POST" {
+			kind = kindAction
+		}
+		want = append(want, flowStep{string(l.Method), string(l.Path), kindNames[kind], 1})
+	}
+	if got := lined(t, ls).Flows; len(got) != 1 || !reflect.DeepEqual(got[0].Steps, want) {
+		t.Errorf("flows %+v; want one, of the steps %+v", got, want)
 	}
 }

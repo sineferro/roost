@@ -13,8 +13,8 @@ import (
 	"strings"
 	"syscall"
 	"testing"
-	"time"
 
+	"github.com/sineferro/libhootl/testing/await"
 	"github.com/sineferro/roost/characterize"
 	"github.com/sineferro/roost/testing/authortest"
 )
@@ -40,12 +40,7 @@ func TestScaffoldInterrupted(t *testing.T) {
 					return
 				}
 				<-caught
-				// The guard only ends a test the signal never reaches; the run waits on its context alone.
-				select {
-				case <-ctx.Done():
-				case <-time.After(30 * time.Second):
-					t.Error("the scaffold's context did not end on the signal")
-				}
+				await.Within(t, ctx.Done(), "the scaffold's context to end on the signal")
 			})
 			t.Cleanup(func() { characterize.OnStep(nil) })
 			var out, errs bytes.Buffer

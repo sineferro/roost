@@ -3,9 +3,11 @@
 package sanitize
 
 import (
+	"iter"
 	"regexp"
 	"strings"
 
+	"github.com/sineferro/libhootl/redact/texturl"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/rules"
 )
@@ -19,25 +21,37 @@ func noScheme(u string) string {
 }
 
 // urls collects the hosts of the URLs a text holds and their credentials and query values, a password unless it
-// is too common to sweep and any other when strong, and says whether it holds any URL part.
+// is too common to sweep and any other when strong, and says whether it holds any URL part. Of what may be a login, what would be
+// the password is collected when strong.
 func (c *collector) urls(v string) (bool, error) {
 	url := false
-	err := urlParts(v, func(p urlPart) error {
-		url = true
-		if p.kind == partHost {
-			if o, ok := hostOriginal(v[p.at:p.end]); ok {
-				c.named[strings.ToLower(o.Value)] = true
-				if c.short(o) {
-					return c.add(o)
+	err := c.logins.readings(v, func(parts iter.Seq[texturl.Part]) error {
+		for p := range withoutKept(v, parts) {
+			url = true
+			switch p.Kind {
+			case texturl.Host:
+				o, ok := hostOriginal(v[p.Start:p.End])
+				if !ok {
+					continue
 				}
-				return c.addUnskipped(o)
+				c.named[strings.ToLower(o.Value)] = true
+				add := c.addUnskipped
+				if c.short(o) {
+					add = c.add
+				}
+				if err := add(o); err != nil {
+					return err
+				}
+			case texturl.Password:
+				in := p.Value(v)
+				c.secretIf(in, !tooCommon(in, c.vocab))
+			case texturl.User, texturl.Value:
+				c.secret(p.Value(v))
+			case texturl.Unclear:
+				if _, password, ok := strings.Cut(p.Value(v), ":"); ok {
+					c.secret(password)
+				}
 			}
-			return nil
-		}
-		if in := partValue(v[p.at:p.end], p.kind); p.kind == partPassword {
-			c.secretIf(in, !tooCommon(in, c.vocab))
-		} else {
-			c.secret(in)
 		}
 		return nil
 	})
@@ -68,6 +82,21 @@ func (c *collector) image(typ, member, v string, at int) error {
 	if typ != "VirtualMedia" || member != "Image" || v == "" || strings.HasPrefix(v, "/redfish/") || rules.PublicHost(first) {
 		return nil
 	}
+	return c.logins.readings(v, func(parts iter.Seq[texturl.Part]) error {
+		if at < 0 {
+			// The second reading, of a text that is hidden. Its host comes first, as the path may hold it as a part.
+			if _, err := c.urls(v); err != nil {
+				return err
+			}
+		}
+		err := c.imagePath(withoutLogin(v, parts), at)
+		at = -1
+		return err
+	})
+}
+
+// imagePath is image for a value without a login.
+func (c *collector) imagePath(v string, at int) error {
 	var path string
 	switch {
 	case strings.Contains(v, "://"):
@@ -104,6 +133,32 @@ func (c *collector) image(typ, member, v string, at int) error {
 		return c.addAt(o, at)
 	}
 	return nil
+}
+
+// withoutLogin is v with the login of the URL that it starts with, or what may be one, cut out. parts are those of v.
+func withoutLogin(v string, parts iter.Seq[texturl.Part]) string {
+	start, end := -1, 0
+	for p := range parts {
+		switch p.Kind {
+		case texturl.User, texturl.Password, texturl.Unclear:
+			if start < 0 {
+				start = p.Start
+			}
+			end = p.End
+			continue
+		case texturl.Host:
+			if start < 0 {
+				start = p.Start
+				continue
+			}
+		}
+		break
+	}
+	if end == 0 {
+		return v
+	}
+	at := strings.IndexByte(v[end:], '@') // which follows a login, and does not where the value was cut off
+	return v[:start] + v[end+at+1:]
 }
 
 // imageHost collects the host that starts an image value with no scheme, and returns the path after it: an

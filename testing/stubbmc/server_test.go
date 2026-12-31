@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"slices"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/sineferro/libhootl/clock"
+	"github.com/sineferro/libhootl/testing/await"
 	"github.com/sineferro/roost/testing/stubbmc"
 )
 
@@ -193,11 +195,7 @@ func TestCloseEndsWaits(t *testing.T) {
 	armed(t, d, 1)
 	done := make(chan error, 1)
 	go func() { done <- s.Close() }()
-	select {
-	case <-done:
-	case <-time.After(failsafe):
-		t.Fatal("Close did not end a pending delay")
-	}
+	await.Within(t, done, "Close to end a pending delay")
 	if _, err := c.Read(make([]byte, 1)); err == nil || isTimeout(err) {
 		t.Fatalf("the delayed connection was not closed (read: %v)", err)
 	}
@@ -237,11 +235,7 @@ func TestRefusalWindowEdges(t *testing.T) {
 			clk := &countedFires{Clock: clock.Real(), ran: make(chan struct{}, 2)}
 			s := startScript(t, &stubbmc.Script{Refuse: []stubbmc.Window{{From: time.Millisecond, For: 0}}}, clk)
 			for range 2 {
-				select {
-				case <-clk.ran:
-				case <-time.After(failsafe):
-					t.Fatalf("run %d: the window's edges did not both fire", i)
-				}
+				await.Within(t, clk.ran, fmt.Sprintf("run %d: both of the window's edges", i))
 			}
 			if refused(s.Addr()) {
 				t.Fatalf("run %d: still refused after both edges fired", i)
@@ -365,13 +359,8 @@ func TestClose(t *testing.T) {
 	io.WriteString(c, "GET /redfish/v1 HTTP/1.1\r\nHost: stub\r\n")
 	done := make(chan error, 1)
 	go func() { done <- s.Close() }()
-	select {
-	case err := <-done:
-		if err != nil {
-			t.Fatalf("Close: %v", err)
-		}
-	case <-time.After(failsafe):
-		t.Fatal("Close did not return with a connection open")
+	if err := await.Within(t, done, "Close with a connection open"); err != nil {
+		t.Fatalf("Close: %v", err)
 	}
 	c.SetReadDeadline(time.Now().Add(failsafe))
 	if _, err := c.Read(make([]byte, 1)); err == nil || isTimeout(err) {

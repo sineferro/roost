@@ -10,6 +10,7 @@ import (
 )
 
 func TestLinksOnStop(t *testing.T) {
+	t.Parallel()
 	const a, bb = "/redfish/v1/A", "/redfish/v1/B"
 	t.Run("a stop before the crawl writes the root's links unfetched", func(t *testing.T) {
 		b := serveTree(t, at("/redfish/v1/", rootLinking(a, "/redfish/v1/Registries", bb+"#/x", a+"/")))

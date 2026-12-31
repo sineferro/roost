@@ -21,7 +21,7 @@ var readErrors = []error{
 	roostdir.ErrNoFamily,
 	roostdir.ErrNoTree, profile.ErrClash, profile.ErrBaseline, profile.ErrDecoded, profile.ErrInvalid, profile.ErrTooMany,
 	profile.ErrStray, importer.ErrUnsanitized, importer.ErrVersion, importer.ErrLimit, importer.ErrMalformed,
-	importer.ErrAbsent, importer.ErrDefect,
+	importer.ErrAbsent, importer.ErrDefect, importer.ErrPart,
 }
 
 // Describe is "<where> is refused: <words>", with ": <reason>" where the cause has one: an import's refusal, whose cause

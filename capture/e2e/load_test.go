@@ -264,6 +264,7 @@ func repeated[T any](v T, n int) []T {
 }
 
 func TestOneRequestAtATime(t *testing.T) {
+	t.Parallel()
 	t.Run("T-CAP-010", inBubble(func(t *testing.T) {
 		const hold = 2 * time.Second
 		b := serveMockup(t, func(sc *stubbmc.Script) { sc.TreeDelay = []stubbmc.DelayFrom{{From: 0, Delay: hold}} })
@@ -293,6 +294,7 @@ func TestOneRequestAtATime(t *testing.T) {
 }
 
 func TestPacing(t *testing.T) {
+	t.Parallel()
 	t.Run("T-CAP-011", func(t *testing.T) {
 		const interval = 7 * time.Second
 		empty := []wire.Header{{Name: "Content-Length", Value: "0"}}
@@ -558,6 +560,7 @@ func TestTimeout(t *testing.T) {
 }
 
 func TestBackingOff(t *testing.T) {
+	t.Parallel()
 	t.Run("T-CAP-013", func(t *testing.T) {
 		const base, ceiling = 3 * time.Second, 10 * time.Second
 
@@ -716,6 +719,7 @@ func cutShort(r stubbmc.Rule) stubbmc.Rule {
 func raField(v string) wire.Header { return wire.Header{Name: "Retry-After", Value: v} }
 
 func TestRetryAfter(t *testing.T) {
+	t.Parallel()
 	t.Run("T-CAP-014", func(t *testing.T) {
 		const base, ceiling = 5 * time.Second, 5 * time.Minute
 		for _, tc := range []struct {
@@ -895,6 +899,7 @@ func (pipeBroken) Write([]byte) (int, error) {
 }
 
 func TestWhatFails(t *testing.T) {
+	t.Parallel()
 	t.Run("T-CAP-015", func(t *testing.T) {
 		const base = 5 * time.Second
 		cutHead := jsonAnswer("GET", odataPath, 1, "{}")
@@ -1111,6 +1116,7 @@ func TestWhatFails(t *testing.T) {
 }
 
 func TestSiblings(t *testing.T) {
+	t.Parallel()
 	t.Run("T-CAP-016", inBubble(func(t *testing.T) {
 		const a, bb, cc = "/redfish/v1/A", "/redfish/v1/B", "/redfish/v1/C"
 		b := serveTree(t, at("/redfish/v1/", rootLinking(a, bb, cc)), at(a, odata(a)), busy(bb, 1), at(bb, odata(bb)),
@@ -1133,6 +1139,7 @@ func TestSiblings(t *testing.T) {
 }
 
 func TestRetryLimit(t *testing.T) {
+	t.Parallel()
 	t.Run("T-CAP-017", inBubble(func(t *testing.T) {
 		const a, bb, cc = "/redfish/v1/A", "/redfish/v1/B", "/redfish/v1/C"
 		const base = 2 * time.Second
@@ -1167,6 +1174,7 @@ func nthArrival(t *testing.T, log []stubbmc.Entry, n int, method, target string)
 }
 
 func TestLatencyPacing(t *testing.T) {
+	t.Parallel()
 	const a, bb, cc, dd, ee, ff = "/redfish/v1/A", "/redfish/v1/B", "/redfish/v1/C", "/redfish/v1/D", "/redfish/v1/E",
 		"/redfish/v1/F"
 
@@ -1399,6 +1407,7 @@ func TestLatencyPacing(t *testing.T) {
 }
 
 func TestUnhealthy(t *testing.T) {
+	t.Parallel()
 	t.Run("T-CAP-019", func(t *testing.T) {
 		const base = 2 * time.Second
 		empty := []wire.Header{{Name: "Content-Length", Value: "0"}}
@@ -1543,6 +1552,7 @@ func TestUnhealthy(t *testing.T) {
 }
 
 func TestUnhealthyTime(t *testing.T) {
+	t.Parallel()
 	t.Run("T-CAP-020", func(t *testing.T) {
 		const limit, base = 47 * time.Second, 10 * time.Second
 		root := func(ordinal int) stubbmc.Rule {
@@ -1587,6 +1597,7 @@ func TestUnhealthyTime(t *testing.T) {
 }
 
 func TestCaps(t *testing.T) {
+	t.Parallel()
 	t.Run("T-CAP-021", func(t *testing.T) {
 		unfetched := func(t *testing.T, d *capdir.Dir) {
 			t.Helper()
@@ -1794,6 +1805,7 @@ func TestLoadFlags(t *testing.T) {
 }
 
 func TestIdledOut(t *testing.T) {
+	t.Parallel()
 	t.Run("T-CAP-034", inBubble(func(t *testing.T) {
 		// The wait outlasts the session's idle time, so the retry after it meets a 401.
 		const idle, base = 30 * time.Second, 45 * time.Second

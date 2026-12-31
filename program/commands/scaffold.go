@@ -87,14 +87,15 @@ capture shows and no more: the answers to what is missing, and the failures, are
 large for a machine file, or one the roost's machines have no room left for, is refused.
 
 Each relayed controller written is said on standard error, "relay <id> at <level>:", and whether its level is the one
-its answer gives, as the family's key reads it, or a stand-in level, as it answered nothing. A body of the capture
-that strict JSON refuses is declared a defect in the capture's entry, by its path and the way it breaks, and each that
-no set of the roost declared already is said on standard error as "declared a body strict JSON refuses: <path>
-<fault>". A broken body the tree is built from, a system, chassis or manager of any controller, refuses the capture. A
-capture is refused where the family's key does not read its BMC's image, or the level of a relayed controller that
-answered, and where it relays a controller the profile of its image does not. A value the capture cannot give is left
-unstated, and a node served on the files lists it as a stand-in. A platform tree that is there already is never
-written into: if it, or any file to write, is there, nothing is written.
+its answer gives, as the family's key reads it, or a stand-in level, as it answered nothing. A system whose power the
+tree does not bind, for a path that no row can name or a state other than On and Off, is said there too. A body of the
+capture that strict JSON refuses is declared a defect in the capture's entry, by its path and the way it breaks, and
+each that no set of the roost declared already is said on standard error as "declared a body strict JSON refuses:
+<path> <fault>". A broken body the tree is built from, a system, chassis or manager of any controller, refuses the
+capture. A capture is refused where the family's key does not read its BMC's image, or the level of a relayed
+controller that answered, and where it relays a controller the profile of its image does not. A value the capture
+cannot give is left unstated, and a node served on the files lists it as a stand-in. A platform tree that is there
+already is never written into: if it, or any file to write, is there, nothing is written.
 A run that fails part way, or that SIGINT, SIGTERM or SIGHUP ends, removes what it wrote, and says so where it could not.
 Where standard output cannot be written, what was written stays, and each file is named on standard error as
 "wrote <file>".
@@ -136,6 +137,10 @@ func Scaffold() cli.Tool {
 			for _, d := range res.Declared {
 				fmt.Fprintf(env.Stderr, env.Program.Words("{roost} scaffold: declared a body strict JSON refuses: %s %s\n"),
 					d.At, d.Breaks)
+			}
+			for _, o := range res.Unbound {
+				fmt.Fprintf(env.Stderr, env.Program.Words("{roost} scaffold: the tree does not bind the power of %s: %s\n"),
+					o.At, o.Why)
 			}
 			for _, c := range res.Cuts {
 				if c.Counted {
@@ -194,10 +199,13 @@ func aidExit(err error) error {
 	var typed *exit.Error
 	kind := exit.Policy
 	switch {
-	case errors.As(err, &typed):
-		return err
+	case errors.As(err, &typed) && typed.Kind == exit.Internal:
+		return err // its own words alone may be shown
+	case typed != nil:
+		kind = typed.Kind // what wraps it says which capture it is of
 	case errors.Is(err, roostdir.ErrNoDir), errors.Is(err, characterize.ErrCapture), errors.Is(err, characterize.ErrTree),
-		errors.Is(err, characterize.ErrWrite), errors.Is(err, characterize.ErrLists), errors.Is(err, importer.ErrAbsent):
+		errors.Is(err, characterize.ErrWrite), errors.Is(err, characterize.ErrLists), errors.Is(err, importer.ErrAbsent),
+		errors.Is(err, characterize.ErrSeries), errors.Is(err, characterize.ErrSet), errors.Is(err, characterize.ErrNoSet):
 		kind = exit.Usage
 	case errors.Is(err, characterize.ErrVerify):
 		kind = exit.Internal

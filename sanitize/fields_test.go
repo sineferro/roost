@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/sineferro/libhootl/redact/credential"
+	"github.com/sineferro/libhootl/redact/textpair"
 )
 
 const (
@@ -87,12 +88,12 @@ func TestNamesHoldTheirWords(t *testing.T) {
 	names := slices.Concat(secretEnds, secretLastWords, []string{"password", "passwd", "pwd", "passphrase", "secret", "community",
 		"token", "credential", "authorization", "psk", "pass", "authenticationkey", "privkey", "keytab", "accesskeys", "auth"})
 	for _, n := range names {
-		if credField(n) && !hasFold(n, pairWords...) {
+		if credField(n) && !textpair.HasFold(n, pairWords...) {
 			t.Errorf("%s is a credential's name and holds no word of one", n)
 		}
 	}
 	for _, n := range []string{"username", "user", "userid", "login", "loginname", "account", "accountname"} {
-		if !userName(n) || !hasFold(n, userWords...) {
+		if !userName(n) || !textpair.HasFold(n, userWords...) {
 			t.Errorf("%s is a user's name and holds no word of one", n)
 		}
 	}
@@ -196,6 +197,32 @@ func TestToldPairsWhole(t *testing.T) {
 	}
 }
 
+// In a list of three entries or more, each a name, a colon and a value, a password ends with its entry. Any other text does not
+// say that, and what follows a password there may be of it.
+func TestToldPairsListed(t *testing.T) {
+	for in, want := range map[string]string{
+		"AdminPassword:rv-Tall7,BootMode:Uefi,Turbo:On": "AdminPassword:<redacted:8>,BootMode:Uefi,Turbo:On",
+		"BootMode:Uefi,Turbo:,AdminPassword:tall\n":     "BootMode:Uefi,Turbo:,AdminPassword:<redacted:4>\n",
+		"APassword:ta11,BPassword:ta22,CPassword:ta33,DPassword:ta44,EPassword:ta55,Turbo:On": "APassword:<redacted:4>," +
+			"BPassword:<redacted:4>,CPassword:<redacted:4>,DPassword:<redacted:4>,EPassword:<redacted:4>,Turbo:On",
+		"AdminPassword:<redacted:8>,BootMode:Uefi,UserPassword:tall": "AdminPassword:<redacted:8>,BootMode:Uefi," +
+			"UserPassword:<redacted:4>",
+
+		"AdminPassword:ta,ll,BootMode:Uefi,Turbo:On":     "AdminPassword:<redacted:28>",
+		"AdminPassword:ta,l:l,BootMode:Uefi,Turbo:On":    "AdminPassword:<redacted:29>",
+		"BootMode:Uefi,Turbo:On,AdminPassword:ta,ll":     "BootMode:Uefi,Turbo:On,AdminPassword:<redacted:5>",
+		"AdminPassword:ta,Turbo:On":                      "AdminPassword:<redacted:11>",
+		"AdminPassword:ta4 ll,BootMode:Uefi,Turbo:On":    "AdminPassword:<redacted:29>",
+		"set AdminPassword:ta,BootMode:Uefi,Turbo:On":    "set AdminPassword:<redacted:25>",
+		"AdminPassword:\"ta,BootMode:Uefi\",Turbo:On":    "AdminPassword:\"<redacted:16>\",Turbo:On",
+		"AdminPassword=ta,BootMode:Uefi,Turbo:On,Fan:On": "AdminPassword=<redacted:32>",
+	} {
+		if got := blankPairs(in); got != want {
+			t.Errorf("%q became %q, want %q", in, got, want)
+		}
+	}
+}
+
 // A password's name may have words after it, or stand in an element's attribute; some commands tell of one by an option.
 func TestToldPairsNames(t *testing.T) {
 	for in, want := range map[string]string{
@@ -222,30 +249,11 @@ func TestToldPairsNames(t *testing.T) {
 	}
 }
 
-// Where nothing says where a password ends, each text that it may be is looked for elsewhere, but for a very long one.
-func TestCandidates(t *testing.T) {
-	long := "tall" + strings.Repeat(" fence", 1+maxReading/6)
-	for v, want := range map[string][]string{
-		"tall":           {"tall"},
-		"tall, then":     {"tall,", "tall", "tall, then"},
-		"tall;fence. on": {"tall;fence.", "tall;fence", "tall", "tall;fence. on"},
-		`"tall" on`:      {"tall", `"tall" on`},
-		long:             {"tall"},
-	} {
-		if got := slices.Compact(candidates(v, true)); !slices.Equal(got, want) {
-			t.Errorf("%q may be %q, want %q", v, got, want)
-		}
-	}
-	if got := candidates("tall, then", false); !slices.Equal(got, []string{"tall, then"}) {
-		t.Errorf("a value whose end is known may be %q", got)
-	}
-}
-
 // A text redacted once tells no credential more.
 func FuzzToldPairs(f *testing.F) {
 	for _, s := range []string{"user=x,pass=tall", "--password 'a b' c", "password: tall, x", "Authorization: Basic cnY6dGFsbA==",
 		"<Password>tall</Password>", `"pw": "a\"b"`, "token=token=x", "token=token A", "key=<redacted:4>x",
-		`pw:pw:" 0"`, "keY=<keY==0000"} {
+		`pw:pw:" 0"`, "keY=<keY==0000", "AdminPw:tall,Mode:x,Turbo:On", "AdminPw:<redacted:4>,UserPw:tall,Turbo:"} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, s string) {

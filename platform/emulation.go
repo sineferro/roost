@@ -57,6 +57,7 @@ type Recipe struct {
 	ESPI        *RecipeESPI      `yaml:"espi,omitempty"`
 	Console     string           `yaml:"console,omitempty"`
 	I2C         []RecipeI2C      `yaml:"i2c,omitempty"`
+	ADC         []RecipeADC      `yaml:"adc,omitempty"`
 	Clock       *RecipeClock     `yaml:"clock,omitempty"`
 	Ready       RecipeReady      `yaml:"ready,omitempty"`
 	USB         *RecipeUSB       `yaml:"usb,omitempty"`

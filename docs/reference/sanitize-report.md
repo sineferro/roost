@@ -8,6 +8,23 @@ A clean report is necessary before an output is shared, and it is not enough on 
 places and counts and never an original value. Its `kept` member holds text of the output, no more. Even so, keep it
 with its output.
 
+## What may be a login
+
+In `smb://ops:4471/x@h` a login of the user `ops` may stand, or a host, its port and a path. A run cannot tell, so it takes all up
+to the last `@` for the login: `smb://<redacted:10>@h`, with `h` replaced as a host. It gives a finding of the matcher `login` and
+the kind `notice`, and is not clean until a waiver settles that. The finding's `offset` is where the text starts in the string as
+the run read it, not as the output has it, so that a waiver holds whatever else changes in the string. Of a text that stands more
+than 64 times (`maxKeptOf`) only the first places are findings.
+
+A waiver that gives the place and the `length` says that somebody has looked, and the text stays hidden. So does one with the
+finding's `url` besides, for that text alone. One that also has `"notLogin": true`, which stands in no finding, says that the
+text is no login: the run then reads the URL as any other, and replaces its host, the path of an image and the values of its
+query. A waiver with a `url` and no `length`, or with `notLogin` and no `url`, is refused. See [the
+guide](../guides/capture.md#what-a-run-does-with-a-value-it-replaces).
+
+`roost capture verify` cannot see that a text was hidden, so it finds nothing there. Where such a text stands, as in an output
+that no run wrote, in a member's name, or where the report beside the output is missing, it is a finding of the kind `scan`.
+
 ## Where it is written
 
 - `roost capture sanitize --out DIR`: `DIR.sanitize-report.json`, beside `DIR`.
@@ -190,7 +207,8 @@ entries is `[]`, never `null`.
   whether or not a rule classes it: in a credential header, a credential's field of a request's body, a string that a
   rule names a secret, and a URL's password. A rule in the roost settles it, or a waiver that gives, beside its place, the member's `name` as the output
   spells it and the value's `length`: a value under another name, or of another length, that comes to stand at the
-  place is not waived. For a kept finding, `kept-<class>`. For a notice, a word such as `encoded`, `not-json`,
+  place is not waived. For a text that may be the login of a URL and may be something else, `login`: see
+  [below](#what-may-be-a-login). For a kept finding, `kept-<class>`. For a notice, a word such as `encoded`, `not-json`,
   `registry`, `schema`, `embedded`, `field` or `not-shown`. `registry` is a registry served outside the registries, or one served
   there that is not JSON to its end, so what it types past where it stops is unknown. In a trace, a body that is not one
   JSON document is read for those in it: each event's data in an event stream, each of several in a row, one that stands
@@ -208,8 +226,8 @@ entries is `[]`, never `null`.
   a digit among them, one of 16 digits or more, or a MAC, UUID or certificate fingerprint of 12 hex digits or more. A
   secret is replaced there and is no finding, unless it is common: shorter than 8 bytes, or shorter than 16 and of letters
   alone or of digits alone. A common one is reported unless it is an ordinary word, or shorter than 6 characters and of
-  letters alone or of digits alone (`root`, `12`); `public`, `123456` and `pa55` are reported. A secret in a coding that the
-  sweep does not replace, such as an escaped one in base64, is a `kept-secret` finding at the start of the coded text. At each offset the longest is reported, and none
+  letters alone or of digits alone (`root`, `public`, `12`); `123456` and `pa55` are reported. A secret in a coding that the
+  sweep does not replace, such as an escaped one in hex, is a `kept-secret` finding at the start of the coded text. At each offset the longest is reported, and none
   inside another that is. An address that a further hex digit continues is none. The same masking hides a glued
   original in `drops`, `droppedETags` and `counts.types`. An original glued in a TLS subject or issuer is reported at
   `capture.json` `/tls/subject` or `/tls/issuer`. Of one original, the first 64 places (`maxKeptOf`) are each a
@@ -229,10 +247,14 @@ entries is `[]`, never `null`.
   or a query value, or one found in a coding, reads `<match> classed by no rule`. In a trace, an ordinary word that a request gave as a credential
   reads `<match> classed by trace/` and the member or header that held it, `<match>` if the vocabulary lacks its name. Any other kept
   finding's context is `<match>`, as is that of a word of the denylist in in-band output.
-- `findings[].waived`: whether a waiver waived it. A waiver waives one finding at most.
+- `findings[].length`: of a `login` finding, the bytes of the text as the run read it, which its waiver gives.
+- `findings[].url`: of a `login` finding of a run, a mark of the text, 16 hex digits, by which a waiver says that it is no
+  login. It is a MAC under the run's key: the same text has the same mark, and without the key nobody can check a guess.
+- `findings[].waived`: whether a waiver waived it. A waiver waives one finding at most, but for that of a `login` finding, which
+  waives all of the same text.
 - `unusedWaivers` (scan): the waivers no finding used, as the waiver file gave them.
 - `unusedWaivers[].file`, `unusedWaivers[].pointer`, `unusedWaivers[].offset`, `unusedWaivers[].matcher`,
-  `unusedWaivers[].length` and `unusedWaivers[].reason`: as in the waiver file.
+  `unusedWaivers[].length`, `unusedWaivers[].url`, `unusedWaivers[].notLogin` and `unusedWaivers[].reason`: as in the waiver file.
 - `unusedWaivers[].name`: never written. A credential waiver's member name stays in the waiver file, as a pointer
   shows no name the vocabulary does not.
 - `rules` (report): the rule files the run applied, in order: `base` first, then each file named. At most 17
@@ -245,9 +267,12 @@ entries is `[]`, never `null`.
   of before v0.1.0 has none: its pseudonyms are those of scheme `1` but for some
   [identifiers of hex digits](../data-path.md#keys-and-pseudonyms), which were drawn from every letter.
 - `pseudonyms.scheme`: the way of drawing, `1`. It rises when a later release draws another pseudonym for an original.
-- `pseudonyms.keyId`: the id of the key, as an identity map's `keyId`: an HMAC-SHA256 under the key of a fixed text that no
+- `pseudonyms.keyId`: the id of the key: an HMAC-SHA256 under the key of a fixed text that no
   pseudonym is drawn from, in hex. The output does not have it, as it is the same in every report of one key. It tells nothing of a key of 32 random bytes, and whoever holds the key can make it. A run
-  given no key has the id of the one it drew and threw away: what it wrote shares it, and no other output has it.
+  given no key has the id of the one it drew and threw away: what it wrote shares it, and no other output has it. The report of a
+  [filled](../guides/fill.md) capture has the id of the first run, which says nothing of the values that were given or drawn since.
+- `unplaced` (list of strings, only where there are some): the variables of [the map](sanitize-map.md) whose place says
+  nothing of the machine, so that they have a numbered name of their kind, such as `serial1`.
 - `outputSha256` (report): the hash of the output, defined below.
 - `review` (scan): places for a person to read before sharing: what a `review` rule names, kept as it was; a value replaced
   there and nowhere else, as it is too short or a word of the capture; what the sweep left of such a word elsewhere;
@@ -275,6 +300,8 @@ entries is `[]`, never `null`.
   that came to look like a GUID. That of a GUID which only a MAC address of the capture tells of is there where it was written
   alone. Such a pseudonym has no form that tells it: one made from a MAC address has `5a` after its middle, as an original may.
   So a verify tells it from an original by this list.
+- `urls` (report): the texts of the output that look like the login of a URL and are none, as a waiver's `notLogin` said, as the
+  output has them, with names and hosts replaced. A verify passes these and no others. It is left out when there is none.
 - `kept` (sweep, scan): left out when there is none or when a finding that is no `notice` is unwaived: each distinct text that the output holds
   as it came, but for what was replaced in it, so that a person can read one page and not all of the output. It holds text of
   the output, no more: a name in it that should not be there is in the output too. Not in it are the registries and schemas,
@@ -333,7 +360,7 @@ entries is `[]`, never `null`.
   and how many of them may hold a secret: name what is known in a rule file, or waive the finding once you have searched the
   output yourself. The waiver gives that last number as its `length`, 0 where left out, and does not waive the finding of a run
   that has more. The texts that a capture holds stand with those first that have a word such as `password` or `secret` in them
-  or their field, then those with a word such as `key`, or that look like a secret, then those that may hold a serial number.
+  or their field, then those with a word such as `key`, then those that may hold a serial number.
   A file of in-band output has no such order, and its finding's number is 0.
 - `kept[].text` and `kept[].length`: the whole text, and its bytes.
 - `kept[].count`: how often it was met; with no text, how many texts are not shown.
@@ -360,7 +387,7 @@ On macOS use `shasum -a 256` for `sha256sum`.
 ## What capture verify holds to the report
 
 `roost capture verify --in DIR` reads `DIR.sanitize-report.json` when it is there, for its `report`, `rules`, `macs`,
-`guids` and `pseudonyms` alone.
+`guids`, `urls` and `pseudonyms` alone.
 
 - With no `--rules`, verify applies the files the report lists, after base, from the binary or from `--roost`'s
   `sanitizer/` directory.
@@ -404,7 +431,7 @@ The first three exit 2. The last scans and exits 0, since the scan found nothing
 ### How verify reads the report
 
 The report reader opens the file without following a link and refuses anything but a regular file. It reads at most
-1 GiB of it (`maxReport`). It decodes the `rules`, `macs`, `guids` and `pseudonyms` members and skips every other member token by
+1 GiB of it (`maxReport`). It decodes the `rules`, `macs`, `guids`, `urls` and `pseudonyms` members and skips every other member token by
 token, so a large `findings` list is never held. The list must look as a run writes it:
 
 - `base` first;

@@ -14,6 +14,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/sineferro/libhootl/redact/credential"
+	"github.com/sineferro/libhootl/redact/replace"
+	"github.com/sineferro/libhootl/redact/textpair"
 	"github.com/sineferro/roost/internal/rules"
 )
 
@@ -194,6 +196,14 @@ var blankLine = regexp.MustCompile(`\r?\n\r?\n`)
 // formShape is the form of an urlencoded body, whatever its type says: names and values with no blank in them.
 var formShape = regexp.MustCompile(`^[^\s=&<>{}"]+=[^\s&]*(?:&[^\s=&]*(?:=[^\s&]*)?)*\s*$`)
 
+// until is where the first byte of ends stands in v[i:limit], or limit.
+func until(v string, i, limit int, ends string) int {
+	if n := strings.IndexAny(v[i:limit], ends); n >= 0 {
+		return i + n
+	}
+	return limit
+}
+
 // formFields are the fields of an urlencoded form. One whose value is JSON goes whole when that holds a credential. said
 // tells that the body's type calls it a form: without it a value may stand as it is written, too.
 func (a *attrIndex) formFields(data string, said bool) []field {
@@ -202,9 +212,9 @@ func (a *attrIndex) formFields(data string, said bool) []field {
 	secret := false
 	end := len(strings.TrimRight(data, blanks))
 	for at := 0; at < end; {
-		next := until(data, at, end, "&", false)
-		written, _ := unescapedIn(data[at:min(until(data, at, next, "=", false), next)], true)
-		eq := until(data, at, next, "=", false)
+		next := until(data, at, end, "&")
+		written, _ := unescapedIn(data[at:min(until(data, at, next, "="), next)], true)
+		eq := until(data, at, next, "=")
 		if from := eq + 1; eq < next && from < next {
 			raw := data[from:next]
 			v, _ := unescapedIn(raw, true)
@@ -268,12 +278,12 @@ func textFields(data string) []field {
 		seen[f.start] = true
 	}
 	either := func(name string) bool { return credField(name) || userName(name) }
-	for _, p := range pairsIn(data, slices.Concat(pairWords, userWords), either, func(textPair) bool { return true }) {
-		f := field{name: p.name, value: p.value, start: p.start, end: p.end, size: len(p.value), loose: p.loose}
-		if !credField(p.name) {
+	for _, p := range textpair.In(data, slices.Concat(pairWords, userWords), either, func(textpair.Pair) bool { return true }) {
+		f := field{name: p.Name, value: p.Value, start: p.Start, end: p.End, size: len(p.Value), loose: p.Loose}
+		if !credField(p.Name) {
 			f.kind = fieldAccount
 		}
-		if seen[f.start] || f.kind == fieldAccount && (p.colon && !p.last || strings.HasPrefix(p.value, "/")) {
+		if seen[f.start] || f.kind == fieldAccount && (p.Colon && !p.Last || strings.HasPrefix(p.Value, "/")) {
 			continue
 		}
 		out = append(out, f)
@@ -325,22 +335,23 @@ var basicForm = regexp.MustCompile(`(?i)\b(basic)[ \t]+([a-z0-9+/]{4,}={0,2})`)
 // toldPairs are the credentials that t, a text of an answer or a string of any body, tells by a name beside them, in
 // order, with each Basic credential. A plain word after a colon is one only where its clause ends with it: before more
 // words it is prose.
-func toldPairs(t string) []textPair {
-	found := append(namedPairs(t), commandPairs(t)...)
-	if hasFold(t, "basic") {
+func toldPairs(t string) []textpair.Pair {
+	masked := func(p textpair.Pair) bool { return !holdsWritten(p.Value, 1) }
+	found := append(namedPairs(t), slices.DeleteFunc(textpair.Commands(t), masked)...)
+	if textpair.HasFold(t, "basic") {
 		for _, m := range basicForm.FindAllStringSubmatchIndex(t, -1) {
 			if _, _, ok := basicCred(t[m[0]:m[1]]); ok {
 				v := t[m[4]:m[5]]
-				found = append(found, textPair{name: t[m[2]:m[3]], value: v, first: v, start: m[4], end: m[5]})
+				found = append(found, textpair.Pair{Name: t[m[2]:m[3]], Value: v, First: v, Start: m[4], End: m[5]})
 			}
 		}
 	}
-	slices.SortStableFunc(found, func(a, b textPair) int { return a.start - b.start })
+	slices.SortStableFunc(found, func(a, b textpair.Pair) int { return a.Start - b.Start })
 	out := found[:0]
 	for _, p := range found {
-		if k := len(out) - 1; k >= 0 && p.start < out[k].end {
-			out[k].end = max(out[k].end, p.end)
-			out[k].value = t[out[k].start:out[k].end]
+		if k := len(out) - 1; k >= 0 && p.Start < out[k].End {
+			out[k].End = max(out[k].End, p.End)
+			out[k].Value = t[out[k].Start:out[k].End]
 			continue
 		}
 		out = append(out, p)
@@ -351,36 +362,57 @@ func toldPairs(t string) []textPair {
 // schemes are the words that may stand before a credential, as in pairForm.
 var schemes = map[string]bool{"basic": true, "bearer": true, "digest": true, "token": true}
 
-// hasFold says whether t holds one of words, which are lower case, whatever the case. It is much faster than an expression, and
-// every string of a run is asked.
-func hasFold(t string, words ...string) bool { return indexFold(t, words...) >= 0 }
-
-func indexFold(t string, words ...string) int {
-	for i := range len(t) {
-		for _, w := range words {
-			if lower(t[i]) == w[0] && len(t)-i >= len(w) && strings.EqualFold(t[i:i+len(w)], w) {
-				return i
-			}
-		}
+func lower(b byte) byte {
+	if b >= 'A' && b <= 'Z' {
+		return b + 'a' - 'A'
 	}
-	return -1
+	return b
 }
 
-func namedPairs(t string) []textPair {
-	if !strings.ContainsAny(t, "=:<-[(") || !hasFold(t, pairWords...) {
+var (
+	// pairWords are what every name that reads as a credential's holds one of.
+	pairWords = []string{"pass", "pw", "secret", "community", "token", "credential", "authorization", "psk", "key", "cookie"}
+	// userWords are what every name that userName takes holds one of.
+	userWords = []string{"user", "login", "account"}
+)
+
+// listForm is a text that is a list of names with their values and nothing else, none of them with a sign that could be a
+// password's or part a text in another way.
+var listForm = regexp.MustCompile(`^` + listEntry + `(?:,` + listEntry + `){2,}\s*$`)
+
+const listEntry = `[A-Za-z][\w.\-]{2,}:(?:<redacted:[0-9]+>|[^\s,"'<>()\[\]{}\\&;|]*)`
+
+func namedPairs(t string) []textpair.Pair {
+	if !strings.ContainsAny(t, "=:<-[(") || !textpair.HasFold(t, pairWords...) {
 		return nil
 	}
-	return pairsIn(t, pairWords, credMember, func(p textPair) bool {
-		v := p.first
-		if digits(v) && !secretNumber(p.name, v) || !credential.Named(credential.Member, p.name) &&
-			!endsInWord(p.name) && !secretLike(v) {
+	if strings.Count(t, ",") < 2 || !listForm.MatchString(t) {
+		return pairsIn(t)
+	}
+	var out []textpair.Pair
+	at := 0
+	for entry := range strings.SplitSeq(t, ",") { // each by itself, as a value may else run on over the next
+		for _, p := range pairsIn(entry) {
+			p.Start, p.End = p.Start+at, p.End+at
+			out = append(out, p)
+		}
+		at += len(entry) + 1
+	}
+	return out
+}
+
+func pairsIn(t string) []textpair.Pair {
+	return textpair.In(t, pairWords, credMember, func(p textpair.Pair) bool {
+		v := p.First
+		if digits(v) && !secretNumber(p.Name, v) || !credential.Named(credential.Member, p.Name) &&
+			!endsInWord(p.Name) && !secretLike(v) {
 			return false // a count, or a key's label
 		}
-		if schemes[strings.ToLower(v)] && credential.MarkedAt(strings.TrimLeft(t[p.end:], " \t")) > 0 {
+		if schemes[strings.ToLower(v)] && credential.MarkedAt(strings.TrimLeft(t[p.End:], " \t")) > 0 {
 			return false // what it says the scheme of is redacted already
 		}
 		return holdsWritten(v, 1) && !slices.Contains(noValues, strings.ToLower(v)) &&
-			(!p.colon || p.last && (!rules.Setting(v) || passWords.MatchString(p.name)) || !plainWord(v))
+			(!p.Colon || p.Last && (!rules.Setting(v) || textpair.Chosen(p.Name)) || !plainWord(v))
 	})
 }
 
@@ -388,13 +420,13 @@ func namedPairs(t string) []textPair {
 func blankPairs(t string) string { return swept{text: t}.withoutPairs().text }
 
 // redactPairs is t with the values of pairs redacted.
-func redactPairs(t string, pairs []textPair) string {
+func redactPairs(t string, pairs []textpair.Pair) string {
 	var b strings.Builder
 	last := 0
 	for _, p := range pairs {
-		b.WriteString(t[last:p.start])
-		b.WriteString(redaction(len(p.value)))
-		last = p.end
+		b.WriteString(t[last:p.Start])
+		b.WriteString(redaction(len(p.Value)))
+		last = p.End
 	}
 	if last == 0 {
 		return t
@@ -416,25 +448,26 @@ func (r swept) withoutPairs() swept {
 	return r
 }
 
-func (r swept) without(pairs []textPair) swept {
+func (r swept) without(pairs []textpair.Pair) swept {
 	gone := make([][2]int, len(pairs))
 	for i, p := range pairs {
-		gone[i] = [2]int{p.start, p.end}
+		gone[i] = [2]int{p.Start, p.End}
 	}
 	r.text = redactPairs(r.text, pairs)
 	r.redacted += len(pairs)
 	r.places = afterKeys(r.places, gone)
-	var pseudo [][2]int
+	var found []replace.Found
 	k, shift := 0, 0
-	for _, sp := range r.pseudo {
-		for ; k < len(gone) && gone[k][1] <= sp[0]; k++ {
+	for _, f := range r.found {
+		start, end := f.Place()
+		for ; k < len(gone) && gone[k][1] <= start; k++ {
 			shift += len(redaction(gone[k][1]-gone[k][0])) - (gone[k][1] - gone[k][0])
 		}
-		if k == len(gone) || sp[1] <= gone[k][0] {
-			pseudo = append(pseudo, [2]int{sp[0] + shift, sp[1] + shift})
+		if k == len(gone) || end <= gone[k][0] {
+			found = append(found, f.Moved(shift))
 		}
 	}
-	r.pseudo = pseudo
+	r.found = found
 	return r
 }
 
@@ -453,7 +486,7 @@ var baud = regexp.MustCompile(`^(?:1200|2400|4800|9600|19200|38400|57600|115200|
 // toldSerials are the serial numbers that t tells by a label before them. After a blank alone, as in prose, one has to look more
 // like one.
 func toldSerials(t string) []string {
-	if !hasFold(t, "sn", "s/n", "ser") {
+	if !textpair.HasFold(t, "sn", "s/n", "ser") {
 		return nil
 	}
 	var out []string
@@ -462,7 +495,11 @@ func toldSerials(t string) []string {
 		if m[1] == "" && strings.HasSuffix(m[0], m[2]) && alnum(m[0][len(m[0])-len(m[2])-1]) {
 			continue // one word, as a part number that starts with SN is
 		}
-		if serialLike(v) && (serialSign.MatchString(m[1]) || mixed(v) && v == strings.ToUpper(v)) {
+		least := 8
+		if len(m[0]) > 7 && strings.EqualFold(m[0][:7], "service") {
+			least = 7 // as long as such tags are
+		}
+		if serialLike(v) && (serialSign.MatchString(m[1]) || mixedFrom(v, least) && v == strings.ToUpper(v)) {
 			out = append(out, v)
 		}
 	}

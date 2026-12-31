@@ -55,6 +55,7 @@ func relogged(first, rest []string) []stubbmc.Req {
 }
 
 func TestErrorRun(t *testing.T) {
+	t.Parallel()
 	const base = 5 * time.Second
 	a, bb, cc, dd, ee, ff := lettered[0], lettered[1], lettered[2], lettered[3], lettered[4], lettered[5]
 	empty := []wire.Header{{Name: "Content-Length", Value: "0"}}

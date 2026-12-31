@@ -107,6 +107,7 @@ func linksAre(t *testing.T, d *capdir.Dir, want ...capdir.Link) {
 }
 
 func TestNeverFetched(t *testing.T) {
+	t.Parallel()
 	t.Run("T-CAP-003", func(t *testing.T) {
 		const (
 			us    = "/redfish/v1/UpdateService"
@@ -469,6 +470,7 @@ func TestNeverFetched(t *testing.T) {
 }
 
 func TestCrawl(t *testing.T) {
+	t.Parallel()
 	t.Run("T-CAP-041", func(t *testing.T) {
 		b := serveMockup(t, nil)
 		r, _ := newRun(t, b)
@@ -1050,6 +1052,7 @@ func TestCrawl(t *testing.T) {
 }
 
 func TestBodiesKept(t *testing.T) {
+	t.Parallel()
 	t.Run("T-CAP-073", func(t *testing.T) {
 		binary := make([]byte, 256)
 		for i := range binary {

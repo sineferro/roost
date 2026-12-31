@@ -22,6 +22,7 @@ type made struct {
 	staged string // a default output's staging directory
 	marked string // the marker an output carries until it is clean
 	report string // the report, reserved
+	vars   string // the map of the variables, reserved
 }
 
 // makeOutput makes the output, marked, and reserves its report. It comes last, so a refusal until now has made
@@ -36,7 +37,7 @@ func (r *runner) makeOutput(s *settings, in *input, pl *placement) (*made, error
 	if err != nil {
 		return nil, err
 	}
-	m := &made{out: dir.Path, marked: filepath.Join(dir.Path, marker.Name), report: pl.repR}
+	m := &made{out: dir.Path, marked: filepath.Join(dir.Path, marker.Name), report: pl.repR, vars: dir.Path + mapSuffix}
 	if !pl.explicit {
 		m.staged = m.out
 	}
@@ -45,6 +46,10 @@ func (r *runner) makeOutput(s *settings, in *input, pl *placement) (*made, error
 		return nil, err
 	}
 	r.undo = append(r.undo, func() { os.Remove(m.report) })
+	if err := reserve(m.vars); err != nil {
+		return nil, err
+	}
+	r.undo = append(r.undo, func() { os.Remove(m.vars) })
 	step("output", m.out)
 	if in.form != formCapture {
 		if err := marker.Create(m.out, marker.Sanitize, capdir.Format, now); err != nil {
@@ -54,9 +59,11 @@ func (r *runner) makeOutput(s *settings, in *input, pl *placement) (*made, error
 	return m, nil
 }
 
-// promote moves staged to dest, which it makes first so one that appeared since is never replaced, and the report,
-// when there is one, to repDest.
-func promote(base, staged, dest, report, repDest string) error {
+// moving is a file beside an output, which moves with it from one place to another.
+type moving struct{ from, to string }
+
+// promote moves staged to dest, which it makes first so one that appeared since is never replaced, and the files beside it.
+func promote(base, staged, dest string, beside []moving) error {
 	root, err := os.OpenRoot(base)
 	if err != nil {
 		return err
@@ -96,8 +103,11 @@ func promote(base, staged, dest, report, repDest string) error {
 		}
 		moved = append(moved, e.Name())
 	}
-	if repDest != "" {
-		if err := root.Rename(rel(report), rel(repDest)); err != nil {
+	for i, b := range beside {
+		if err := root.Rename(rel(b.from), rel(b.to)); err != nil {
+			for _, done := range beside[:i] {
+				err = errors.Join(err, root.Rename(rel(done.to), rel(done.from)))
+			}
 			return undo(err)
 		}
 	}
@@ -107,8 +117,8 @@ func promote(base, staged, dest, report, repDest string) error {
 }
 
 // unpromote moves a promoted output back from dest into staged, which promote removed or left empty, and removes dest; then the
-// report goes back from repDest to report. The output goes first, since it is what must be marked again.
-func unpromote(base, staged, dest, report, repDest string) error {
+// files beside it go back. The output goes first, since it is what must be marked again.
+func unpromote(base, staged, dest string, beside []moving) error {
 	root, err := os.OpenRoot(base)
 	if err != nil {
 		return err
@@ -135,17 +145,20 @@ func unpromote(base, staged, dest, report, repDest string) error {
 			return err
 		}
 	}
-	if err := root.Remove(rel(dest)); err != nil || repDest == "" {
+	if err := root.Remove(rel(dest)); err != nil {
 		return err
 	}
-	return root.Rename(rel(repDest), rel(report))
+	for _, b := range beside {
+		err = errors.Join(err, root.Rename(rel(b.to), rel(b.from)))
+	}
+	return err
 }
 
-// reserve makes path a new empty file, private to its owner, which the report is later written into.
+// reserve makes path a new empty file, private to its owner, which the report or the map is later written into.
 func reserve(path string) error {
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
-		return exit.Usagef("the report file exists or cannot be made")
+		return exit.Usagef("the report file or the map exists or cannot be made")
 	}
 	return f.Close()
 }

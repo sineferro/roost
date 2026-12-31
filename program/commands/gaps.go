@@ -16,7 +16,8 @@ import (
 
 var gapsExits = []exit.Row{
 	{Kind: exit.OK, Words: "the roost says all the capture shows, but for known answers"},
-	{Kind: exit.Findings, Words: "gaps were listed, or a capture that cannot be read was, among every capture"},
+	{Kind: exit.Findings, Words: "gaps were listed, or a capture that cannot be read was, among every capture; or a series\n" +
+		"differs from what it is held to"},
 	{Kind: exit.Usage, Words: "usage error: a bad flag, or a directory, capture, denylist or waivers file that is not\n" +
 		"there or cannot be used"},
 	{Kind: exit.Policy, Words: "a capture or the roost is refused"},
@@ -28,6 +29,13 @@ var gapsFlags = slices.Concat([]config.Flag{
 		"every capture of the roost by default"},
 	{Name: "json", Kind: config.Bool, Help: "print the gaps as one JSON object"},
 	{Name: "propose", Kind: config.Bool, Help: "print the YAML that would close each gap, in place of the gaps; not with --json"},
+	{Name: "series", Help: "a directory with a series.yaml and the captures that it lists: print what followed from each " +
+		"trouble of them, held to what the roost states, in place of the gaps; not with --capture"},
+	{Name: "set", Help: "the controller set that --series is held to, by its file in the roost, " +
+		"platforms/<tree>/controllers/<controller>/<level>.yaml; the only one whose hardware has its signals by default"},
+	{Name: "against", Help: "a directory with another series of the same troubles, as of a simulated BMC: hold --series to it " +
+		"in " +
+		"place of the roost; not with --set or --propose"},
 	RoostFlag,
 }, verifyFlags)
 
@@ -142,7 +150,50 @@ the entries or key work a tree's loader reads. Nor is a measure's row proposed w
 stated rows a bundle that selects the set may hold, or at a place that a capture the set's bundles start, or may start,
 does not show, but where that capture shows the relay dark and holds none of its set's paths; each is counted in one
 judged fragment of the set and class. With --propose the exit is 1 where anything is proposed or judged, and 0 where
-there is no gap.`
+there is no gap.
+
+With --series, gaps reads a series in place of the roost's captures: captures of one BMC, taken while somebody made one
+trouble after another in its machine, that its series.yaml lists with what was done before each. They need not be in the
+roost, and may be partial, but each has to be complete and sanitized, with its log entries kept and with one key for
+them all, and its report has to verify as another's does. It prints what the BMC does at rest, and for each trouble what
+came of it in every round: the sensors that followed, the log entries, and the changes of a health, a state, a power
+state, a link or a resource. What the BMC also does at rest is left out, as is what tells of a sensor that showed itself
+irregular, in some rounds only, in any of the troubles; what did not come at the same steps of every round is counted
+alone. The line "<trouble> <verdict>, rounds <n>" says "said" where something came, "silent" where a sensor followed and
+nothing was said, "unreached" where no sign shows that the BMC got it, and "void" where the series does not tell, with
+why in lines of their own. So is a trouble for which a log was first read too late to tell its old entries from new, or gave
+an entry's id to another. What is wrong with the captures at rest is told in the lines "rest why".
+
+What a series shows is held to what one controller set, and the hardware file of its tree, state: to --set, or to the only
+set whose hardware has every signal and part that the troubles name. The line "held to" names it; where there is none, that
+is said on standard error, and the exit is 0. For each trouble, {roost} works out from the values that were set which limits
+are passed, what the logs then say, and what the rows that show a health show, and prints a line for each answer, with the
+step and the place, "-" for what is of no step:
+
+  alike      the BMC and the roost say the same
+  otherwise  both say something there, and not the same
+  unheard    the roost states it, and the BMC did not say it
+  unstated   the BMC said it, and the roost does not state it
+  unheld     it cannot be held to the roost, with why where that is not the place
+  nothing    nothing came of the trouble, and the roost states nothing of it
+
+"otherwise", "unheard" and "unstated" are differences, for which the exit is 1. With --against it is held to another series
+in place of the roost, trouble by trouble, by the same lines: the series of a simulated BMC that the same steps drove, for
+one. Neither the times nor what either does at rest is compared, and a trouble that one of the two lacks is told and is no
+difference.
+
+With --series and --propose, gaps prints the YAML that would have the roost state what the series shows, in the form that
+--propose gives any other: limits with their number and hysteresis, the rules of a part's health, the rows that show them,
+and the log's entries, with the reading and the limit in their texts as placeholders. A judgement gives the readings between
+which a limit was passed and was over; of the hysteresis they allow, the least is given. The words of DMTF's that stand in
+for a firmware's are taken out where the series tells what the firmware says there, or that it says nothing. The fragments
+of a trouble go together, and each trouble reads the roost as those before it would leave it. Nothing is proposed for a
+trouble that is void, or that did not reach the BMC.
+
+The BMC's own IPMI log and its event stream are in no capture and are not looked at. The lines hold no text of an entry,
+but do hold the paths and names of what followed or changed, and a state as Redfish words it, or "other" for one in
+words of its own. With --json and --propose the texts are there, numbers named where they can be: that output is as private
+as the captures.`
 
 // gapsUnstarted is what the help says besides where no node can be modelled.
 const gapsUnstarted = `
@@ -175,18 +226,31 @@ func Gaps(starts characterize.Starter) cli.Tool {
 			if err != nil {
 				return err
 			}
-			if req.Waivers != "" && req.Capture == "" {
+			if req.Waivers != "" && req.Capture == "" && set["series"] == "" {
 				return exit.Usagef("--waivers are one capture's: give --capture, or keep each capture's in the roost's waivers/")
+			}
+			if set["series"] != "" && req.Capture != "" {
+				return exit.Usagef("--series is read alone: not with --capture")
+			}
+			if set["series"] == "" && (set["set"] != "" || set["against"] != "") {
+				return exit.Usagef("--set and --against are of a series: give --series")
+			}
+			if set["against"] != "" && (set["set"] != "" || set["propose"] == "true") {
+				return exit.Usagef("--against holds a series to another, not to the roost: not with --set or --propose")
+			}
+			if set["propose"] == "true" && set["json"] == "true" {
+				return exit.Usagef("--propose prints YAML, not JSON")
 			}
 			from := bases{}
 			req.Verified = from.add
 			defer func() { from.tell(env.Stderr, env.Program.Words("{roost} gaps")) }()
+			req.Starts = starts
+			if set["series"] != "" {
+				return series(env, req, set)
+			}
 			if set["propose"] == "true" {
-				if set["json"] == "true" {
-					return exit.Usagef("--propose prints YAML, not JSON")
-				}
-				req.Starts = starts
-				return propose(env, req)
+				all, err := characterize.Propose(req)
+				return propose(env, all, err)
 			}
 			all, err := characterize.Find(req)
 			if err != nil {
@@ -227,9 +291,50 @@ func Gaps(starts characterize.Starter) cli.Tool {
 		}}
 }
 
-// propose prints the fragments that would close the gaps of the request's captures, and is a finding where it prints any.
-func propose(env config.Env, req characterize.Request) error {
-	all, err := characterize.Propose(req)
+// series prints what the captures of a series show, held to the roost or to another series, or what it has the roost state. It is
+// a
+// finding where anything is said otherwise than it is held to.
+func series(env config.Env, req characterize.Request, set map[string]string) error {
+	r, err := characterize.Series(req, set["series"])
+	if err != nil {
+		return aidExit(err)
+	}
+	if set["propose"] == "true" {
+		all, err := r.Propose(req, set["set"])
+		return propose(env, all, err)
+	}
+	if set["against"] != "" {
+		other, err := characterize.Series(req, set["against"])
+		if err != nil {
+			return aidExit(err)
+		}
+		r = r.Against(other)
+	} else if r, err = r.HeldTo(req, set["set"]); err != nil {
+		return aidExit(err)
+	}
+	if r.To == "" && len(r.Troubles) > 0 {
+		fmt.Fprint(env.Stderr, env.Program.Words("{roost} gaps: held to nothing: no set of the roost has the signals and parts "+
+			"of the "+
+			"series, or more than one has: name it with --set\n"))
+	}
+	out := cli.NewOutput(env.Stdout)
+	if set["json"] == "true" {
+		data, err := json.Marshal(r)
+		if err != nil {
+			return &exit.Error{Kind: exit.Internal}
+		}
+		fmt.Fprintf(out, "%s\n", data)
+	} else {
+		fmt.Fprint(out, characterize.SeriesText(r.Result))
+	}
+	if n := r.Differences(); n > 0 {
+		return out.Or(&exit.Error{Kind: exit.Findings, Err: fmt.Errorf("%d differences", n)})
+	}
+	return out.Or(nil)
+}
+
+// propose prints the fragments of all, and is a finding where it prints any.
+func propose(env config.Env, all []characterize.Proposals, err error) error {
 	if err != nil {
 		return aidExit(err)
 	}

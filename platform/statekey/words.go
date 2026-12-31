@@ -26,7 +26,7 @@ var (
 
 // wordsAt are the words a key's values are mapped through, nil where the surface spells the machine's text itself:
 // a power region but the node's, a boot request's enablement, a boot progress, whose other words pass through, and a
-// part's health, shown or kept.
+// health.
 func wordsAt(k Key) []word {
 	if k.Class() != RegionKey {
 		return nil
@@ -38,10 +38,15 @@ func wordsAt(k Key) []word {
 		return enablementWords
 	case k.Name() == BootProgress:
 		return progressWords
-	case k.Name() == HealthRegion || k.Name() == KeptHealth:
+	case isHealth(k.Name()):
 		return healthWords
 	}
 	return nil
+}
+
+// isHealth says whether a region holds one of Healths.
+func isHealth(region string) bool {
+	return region == HealthRegion || region == KeptHealth || region == Condition || region == HealthRollup
 }
 
 // Rendered is the text a Redfish surface shows for w, the machine's text at k.
@@ -89,7 +94,7 @@ func States(k Key) []string {
 		return PowerStates
 	case p.Name == BootEnabled:
 		return Enablements
-	case p.Name == HealthRegion || p.Name == KeptHealth:
+	case isHealth(p.Name):
 		return Healths
 	}
 	return nil

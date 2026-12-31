@@ -105,6 +105,11 @@ func (s *state) do(ctx context.Context, c call) (reply, *stop) {
 			return reply{}, st
 		}
 	}
+	if c.method == "POST" {
+		if st := s.aboutToLogin(); st != nil {
+			return reply{}, st
+		}
+	}
 	x := &exchange{c: c}
 	err := s.send(ctx, x)
 	if s.held.on {
@@ -350,6 +355,16 @@ func (s *state) aboutToProbe(id capdir.ProbeID) *stop {
 	return s.writeErr
 }
 
+// aboutToLogin records in the journal that a login is about to be sent, before it is: a kill between the BMC's taking it and
+// its line would leave a session that nothing tells of.
+func (s *state) aboutToLogin() *stop {
+	if s.writeErr == nil {
+		s.j.UnnamedLogins++
+		s.save("login")
+	}
+	return s.writeErr
+}
+
 // told are the errors the run's decisions tell apart, by the fixed words a line carries for each, which
 // a resume reads back. Any other error is a failure the decisions take alike.
 var told = []struct {
@@ -488,17 +503,18 @@ func (s *state) get(ctx context.Context, c call) (reply, *stop) {
 
 // attempt sends c once, logging in again on a 401 to credentials as the window allows. A 401 the session outlives, or
 // that comes again straight after a login the BMC took, is the resource's own answer; one that goes with a 401 to what
-// the run has read before ends it, as does one under Basic auth before anything was read. With a stop it returns the
-// last reply sent.
+// the run has read before ends it, as does one under Basic auth before anything was read; but a session that has served
+// since its login was dropped, not refused, so a resume may go on. With a stop it returns the last reply sent.
 func (s *state) attempt(ctx context.Context, c call) (reply, *stop) {
 	rep, st := s.do(ctx, c)
-	if st != nil || !c.creds || c.witness || rep.resp == nil {
+	if st != nil || !c.creds || rep.resp == nil {
 		return rep, st
 	}
-	if rep.resp.Status != http.StatusUnauthorized {
-		if s.witness == "" && rep.err == nil && rep.resp.Status/100 == 2 && !loginless(c.target) {
-			s.witness = c.target
-		}
+	if opens(c, rep) {
+		s.served = true
+		s.witness = cmp.Or(s.witness, c.target)
+	}
+	if c.witness || rep.resp.Status != http.StatusUnauthorized {
 		return rep, nil
 	}
 	stands := false
@@ -508,8 +524,11 @@ func (s *state) attempt(ctx context.Context, c call) (reply, *stop) {
 		}
 	}
 	if !stands {
-		if s.r.Auth.Basic || s.inWindow() {
+		switch {
+		case s.r.Auth.Basic, s.inWindow() && !s.served:
 			return rep, stopped(capdir.StopAuth)
+		case s.inWindow():
+			return rep, stopped(capdir.StopSessionDropped)
 		}
 		if st := s.relogin(ctx); st != nil {
 			return rep, st
@@ -524,6 +543,7 @@ func (s *state) attempt(ctx context.Context, c call) (reply, *stop) {
 		case st != nil:
 			return again, st
 		case again.resp == nil || again.resp.Status != http.StatusUnauthorized:
+			s.served = s.served || opens(c, again)
 			return again, nil
 		}
 		rep = again
@@ -554,6 +574,11 @@ func (s *state) stands(ctx context.Context, target string) (bool, *stop) {
 	}
 	rep, st := s.get(ctx, call{phase: capdir.PhaseHealth, target: s.witness, witness: true})
 	return rep.resp == nil || rep.resp.Status != http.StatusUnauthorized, st
+}
+
+// opens says whether rep, the answer to c, is a resource that the run's credentials opened.
+func opens(c call, rep reply) bool {
+	return rep.err == nil && rep.resp != nil && rep.resp.Status/100 == 2 && !loginless(c.target)
 }
 
 // loginless says whether target is one of those the Redfish standard has a BMC answer without a login, so that its answer

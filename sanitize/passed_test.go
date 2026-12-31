@@ -81,7 +81,7 @@ func TestPassingBounds(t *testing.T) {
 	}
 }
 
-// What looks like a credential comes first and what may be a serial number next, though the bounds were full when it came.
+// What is called a credential comes first and what may be a serial number next, though the bounds were full when it came.
 func TestPassingShowsTheSuspiciousFirst(t *testing.T) {
 	p := newPassing()
 	for i := range maxPassedOf + 5 {
@@ -89,13 +89,13 @@ func TestPassingShowsTheSuspiciousFirst(t *testing.T) {
 	}
 	p.tell("bodies/1.json", "Message", "Rvdrive RVB2K9Q7741 went")
 	p.tell("bodies/1.json", "Message", "the password is rvsesame")
-	p.tell("bodies/1.json", "Message", "rv-Pass!word")
+	p.tell("bodies/1.json", "Message", "login token rvsesame")
 	list, all := p.kept()
 	var got []string
 	for _, k := range list[:4] {
 		got = append(got, k.Text)
 	}
-	want := []string{"the password is rvsesame", "rv-Pass!word", "Rvdrive RVB2K9Q7741 went", "Rvfan 0 went"}
+	want := []string{"the password is rvsesame", "login token rvsesame", "Rvdrive RVB2K9Q7741 went", "Rvfan 0 went"}
 	if !slices.Equal(got, want) {
 		t.Errorf("the first are %q, want %q", got, want)
 	}
@@ -104,14 +104,14 @@ func TestPassingShowsTheSuspiciousFirst(t *testing.T) {
 	}
 }
 
-// How much a text looks like a secret is told by its words and by its field's name.
+// How much a text looks like a secret is told by its words and by its field's name, and never guessed from its characters.
 func TestSuspicionOf(t *testing.T) {
 	for _, c := range []struct {
 		field, text string
 		want        suspicion
 	}{
 		{"Message", "the password is rvsesame", outright}, {"SnmpCommunity", "rvhall seven", outright},
-		{"Message", "login token rvsesame", likely}, {"KeyHint", "rvhall seven", likely}, {"Message", "rv-Pass!word", likely},
+		{"Message", "login token rvsesame", likely}, {"KeyHint", "rvhall seven", likely}, {"Message", "rv-Sesame!word", plain},
 		{"Message", "Rvdrive RVB2K9Q7741 went", numbers}, {"Message", "Rvfan went", plain},
 	} {
 		if got := suspicionOf(c.field, c.text); got != c.want {
@@ -158,7 +158,7 @@ func TestHeaderOriginals(t *testing.T) {
 		{"X-Backend-Hostname", "rvback", []identity.Original{host("rvback")}},
 		{"Server", "rvhttpd/2.1", nil}, {"Location", "rvplace", nil}, {"Date", "Thu, 01 Jan 2026 00:00:00 GMT", nil},
 	} {
-		if got := headerOriginals(set, c.name, c.value); !slices.Equal(got, c.want) {
+		if got := (*logins)(nil).headerOriginals(set, c.name, c.value); !slices.Equal(got, c.want) {
 			t.Errorf("%s: %s names %+v, want %+v", c.name, c.value, got, c.want)
 		}
 	}
@@ -199,7 +199,7 @@ func TestLabelOriginals(t *testing.T) {
 		{"namespace", "default", ""}, {"", "the serial RVB0001X", ""},
 	} {
 		got := ""
-		for _, o := range labelOriginals(base, c.label, c.value) {
+		for _, o := range (*logins)(nil).labelOriginals(base, c.label, c.value) {
 			got += string(o.Class) + " " + o.Value
 		}
 		if got != c.want {

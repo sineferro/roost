@@ -9,8 +9,8 @@ import (
 	"github.com/sineferro/roost/internal/trace"
 )
 
-// maxQueueBytes bounds the heads of the lines waiting for the writer, which a hostile peer could make large.
-const maxQueueBytes = 64 << 20
+// maxQueueBytes bounds the heads of the lines waiting for the writer, which a hostile peer could make large. Only tests lower it.
+var maxQueueBytes int64 = 64 << 20
 
 // item is one record waiting for the writer. A line's place is taken when its request completes, and the line
 // is put in it once its bodies are on the disk, so lines keep the order of completion.

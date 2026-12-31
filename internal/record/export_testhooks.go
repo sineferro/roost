@@ -19,3 +19,10 @@ func LimitConns(n int) func() {
 	maxConns = n
 	return func() { maxConns = was }
 }
+
+// LimitQueueBytes sets the bytes of lines that a run's queue holds, and returns what puts them back.
+func LimitQueueBytes(n int64) func() {
+	was := maxQueueBytes
+	maxQueueBytes = n
+	return func() { maxQueueBytes = was }
+}

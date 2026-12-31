@@ -374,12 +374,40 @@ func TestShut(t *testing.T) {
 	for name, edit := range map[string][2]string{
 		"a pointer the body lacks":   {"pointer: /Power/0/State", "pointer: /Power/1/State"},
 		"an index that is no number": {"pointer: /Power/0/State", "pointer: /Power/x/State"},
-		"a pointer that is none":     {"pointer: /Power/0/State", "pointer: Power"},
-		"an edit of a text":          {"path: /redfish/v1/Thing, pointer", "path: /redfish/v1/$metadata, pointer"},
 	} {
 		if err := treeOf(t, strings.Replace(machine, edit[0], edit[1], 1)).Shut(nil); err == nil {
 			t.Errorf("%s: the host went off", name)
 		}
+	}
+	// What a file's own check refuses, a machine made in memory may have.
+	for name, edit := range map[string]machinefile.Edit{
+		"no pointer":             {Path: "/redfish/v1/Thing", Value: "Off"},
+		"a pointer that is none": {Path: "/redfish/v1/Thing", Pointer: "Power", Value: "Off"},
+		"an edit of a text":      {Path: "/redfish/v1/$metadata", Pointer: "/Power", Value: "Off"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			defer func() {
+				if r := recover(); r != nil {
+					t.Errorf("Shut panicked: %v", r)
+				}
+			}()
+			m, err := machinefile.Read([]byte(machine))
+			if err != nil {
+				t.Fatal(err)
+			}
+			x, err := m.Expand(nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			x.Edits = []machinefile.Edit{edit}
+			tree, err := build.New(x)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := tree.Shut(nil); err == nil {
+				t.Error("the host went off")
+			}
+		})
 	}
 	before, rest, _ := strings.Cut(machine, "hostOff:\n")
 	_, after, _ := strings.Cut(rest, "failures:\n")

@@ -110,7 +110,7 @@ func heldLineNextAnswer(t *testing.T) {
 // heldBodiesBounded runs many exchanges, on one kept connection, through a run whose body writes the disk
 // holds: what the run keeps for them is bounded by its queue, not by how many there are.
 func heldBodiesBounded(t *testing.T) {
-	pads := make([]wire.Header, 15)
+	pads := make([]wire.Header, 4)
 	for i := range pads {
 		pads[i] = wire.Header{Name: fmt.Sprintf("X-Pad-%d", i), Value: strings.Repeat("p", 60<<10)}
 	}
@@ -122,13 +122,14 @@ func heldBodiesBounded(t *testing.T) {
 		maxHeap uint64
 	}{
 		{"small answers", 16, 300, "/redfish/v1/", 8 << 20},
-		// Each answer's head is 900 KiB: the queue's lines alone hold 16 of them. The sends hold about twice the
-		// ceiling, and cost 900 KiB each under the race detector, so no more are sent than show it.
-		{"answers with large heads", 16, 100, "/redfish/v1/Padded", 48 << 20},
-		// With places for every exchange, the queue's 64 MiB of lines bounds what is kept.
-		{"answers with large heads and the default queue", 0, 160, "/redfish/v1/Padded", 96 << 20},
+		// Each answer's head is 240 KiB: the queue's lines alone hold 16 of them. The sends hold about twice the
+		// ceiling, and cost 240 KiB each under the race detector, so no more are sent than show it.
+		{"answers with large heads", 16, 100, "/redfish/v1/Padded", 12 << 20},
+		// With places for every exchange, the bytes of the queue's lines bound what is kept.
+		{"answers with large heads and the default queue", 0, 160, "/redfish/v1/Padded", 24 << 20},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			t.Cleanup(record.LimitQueueBytes(16 << 20)) // what a queue of 64 MiB is to heads of 900 KiB
 			hold := onHoldWrites(t, "bodies/")
 			r := newRig(t, script(answer("GET", "/redfish/v1/Padded", 200, `{"x":1}`, pads...)),
 				func(p *record.Proxy) { p.Queue = c.queue })

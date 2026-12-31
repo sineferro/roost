@@ -34,6 +34,7 @@ func skewIs(t *testing.T, out string, want *capdir.Skew) {
 }
 
 func TestClockSkew(t *testing.T) {
+	t.Parallel()
 	const root = "/redfish/v1/"
 	imf := func(at time.Time) string { return at.UTC().Format(http.TimeFormat) }
 

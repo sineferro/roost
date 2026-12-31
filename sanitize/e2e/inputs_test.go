@@ -187,8 +187,7 @@ func TestInputs(t *testing.T) {
 		t.Parallel()
 		ipmi, im := ipmiBuild(t)
 		capture, cm := slimBuild(t)
-		mapDir := filepath.Join(t.TempDir(), "map")
-		redfish, _ := sanitized(t, capture, testKey, "--keep-logs", "--emit-map", mapDir)
+		redfish, _ := sanitized(t, capture, testKey, "--keep-logs")
 		din, dout := openCapture(t, capture), openCapture(t, redfish)
 		_, serial := pair(t, cm, din, dout, plantedSerial, "/SerialNumber")
 		_, mac := pair(t, cm, din, dout, "02:00:00:A1:B2:C3", "/MACAddress")
@@ -232,8 +231,8 @@ func TestInputs(t *testing.T) {
 			}
 		})
 
-		t.Run("with the Redfish run's map, no planted value is left", func(t *testing.T) {
-			out, r := sanitized(t, ipmi, testKey, "--map-in", mapDir)
+		t.Run("beside a trace that tells the user and the session, no planted value is left", func(t *testing.T) {
+			out, r := sanitized(t, ipmi, testKey, toldForIPMI(t)...)
 			left := leftText(t, out, defaultReport(out))
 			left["(stdout)"], left["(stderr)"] = []byte(r.stdout), []byte(r.stderr)
 			if hits := found(t, im, left); len(hits) > 0 {
@@ -244,11 +243,20 @@ func TestInputs(t *testing.T) {
 			}
 		})
 
-		ipmiRules(t, ipmi, mapDir)
+		ipmiRules(t, ipmi)
 		ipmiClassed(t)
 	})
 
 	t.Run("T-SAN-257", removedInputs)
+}
+
+// toldForIPMI are the flags of a trace that tells the planted user and session, which the dumps hold where no rule finds them.
+func toldForIPMI(t *testing.T) []string {
+	t.Helper()
+	l := get("/redfish/v1/SessionService/Sessions/PLANTEDSESSION01", 200, jsonType,
+		`{"@odata.type": "#Session.v1_7_0.Session", "Id": "PLANTEDSESSION01", "UserName": "planted-operator"}`)
+	return []string{"--trace", handTrace(t, handHost, []handLine{l}, "", nil),
+		"--trace-out", filepath.Join(t.TempDir(), partTrace)}
 }
 
 // ipmiDir is an IPMI directory holding the dumps given, by file name.
@@ -329,50 +337,8 @@ func ipmiClassed(t *testing.T) {
 		})
 }
 
-// mapChecks holds a carried map refused when its lines are no collection's or its pseudonyms not this run's draw,
-// and read when they are.
-func mapChecks(t *testing.T) {
-	t.Run("a map line no collection makes, or a pseudonym another draw made, is refused; this run's is read", func(t *testing.T) {
-		in := small(t, nil, jsonAt(sys, `{"MACAddress": "0E:11:22:33:44:e1", "SerialNumber": "RVSER23001",`+
-			` "AssetTag": 778899001}`))
-		a := filepath.Join(t.TempDir(), "a")
-		sanitized(t, in, testKey, "--replace-oui", "--emit-map", a)
-		if _, r := sanitized(t, in, testKey, "--replace-oui", "--map-in", a); r.code != 0 {
-			t.Errorf("the map with its own options: exit %d, want 0", r.code)
-		}
-		refuse := func(what, mapDir string, extra ...string) {
-			t.Helper()
-			out := filepath.Join(t.TempDir(), "out")
-			r := runSanitize(t, append([]string{"--in", in, "--out", out, "--key", keyFile(t, testKey), "--map-in", mapDir},
-				extra...)...)
-			if r.code != 2 || !absent(t, out) {
-				t.Errorf("%s: exit %d, output written %v; want 2 and nothing written", what, r.code, !absent(t, out))
-			}
-		}
-		refuse("the map read without its --replace-oui", a)
-		line := func(l string) func(head, rest []byte) []byte {
-			return func(head, rest []byte) []byte { return append(append(head, '\n'), l+"\n"...) }
-		}
-		for what, l := range map[string]string{
-			"a pseudonym edited":      `{"class":"serial","original":"RVSER23001","pseudonym":"TOTALLYDIFFERENT"}`,
-			"a placeholder original":  `{"class":"name","original":"redfish","pseudonym":"host-00000001"}`,
-			"an address that is none": `{"class":"ip","original":"not-an-ip","pseudonym":"192.0.2.1"}`,
-			"a MAC that is none":      `{"class":"mac","original":"zz","pseudonym":"02:00:00:5a:00:01"}`,
-			"a UUID that is none":     `{"class":"uuid","original":"nope","pseudonym":"5a5a5a5a-0000-4000-8000-000000000001"}`,
-			"one original twice": `{"class":"serial","original":"RVSER23001","pseudonym":"X"}` + "\n" +
-				`{"class":"serial","original":"RVSER23001","pseudonym":"X"}`,
-			"a number with a prefix": `{"class":"serial","original":"12345e5","pseudonym":"4e5","prefix":"12345e",` +
-				`"number":true}`,
-			"a number that is none":         `{"class":"serial","original":"12x","pseudonym":"34","number":true}`,
-			"a number of a class not drawn": `{"class":"mac","original":"12","pseudonym":"34","number":true}`,
-		} {
-			refuse(what, mapVariant(t, a, line(l)), "--replace-oui")
-		}
-	})
-}
-
 // outputPaths holds the checks on where an output may go: a default output or staging area inside the input refused,
-// a refused run's map parents removed, a report at the destination refused.
+// a report at the destination refused.
 func outputPaths(t *testing.T) {
 	key := keyFile(t, testKey)
 	t.Run("a default output or staging area inside the input is refused before anything is written", func(t *testing.T) {
@@ -429,24 +395,7 @@ func outputPaths(t *testing.T) {
 			t.Error("the explicit output was not made")
 		}
 	})
-	t.Run("a refused run removes its map, keeps the empty parents; a report at the destination is refused", func(t *testing.T) {
-		base := outsideTrees(t)
-		bad := small(t, nil, jsonAt("/redfish/v1", `{}`))
-		writtenFile(t, filepath.Join(bad, "requests.jsonl"), []byte("not a line\n"))
-		maps := filepath.Join(base, "maps")
-		if r := runSanitize(t, "--in", bad, "--out", filepath.Join(base, "o"), "--key", key, "--emit-map",
-			filepath.Join(maps, "a", "b", "map")); r.code != 2 || !absent(t, filepath.Join(maps, "a", "b", "map")) ||
-			len(entries(t, filepath.Join(maps, "a", "b"))) != 0 {
-			t.Errorf("exit %d; want 2, the map gone and its parents empty", r.code)
-		}
-		kept := filepath.Join(base, "kept")
-		if err := os.Mkdir(kept, 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if r := runSanitize(t, "--in", bad, "--out", filepath.Join(base, "o"), "--key", key, "--emit-map",
-			filepath.Join(kept, "map")); r.code != 2 || absent(t, kept) {
-			t.Errorf("exit %d; want 2 and the directory that was there kept", r.code)
-		}
+	t.Run("a report at the destination is refused", func(t *testing.T) {
 		repo := aRoost(t)
 		if err := os.MkdirAll(filepath.Join(repo, "captures", "sanitized"), 0o700); err != nil {
 			t.Fatal(err)

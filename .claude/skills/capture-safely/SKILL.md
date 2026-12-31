@@ -20,8 +20,7 @@ the capture was taken. The full guide is `docs/guides/capture.md`; the exit code
 - **Raw only when asked.** Use `--raw` only when the user explicitly asks for an unsanitized capture. Never add it to
   make a refusal go away.
 - **Never read raw data.** Do not read, list, grep, copy or upload a raw capture, a staged output, a directory holding
-  an `UNSANITIZED` marker, an identity map (`--emit-map` output) or the key file. Describe a problem by file, JSON
-  pointer, class and length, never by value.
+  an `UNSANITIZED` marker or the key file. Describe a problem by file, JSON pointer, class and length, never by value.
 - **Never commit a capture,** raw or sanitized, and never move one into a git work tree's tracked files. Sanitized
   data is shared only after its owner approves it.
 - **Credentials stay in the environment.** The BMC's user and password come from `ROOST_USER` and `ROOST_PASSWORD`,
@@ -58,12 +57,12 @@ the capture was taken. The full guide is `docs/guides/capture.md`; the exit code
    - **3**: the BMC was unreachable, or its certificate was not trusted or not the pinned one. The run logs the
      certificate's `leafSha256`: give it to the user to check against the BMC, and pin it only once they confirm.
      Never pass `--insecure`, nor drop `--tls-fingerprint` to get past a mismatch, without the user's say.
-   - **10**: the run stopped partway (a cap, a signal, the BMC's load). Nothing was sanitized. Resume it with
-     `--resume <raw dir> --target <the same target>`, `--key <key>` again if the first run had one, and a raised
+   - **10**: the run stopped partway (a cap, a signal, the BMC's load, a session it dropped). Nothing was sanitized. Resume it
+     with `--resume <raw dir> --target <the same target>`, `--key <key>` again if the first run had one, and a raised
      cap if a cap stopped it.
    - **11**: the credentials were refused. Do not retry in a loop; tell the user.
-   - **12**: the logout failed, so a session may be left on the BMC. Tell the user; the capture is sanitized all the
-     same.
+   - **12**: the logout failed, so a session may be left on the BMC. Tell the user, with the hint that the log
+     gives; the capture is sanitized all the same.
    - **13**: sanitizing did not finish. Run `roost capture sanitize --in <raw dir> [--key <key>] --roost <roost>`,
      adding `--rules` with the family's rule files and any the run named.
    - **4 or 5**: stop and tell the user.

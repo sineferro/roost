@@ -633,7 +633,8 @@ func TestEmulation(t *testing.T) {
 			}
 			if !ok || r.Machine.Type != "catalina-bmc" || len(r.Links) != 1 || r.Links[0].To != "hmc" ||
 				r.Lines["power-out"].Pin != "gpioS2" || r.PostCodes || r.Clock != nil ||
-				!slices.ContainsFunc(r.I2C, chip) || muxed(r) != 3 {
+				!slices.ContainsFunc(r.I2C, chip) || muxed(r) != 3 || len(r.ADC) != 2 ||
+				len(r.ADC[0].Channels) != 8 || *r.ADC[1].Reference != 2.5 {
 				t.Fatalf("For(STD-1.0.2) = %+v, %v, want the catalina recipe", r, ok)
 			}
 		})

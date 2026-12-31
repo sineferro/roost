@@ -3,11 +3,13 @@
 package sanitize
 
 import (
-	"net/url"
+	"cmp"
 	"slices"
 	"strings"
 
 	"github.com/sineferro/libhootl/encoding/jsondoc"
+	"github.com/sineferro/libhootl/redact/replace"
+	"github.com/sineferro/libhootl/redact/texturl"
 	"github.com/sineferro/roost/identity"
 )
 
@@ -147,12 +149,6 @@ func (s *sweeper) protected(t string, g *segments, i, j int) bool {
 	return false
 }
 
-// stays says whether the match of pattern pat at [i, j) of t is a word kept where it stands: t whole, or a whole
-// segment of the path of a URL or a pointer.
-func (s *sweeper) stays(t string, i, j, pat int) bool {
-	return s.pats[pat].whole && (i == 0 && j == len(t) || pathSegment(t, i, j))
-}
-
 // urlBytes are the bytes that may stand in a URL.
 const urlBytes = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~:/?#[]@!$&'()*+,;=%"
 
@@ -187,19 +183,6 @@ func (v view) at(i int) int {
 	return int(v.off[i])
 }
 
-// written is r, which stands at i of v in place of a text as long, each character that stays as in has it, escape and all.
-func (v view) written(in string, i int, r string) string {
-	var b strings.Builder
-	for k := range len(r) {
-		if v.text[i+k] == r[k] {
-			b.WriteString(in[v.at(i+k):v.at(i+k+1)])
-		} else {
-			b.WriteByte(r[k])
-		}
-	}
-	return b.String()
-}
-
 // unescapedView is t with its escapes decoded, twice over for an escape escaped again.
 func unescapedView(t string) view {
 	once, off1 := unescaped(t)
@@ -217,51 +200,75 @@ func unescapedView(t string) view {
 	return view{twice, off}
 }
 
-// escapedAs is r escaped as the text it replaces, written was, was escaped: once or twice, by path or query.
-func escapedAs(r, written, found string, query bool) string {
-	esc := url.PathEscape
-	if query {
-		esc = url.QueryEscape
+// loginsIn are the credentials and query values of each URL in t, what may be a login unless it is known to be none, and a host
+// that is a word, with its pseudonym. What it gives besides are the doubts, and whether one is a word. A value already redacted
+// is never read again, as < ends a URL.
+func (s *sweeper) loginsIn(t string) ([]replace.Match, swept) {
+	if !holdsURL(t) { // most texts, for which nothing is to be allocated
+		return nil, swept{}
 	}
-	if written == found {
-		return r
-	}
-	if once, _ := unescapedIn(written, query); once == found {
-		return esc(r)
-	}
-	return esc(esc(r))
+	return s.loginsOf(t)
 }
 
-// inURLs is t with the credentials and query values of each URL in it redacted, and a host that is a word replaced
-// by its pseudonym; word says one was a word, and n counts the values redacted. A value already redacted is never
-// read again, as < ends a URL.
-func (s *sweeper) inURLs(t string) (out string, pseudo [][2]int, word bool, n int) {
+func (s *sweeper) loginsOf(t string) (found []replace.Match, r swept) {
+	if s.logins != nil && len(s.logins.none) > 0 {
+		// Those known to be none are told of all the same, so that the waiver finds what it is for.
+		for p := range texturl.In(t) {
+			if p.Kind == texturl.Unclear && s.logins.known(t[p.Start:p.End]) {
+				r.doubts = append(r.doubts, s.doubtOf(t, p))
+			}
+		}
+	}
+	for p := range s.logins.urlParts(t) {
+		m := replace.Match{Start: p.Start, End: p.End, Kind: replace.KindLogin}
+		switch p.Kind {
+		case texturl.Host:
+			o, ok := hostOriginal(t[p.Start:p.End])
+			if m.Now = s.words[o]; !ok || m.Now == "" {
+				continue
+			}
+			m.Kind, r.word = string(o.Class), true
+		case texturl.Unclear:
+			r.redacted++
+			r.doubts = append(r.doubts, s.doubtOf(t, p))
+		case texturl.User, texturl.Password, texturl.Value:
+			d := p.Value(t)
+			m.Now = redaction(len(d))
+			r.redacted++
+			r.word = r.word || s.names.word != nil && s.names.word(identity.Original{Class: identity.Account, Value: d})
+		default:
+			continue
+		}
+		found = append(found, m)
+	}
+	return found, r
+}
+
+// rewritten is t with each of found, which are in order, in its place.
+func rewritten(t string, found []replace.Match) string {
 	var b strings.Builder
 	last := 0
-	_ = urlParts(t, func(p urlPart) error {
-		text, repl := t[p.at:p.end], ""
-		if p.kind == partHost {
-			o, ok := hostOriginal(text)
-			if r, isWord := s.words[o]; ok && isWord {
-				repl, word = r, true
-			}
-		} else {
-			d := partValue(text, p.kind)
-			repl = redaction(len(d))
-			n++
-			word = word || s.names.word != nil && s.names.word(identity.Original{Class: identity.Account, Value: d})
+	for _, m := range found {
+		if m.Start >= last {
+			b.WriteString(t[last:m.Start])
+			b.WriteString(cmp.Or(m.Now, redaction(m.End-m.Start)))
+			last = m.End
 		}
-		if repl != "" {
-			b.WriteString(t[last:p.at])
-			pseudo = append(pseudo, [2]int{b.Len(), b.Len() + len(repl)})
-			b.WriteString(repl)
-			last = p.end
-		}
-		return nil
-	})
-	if last == 0 {
-		return t, nil, word, 0
 	}
-	b.WriteString(t[last:])
-	return b.String(), pseudo, word, n
+	return b.String() + t[last:]
+}
+
+// inURLs is t with what loginsIn finds redacted, and nothing else.
+func (s *sweeper) inURLs(t string) swept {
+	found, r := s.loginsIn(t)
+	r.text = rewritten(t, found)
+	return r
+}
+
+func (s *sweeper) doubtOf(t string, p texturl.Part) doubt {
+	d := doubt{at: p.Start, length: p.End - p.Start}
+	if s.logins != nil {
+		d.mark = s.logins.mark(t[p.Start:p.End])
+	}
+	return d
 }

@@ -27,6 +27,10 @@ A key is at most 4096 bytes. In a form, what stands in `<` and `>` is to be fill
 | `q:<signal>` | a quantity: the reading of a signal, or [a number of a part](#the-numbers-of-a-part) | `q:card1.temp0` |
 | `i:<signal>` | the value that a signal was given from outside the machine; there once one was | `i:shelf.output` |
 | `f:<part>.<fault>` | [a fault](#faults); there while it stands | `f:card1.absent` |
+| `l:<signal>.<limit>` | [a limit](#limits) that the signal's reading passed; there while it is past it | `l:card1.temp0.upper-critical` |
+| `m:<signal>.<limit>` | the metal's own number of [a limit](#limits) whose threshold was changed; there while the two differ | `m:card1.temp0.upper-critical` |
+| `a:<alarm>` | [an alarm](#alarms) that an operator set, changed or turned off; there while it differs from the machine's own | `a:gpu-hot` |
+| `a:<alarm>:<key>` | an alarm that stands, by the key that it waits for; there while it does | `a:gpu-hot:l:card1.temp0.upper-critical` |
 | `<owner>.<region>` | [a region](#regions) of the machine, a computer or a part, or an item of a computer's boot request | `host.power` |
 | `<part>.<firmware>.active` | [a slot](#firmware-and-choices) of a part's firmware, or of a choice of it | `card1.fw.active` |
 | `<computer>.staged.<setting>` | the value of a setting that waits for the computer's next POST | `host.staged.BootMode` |
@@ -62,8 +66,10 @@ how a port is named.
 |---|---|
 | `node.power` | the power of the whole machine: `ac-off`, `standby`, with AC and no computer on, or `main` |
 | `<owner>.power` | the power of a computer or a part: `off`, `powering-on`, `on` or `powering-off` |
-| `<part>.health` | the health that it shows: `ok`, `warning` or `critical` |
+| `<part>.health` | the health that it shows, and a computer's where an alarm gives it one: `ok`, `warning` or `critical` |
 | `<part>.health-kept` | the worst health since it was last cleared, in the same words: `ok`, `warning` or `critical` |
+| `<owner>.condition` | the health that an operator gave a part or a computer: `ok`, `warning` or `critical`. Only what an [alarm](roost.md#alarms) may worsen has one, and its `health` is then the worst of this and of what the alarms give |
+| `<owner>.health-rollup` | the worst health of an owner and of all that it carries, but for parts that are out: `ok`, `warning` or `critical`. There where an alarm of the hardware file gives a health |
 | `<part>.link-width` | the lanes that its link has now, `0` for a link that is down |
 | `<part>.link-set` | the lanes that its link is set to train at, whatever fault narrows it |
 | `<computer>.boot-progress` | `none` before the POST, then the state of the boot, one that `hosts` states or Redfish has |
@@ -73,6 +79,43 @@ how a port is named.
 | `<computer>.boot-mode` | the boot mode that is asked for, in the words of Redfish, such as `UEFI` |
 | `<computer>.boot-next` | the boot entry that a request for one names |
 | `<computer>.boot-order` | the order of the boot entries, a JSON array of their names |
+
+## Limits
+
+A signal has the limits that a [rule of limits](roost.md#limits-1) states. The text of the key is the time since when
+the reading is past the limit, by the node's clock in RFC 3339, and after a space the reading that passed it, and stays as it was while the reading moves on. As the key goes, a simulator's event has the reading that is back, or none
+where the signal has no reading any more. The number of the limit is a quantity of the same name:
+`q:card1.temp0.upper-critical`. It is the threshold that the controller tells by, which a client of it or an operator may change
+while a machine runs, and has no text while it is taken out. The hysteresis has a key of its own
+once it was changed, one for the limits of each side.
+
+<!-- table: hysteresis -->
+
+| Key | Holds |
+|---|---|
+| `q:<signal>.upper-hysteresis` | how far below an upper limit the reading has to be before that is over |
+| `q:<signal>.lower-hysteresis` | how far above a lower limit the reading has to be before that is over |
+
+While a threshold or its hysteresis is another than the hardware file or the capture has it, `m:<signal>.<limit>` has the number
+that it had, by which the metal goes on: what a limit does to the machine, by `turnsOff` and `past(...)`, is by that one alone.
+Its text ends in ` past` while the reading is past it, as in `90 past`.
+
+<!-- table: limits -->
+
+| Key | The reading is |
+|---|---|
+| `l:<signal>.upper-caution` | at or above the one that warns |
+| `l:<signal>.upper-critical` | at or above the critical one |
+| `l:<signal>.upper-fatal` | at or above the fatal one |
+| `l:<signal>.lower-caution` | at or below the one that warns |
+| `l:<signal>.lower-critical` | at or below the critical one |
+| `l:<signal>.lower-fatal` | at or below the fatal one |
+
+## Alarms
+
+An [alarm](roost.md#alarms) stands for each key that it fits. The text of `a:<alarm>:<key>` is as that of a limit, the time
+since when and what the key held then, which for a limit is the reading that passed it. The text of
+`a:<alarm>` is the whole alarm in JSON, by the names that the hardware file has.
 
 ## Faults
 

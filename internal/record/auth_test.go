@@ -11,6 +11,7 @@ func FuzzIsCreate(f *testing.F) {
 	f.Add(sessionPath, "")
 	f.Add(sessionPath+"//", "%")
 	f.Add(sessionPath+"/1", "/../..")
+	f.Add(sessionPath+"/Members/", "x=1")
 	f.Add("/redfish/v1/x/../SessionService/Sessions/", "x")
 	f.Fuzz(func(t *testing.T, p, query string) {
 		if isCreate("POST", p) != isCreate("POST", p+"?"+query) {

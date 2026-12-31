@@ -1,0 +1,90 @@
+# The formats this package reads: each file, the keys of the types it decodes into, the forms of the types that
+# decode themselves, the free nodes, and the closed word lists its checks hold. A test holds it to the code.
+# Rewrite it with: go test -tags testhooks -run '^TestRoostSchema$' -update
+
+file halls/*.yaml kind Hall reader yaml type layoutfile.hallForm
+file layout.yaml kind Layout reader yaml type layoutfile.layoutForm
+file racks/*.yaml kind Rack reader yaml type layoutfile.rackForm
+
+type layoutfile.airForm
+  cooledBy string inline
+  fans []string
+  past []layoutfile.Stage inline
+
+type layoutfile.aisleForm
+  contains string
+  rows []string
+
+type layoutfile.doorForm
+  depth *float64
+
+type layoutfile.hallForm
+  after string inline
+  aisles map[string]layoutfile.aisleForm
+  apiVersion string inline
+  from string inline
+  kind string inline
+  rows map[string]layoutfile.rowForm
+  size []float64 inline
+
+type layoutfile.layoutForm
+  after string inline
+  air map[string]layoutfile.airForm
+  airflow string
+  apiVersion string inline
+  from string inline
+  kind string inline
+  liquid map[string]layoutfile.liquidForm
+  parts map[string]layoutfile.partForm
+  size []float64 inline
+
+type layoutfile.liquidForm
+  cooledBy string inline
+  past []layoutfile.Stage inline
+  pumps []string
+
+type layoutfile.manifoldForm
+  fedBy string
+  serves []string
+
+type layoutfile.partForm
+  at []float64
+  grid []int
+  size []float64
+  step []float64
+
+type layoutfile.rackForm
+  after string inline
+  apiVersion string inline
+  door *layoutfile.doorForm
+  foot float64
+  from string inline
+  inset float64
+  kind string inline
+  manifolds map[string]layoutfile.manifoldForm
+  pitch *float64
+  size []float64 inline
+  slots map[string]layoutfile.slotForm
+  units int
+
+type layoutfile.rowForm
+  at []float64
+  faces string
+  gap float64
+  racks map[string]string
+  step []float64
+
+type layoutfile.slotForm
+  faces string
+  platform string
+  step *int32
+  unit int
+  units *int
+
+custom layoutfile.Stage: a text, or a list of texts
+
+words Hall aisles.*.contains: cold hot
+words Hall rows.*.faces: east north south west
+words Layout airflow: front-to-rear rear-to-front
+words Rack slots.*.faces: front rear
+words every file from: data-sheet invented measured published read-off-a-figure

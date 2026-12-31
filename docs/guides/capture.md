@@ -135,6 +135,7 @@ pinned, and then refuses `ca`.
   A name that is no direct child of the session collection it does not take: it exits 11 and says that one may be left on the BMC.
 - `--max-requests`, `--max-runtime`: the caps that are flags. A run that reaches one exits 10 and can be resumed.
 - `--no-probes`, `--pass2 default|all|none`, `--controller`, `--note`.
+- `--only PATHS`: capture a part of the service, [below](#a-part-of-the-service).
 - `--state a,b`: the named states the unit was in, which only the operator at the chassis knows, such as `psu2-pulled`: at
   most 8, each of lower-case words joined by hyphens. The capture records them in `capture.json`, and a roost that lists the
   capture must tag it with the same states. A capture already taken is tagged after the fact, in place, with
@@ -160,6 +161,31 @@ printf 'interval: 10ms\npass2-delay: 1s\n' > fast.yaml
 ROOST_USER=admin ROOST_PASSWORD=... \
     roost capture --target https://192.0.2.10 --tls-fingerprint "$FP" --label lab1 --roost ~/roosts/lab --config fast.yaml
 ```
+
+### A part of the service
+
+A capture of a whole service can take many minutes. `--only` holds one to the paths it is given, comma-separated, with all
+that is under each and what lies on the way there from the service root:
+
+```
+printf 'log-entries: 0\nkeep-logs: true\n' > part.yaml
+ROOST_USER=admin ROOST_PASSWORD=... \
+    roost capture --target https://192.0.2.10 --tls-fingerprint "$FP" --label hot1 --roost ~/roosts/lab \
+    --config part.yaml --no-probes --pass2 none --only '/redfish/v1/Systems/*/LogServices,/redfish/v1/Chassis/*/Sensors'
+```
+
+A `*` stands for one whole segment of a path. At most 32 paths are taken, each below `/redfish/v1`. Links that lead elsewhere are recorded
+and not followed, under the rule `scope`. Where a BMC can expand a collection (`ProtocolFeaturesSupported` in its service
+root), a path with a query is that one answer and nothing under it, so that a hundred sensors cost one request:
+`/redfish/v1/Chassis/1/Sensors?$expand=.($levels=1)`. Such a path takes no `*`.
+
+It is a capture in every other way: it is paced, sanitized and verified as any is. It says of itself that it is partial, in the
+member `only` of its `capture.json`, and so no tool takes what it lacks for what the BMC lacks: serve, `roost gaps` and `roost
+scaffold` refuse it. Its use is [a series](author.md#a-series-what-a-bmc-says-of-a-fault), which compares it to others of the
+same part. Do not list one in a platform tree.
+
+Sanitizing drops log entries unless `keep-logs` is set, and `log-entries: 0` puts no bound on how many entries of a log are followed.
+Read the sanitized entries before you share them: the texts are the vendor's.
 
 ### Raw only
 
@@ -236,22 +262,26 @@ that times out twice is not sent again, whatever `retries` says.
   `captures/raw/<name>.sanitized/`. Read the report. Remove the staged output and its report, adjust the rules or
   waive what you have checked, then sanitize the raw capture again: a staging name that exists is refused.
 - **3**: the BMC could not be reached, or answered the login with neither a 2xx nor a 401 or 403 (a 503, a 429, a
-  400). The login is sent once. Resume the run once the BMC answers.
+  400), or its answer to the login broke off. The login is sent once. Resume the run once the BMC answers.
 - **10**: a cap, the [load contract](#how-a-run-spares-the-bmc), a signal or a write error stopped the run. Nothing is
   sanitized. Resume it, but for a stop of `max-bodies` or `max-line` in `capture.json`: the capture passed a bound no run
   raises, and it ends. After a write error, such as a full disk, make room first: the log says `the output could not be
   written`, and `capture.json` may name no stop. The first SIGINT (Ctrl-C), SIGTERM or SIGHUP stops the run, which then logs out. A
   second gives up on the logout, so a session may be left on the BMC, and a third ends the process at once. A resume deletes
-  the sessions left.
+  the sessions left that the capture names. A stop of `session-dropped` is a BMC that took each login and dropped the
+  session again within a minute, as one does that ends the oldest session when another client logs in: see what else logs in,
+  then resume. A capture takes 100 resumes.
 - **11**: the BMC refused the credentials: a login answered 401 or 403, which is never sent again, or a resource the
   run had read before came to answer 401 as well, or, though the login was taken, nothing that needs one could be
   read. A resource that alone answers 401 to a session the BMC still takes does not end the run: its 401 is recorded,
   a warning in the log names it by its path, [which may hold an identifier](../security.md#boundaries), and the run
   goes on. To tell the two apart the run logs in again once, then asks
   again for the first resource it read that needs a login. With Basic auth there is no login, and a 401 to the first
-  request that carries credentials ends the run.
+  request that carries credentials ends the run. A session that served and was then dropped is no refusal: see 10.
 - **12**: the logout failed, so a session may be left on the BMC; the request log names it. The capture is sanitized
-  all the same.
+  all the same. If a login had no answer, as when the run was killed while it waited for one, the BMC may hold a session that no
+  file names and no resume can delete: the log says so, and so does every resume of that capture. Look for it in the BMC's own
+  list of sessions, or wait until the BMC ends it.
 - **13**: sanitizing did not finish. The raw capture is kept; run `roost capture sanitize` on it, with `--rules`
   naming the rule files the run applied: the family's, then those of its `--rules`.
 
@@ -273,6 +303,9 @@ if the first run named a family. A resume settles the rule files afresh: the fam
 run gave with `--rules` must be given again. The key is taken afresh too: a resume given no key draws one of its own
 for the whole capture, and logs `sanitizing with a key of its own`, even when the first run was given `--key`. Give
 `--key` again to keep the pseudonyms of your other runs. A resumed run that completes is sanitized as a first run is.
+
+A run locks its capture directory. `--resume`, `roost capture sanitize` and `roost capture tag` do not wait for a directory
+that another process holds, even for a moment: they exit 2 at once. Run the command again when the other is done.
 
 A run is resumed by the version of roost that began it, which its `UNSANITIZED` file names; another refuses. The program may
 be either: tyto resumes a run of `roost capture`, and roost one of `tyto capture`, when tyto is built with that version, as
@@ -298,15 +331,19 @@ as a capture run's does. `--roost` is ignored when `--out` is given, but for fin
 The report goes beside the output unless `--report` names it, at a path that git must ignore inside a git work tree. The
 exit codes are 0 clean, 1 findings (the output stays marked), 2 usage or stopped, 5 internal.
 
-Stop a run with Ctrl-C (SIGINT), SIGTERM or by closing its terminal (SIGHUP): it exits 2 and takes back what it wrote, the output, the report and the identity
-map. One whose output is whole by then ends as it would have. A second signal ends the process at once and leaves what is
+Stop a run with Ctrl-C (SIGINT), SIGTERM or by closing its terminal (SIGHUP): it exits 2 and takes back what it
+wrote, the output, the report and the map. One whose output is whole by then ends as it would have. A second signal ends the process at once and leaves what is
 written, which is raw data: remove it.
 
-The identity map records which original became which pseudonym. It holds originals, so treat it as raw data.
-`--emit-map DIR` writes it to a new directory outside the output. `--map-in DIR` reads one from an earlier run made
-with the same key, so later captures of the same units keep the same pseudonyms. It needs `--key`: with none it is
-refused, exit 2. A map written by a run with no key can never be read back, since no key matches it; it is the only
-link from that run's pseudonyms to their originals, so keep it as raw data or delete it.
+A map of what was replaced goes beside the output, `<output>.sanitize-map.jsonl`. It holds no original, and with it
+[you can put values of your own](fill.md) in the places of the stand-ins.
+
+With the same `--key`, later captures of the same units keep the same pseudonyms, but for
+[a few](../data-path.md#keys-and-pseudonyms). Nothing that a run writes leads from a pseudonym back to its original: a value that
+only another capture tells of is found by [a denylist](../security.md#before-you-share-a-capture) alone.
+
+So look at the event log of IPMI dumps, the `sel`: its texts can name users and sessions, as in `User ada logged in`, which no rule
+knows apart from the Redfish capture. The report lists such texts in `kept`; give the names to `--denylist` to have them found.
 
 ### Sanitize what tools print on the server itself
 
@@ -417,8 +454,7 @@ What tells a product stays: a version, a model, a part's number, a menu's path. 
 `Model` beside it, in the same JSON object, has the same text, blanks at the ends aside, and so does any other `SKU` with that
 text, as a system's with its chassis's. The rest are replaced, as some makers write the unit's tag there. All with that text
 are too, and the part number with them, where it holds a shape that the scan finds, as an address or a digest, where the
-capture has it, in any case, as anything else that is replaced, such as a `SerialNumber` or an `AssetTag`, or where `--map-in`
-has it.
+capture has it, in any case, as anything else that is replaced, such as a `SerialNumber` or an `AssetTag`.
 
 Some controllers write a card's GUID or MAC address in such a member, as the version of a firmware. One written with colons is
 replaced: a MAC address, a GUID in eight pairs and, in a version, one in four groups, a label such as `GUID:` before it or not.
@@ -427,19 +463,53 @@ that hold a digest, as `Thumbprint`, are left whole.
 Four groups that start with a common PCI vendor's number are taken for a device's IDs, unless they are plainly made from a
 MAC address. Without colons a GUID or an address cannot be told from a version or a digest: it stays, and nothing says so,
 unless a member that a rule names, as `NodeGUID`, shows the same number, or one shows the MAC address that the GUID is
-made from. Then each is replaced, in whatever spelling either is written, and [the two still agree](../data-path.md); but a GUID
-of decimal digits alone, which may be a serial number, only in the spellings that were found, unless the address tells it. roost v0.4.0 and earlier left those with colons as well, and told of them in the report's `kept`
+made from. Then each is replaced, in whatever spelling either is written, in small letters if it was in both, and [the two still
+agree](../data-path.md); but a GUID of decimal digits alone, which may be a serial number, only in the spellings that were found,
+unless the address tells it. roost v0.4.0 and earlier left those with colons as well, and told of them in the report's `kept`
 alone: verify such an output with this release, and where that finds one, sanitize the raw capture again.
 
 A value a rule classes as a secret is redacted where it stands and swept from the rest of the capture. When the value is an
-ordinary word, a member name or enum value of the DMTF schemas, or a string a vocabulary rule's member such as `Manufacturer`
+ordinary word that logs and lists hold all the time, such as `admin`, `operator` or `default`, or has three characters or fewer,
+it is redacted only where something says that it is a password: a member or a header by its name, a URL, `password=...` or an
+option such as `-P`. `Admin login successful` stays, and is listed for review.
+
+When the value is a member name or enum value of the DMTF schemas, or a string a vocabulary rule's member such as `Manufacturer`
 holds alone that no rule also gives as a name, it is redacted where the rule classed it and replaced wherever it stands inside
 a longer string. Where a string holds the word whole, as an enum value or an `Id` does, it is kept, since replacing it would
 rewrite every schema and resource that uses the word, and each such place is listed for review. Member names keep it as well,
 and so does a URL or a pointer where the word is a whole segment of its path, a place also listed for review; text after a URL
-or a file's path is swept as any text is. Default passwords such as `admin` or `password` are such words, so read those places
-before you share the capture. A password in a URL is swept the same way, unless it is such a word or has three characters or
+or a file's path is swept as any text is. Read those places before you share the capture. A password in a URL is swept the same way, unless it is such a word or has three characters or
 fewer: then it is redacted in the URL alone.
+
+The user, the password and every value of the query of a URL are redacted where they stand, in any text: `smb://LAB\ops:pa/ss@h/a?k=v`
+becomes `smb://<redacted:7>:<redacted:5>@h/a?k=<redacted:1>`, with another host. A password may hold signs that end a URL, such as a
+quote or a slash.
+
+Some texts may hold a login or something else: a port, a path with an `@`, or the words after the URL, as in
+`smb://ops:4471/x@h`, `scp a:b@h:/c`, or a line of a log that was cut off after `smb://ops:pa`. All that may be of the login is
+redacted there, from the user to the last `@`, and the run ends with a finding of the matcher `login`. If the text was cut off at
+the end of a line, the first word of the next line goes too. Look at the text in the raw capture, at the finding's pointer and
+offset, and say in a waiver what it is. Both give the finding's place and its `length`:
+
+```json
+{"file":"bodies/12.json","pointer":"/Image","offset":8,"matcher":"login","length":28,"reason":"a login: stays hidden"}
+{"file":"bodies/12.json","pointer":"/Image","offset":8,"matcher":"login","length":28,"url":"5f0c1d2e3a4b5c6d","notLogin":true,"reason":"a path with an @"}
+```
+
+- The first leaves the text hidden: use it for a login, and where you do not know. Look first at what stands behind the
+  redaction in the output, as the run cannot tell where such a login ends. A password with an `@` and blanks, as in
+  `smb://ops:P@ss for all@h`, or one that a log broke over two lines may go on there. In an IPMI dump or the metrics it does,
+  as they are read line by line. If so, have a rule of the roost redact the whole member, or do not share the output. A copy of the finding's `url` in
+  this waiver changes one thing: the waiver holds for that text alone.
+- The second says by `notLogin` that the text is no login, which no finding does. It needs the finding's `url` and `length`, and
+  shows nothing if either is of another text. Read the text to its end first, as a login may stand behind a URL in it. The next
+  run reads the URL as one without a login: it replaces the host, the path of an image and the values of the query, and shows
+  the rest, such as the path of any other URL. So a password would be shown there. It holds for that text alone, wherever it
+  stands in the capture, and for no other that comes to stand in its place. The `url` is made with the run's key, so give both
+  runs the same `--key`. Without one each run draws its own, the waiver finds nothing, and the text stays hidden.
+
+A waiver of either kind settles every place of the same text. The names in the path of a URL are not taken for secrets, so look
+there for a user, a token or a serial number.
 
 A BMC may repeat a secret in another spelling: `&` as `&amp;`, `%26` or `\u0026`. The sweep finds a secret of four bytes or
 more in the usual escapes of HTML, XML, JSON, URLs and program text, also in two of these, one within the other, and in hex or
@@ -462,8 +532,9 @@ hex or in decimal, with nothing, blanks, commas, colons, dashes, dots or a line'
 each or not, one byte a character or two, or in a dump with its offsets and its column of text. So does one in base64 or hex
 that line breaks split, and a serial number in base64 of 12 characters or more. The run of numbers is redacted whole. In an
 array of JSON whose elements are such bytes, in rows too, each number becomes 0, and the report's `review` lists the first.
-Where the elements are lines of a dump, those that the original stands on are redacted. A name or an address in base64 stays,
-as does a name of letters alone in any of these.
+Where the elements are lines of a dump, those that the original stands on are redacted. A text in base64 is read, what it holds
+is replaced as anywhere, and it is written in base64 again. A long one may then be a `base64` finding, as any is. A name of
+letters alone stays in the numbers of bytes.
 
 A MAC address, a UUID and an IPv6 address go also where the numbers are its own bytes, as `11 02 00 5e 5a 7e 91` in an answer
 of IPMI, a UUID in the byte orders of IPMI and of SMBIOS too. An IPv4 address has only four bytes, which other numbers may
@@ -472,7 +543,7 @@ equal by chance: it goes only where they stand alone or after one more byte, and
 search a dump for them yourself. Bytes written in reverse, in words with their last byte first, in octal, or one a member of
 an object are not read either.
 
-It does not replace a secret that is escaped and then in base64 or hex, or that is in another character set, compressed or
+It does not replace a secret that is escaped and then in hex, or that is in another character set, compressed or
 hashed. As a check, the run decodes what it wrote, up to three codings deep, and looks for each secret again. One it finds is a
 `kept-secret` finding, and the run exits 1. A common secret counts there only where it is the password of a `user:password` in
 hex or base64. The check knows only the secrets that the run found. `roost capture verify` knows none: it looks for what has the
@@ -496,7 +567,7 @@ capture.
 `--trace` and `--metrics` sanitize a recorded trace and an exporter's `/metrics` file taken with the capture, with the
 same mapping, into `--trace-out` and `--metrics-out`. The metrics output is marked by `<metrics-out>.UNSANITIZED`
 beside it, which comes off only when the run finds nothing. Inside a git work tree `--out`, `--report`, `--trace-out`
-and `--metrics-out` must be git-ignored, or the run is refused. Keys of the `--config` file tune the sweep: `keep-logs`,
+and `--metrics-out` must be git-ignored, or the run is refused. Keys of the `--config` file tune the sweep: `keep-logs` (which `capture` takes too),
 `drop-etags`, `time-shift`, `replace-oui`, `max-input` and `max-body`.
 
 A sanitized capture shows when it was taken. `time-shift`, as `-1000h`, hides that as well as it can. It adds one duration, of

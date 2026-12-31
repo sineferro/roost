@@ -52,6 +52,10 @@ func Summarize(env Env, args []string) error {
 	if torn {
 		fmt.Fprintf(env.Stderr, "%s record summarize: the trace's last line is cut short: it is left out\n", env.Program.Name)
 	}
+	if rep.Lost > 0 || rep.Cut > 0 {
+		fmt.Fprintf(env.Stderr, "%s record summarize: the trace lacks %d lost lines and %d cut requests, and so do the figures\n",
+			env.Program.Name, rep.Lost, rep.Cut)
+	}
 	data, err := json.MarshalIndent(rep, "", "  ")
 	if err != nil {
 		return err
@@ -102,6 +106,8 @@ type patchedPath struct {
 	Path       string   `json:"path"`
 	Count      int      `json:"count"`
 	Properties []string `json:"properties"`
+	// PropertiesCut says that Properties are not all that was set: a body was not stored whole, or passed a bound.
+	PropertiesCut bool `json:"propertiesCut,omitempty"`
 }
 
 type flowStep struct {
@@ -130,7 +136,10 @@ type slowPath struct {
 
 // summary is the report summarize writes. Lines the proxy sent itself are left out of every figure.
 type summary struct {
-	Summary     int              `json:"summary"`
+	Summary int `json:"summary"`
+	// Lost is how many lines the run could not write, and Cut how many requests its end cut: the figures are without them.
+	Lost        int              `json:"lost"`
+	Cut         int              `json:"cut"`
 	Marked      bool             `json:"marked"`
 	Sanitized   *trace.Sanitized `json:"sanitized"`
 	Endpoints   []endpoint       `json:"endpoints"`
@@ -182,6 +191,7 @@ type tally struct {
 	maxDur       float64
 	props        map[string]bool
 	patches      int
+	propsCut     bool
 }
 
 type survey struct {
@@ -216,15 +226,22 @@ func summarize(dir string) (sum *summary, torn bool, err error) {
 		s.sum.Marked = true
 	}
 	for {
-		l, err := rd.Next()
+		rec, err := rd.Record()
 		if torn = errors.Is(err, trace.ErrPartial); torn || errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
 			return nil, false, err
 		}
-		if err := s.add(l); err != nil {
-			return nil, false, err
+		switch {
+		case rec.Line != nil:
+			if err := s.add(*rec.Line); err != nil {
+				return nil, false, err
+			}
+		case rec.Gap != nil:
+			s.sum.Lost += rec.Gap.Lost
+		case rec.Stop != nil:
+			s.sum.Cut = len(rec.Stop.Cut) + rec.Stop.CutMore
 		}
 	}
 	s.finish()
@@ -315,43 +332,57 @@ func (s *survey) patched(e *tally, l trace.Line) error {
 		e.props = map[string]bool{}
 	}
 	b := l.ReqBody
-	if b == nil || b.File == "" || b.Stored != b.Len || b.Len > maxPropertyBody {
+	switch {
+	case b == nil || b.Len == 0:
+		return nil
+	case b.File == "" || b.Stored != b.Len || b.Len > maxPropertyBody:
+		e.propsCut = true
 		return nil
 	}
 	data, err := trace.ReadBody(s.root, b, maxPropertyBody)
 	if err != nil {
 		return errors.New("record: a sidecar is not as its line says")
 	}
-	for _, p := range propertyPaths(data) {
-		if len(e.props) < maxProperties && !e.props[p] {
+	paths, cut := propertyPaths(data)
+	e.propsCut = e.propsCut || cut
+	for _, p := range paths {
+		if len(e.props) < maxProperties {
 			e.props[p] = true
+		} else if !e.props[p] {
+			e.propsCut = true
 		}
 	}
 	return nil
 }
 
 // propertyPaths are the paths of a JSON body's members whose values are not objects, member names joined by "/",
-// arrays entered without an index; none for a body that is not JSON. They are bounded in depth and count.
-func propertyPaths(data []byte) []string {
+// arrays entered without an index; none for a body that is not JSON. They are bounded in depth and count, and cut says
+// that a bound left some out.
+func propertyPaths(data []byte) (paths []string, cut bool) {
 	var v any
 	if json.Unmarshal(data, &v) != nil {
-		return nil
+		return nil, false
 	}
 	out := map[string]bool{}
 	var walk func(v any, prefix string, top bool, depth int)
 	walk = func(v any, prefix string, top bool, depth int) {
-		if depth > maxPropertyDepth {
-			return
-		}
 		switch x := v.(type) {
 		case map[string]any:
+			if depth > maxPropertyDepth {
+				cut = cut || len(x) > 0
+				return
+			}
 			for _, k := range slices.Sorted(maps.Keys(x)) {
 				p := k
 				if !top {
 					p = prefix + "/" + k
 				}
-				if _, nested := x[k].(map[string]any); !nested && len(out) < maxProperties {
-					out[p] = true
+				if _, nested := x[k].(map[string]any); !nested && !out[p] {
+					if len(out) < maxProperties {
+						out[p] = true
+					} else {
+						cut = true
+					}
 				}
 				walk(x[k], p, false, depth+1)
 			}
@@ -362,7 +393,7 @@ func propertyPaths(data []byte) []string {
 		}
 	}
 	walk(v, "", true, 0)
-	return slices.Sorted(maps.Keys(out))
+	return slices.Sorted(maps.Keys(out)), cut
 }
 
 func lineKind(l trace.Line) uint8 {
@@ -385,7 +416,7 @@ func (s *survey) protocol(l trace.Line) {
 	c, p := &s.sum.Concurrency, &s.sum.Protocol
 	answered2xx := l.Status.Failure == "" && l.Status.Code >= 200 && l.Status.Code <= 299
 	path, ours := judgedPath(string(l.RawPath))
-	if string(l.Method) == "POST" && ours && strings.TrimSuffix(path, "/") == sessionPath && answered2xx {
+	if ours && isCreate(string(l.Method), path) && answered2xx {
 		c.SessionsCreated++
 	}
 	switch l.Auth {
@@ -394,7 +425,7 @@ func (s *survey) protocol(l trace.Line) {
 	case "basic":
 		c.BasicRequests++
 	}
-	if slices.ContainsFunc(l.Query, func(q trace.Param) bool { return q.Name == "$expand" }) {
+	if slices.ContainsFunc(l.Query, func(q trace.Param) bool { return trace.ParamName(string(q.Name)) == "$expand" }) {
 		p.Expand++
 	}
 	if l.ReqHeaders.IfMatch || l.ReqHeaders.IfNoneMatch {
@@ -447,7 +478,7 @@ func (s *survey) finish() {
 		if e.patches > 0 {
 			props := slices.AppendSeq([]string{}, maps.Keys(e.props))
 			slices.Sort(props)
-			r.Patched = append(r.Patched, patchedPath{e.path, e.patches, props})
+			r.Patched = append(r.Patched, patchedPath{e.path, e.patches, props, e.propsCut})
 		}
 		if e.abs > 0 {
 			r.Protocol.AbsoluteLinks = append(r.Protocol.AbsoluteLinks, counted{e.method, e.path, e.abs})
@@ -467,17 +498,23 @@ func (s *survey) finish() {
 	r.Flows = s.flows()
 }
 
-// maxOverlap is the most connection spans open at once; a span that ends as another begins does not overlap it.
+// maxOverlap is the most connection spans open at once; a span that ends as another begins does not overlap it, and one that
+// takes no time is open at its instant.
 func maxOverlap(spans map[int][2]float64) int {
 	type edge struct {
 		t     float64
+		order int // of those at one time: ends, then beginnings, then the ends of the spans that took none
 		delta int
 	}
 	var edges []edge
 	for _, sp := range spans {
-		edges = append(edges, edge{sp[0], 1}, edge{sp[1], -1})
+		end := edge{sp[1], 0, -1}
+		if sp[0] == sp[1] {
+			end.order = 2
+		}
+		edges = append(edges, edge{sp[0], 1, 1}, end)
 	}
-	slices.SortFunc(edges, func(a, b edge) int { return cmp.Or(cmp.Compare(a.t, b.t), cmp.Compare(a.delta, b.delta)) })
+	slices.SortFunc(edges, func(a, b edge) int { return cmp.Or(cmp.Compare(a.t, b.t), cmp.Compare(a.order, b.order)) })
 	most, open := 0, 0
 	for _, e := range edges {
 		open += e.delta

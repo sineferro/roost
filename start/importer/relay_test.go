@@ -4,6 +4,9 @@ package importer_test
 
 import (
 	"maps"
+	"runtime"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/sineferro/roost/platform/answerer"
@@ -65,5 +68,27 @@ func TestRelay(t *testing.T) {
 				t.Errorf("Relay = %v, want %v", got, c.want)
 			}
 		})
+	}
+}
+
+// What the links of a capture lead to is not copied to see whether it is there, since every member of a large collection may
+// link back to it.
+func TestRelayCopiesNoAnswer(t *testing.T) {
+	const links, size = 64, 128 << 10
+	at := root + "/Chassis/1/Big"
+	recs := append(referenceTree(), native(at, `{"Pad": [`+strings.Repeat("1,", size/2)+`1]}`))
+	for i := range links {
+		recs = append(recs, native(root+"/Chassis/1/Sensors/S"+strconv.Itoa(i), `{"RelatedItem": [{"@odata.id": "`+at+`"}]}`))
+	}
+	s, _ := imported(t, crawlOf(t, label, markedFamily, recs...), importer.Options{})
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	got := s.Relay(markedTable.Rules[markedFamily], string(relayCtl))
+	runtime.ReadMemStats(&after)
+	if got != importer.Absent {
+		t.Fatalf("Relay = %v, want %v", got, importer.Absent)
+	}
+	if n := after.TotalAlloc - before.TotalAlloc; n > links*size/2 {
+		t.Errorf("Relay allocated %d bytes for %d links to one body of %d", n, links, size)
 	}
 }

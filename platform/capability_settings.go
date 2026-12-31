@@ -25,7 +25,8 @@ type StagedSettings struct {
 	LivePatch  string `yaml:"livePatch"`
 	Copy       string `yaml:"copy"`
 	ApplyOn    string `yaml:"applyOn"`
-	// Enumerations are the values each BIOS attribute takes where it is an enumeration, by the attribute's name.
+	// Enumerations are the values each BIOS attribute takes where it is an enumeration, by the attribute's name: at most
+	// 4096 attributes of 256 values each, a value of any length.
 	Enumerations map[string][]string `yaml:"enumerations,omitempty"`
 	// ApplyFailure is how an apply an operator fails shows, refused with `applyOn: immediate`; none where the set
 	// states none.

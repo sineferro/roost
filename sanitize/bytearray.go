@@ -3,6 +3,7 @@
 package sanitize
 
 import (
+	"strconv"
 	"strings"
 
 	"github.com/sineferro/roost/internal/rules"
@@ -32,7 +33,7 @@ func (s *sweeper) byteArrays(body []byte) (all, first map[int]bool) {
 		}
 	}
 	bytes := func(l *byteList, from, to int) {
-		if to-from >= minBytes && (s.tellsBytes(l.asDecimal[from:to]) || s.tellsBytes(l.asHex[from:to])) {
+		if to-from >= minBytes && (s.by.Holds(l.asDecimal[from:to]) || s.by.Holds(l.asHex[from:to])) {
 			take(l.at[from:to])
 		}
 	}
@@ -98,6 +99,13 @@ func (s *sweeper) byteArrays(body []byte) (all, first map[int]bool) {
 // maxByte is the most characters of an element that holds one byte.
 const maxByte = len(`"0xff"`)
 
+const (
+	// minBytes is the fewest bytes, each written as a number, that are read as a text.
+	minBytes = 4
+	// maxColumn is the most characters of a dump's column of text, with the signs around it.
+	maxColumn = 18
+)
+
 // join takes the elements of the array in into l, as one of its parts.
 func (l *byteList) join(in byteList) {
 	from := len(l.at)
@@ -107,11 +115,6 @@ func (l *byteList) join(in byteList) {
 		l.at, l.asHex, l.asDecimal = append(l.at, in.at...), append(l.asHex, in.asHex...), append(l.asDecimal, in.asDecimal...)
 	}
 	l.parts = append(l.parts, [2]int{from, len(l.at)})
-}
-
-// tellsBytes says whether b holds an original, as text or as the bytes of an address or a UUID.
-func (s *sweeper) tellsBytes(b []byte) bool {
-	return s.spells(string(b)) || s.raw.in(b) || s.raw.quad(b)
 }
 
 // dumpLine says whether the string that raw holds may be a line of a dump.
@@ -133,7 +136,7 @@ func (s *sweeper) dumpLines(body []byte, at []int, take func([]int)) {
 	}
 	starts = append(starts, text.Len())
 	k := 0
-	for _, r := range s.numberRuns(text.String()) {
+	for _, r := range s.by.Bytes(text.String()) {
 		for k < len(at) && starts[k+1] <= r[0] {
 			k++
 		}
@@ -145,4 +148,42 @@ func (s *sweeper) dumpLines(body []byte, at []int, take func([]int)) {
 			take(at[k:end])
 		}
 	}
+}
+
+// numberAt is the word of letters and digits that t has at i, without what marks a number as hex, and its end.
+func numberAt(t string, i int) (string, int) {
+	from := i
+	if rest := t[i:]; len(rest) > 2 && (rest[0] == '0' || rest[0] == '\\') && rest[1]|0x20 == 'x' {
+		from += 2
+	}
+	end := from
+	for end < len(t) && alnum(t[end]) {
+		end++
+	}
+	return t[from:end], end
+}
+
+// stringEnd is the offset after the JSON string that starts at i.
+func stringEnd(body []byte, i int) int {
+	for i++; i < len(body) && body[i] != '"'; i++ {
+		if body[i] == '\\' {
+			i++
+		}
+	}
+	return min(i+1, len(body))
+}
+
+// byteOf is the byte that an element of an array gives, read as hex and as decimal; a notation that it is not of gives 0. A
+// program whose bytes have a sign writes one from 128 on below zero.
+func byteOf(raw string) (asHex, asDecimal byte, ok bool) {
+	v := strings.Trim(raw, `"`)
+	digits, end := numberAt(v, 0)
+	n, err := strconv.ParseInt(v, 10, 16)
+	if ok = err == nil && n >= -128 && n <= 255; ok {
+		asDecimal = byte(n & 0xff)
+	}
+	if h, err := strconv.ParseUint(digits, 16, 8); err == nil && end == len(v) && len(digits) <= 2 && v != raw {
+		return byte(h), asDecimal, true
+	}
+	return 0, asDecimal, ok
 }

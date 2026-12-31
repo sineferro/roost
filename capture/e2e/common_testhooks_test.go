@@ -73,6 +73,7 @@ func TestCommonPassword(t *testing.T) {
 // TestCommonPasswordHeld pins that the service root and the login's answer, which are held until the token is known, are
 // kept with no copy of a common password that they echo.
 func TestCommonPasswordHeld(t *testing.T) {
+	t.Parallel()
 	const common, token = "admin", "tokHeld6e0b2d0000"
 	session := coll + "/7"
 	root := func(password string) string { return `{"@odata.id":"/redfish/v1/","Oem":"pass=` + password + `"}` }
@@ -100,6 +101,7 @@ func TestCommonPasswordHeld(t *testing.T) {
 // TestCommonPasswordIsSaid pins that a run warns of a common password before it sends anything, and of no other, nor says
 // what it is.
 func TestCommonPasswordIsSaid(t *testing.T) {
+	t.Parallel()
 	for secret, want := range map[string]bool{"calvin": true, password: false} {
 		t.Run(secret, inBubble(func(t *testing.T) {
 			b := serveBare(t, func(sc *stubbmc.Script) {

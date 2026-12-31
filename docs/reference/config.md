@@ -39,6 +39,7 @@ standard error and goes on without it.
 | `max-unhealthy` | fixed | `10m` | cumulative unhealthy time that stops the run |
 | `probe-timeout` | fixed | `270s` | time allowed to each probe |
 | `no-probes` | flag, file | `false` | send no probe |
+| `only` | flag, file |  | the part of the service to capture: paths under /redfish/v1, comma-separated, each with all under it; a segment that is * stands for any one, and a path with a query is that one answer |
 | `family` | flag, file |  | the platform family, of the roost or built in: its seeds are added and its relay systems named |
 | `roost` | flag, `ROOST_ROOST`, file |  | the roost the run is for; read on each run, never recorded in the capture |
 | `log-pages` | file | `2` | pages fetched after the first, per log entry collection |
@@ -55,10 +56,22 @@ standard error and goes on without it.
 | `rules` | flag, file |  | names of rule files, embedded in the binary or in the roost's sanitizer directory, comma-separated; base is always applied; those the --family file names come first |
 | `denylist` | file |  | a file of words the residual scan reports, one per line |
 | `waivers` | file |  | a file of waivers for residual findings |
+| `keep-logs` | file | `false` | keep log entries, swept in place, instead of dropping them |
 | `raw` | flag |  | write the raw capture only, and sanitize nothing |
 | `insecure` | flag |  | take the target's certificate unverified when nothing pins it |
 | `config` | flag |  | YAML file of flag values |
 | `resume` | flag |  | a capture directory to go on with; --target is required with it, and only --max-requests, --max-runtime, --tls-fingerprint, --insecure, --roost, --key, --rules, --out, --raw and --config may be given beside them |
+
+## `roost capture fill`
+
+| Setting | Given by | Default | Meaning |
+| ------- | -------- | ------- | ------- |
+| `in` | flag |  | a sanitized capture directory or directory of IPMI dumps or of in-band output; required |
+| `map` | flag |  | its map; default: \<name of --in\>.sanitize-map.jsonl beside it |
+| `values` | flag |  | a YAML file with the values of variables of the map; required but with --print-variables |
+| `out` | flag |  | the output, a new path; required but with --print-variables |
+| `key` | flag |  | a file of 32 random bytes, private to its owner, outside any git work tree, from which the variables that --values leaves out are drawn anew; without it they stay |
+| `print-variables` | flag | `false` | write the variables and what each is now as a file for --values, and nothing else |
 
 ## `roost capture sanitize`
 
@@ -77,8 +90,6 @@ standard error and goes on without it.
 | `replace-oui` | file | `false` | replace each MAC's OUI with 02:5A:5A |
 | `time-shift` | file | `0s` | add this, in whole seconds, to the times that tell when the input was taken: the dates in HTTP headers, the start and end of a run, and in bodies the times that a machine's clock wrote or that a part was made at, with their copies; it hides dates as well as it can, so read the report's review before sharing; IPMI dumps, in-band output and metrics keep theirs, which it lists |
 | `drop-etags` | file | `false` | drop the ETag of each body the run changed, which hashes the original values |
-| `emit-map` | flag, file |  | a new directory for the identity map, which holds originals: git-ignored, outside the output |
-| `map-in` | flag, file |  | a directory holding the identity map of an earlier run, whose originals join the sweep |
 | `max-input` | file | `4294967296` | the most bytes a capture directory's files and bodies may total; raises 4 GiB |
 | `max-body` | file | `67108864` | the most bytes of one body of a capture directory; raises 64 MiB, up to 1 GiB |
 | `trace` | flag, file |  | a recorded trace directory taken with the input, sanitized with the same mapping |
@@ -121,9 +132,19 @@ standard error and goes on without it.
 | `capture` | flag |  | a sanitized capture of the roost, by its name in captures/sanitized or its directory there; every capture of the roost by default |
 | `json` | flag |  | print the gaps as one JSON object |
 | `propose` | flag |  | print the YAML that would close each gap, in place of the gaps; not with --json |
+| `series` | flag |  | a directory with a series.yaml and the captures that it lists: print what followed from each trouble of them, held to what the roost states, in place of the gaps; not with --capture |
+| `set` | flag |  | the controller set that --series is held to, by its file in the roost, platforms/\<tree\>/controllers/\<controller\>/\<level\>.yaml; the only one whose hardware has its signals by default |
+| `against` | flag |  | a directory with another series of the same troubles, as of a simulated BMC: hold --series to it in place of the roost; not with --set or --propose |
 | `roost` | flag, `ROOST_ROOST` | `.` | the roost; the working directory by default |
 | `denylist` | flag |  | a file of words the residual scan reports, one per line, as capture verify takes it |
 | `waivers` | flag |  | a file of waivers for residual findings, as capture verify takes it |
+
+## `roost layout`
+
+| Setting | Given by | Default | Meaning |
+| ------- | -------- | ------- | ------- |
+| `roost` | flag, `ROOST_ROOST` | `.` | the roost; the working directory by default |
+| `json` | flag |  | print one JSON object |
 
 ## `roost pci`
 
@@ -181,8 +202,6 @@ standard error and goes on without it.
 | `keep-logs` | file | `false` | keep log entries, swept in place, instead of dropping them |
 | `replace-oui` | file | `false` | replace each MAC's OUI with 02:5A:5A |
 | `time-shift` | file | `0s` | add this, in whole seconds, to the times that tell when the input was taken: the dates in HTTP headers, the start and end of a run, and in bodies the times that a machine's clock wrote or that a part was made at, with their copies; it hides dates as well as it can, so read the report's review before sharing; IPMI dumps, in-band output and metrics keep theirs, which it lists |
-| `emit-map` | flag, file |  | a new directory for the identity map, which holds originals: git-ignored, outside the output |
-| `map-in` | flag, file |  | a directory holding the identity map of an earlier run, whose originals join the sweep |
 | `max-input` | file | `4294967296` | the most bytes a capture directory's files and bodies may total; raises 4 GiB |
 | `max-body` | file | `67108864` | the most bytes of one body of a capture directory; raises 64 MiB, up to 1 GiB |
 | `config` | flag |  | YAML file of flag values |

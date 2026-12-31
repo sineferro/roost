@@ -4,10 +4,13 @@ package e2e_test
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -25,13 +28,35 @@ type shimEntry struct {
 	Options []string `json:"options"`
 }
 
-// shimmed runs tyto record ipmi with log and args in front of the test binary standing in for ipmitool, which exits
-// with code, and returns the shim's exit code and what it printed.
+// shim is tyto record ipmi with args in a process of its own, the test binary standing in for ipmitool as its variable has it:
+// the command becomes ipmitool.
+func shim(t *testing.T, tool string, args ...string) *exec.Cmd {
+	t.Helper()
+	argv, err := json.Marshal(append([]string{"ipmi"}, args...))
+	testkit.Must(t, err)
+	cmd := exec.CommandContext(t.Context(), os.Args[0])
+	cmd.Env = append(os.Environ(), commandEnv+"="+string(argv), ipmitoolEnv+"="+tool)
+	return cmd
+}
+
+// ranShim runs a shim to its end, and returns its exit code and what it printed.
+func ranShim(t *testing.T, tool string, args ...string) (code int, stdout, stderr string) {
+	t.Helper()
+	cmd := shim(t, tool, args...)
+	var out, errs bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &errs
+	if err := cmd.Run(); cmd.ProcessState == nil {
+		t.Fatal(err)
+	}
+	return cmd.ProcessState.ExitCode(), out.String(), errs.String()
+}
+
+// shimmed runs tyto record ipmi with log and args in front of an ipmitool that exits with code, and returns the shim's exit
+// code and what it printed.
 func shimmed(t *testing.T, log string, code string, args ...string) (int, string) {
 	t.Helper()
-	t.Setenv(ipmitoolEnv, code)
-	inv := invoke(t, append([]string{"ipmi", "--log", log, "--ipmitool", os.Args[0], "--"}, args...)...)
-	return inv.ended(t), inv.stdout.String()
+	got, stdout, _ := ranShim(t, code, append([]string{"--log", log, "--ipmitool", os.Args[0], "--"}, args...)...)
+	return got, stdout
 }
 
 // shimLog is every entry of the log at p.
@@ -137,19 +162,46 @@ func TestIPMIShim(t *testing.T) {
 		}
 	})
 
-	t.Run("ipmitool killed by a signal: exit 128 and its number, and a message naming it", func(t *testing.T) {
+	t.Run("a signal to the command ends ipmitool, and the command as it", func(t *testing.T) {
 		log := filepath.Join(t.TempDir(), "ipmi.log")
-		t.Setenv(ipmitoolEnv, "kill")
-		inv := invoke(t, "ipmi", "--log", log, "--ipmitool", os.Args[0], "--", "chassis", "status")
-		if code := inv.ended(t); code != 128+int(syscall.SIGTERM) || !strings.Contains(inv.stderr.String(), "signal") {
-			t.Errorf("exit %d, stderr %q; want %d and the signal named", code, inv.stderr.String(), 128+int(syscall.SIGTERM))
+		cmd := shim(t, "wait", "--log", log, "--ipmitool", os.Args[0], "--", "chassis", "status")
+		stdout, err := cmd.StdoutPipe()
+		testkit.Must(t, err)
+		testkit.Must(t, cmd.Start())
+		var pid int
+		if _, err := fmt.Fscan(stdout, &pid); err != nil {
+			t.Fatalf("ipmitool did not start: %v", err)
+		}
+		if pid != cmd.Process.Pid {
+			_ = syscall.Kill(pid, syscall.SIGKILL)
+			t.Errorf("ipmitool is process %d, and the command %d: a signal to the one does not reach the other", pid,
+				cmd.Process.Pid)
+		}
+		testkit.Must(t, cmd.Process.Signal(syscall.SIGTERM))
+		_ = cmd.Wait()
+		if ws := cmd.ProcessState.Sys().(syscall.WaitStatus); !ws.Signaled() || ws.Signal() != syscall.SIGTERM {
+			t.Errorf("the command ended %v, want it ended by the signal", cmd.ProcessState)
+		}
+		if got := shimLog(t, log); len(got) != 1 || !slices.Equal(got[0].Verbs, []string{"chassis", "status"}) {
+			t.Errorf("logged %+v, want the call", got)
+		}
+	})
+
+	t.Run("streams that are not the process's are refused, for ipmitool would have others", func(t *testing.T) {
+		log := filepath.Join(t.TempDir(), "ipmi.log")
+		inv := invoke(t, "ipmi", "--log", log, "--ipmitool", "true", "--", "chassis", "status")
+		if code := inv.ended(t); code != 5 || !strings.Contains(inv.stderr.String(), "standard streams") {
+			t.Errorf("exit %d, stderr %q; want 5 and why", code, inv.stderr.String())
+		}
+		if _, err := os.Lstat(log); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("the log was made (%v)", err)
 		}
 	})
 
 	t.Run("an ipmitool that is not there exits 2 with nothing logged", func(t *testing.T) {
 		log := filepath.Join(t.TempDir(), "ipmi.log")
-		inv := invoke(t, "ipmi", "--log", log, "--ipmitool", filepath.Join(t.TempDir(), "absent"), "--", "chassis", "status")
-		if code := inv.ended(t); code != 2 {
+		if code, _, _ := ranShim(t, "0", "--log", log, "--ipmitool", filepath.Join(t.TempDir(), "absent"), "--", "chassis",
+			"status"); code != 2 {
 			t.Errorf("exit %d, want 2", code)
 		}
 		if _, err := os.Lstat(log); !errors.Is(err, fs.ErrNotExist) {
@@ -170,12 +222,11 @@ func TestIPMIShim(t *testing.T) {
 
 	t.Run("without -- the arguments are ipmitool's all the same", func(t *testing.T) {
 		log := filepath.Join(t.TempDir(), "ipmi.log")
-		t.Setenv(ipmitoolEnv, "0")
-		inv := invoke(t, "ipmi", "--log", log, "--ipmitool", os.Args[0], "chassis", "power", "status")
+		code, stdout, _ := ranShim(t, "0", "--log", log, "--ipmitool", os.Args[0], "chassis", "power", "status")
 		var ran []string
-		if code := inv.ended(t); code != 0 || json.Unmarshal([]byte(inv.stdout.String()), &ran) != nil ||
+		if code != 0 || json.Unmarshal([]byte(stdout), &ran) != nil ||
 			!slices.Equal(ran, []string{"chassis", "power", "status"}) {
-			t.Errorf("exit %d, ipmitool ran with %q", code, inv.stdout.String())
+			t.Errorf("exit %d, ipmitool ran with %q", code, stdout)
 		}
 		if got := shimLog(t, log); len(got) != 1 || !slices.Equal(got[0].Verbs, []string{"chassis", "power", "status"}) {
 			t.Errorf("logged %+v", got)

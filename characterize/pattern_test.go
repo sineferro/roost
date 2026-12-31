@@ -3,6 +3,7 @@
 package characterize
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -78,6 +79,8 @@ var fittedCases = []struct {
 	{`^sat-(?P<version>X[0-9.-]+)$`, []string{"sat-1.4.2-rc1", "sat-1.4.2-rc2"}, `^sat-(?P<version>` + levelWord + `)$`,
 		"1.4.2-rc1", ""},
 	{``, []string{"sat-22.10-a", "sat-22.10-b", "sat-25.05-a"}, versionPattern, "sat-22.10-a", ""},
+	{`^SAT (?P<version>[0-9]\.[0-9])-rc[0-9]$`, []string{"SAT 1.12-rc1", "SAT 1.13-rc1", "SAT 1.13-rc2"}, nthWord(1),
+		"1.12-rc1", ""},
 	{``, []string{"A b", "B b"}, "", "", noWord},
 	{``, []string{"A " + strings.Repeat("9", 65)}, "", "", noWord},
 	{``, []string{" (" + strings.Repeat("w ", 20) + "7)"}, "", "", noWord},
@@ -90,6 +93,11 @@ func TestFitted(t *testing.T) {
 		if got != c.want || why == "" || c.want == "" && why != c.why {
 			t.Errorf("fitted(%q, %q) = %q, %q, want %q, %q", c.rule, c.names, got, why, c.want, c.why)
 			continue
+		}
+		for i := range c.names {
+			if turned, said := fitted(src, slices.Concat(c.names[i:], c.names[:i])); turned != got || said != why {
+				t.Errorf("fitted(%q, %q) = %q, %q from name %d on, want %q, %q", c.rule, c.names, turned, said, i+1, got, why)
+			}
 		}
 		if got == "" {
 			continue
@@ -155,6 +163,9 @@ func FuzzFitted(f *testing.F) {
 			got, why := fit(src, []string{a, b})
 			if why == "" {
 				t.Fatal("fitted gave no judgement")
+			}
+			if turned, said := fit(src, []string{b, a}); turned != got || said != why {
+				t.Fatalf("fitted gave %q, %q for %q and %q, and %q, %q for them turned", got, why, a, b, turned, said)
 			}
 			if got == "" {
 				continue

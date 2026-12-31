@@ -461,13 +461,13 @@ func (s *Sidecar) run() {
 		s.mu.Unlock()
 		n, err := put(s.f, s.name, chunk)
 		s.mu.Lock()
+		s.w.givePending(int64(len(chunk))) // out of the queue, so Drop gives back every chunk but this one
 		if s.abandoned || s.dropped {
 			s.mu.Unlock()
 			return
 		}
 		s.stored += int64(n)
 		s.queued -= int64(len(chunk))
-		s.w.givePending(int64(len(chunk)))
 		if err != nil || n < len(chunk) {
 			s.fail(int64(len(chunk) - n))
 			s.mu.Unlock()

@@ -6,8 +6,6 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,7 +13,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/sineferro/roost/format/marker"
 	"github.com/sineferro/roost/identity"
@@ -23,7 +20,6 @@ import (
 	"github.com/sineferro/roost/internal/trace"
 	"github.com/sineferro/roost/program/cli"
 	"github.com/sineferro/roost/program/exit"
-	"github.com/sineferro/roost/program/version"
 	"github.com/sineferro/roost/testing/fixtures"
 	"github.com/sineferro/roost/testing/testkit"
 )
@@ -84,17 +80,17 @@ func TestTraceRules(t *testing.T) {
 	t.Parallel()
 	in, m := tracePlanted(t, hostAuthority)
 	base := t.TempDir()
-	mapDir := filepath.Join(base, "map")
 	// The run of the capture, the trace and the metrics in one invocation is made once, by the first case that reads
 	// it, so each case stands alone. It keeps the log entries, so the trace's lines pair one for one with the input's.
 	var (
 		once sync.Once
 		out  string
+		all  ran
 	)
 	together := func(t *testing.T) string {
 		t.Helper()
 		once.Do(func() {
-			out, _ = sanitizePairIn(t, base, in, testKey, allParts, "--emit-map", mapDir, "--keep-logs")
+			out, all = sanitizePairIn(t, base, in, testKey, allParts, "--keep-logs")
 		})
 		if out == "" {
 			t.Fatal("the run of all three in one invocation failed")
@@ -117,31 +113,31 @@ func TestTraceRules(t *testing.T) {
 		shared := [][2]string{{"serial", plantedSerial}, {"mac", plantedMAC}, {"name", plantedHost}, {"name", plantedBMC}}
 		out := together(t)
 		for _, v := range shared {
-			agrees(t, m, outsOf(out, allParts...), mapDir, v[0], v[1])
+			agrees(t, m, outsOf(out, allParts...), all, v[0], v[1])
 		}
-		sameFamilies(t, mapDir, in, out)
+		sameFamilies(t, all, in, out)
 
-		carried := filepath.Join(t.TempDir(), "carried")
-		capOut, _ := sanitizePair(t, in, testKey, []string{partCapture}, "--emit-map", carried)
-		trOut, _ := sanitizePair(t, in, testKey, []string{partTrace}, "--map-in", carried, "--keep-logs")
-		mOut, _ := sanitizePair(t, in, testKey, []string{partMetrics}, "--map-in", carried)
+		// Runs apart agree by the key.
+		capOut, first := sanitizePair(t, in, testKey, []string{partCapture})
+		trOut, _ := sanitizePair(t, in, testKey, []string{partTrace}, "--keep-logs")
+		mOut, alone := sanitizePair(t, in, testKey, []string{partMetrics})
 		outs := map[string]string{partCapture: capOut, partTrace: trOut, partMetrics: mOut}
 		for _, v := range shared {
-			agrees(t, m, outs, carried, v[0], v[1])
+			agrees(t, m, outs, first, v[0], v[1])
 		}
-		sameFamilies(t, carried, in, mOut)
+		sameFamilies(t, alone, in, mOut)
 
 		// In one invocation the mapping is one: an original the capture classes is swept from a trace that holds it
 		// only where no rule finds it.
-		base, hmap := t.TempDir(), filepath.Join(t.TempDir(), "map")
+		base := t.TempDir()
 		hout := filepath.Join(base, "trace")
 		r := runTraced(t, "--in", filepath.Join(in, partCapture), "--out", filepath.Join(base, "capture"),
 			"--trace", busyTrace(t), "--trace-out", hout, "--key", keyFile(t, testKey),
-			"--report", filepath.Join(base, "report.json"), "--emit-map", hmap)
+			"--report", filepath.Join(base, "report.json"))
 		if r.code != 0 && r.code != 1 {
 			t.Fatalf("exit %d (%q)", r.code, r.stderr)
 		}
-		want := "busy; retry " + pseudonymOf(t, hmap, "name", plantedHost) + "\n"
+		want := "busy; retry " + pseudonymOf(t, r, "name", plantedHost) + "\n"
 		if got := string(sideOf(t, hout, readTraced(t, hout).Lines[0].RespBody)); got != want {
 			t.Errorf("the trace beside the capture: %q, want %q", got, want)
 		}
@@ -151,9 +147,9 @@ func TestTraceRules(t *testing.T) {
 		t.Parallel()
 		out := together(t)
 		tin, tout := lines(t, out)
-		swap := strings.NewReplacer(plantedSerial, pseudonymOf(t, mapDir, "serial", plantedSerial),
-			plantedHost, pseudonymOf(t, mapDir, "name", plantedHost), plantedBMC, pseudonymOf(t, mapDir, "name", plantedBMC),
-			plantedMAC, pseudonymOf(t, mapDir, "mac", plantedMAC))
+		swap := strings.NewReplacer(plantedSerial, pseudonymOf(t, all, "serial", plantedSerial),
+			plantedHost, pseudonymOf(t, all, "name", plantedHost), plantedBMC, pseudonymOf(t, all, "name", plantedBMC),
+			plantedMAC, pseudonymOf(t, all, "mac", plantedMAC))
 		system := "/redfish/v1/Systems/" + plantedSerial
 		for _, c := range []struct {
 			method, target string
@@ -287,7 +283,7 @@ func TestTraceRules(t *testing.T) {
 		t.Parallel()
 		out := together(t)
 		tin, tout := lines(t, out)
-		account := pseudonymOf(t, mapDir, "account", fixtures.TraceAccount)
+		account := pseudonymOf(t, all, "account", fixtures.TraceAccount)
 		if !userForm.MatchString(account) {
 			t.Errorf("the account's pseudonym is %q", account)
 		}
@@ -342,8 +338,8 @@ func TestTraceRules(t *testing.T) {
 		}
 		// Properties that name no credential take the ordinary passes.
 		_, b = req("PATCH", "/redfish/v1/Systems/"+plantedSerial, 1)
-		if at(t, b, "AssetTag") != pseudonymOf(t, mapDir, "serial", plantedSerial) ||
-			at(t, b, "HostName") != pseudonymOf(t, mapDir, "name", plantedHost) {
+		if at(t, b, "AssetTag") != pseudonymOf(t, all, "serial", plantedSerial) ||
+			at(t, b, "HostName") != pseudonymOf(t, all, "name", plantedHost) {
 			t.Errorf("the system patch is %v; want its serial and host name pseudonymised, not blanked", b)
 		}
 
@@ -387,7 +383,9 @@ func TestTraceRules(t *testing.T) {
 		forms := secretForms(t)
 		search := files(t, tdir(out))
 		search["(report)"] = readFile(t, filepath.Join(out, "report.json"))
-		search["(map)"] = readFile(t, filepath.Join(mapDir, identityMapFile))
+		for i, l := range drawnIn(t, all) {
+			search["(drawn) "+strconv.Itoa(i)] = []byte(l.original)
+		}
 		for name, data := range search {
 			for _, s := range texts(data) {
 				for _, f := range forms {
@@ -460,8 +458,8 @@ func TestTraceRules(t *testing.T) {
 		t.Parallel()
 		out := together(t)
 		tin, tout := lines(t, out)
-		p := pseudonymOf(t, mapDir, "session", fixtures.TraceSession)
-		bmc := pseudonymOf(t, mapDir, "name", plantedBMC)
+		p := pseudonymOf(t, all, "session", fixtures.TraceSession)
+		bmc := pseudonymOf(t, all, "name", plantedBMC)
 		member := sessionsURL + "/" + p
 		location := func(l trace.Line) string {
 			for _, f := range l.RespHeaderList {
@@ -509,7 +507,7 @@ func TestTraceRules(t *testing.T) {
 		if logins == 0 {
 			t.Error("the trace holds no login event")
 		}
-		agrees(t, m, outsOf(out, partCapture, partTrace), mapDir, "session", fixtures.TraceSession)
+		agrees(t, m, outsOf(out, partCapture, partTrace), all, "session", fixtures.TraceSession)
 		// The token, the builder's and the plant's, is gone from every file.
 		var tokens []string
 		for _, l := range tin.Lines {
@@ -560,7 +558,7 @@ func TestTraceRules(t *testing.T) {
 		t.Parallel()
 		out := together(t)
 		tin, tout := lines(t, out)
-		serial := pseudonymOf(t, mapDir, "serial", plantedSerial)
+		serial := pseudonymOf(t, all, "serial", plantedSerial)
 		system := "/redfish/v1/Systems/" + plantedSerial
 		i, _ := tracedLine(t, tin, "GET", system, 1)
 		if got := string(tout.Lines[i].RawPath); got != "/redfish/v1/Systems/"+serial {
@@ -636,11 +634,10 @@ func TestTraceRules(t *testing.T) {
 		// The upstream authority, as a host name and as an address, is swept from the header, the Host headers,
 		// an absolute Location and an error body.
 		ipIn, _ := tracePlanted(t, ipAuthority)
-		ipMap := filepath.Join(t.TempDir(), "map")
-		ipOut, _ := sanitizePair(t, ipIn, testKey, allParts, "--emit-map", ipMap, "--keep-logs")
+		ipOut, ipRun := sanitizePair(t, ipIn, testKey, allParts, "--keep-logs")
 		for _, c := range []struct{ in, out, host, pseudonym string }{
-			{in, out, plantedBMC, pseudonymOf(t, mapDir, "name", plantedBMC)},
-			{ipIn, ipOut, plantedIP, pseudonymOf(t, ipMap, "ip", plantedIP)},
+			{in, out, plantedBMC, pseudonymOf(t, all, "name", plantedBMC)},
+			{ipIn, ipOut, plantedIP, pseudonymOf(t, ipRun, "ip", plantedIP)},
 		} {
 			ti, to := readTraced(t, tdir(c.in)), readTraced(t, tdir(c.out))
 			if to.Header.Upstream != c.pseudonym+":443" {
@@ -694,68 +691,21 @@ func TestTraceRules(t *testing.T) {
 
 	t.Run("T-SAN-207", func(t *testing.T) {
 		t.Parallel()
-		carried := filepath.Join(t.TempDir(), "map")
-		capOut, _ := sanitizePair(t, in, testKey, []string{partCapture}, "--emit-map", carried)
-		if info, err := os.Lstat(carried); err != nil || !info.IsDir() || info.Mode().Perm() != 0o700 {
-			t.Fatalf("the map directory is missing or not 0700: %v", err)
-		}
-		names := files(t, carried)
-		if len(names) != 2 || names[marker.Name] == nil || names[identityMapFile] == nil {
-			t.Errorf("the map directory holds %d files, want the marker and the map", len(names))
-		}
-		for name := range names {
-			if info, err := os.Lstat(filepath.Join(carried, name)); err != nil || info.Mode().Perm() != 0o600 {
-				t.Errorf("%s is not 0600: %v", name, err)
-			}
-		}
-		h, _ := identityMapOf(t, carried)
-		if h.IdentityMap != 1 || h.KeyID != wantKeyID(testKey) || h.Sanitizer != version.Build() {
-			t.Errorf("the header is %+v; want version 1, keyId %s, sanitizer %s", h, wantKeyID(testKey), version.Build())
-		}
-		if c, err := time.Parse(time.RFC3339, h.Created); err != nil || !strings.HasSuffix(h.Created, "Z") || c.IsZero() {
-			t.Errorf("created %q is not a UTC time (%v)", h.Created, err)
-		}
-		for _, f := range secretForms(t) {
-			if holdsFold(string(names[identityMapFile]), f) {
-				t.Errorf("the map holds a secret")
-			}
-		}
-
-		trOut, _ := sanitizePair(t, in, testKey, []string{partTrace}, "--map-in", carried, "--keep-logs")
+		// Runs of the two apart give an original one pseudonym, by the key.
+		capOut, first := sanitizePair(t, in, testKey, []string{partCapture})
+		trOut, _ := sanitizePair(t, in, testKey, []string{partTrace}, "--keep-logs")
 		outs := map[string]string{partCapture: capOut, partTrace: trOut}
 		for _, v := range [][2]string{{"serial", plantedSerial}, {"account", fixtures.TraceAccount}, {"ip", plantedIP},
 			{"name", plantedBMC}, {"name", plantedHost}, {"session", fixtures.TraceSession}} {
-			agrees(t, m, outs, carried, v[0], v[1])
+			agrees(t, m, outs, first, v[0], v[1])
 		}
-		// A capture's original that the trace holds only where no rule finds it is swept with the carried map, and
-		// only with it.
-		dir := busyTrace(t)
-		r, hout := sanitizeHand(t, dir, testKey, "--map-in", carried)
-		if r.code != 0 && r.code != 1 {
-			t.Fatalf("exit %d (%q)", r.code, r.stderr)
-		}
-		want := "busy; retry " + pseudonymOf(t, carried, "name", plantedHost) + "\n"
-		if got := string(sideOf(t, hout, readTraced(t, hout).Lines[0].RespBody)); got != want {
-			t.Errorf("with the map: %q, want %q", got, want)
-		}
-		r, hout = sanitizeHand(t, dir, testKey)
+		// A run knows its own inputs alone: what the trace holds only where no rule finds it stays.
+		r, hout := sanitizeHand(t, busyTrace(t), testKey)
 		if r.code != 0 && r.code != 1 {
 			t.Fatalf("exit %d (%q)", r.code, r.stderr)
 		}
 		if got := string(sideOf(t, hout, readTraced(t, hout).Lines[0].RespBody)); got != "busy; retry "+plantedHost+"\n" {
-			t.Errorf("without the map: %q; the run had nothing to sweep it with", got)
-		}
-
-		parent := t.TempDir()
-		r = runTraced(t, "--trace", filepath.Join(in, partTrace), "--trace-out", filepath.Join(parent, "trace"),
-			"--key", keyFile(t, otherKey), "--map-in", carried, "--report", filepath.Join(parent, "report.json"))
-		if r.code != 2 {
-			t.Errorf("another key: exit %d, want 2", r.code)
-		}
-		for _, p := range []string{"trace", "report.json"} {
-			if _, err := os.Lstat(filepath.Join(parent, p)); !errors.Is(err, fs.ErrNotExist) {
-				t.Errorf("another key: %s was written (%v)", p, err)
-			}
+			t.Errorf("the trace alone: %q; the run had nothing to sweep it with", got)
 		}
 	})
 }

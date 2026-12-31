@@ -41,6 +41,10 @@ var everySanitizeFlags = []config.Flag{
 	{Name: "waivers", Where: config.Config, Help: "a file of waivers for residual findings"},
 }
 
+// keepLogsFlag is of a run that sanitizes a capture's bodies.
+var keepLogsFlag = config.Flag{Name: "keep-logs", Where: config.Config, Default: "false", Kind: config.Bool,
+	Help: "keep log entries, swept in place, instead of dropping them"}
+
 // The ceilings' defaults, as the flags write them.
 var (
 	maxInputDefault = strconv.Itoa(capdir.DefaultTotal)
@@ -57,8 +61,7 @@ var captureSanitizeFlags = readFrom("denylist", config.Anywhere, slices.Concat([
 }, everySanitizeFlags, []config.Flag{
 	{Name: "report", Help: "the report file; default <output name>.sanitize-report.json beside the output; inside a git " +
 		"work tree it must be git-ignored"},
-	{Name: "keep-logs", Where: config.Config, Default: "false", Kind: config.Bool,
-		Help: "keep log entries, swept in place, instead of dropping them"},
+	keepLogsFlag,
 	{Name: "replace-oui", Where: config.Config, Default: "false", Kind: config.Bool,
 		Help: "replace each MAC's OUI with 02:5A:5A"},
 	{Name: "time-shift", Where: config.Config, Default: "0s", Kind: config.Duration,
@@ -68,8 +71,6 @@ var captureSanitizeFlags = readFrom("denylist", config.Anywhere, slices.Concat([
 			"in-band output and metrics keep theirs, which it lists"},
 	{Name: "drop-etags", Where: config.Config, Default: "false", Kind: config.Bool,
 		Help: "drop the ETag of each body the run changed, which hashes the original values"},
-	{Name: "emit-map", Help: "a new directory for the identity map, which holds originals: git-ignored, outside the output"},
-	{Name: "map-in", Help: "a directory holding the identity map of an earlier run, whose originals join the sweep"},
 	{Name: "max-input", Where: config.Config, Default: maxInputDefault, Help: maxInputHelp},
 	{Name: "max-body", Where: config.Config, Default: maxBodyDefault, Help: maxBodyHelp},
 	{Name: "trace", Help: "a recorded trace directory taken with the input, sanitized with the same mapping"},
@@ -188,6 +189,10 @@ func captureVerify(ctx context.Context, env config.Env, set map[string]string) e
 			"addresses in the form of one are pseudonyms or originals: the first is in %q at %q\n", name, n, v.Unproved[0].File,
 			v.Unproved[0].Pointer)
 	}
+	if n := len(v.Set); n > 0 {
+		fmt.Fprintf(env.Stderr, "%s: the map beside --in says that %d variables were filled with values that are no stand-ins, "+
+			"%s among them: they are no findings, so be sure that they are made up\n", name, n, v.Set[0])
+	}
 	for _, f := range v.Findings {
 		fmt.Fprintf(env.Stderr, "%s: %s\n", name, f)
 	}
@@ -216,7 +221,7 @@ func sanitizeSettings(name string, env config.Env, flags []config.Flag, set map[
 	}
 	str := func(name string) string { return eff[name].Val }
 	st := sanitize.Settings{Key: str("key"), Rules: ruleNames(str("rules")), Denylist: str("denylist"), Waivers: str("waivers"),
-		Roost: str("roost"), Out: str("out"), Report: str("report"), EmitMap: str("emit-map"), MapIn: str("map-in"),
+		Roost: str("roost"), Out: str("out"), Report: str("report"),
 		Trace: str("trace"), TraceOut: str("trace-out"), Metrics: str("metrics"), MetricsOut: str("metrics-out"),
 		MaxInput: ceiling(str("max-input")), MaxBody: ceiling(str("max-body")), Name: name,
 		Stdout: env.Stdout, Stderr: env.Stderr}

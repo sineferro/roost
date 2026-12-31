@@ -30,10 +30,11 @@ func (i *IPMI) checkSEL(c *Capabilities) error {
 		return nil
 	}
 	var m LogModel
+	has := false
 	if c.EventLog != nil {
-		m = c.EventLog.Logs[i.SEL.Log]
+		m, has = c.EventLog.Logs[i.SEL.Log]
 	}
-	if m.Entries == nil {
+	if !has {
 		return errors.New("/ipmi/sel/log: no log that the event-log capability models")
 	}
 	others := []*string{i.EnabledAt, i.RestorePolicyAt}
@@ -55,7 +56,7 @@ func (i *IPMI) checkSEL(c *Capabilities) error {
 		others = append(others, key.at)
 	}
 	for _, name := range slices.Sorted(maps.Keys(m.Entries)) {
-		if v := m.Entries[name].Event; v != nil {
+		if v := m.Entries[name].Event; v != nil && !v.FromSensor {
 			if _, err := v.Record(); err != nil {
 				return fmt.Errorf("/capabilities/event-log/logs/%s/entries/%s/event/%w", i.SEL.Log, name, err)
 			}

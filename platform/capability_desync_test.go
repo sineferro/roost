@@ -119,7 +119,8 @@ func TestDesyncNeedsAComputer(t *testing.T) {
 	}{{"host-reset", false}, {"dc-cycle", false}, {"power-on", false}, {"ac-cycle", true}, {"controller-reset", true}} {
 		t.Run(c.until, func(t *testing.T) {
 			set := bmcWith("{desync: {effects: [{effect: boot-order, outcome: deferred, until: " + c.until + "}]}}")
-			_, err := platform.Load(tree(map[string]string{"hardware.yaml": unpowered, bmcSet: set}), b1)
+			_, err := platform.Load(tree(map[string]string{"hardware.yaml": unpowered, "topology.yaml": answering,
+				bmcSet: set}), b1)
 			if c.loads != (err == nil) || err != nil && !errors.Is(err, platform.ErrMalformed) {
 				t.Errorf("Load = %v; want it to load: %v", err, c.loads)
 			}

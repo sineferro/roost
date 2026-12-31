@@ -30,6 +30,7 @@ func typedAs(path, media, body string) stubbmc.Rule {
 // TestLinksOfJSONHoweverSent pins that JSON sent with a byte order mark, as plain text or as no type is read for the plan
 // and the links as other JSON is, and kept byte for byte.
 func TestLinksOfJSONHoweverSent(t *testing.T) {
+	t.Parallel()
 	const systems, one, chassis = "/redfish/v1/Computers", "/redfish/v1/Computers/1", "/redfish/v1/Chassis"
 	for name, c := range map[string]struct{ media, before string }{
 		"with a byte order mark":               {"application/json", bom},
@@ -76,6 +77,7 @@ func TestLinksOfJSONHoweverSent(t *testing.T) {
 // TestSilentAnswerTold pins that the log names the root or a collection that gives no links, and no answer that says it
 // is empty or is no place for links.
 func TestSilentAnswerTold(t *testing.T) {
+	t.Parallel()
 	const a = "/redfish/v1/A"
 	const deep = "/redfish/v1/A/B"
 	for _, c := range []struct {

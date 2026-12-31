@@ -186,7 +186,7 @@ func TestFirmwareUpdateTargetFirmware(t *testing.T) {
 	})
 }
 
-// The arguments of an answer's message are texts within their bound, of an answer that has a message.
+// The id of an answer's message and its arguments are texts within their bounds, of an answer that has a message.
 func TestFirmwareUpdateAnswerArgs(t *testing.T) {
 	const at = "/capabilities/firmware-update/refusals/bad/now"
 	for _, c := range []struct{ name, now, refused string }{
@@ -195,6 +195,7 @@ func TestFirmwareUpdateAnswerArgs(t *testing.T) {
 		{"more than the bound", "form: redfish, messageId: Unheard, messageArgs: [a, b, c, d, e, f, g, h, i]",
 			at + "/messageArgs: more than 8 items"},
 		{"an empty one", "form: redfish, messageId: ResourceNotFound, messageArgs: [Image, '']", at + "/messageArgs/1: "},
+		{"an id over its bound", "form: redfish, messageId: " + strings.Repeat("m", 513), at + "/messageId: over 512 bytes"},
 		{"of an answer with no body", "form: empty, messageArgs: [x]", at + "/messageArgs: given with no message to fill"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -332,6 +333,7 @@ func TestFirmwareUpdateActivate(t *testing.T) {
 			if c.task != "" {
 				task = "task: {completes: " + c.task + "}, "
 			}
+			files["topology.yaml"] = answering
 			files[bmcSet] = bmcWith("{firmware-update: {" + task + "phases: {activate: " + c.activate + "}}}")
 			p, err := platform.Load(tree(files), b1)
 			if c.refused != "" {
@@ -443,6 +445,21 @@ func TestTaskRefusalPhase(t *testing.T) {
 			"}, phases: {verify: {for: 1s}}, refusals: {bad: {task: {phase: " + c.phase + "}}}}}")}), b1)
 		if c.ok && err != nil || !c.ok && (!errors.Is(err, platform.ErrMalformed) || !strings.HasSuffix(err.Error(), late)) {
 			t.Errorf("a task %s, refused in %s: Load = %v, want taken %v", c.completes, c.phase, err, c.ok)
+		}
+	}
+}
+
+// A list that is refused empty is refused null too, which the decoder would read as left out.
+func TestFirmwareUpdateNullLists(t *testing.T) {
+	for at, params := range map[string]string{
+		"requires":               "{requires: ~}",
+		"targetFirmware":         "{targetFirmware: ~}",
+		"phases/activate/resets": "{phases: {verify: {for: 1s}, activate: {resets: ~}}}",
+	} {
+		_, err := platform.Load(tree(map[string]string{bmcSet: bmcWith("{firmware-update: " + params + "}")}), b1)
+		if !errors.Is(err, platform.ErrMalformed) ||
+			!strings.Contains(err.Error(), ": /capabilities/firmware-update/"+at+": a null") {
+			t.Errorf("a null at %s: Load = %v, want it refused there", at, err)
 		}
 	}
 }

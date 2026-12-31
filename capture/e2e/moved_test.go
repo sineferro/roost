@@ -125,8 +125,8 @@ func TestConfigKeysTakeEffect(t *testing.T) {
 // holds, and what a resume reads.
 var journalKeys = []string{"auth", "backoff-base", "backoff-cap", "error-run", "family", "health-fails", "interval",
 	"latency-factor", "log-entries", "log-pages", "max-body", "max-link-bytes", "max-links", "max-members", "max-requests",
-	"max-runtime", "max-unhealthy", "no-probes", "note", "pass2", "pass2-changes", "pass2-delay", "platform", "probe-timeout",
-	"relogin-window", "retries", "role", "state", "target", "timeout", "unit"}
+	"max-runtime", "max-unhealthy", "no-probes", "note", "only", "pass2", "pass2-changes", "pass2-delay", "platform",
+	"probe-timeout", "relogin-window", "retries", "role", "state", "target", "timeout", "unit"}
 
 // journaled runs capture, unpaced where the build allows, on a stub with the extra arguments, stopped at its request
 // cap so that its journal stays, and returns the settings the journal records.

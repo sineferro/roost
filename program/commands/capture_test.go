@@ -176,7 +176,7 @@ func TestCaptureSubcommands(t *testing.T) {
 			want, gone []string
 		}{
 			{[]string{"capture", "sanitize", "--help"}, []string{"\n  tyto capture sanitize [flags]\n", "--in string ",
-				"--key string ", "--roost string ", "--emit-map string ", "--config string ", "--denylist string ",
+				"--key string ", "--roost string ", "--config string ", "--denylist string ",
 				"TYTO_ROOST", "TYTO_KEY",
 				"keep-logs"},
 				[]string{"--keep-logs", "--time-shift", "--max-body", "--label", "--raw", "\n  verify "}},

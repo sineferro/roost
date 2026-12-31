@@ -163,6 +163,11 @@ func TestIdentities(t *testing.T) {
 			[]string{cardPart, function + "#/Ethernet/MACAddress q:nic1.mac.left",
 				function + "#/Ethernet/PermanentMACAddress q:nic1.mac.left", function + "#/InfiniBand/PortGUID q:nic1.guid.left",
 				function + "#/InfiniBand/PermanentPortGUID q:nic1.guid.left"}},
+		"an address of seven pairs": {[]string{cardSerial}, map[string]string{
+			eth + "P1": typed("EthernetInterface", `"Id":"P1","MACAddress":"02:00:5e:00:20:01:07"`)},
+			[]string{cardPart, function + "#/Ethernet/MACAddress q:nic1.mac.F1",
+				function + "#/Ethernet/PermanentMACAddress q:nic1.mac.F1", function + "#/InfiniBand/PortGUID q:nic1.guid.F1",
+				function + "#/InfiniBand/PermanentPortGUID q:nic1.guid.F1"}},
 		"an address that a row binds where another is shown": {[]string{cardSerial, eth + "P9#/MACAddress q:nic1.mac.P1"},
 			map[string]string{eth + "P9": typed("EthernetInterface", `"MACAddress":"02:00:5e:00:20:09"`)}, []string{cardPart}},
 		"a GUID that a row binds where another is shown": {[]string{cardSerial, second + "#/InfiniBand/PortGUID " + guid},
@@ -331,6 +336,9 @@ func TestIdentities(t *testing.T) {
 					`"02:00:5e:00:20:02"]},"InfiniBand":{"AssociatedPortGUIDs":[`+listedGUID+`]}`)}, []string{cardPart}},
 		"a function whose Id is not its path's": {[]string{cardSerial}, map[string]string{eth + "P1": "",
 			function: typed("NetworkDeviceFunction", `"Id":"F2","InfiniBand":{`+portGUID+`}`)}, []string{cardPart}},
+		"GUIDs made from a group's address": {[]string{cardSerial}, map[string]string{
+			function: netFunction(inUse, `"PortGUID":"0300:5eff:fe00:2001","NodeGUID":"0300:5e03:0000:2000"`)},
+			slices.Concat([]string{cardPart}, macs[:2])},
 		"a group's address": {[]string{cardSerial}, map[string]string{
 			function:   netFunction(`"MACAddress":"03:00:5e:00:20:01"`, ""),
 			eth + "P1": typed("EthernetInterface", `"MACAddress":"03:00:5e:00:20:01"`)}, []string{cardPart}},
@@ -376,10 +384,10 @@ func TestIdentities(t *testing.T) {
 }
 
 func TestNamesPart(t *testing.T) {
-	const parts = "/redfish/v1/Systems/1/Processors/{p}#"
+	const parts = "/redfish/v1/Systems/1/Processors/{p*}#"
 	for row, want := range map[[2]string]bool{
 		{accel + "#/UUID", "q:accel1.uuid"}: true, {parts + "/SerialNumber", "q:{p}.serial"}: true,
-		{parts + "/{m}", "q:accel1.{m}"}: true, {accel + "#/{m}", "q:accel1.uuid"}: true,
+		{parts + "/{m*}", "q:accel1.{m}"}: true, {accel + "#/{m*}", "q:accel1.uuid"}: true,
 		{accel + "#/UUID", "q:accel1.temp0"}: false, {accel + "#/UUID", "q:accel9.uuid"}: false,
 		{parts + "/SerialNumber", "{p}.power"}:                false,
 		{function + "#/Ethernet/MACAddress", "q:nic1.mac.P1"}: false, {parts + "/Reading", "q:{p}.temp0"}: false,

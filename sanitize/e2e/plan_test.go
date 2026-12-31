@@ -96,9 +96,6 @@ func TestPrepare(t *testing.T) {
 		"a MaxBody past what one body may be": func(_ *testing.T, _ string, st *sanitize.Settings) {
 			st.MaxBody = capdir.MaxBody + 1
 		},
-		"an identity map and no key": func(t *testing.T, _ string, st *sanitize.Settings) {
-			st.Key, st.MapIn = "", t.TempDir()
-		},
 	} {
 		t.Run("is refused with "+name+", exit 2, and makes nothing", func(t *testing.T) {
 			r := aRoost(t)
@@ -151,21 +148,18 @@ func TestPlanRun(t *testing.T) {
 			sameSnapshot(t, "the roost with "+kept+" not ignored", before, snapshot(t, r))
 		}
 	})
-	t.Run("a trace output or identity map at the report's destination is refused before anything is written", func(t *testing.T) {
+	t.Run("a trace output at the report's destination is refused before anything is written", func(t *testing.T) {
 		recorded, _ := tracePlanted(t, hostAuthority)
-		for _, flags := range [][]string{{"--trace", filepath.Join(recorded, partTrace), "--trace-out"}, {"--emit-map"}} {
-			r := aRoost(t)
-			in, _ := rawIn(t, r, "unit-1")
-			sanitized := mkdirs(t, filepath.Join(r, "captures", "sanitized"))
-			before := snapshot(t, r)
-			args := append([]string{"--in", in, "--key", keyFile(t, testKey), "--waivers", slimWaivers(t), "--roost", r},
-				append(flags, filepath.Join(sanitized, "unit-1.sanitize-report.json"))...)
-			if got := runCommand(t, args...); got.code != 2 {
-				t.Errorf("%s at the report's destination: exited %d, want 2 (stderr %q)", flags[len(flags)-1], got.code,
-					got.stderr)
-			}
-			sameSnapshot(t, "the roost", before, snapshot(t, r))
+		r := aRoost(t)
+		in, _ := rawIn(t, r, "unit-1")
+		sanitized := mkdirs(t, filepath.Join(r, "captures", "sanitized"))
+		before := snapshot(t, r)
+		if got := runCommand(t, "--in", in, "--key", keyFile(t, testKey), "--waivers", slimWaivers(t), "--roost", r,
+			"--trace", filepath.Join(recorded, partTrace), "--trace-out",
+			filepath.Join(sanitized, "unit-1.sanitize-report.json")); got.code != 2 {
+			t.Errorf("exited %d, want 2 (stderr %q)", got.code, got.stderr)
 		}
+		sameSnapshot(t, "the roost", before, snapshot(t, r))
 	})
 	t.Run("a roost whose captures is no directory is refused in fixed words, with nothing written", func(t *testing.T) {
 		r := aRoost(t)

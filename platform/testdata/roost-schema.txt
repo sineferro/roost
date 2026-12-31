@@ -18,10 +18,138 @@ type pci.Link
   speed pci.Speed omitempty
   width int
 
+type physics.Block
+  after string omitempty
+  air *physics.airForm omitempty
+  coolant map[string]physics.coolantForm omitempty
+  feeds map[string]physics.feedForm omitempty
+  from string
+  movers map[string]physics.moverForm omitempty
+  parts map[string]physics.partForm
+  supplies map[string]physics.supplyForm omitempty
+  tells map[string]string omitempty
+
+type physics.airForm
+  flow string omitempty
+  inlet string
+  intake *physics.intakeForm omitempty
+  line *float64 omitempty
+  misreads *float64 omitempty
+  sensor string omitempty
+  stops *float64 omitempty
+  streams map[string]physics.streamForm omitempty
+
+type physics.coolantForm
+  capacity *float64
+  chassis *float64 inline omitempty
+  exponent *float64 inline omitempty
+  flow string omitempty
+  from string inline omitempty
+  full *float64 inline
+  hole *float64 inline omitempty
+  inlet string
+  mixes *float64 inline omitempty
+  open string omitempty
+  passes *float64 omitempty
+  past []layoutfile.Stage inline omitempty
+  tells map[string]string inline omitempty
+  walls *float64 inline omitempty
+
+type physics.feedForm
+  share *float64 omitempty
+  tells map[string]string omitempty
+
+type physics.intakeForm
+  full *float64
+  stops *float64
+
+type physics.moverForm
+  from string omitempty
+  rotation *float64 omitempty
+  speed string omitempty
+  still *float64 omitempty
+  tells map[string]string omitempty
+  turning *float64
+  while string omitempty
+
+type physics.partForm
+  behind []string inline omitempty
+  busy *float64 omitempty
+  cap string omitempty
+  clockExponent *float64 omitempty
+  draw string omitempty
+  foul string omitempty
+  from string omitempty
+  idle *float64 omitempty
+  job string omitempty
+  leaks *float64 omitempty
+  leaksFrom *float64 omitempty
+  load string omitempty
+  lowest *float64 omitempty
+  passes *float64 inline omitempty
+  ready *float64 omitempty
+  share *float64 inline omitempty
+  stores *float64 inline omitempty
+  tells map[string]string omitempty
+  toAir *float64 inline omitempty
+  while string omitempty
+  within *float64 inline omitempty
+
+type physics.streamForm
+  chassis *float64 omitempty
+  exponent *float64 omitempty
+  from string omitempty
+  full *float64
+  hole *float64 omitempty
+  mixes *float64 omitempty
+  past []layoutfile.Stage omitempty
+  tells map[string]string omitempty
+  walls *float64 omitempty
+
+type physics.supplyForm
+  behind []string inline omitempty
+  efficiency [][]float64 omitempty
+  from string omitempty
+  loss []float64 omitempty
+  passes *float64 inline omitempty
+  rated *float64
+  share *float64 inline omitempty
+  stores *float64 inline omitempty
+  tells map[string]string omitempty
+  toAir *float64 inline omitempty
+  within *float64 inline omitempty
+
 type platform.ActivatePhase
   messages []string omitempty
   resets []string omitempty
   state string omitempty
+
+type platform.Alarm
+  enabled *bool omitempty
+  for platform.Span omitempty
+  health *platform.AlarmHealth omitempty
+  log []platform.AlarmLog omitempty
+  set []platform.AlarmSet omitempty
+  when platform.AlarmCause
+
+type platform.AlarmCause
+  is string omitempty
+  key string omitempty
+  past string omitempty
+
+type platform.AlarmHealth
+  is string
+  of string
+
+type platform.AlarmLog
+  clear string omitempty
+  entry string omitempty
+  in string
+  standing bool omitempty
+
+type platform.AlarmSet
+  at string
+  to platform.AlarmValue
 
 type platform.ApplyFailure
   messages []string
@@ -209,6 +337,7 @@ type platform.EventService
 type platform.Faults
   conditionClearedOn []string omitempty
   keptClearedOn []string omitempty
+  keptReadings []string omitempty
   poweredReseat string omitempty
 
 type platform.FirmwareRule
@@ -233,6 +362,7 @@ type platform.FirmwareUpdate
   tooLarge string omitempty
 
 type platform.Hardware
+  alarms map[string]platform.Alarm omitempty
   apiVersion string inline
   components map[string]platform.Component
   computers map[string]platform.Computer
@@ -242,11 +372,14 @@ type platform.Hardware
   firmwareRules map[string]platform.FirmwareRule
   hosts map[string]platform.Host
   kind string inline
+  limits map[string]platform.LimitRule omitempty
   links map[string]platform.Link
+  physics *physics.Block omitempty
   power platform.Power
   signals map[string]platform.Signal
   sku string
   statechart map[string]platform.Chart
+  thresholds *platform.Thresholds omitempty
   wiring map[string]platform.Wiring
 
 type platform.Host
@@ -444,6 +577,18 @@ type platform.LadderStep
   status int omitempty
   when *platform.SurfaceWhen
 
+type platform.LimitRule
+  from string
+  hysteresis platform.LimitNumber omitempty
+  lower-caution platform.LimitNumber omitempty
+  lower-critical platform.LimitNumber omitempty
+  lower-fatal platform.LimitNumber omitempty
+  of string
+  turnsOff map[string]string omitempty
+  upper-caution platform.LimitNumber omitempty
+  upper-critical platform.LimitNumber omitempty
+  upper-fatal platform.LimitNumber omitempty
+
 type platform.Line
   active string
   delay platform.LineDelay omitempty
@@ -462,34 +607,35 @@ type platform.Link
 type platform.LogEntry
   entryType string
   event *platform.LogEvent omitempty
+  from string omitempty
   message string
   messageArgs []string omitempty
   messageId string omitempty
   on []platform.LogTrigger omitempty
+  origin string omitempty
   severity string
 
 type platform.LogEvent
   data string
   direction string
   eventType int
+  fromSensor bool omitempty
   generator string
   sensorNumber int
   sensorType string
 
 type platform.LogModel
   capacity int
-  entries map[string]platform.LogEntry
+  entries map[string]platform.LogEntry omitempty
   firmwareClears bool omitempty
   full string
   members string omitempty
   service string
   type string omitempty
+  unsent bool omitempty
 
 type platform.LogTrigger
-  event string omitempty
-  gone bool omitempty
-  key string omitempty
-  to string omitempty
+  event string
 
 type platform.MachineAct
   act platform.ResetAct
@@ -582,6 +728,7 @@ type platform.PowerSource
   external bool
 
 type platform.Recipe
+  adc []platform.RecipeADC omitempty
   clock *platform.RecipeClock omitempty
   console string omitempty
   devices []platform.RecipeDevice omitempty
@@ -601,6 +748,16 @@ type platform.Recipe
   ssif *platform.RecipeSSIF omitempty
   storage []platform.RecipeStorage
   usb *platform.RecipeUSB omitempty
+
+type platform.RecipeADC
+  channels []platform.RecipeADCChannel
+  engine int
+  reference *float64 omitempty
+
+type platform.RecipeADCChannel
+  channel int
+  ratio *float64 omitempty
+  signal string
 
 type platform.RecipeClock
   at uint32
@@ -794,6 +951,9 @@ type platform.TaskMessage
 type platform.TaskRefusal
   messages []string omitempty
   phase string
+
+type platform.Thresholds
+  volatile bool
 
 type platform.Topology
   apiVersion string inline
@@ -999,6 +1159,7 @@ type records.Units
   rate uint8 omitempty
   relation uint8 omitempty
 
+custom layoutfile.Stage: a text, or a list of texts
 custom pci.Address: a text as 0000:00:00.0, in lower-case hexadecimal, the domain of 4 to 8 digits
 custom pci.Bus: a text as 0000:00, in lower-case hexadecimal, the domain of 4 to 8 digits
 custom pci.Byte: a text of 2 lower-case hexadecimal digits
@@ -1006,12 +1167,15 @@ custom pci.Class: a text of 6 lower-case hexadecimal digits
 custom pci.ID: a text as 1234:abcd, in lower-case hexadecimal
 custom pci.Node: a whole number, or none
 custom pci.Speed: a text as 2.5GT/s or 32GT/s
+custom platform.AlarmValue: a text, a number, a boolean or null
 custom platform.EnvSet: a mapping of variable names to a text or a mapping of mac to a port
 custom platform.FirmwareNames: a firmware of a part, or a list of several
 custom platform.LANValue: a text or a whole number
+custom platform.LimitNumber: a plain number of up to 9 digits and 6 decimals, or captured
 custom platform.LitValue: a boolean, or a text of 1 to 64 bytes
 custom platform.ResetSteps: a reset class, or a list of 2 to 4
 custom platform.Size: a whole number of bytes, or a whole number of KiB, MiB or GiB
+custom platform.Span: a time as 30s
 custom platform.Value: a boolean, a whole number, or a text
 custom profile.Form: empty page redfish
 custom profile.Level: administrator callback none oem operator user
@@ -1044,10 +1208,21 @@ words ControllerSet ipmi.boot.store: joined split
 words ControllerSet ipmi.control.* values: ac-cycle button dc-cycle dc-cycle-forced dc-cycle-or-skip host-reset nmi off on restart shutdown
 words Defect breaks: duplicate-name invalid-text
 words Divergence from: capture emulated manual provisional
+words Hardware alarms.*.health.is: critical warning
 words Hardware components.*.choices.*.realisedBy: ac-cycle controller-reset dc-cycle host-reset none
 words Hardware firmwareRules.*.realisedBy: ac-cycle controller-reset dc-cycle host-reset none
 words Hardware hosts.*.consolePort: ttyS0 ttyS1
 words Hardware hosts.*.resetWhenOff: start
+words Hardware limits.*.from: captured data-sheet invented published
+words Hardware limits.*.turnsOff keys: lower-caution lower-critical lower-fatal upper-caution upper-critical upper-fatal
+words Hardware physics from: data-sheet invented measured published read-off-a-figure
+words Hardware physics.air.streams.*.tells keys: flow outlet
+words Hardware physics.coolant.*.tells keys: flow heat outlet passes
+words Hardware physics.feeds.*.tells keys: draw
+words Hardware physics.movers.*.tells keys: power rotation
+words Hardware physics.parts.*.tells keys: clock inlet power temperature
+words Hardware physics.supplies.*.tells keys: draw given inlet load temperature
+words Hardware physics.tells keys: draw exhaust shed speed
 words Hardware power.constraints.*.for: ac-cycle dc-cycle host-reset power-off power-on
 words Hardware signals.*.kind: current energy module power rotation slot temperature tray-index voltage
 words Hardware statechart.*.parentEvents.*: ac-cycle ac-loss ac-restore controller-reset dc-cycle host-reset perst power-off power-on propagate reseat standby
@@ -1056,7 +1231,7 @@ words PCIFunction unsaid[]: bus link maxLink numa parent revision root subsystem
 words PCIListing form: functions lspci paths
 words Place type: integer string
 words StatedRow form: as-captured int-string shortest
-words StatedRow source shapes: <owner>.<name> c:<part> q:<signal>
+words StatedRow source shapes: <owner>.<name> c:<part> l:<signal> q:<signal>
 words StatedRow transform: floor
 words Topology controllers.*.exposed: oob
 words Topology joins[].mode: redirect

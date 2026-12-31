@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/platform/profile"
 	"github.com/sineferro/roost/start/quantity"
 )
@@ -124,6 +125,14 @@ func TestSensorNumberClash(t *testing.T) {
 			fans(`{"SensorNumber":31,"Reading":6100}`), []string{"Sensors/A"}},
 		"one sensor, whose value moved and whose name is another": {map[string]string{"Sensors/A": a},
 			fans(`{"SensorNumber":31,"Name":"other","Reading":905}`), []string{"Sensors/A"}},
+		"one sensor, of another unit": {map[string]string{"Sensors/A": numbered("Fan A", "Cel", "40")},
+			fans(`{"SensorNumber":31,"Name":"Fan A","ReadingUnits":"RPM","Reading":40}`), []string{own}},
+		"one sensor, of the unit in its other form": {map[string]string{"Sensors/A": numbered("Fan A", "{rev}/min", "40")},
+			fans(`{"SensorNumber":31,"ReadingUnits":"RPM","Reading":40}`), []string{"Sensors/A"}},
+		"one sensor, whose unit is in no known form": {map[string]string{"Sensors/A": numbered("Fan A", "Revolutions", "40")},
+			fans(`{"SensorNumber":31,"ReadingUnits":"RPM","Reading":40}`), []string{"Sensors/A"}},
+		"one sensor, of a fan that gives no unit": {map[string]string{"Sensors/A": numbered("Fan A", "Cel", "40")},
+			fans(`{"SensorNumber":31,"Reading":40}`), []string{"Sensors/A"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			rs := []quantity.Resource{{Path: thermal, Body: []byte(c.legacy), Controller: "bmc"}}
@@ -147,5 +156,24 @@ func TestSensorNumberClash(t *testing.T) {
 				t.Errorf("the fans join %q, want %q", got, c.want)
 			}
 		})
+	}
+}
+
+// A temperature is not the reading of the one sensor of its number where that turns: it is a quantity of its own, and the kind
+// that its name says.
+func TestSensorNumberOfAFan(t *testing.T) {
+	const at = "/Temperatures/0/ReadingCelsius"
+	table := quantity.Aliases([]quantity.Resource{
+		{Path: c1 + "/Sensors/FanA", Controller: "bmc", Body: []byte(`{"@odata.type":"#Sensor.v1_10_1.Sensor",` +
+			`"ReadingType":"Rotational","ReadingUnits":"RPM","Reading":6100,"Oem":{"Vendor":{"SensorNumber":31}}}`)},
+		{Path: c1 + "/Thermal", Controller: "bmc", Body: []byte(`{"@odata.type":"#Thermal.v1_6_2.Thermal",` +
+			`"Temperatures":[{"SensorNumber":31,"ReadingCelsius":24}]}`)}}, nums)
+	i := slices.IndexFunc(table.Quantities, func(q quantity.Quantity) bool { return q.ID() == c1+"/Thermal#"+at })
+	if i < 0 {
+		t.Fatalf("no quantity at the temperature: %+v", table.Quantities)
+	}
+	if q := table.Quantities[i]; q.Signal != platform.SignalTemperature || q.Places[0].Rule != quantity.ClashRule {
+		t.Errorf("the temperature is of the kind %q by the rule %q, want a temperature by %q", q.Signal, q.Places[0].Rule,
+			quantity.ClashRule)
 	}
 }

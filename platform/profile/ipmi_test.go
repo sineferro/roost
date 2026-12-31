@@ -464,3 +464,12 @@ func FuzzIPMIRevision(f *testing.F) {
 		}
 	})
 }
+
+// A device that is recorded to support nothing says so, and one that is not recorded says that instead.
+func TestIPMIDeviceSupport(t *testing.T) {
+	for want, support := range map[string][]profile.DeviceSupport{"supports what is served": nil, "supports nothing": {}} {
+		if got := (profile.IPMIDevice{Support: support}).String(); !strings.HasSuffix(got, want) {
+			t.Errorf("a device of %v is %q, want it to end in %q", support, got, want)
+		}
+	}
+}

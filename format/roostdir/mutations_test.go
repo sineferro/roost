@@ -32,9 +32,10 @@ func TestRefusedByPlace(t *testing.T) {
 			"profile: family relayed.yaml has an unknown field: line 24: /defaults/bodies/unraedNull: the keys here are " +
 				"etag, invalid, numbers, report, unreadNull; a later release may read more"},
 		"a misspelt key of a hardware": {machines.Replace(hardware, "computers:", "computer:"),
-			hw + "line 6: /computer: has an unknown field: the keys here are apiVersion, components, computers, counters, " +
-				"enclosure, faults, firmwareRules, hosts, kind, links, power, signals, sku, statechart, wiring; a later " +
-				"release may read more"},
+			hw + "line 6: /computer: has an unknown field: the keys here are alarms, apiVersion, components, computers, " +
+				"counters, " +
+				"enclosure, faults, firmwareRules, hosts, kind, limits, links, physics, power, signals, sku, " +
+				"statechart, thresholds, wiring; a later release may read more"},
 		"a misspelt key of a scenario's step": {machines.Replace(scenario, "BootOptions\", expect", "BootOptions\", expct"),
 			"roost: scenarios/boot-override.yaml has an unknown field: line 15: /steps/0/session/requests/0/expct: the keys " +
 				"here are body, each, expect, match, method, path, save; a later release may read more"},
@@ -49,7 +50,7 @@ func TestRefusedByPlace(t *testing.T) {
 		"an event log of no capacity": {machines.Replace(set, "capacity: 6", "capacity: 0"),
 			ctl + "line 11: /capabilities/event-log/logs/events/capacity: outside 1 to 4096"},
 		"a sensor number past a byte": {machines.Replace(set, "sensorNumber: 0x41", "sensorNumber: 300"),
-			ctl + "line 33: /capabilities/event-log/logs/events/entries/power-off/event/sensorNumber: outside 0 to 255"},
+			ctl + "line 30: /capabilities/event-log/logs/events/entries/power-off/event/sensorNumber: outside 0 to 255"},
 		"a null among a machine's switches": {machines.Replace(machine, "switches: [early]", "switches: [~, early]"),
 			"roost: machines/relay.yaml is not a valid machine: line 13: /switches/0: a null, which would read as left out"},
 		"a null among a machine's resources": {machines.Replace(machine, "\nresources:\n", "\nresources:\n  - ~\n"),
@@ -93,11 +94,11 @@ func TestRefusedByPlace(t *testing.T) {
 			"roost: platforms/relay: platform: hardware.yaml names something that does not exist: line 33: " +
 				"/wiring/bmc/sensors/3: a wiring pattern that matches no component"},
 		"a sensor of a part that is not there": {machines.Replace(set, `"c:card1", states`, `"c:card7", states`),
-			"roost: platforms/counted: platform: controllers/bmc/L1.yaml names something that does not exist: line 60: " +
+			"roost: platforms/counted: platform: controllers/bmc/L1.yaml names something that does not exist: line 57: " +
 				"/ipmi/sdr/2/reading/source: a part that the hardware does not have"},
 		"a FRU device on such a part": {machines.Replace(set, "  fru:\n    - id: 0\n",
 			"  fru:\n    - id: 0\n      part: card7\n"),
-			"roost: platforms/counted: platform: controllers/bmc/L1.yaml names something that does not exist: line 82: " +
+			"roost: platforms/counted: platform: controllers/bmc/L1.yaml names something that does not exist: line 79: " +
 				"/ipmi/fru/0/part: a part that the hardware does not have"},
 		"an OEM command's act": {machines.Replace("families/host.yaml", "    solNotices:",
 			"    oem:\n      value: [{netFn: 0x2e, group: 0x0a0b0c, command: 2, level: operator, act: host-rest}]\n"+

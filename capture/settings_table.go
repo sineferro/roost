@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sineferro/roost/crawl"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/program/config"
 	"github.com/sineferro/roost/program/exit"
@@ -239,6 +240,23 @@ var settings = []row{
 			return nil
 		},
 		save: func(r *Run) string { return strconv.FormatBool(!r.Probes) }},
+	{Flag: config.Flag{Name: "only", Type: "string",
+		Help: "the part of the service to capture: paths under /redfish/v1, comma-separated, each with all under it; " +
+			"a segment that is * stands for any one, and a path with a query is that one answer"},
+		key: "only", stale: "the journal's only is no list of paths",
+		load: func(r *Run, v string) error {
+			r.Only = nil
+			if v == "" {
+				return nil
+			}
+			r.Only = strings.Split(v, ",")
+			if _, err := crawl.ParseScope(r.Only); err != nil {
+				return exit.Usagef("--only is at most %d different paths under /redfish/v1, comma-separated, "+
+					"where * stands for one whole segment of a path with no query", crawl.MaxScope)
+			}
+			return nil
+		},
+		save: func(r *Run) string { return strings.Join(r.Only, ",") }},
 	text("family", "", "the platform family, of the roost or built in: its seeds are added and its relay systems named",
 		func(r *Run) *string { return &r.FamilyName }),
 	{Flag: config.Flag{Name: "roost", Env: "{env}ROOST", Type: "string",

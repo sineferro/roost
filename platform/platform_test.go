@@ -23,7 +23,10 @@ func TestBooting(t *testing.T) {
 		})
 	}
 	t.Run("a computer without a boot progress does not boot", func(t *testing.T) {
-		q := load(t, tree(edit("hardware.yaml", "    regions: [power, boot-progress]\n", "    regions: [power]\n")), b1)
+		q := load(t, tree(map[string]string{
+			"hardware.yaml": with("hardware.yaml", "    regions: [power, boot-progress]\n", "    regions: [power]\n"),
+			"topology.yaml": answering,
+		}), b1)
 		if q.Booting("bmc") {
 			t.Error("Booting(bmc) = true for a computer with no boot-progress region")
 		}

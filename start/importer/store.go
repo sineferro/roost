@@ -58,16 +58,25 @@ func (s *Store) Lent() iter.Seq[Resource] { return slices.Values(s.resources) }
 // Resource is the resource kept at path. A bare path captured in no form of its own, as an answer, a failure or an
 // alias, finds its slashed form when only that one was captured, since a service answers both alike.
 func (s *Store) Resource(path string) (Resource, bool) {
-	if r, ok := find(s.resources, path); ok || path == "" || strings.HasSuffix(path, "/") {
-		return r, ok
+	i, ok := s.held(path)
+	if !ok {
+		return Resource{}, false
+	}
+	return s.resources[i].copied(), true
+}
+
+// held is where in s.resources the one that Resource gives for path is, and whether there is one.
+func (s *Store) held(path string) (int, bool) {
+	if i, ok := at(s.resources, path); ok || path == "" || strings.HasSuffix(path, "/") {
+		return i, ok
 	}
 	if _, failed := at(s.failures, path); failed {
-		return Resource{}, false
+		return 0, false
 	}
 	if _, aliased := s.aliases[path]; aliased {
-		return Resource{}, false
+		return 0, false
 	}
-	return find(s.resources, path+"/")
+	return at(s.resources, path+"/")
 }
 
 func at(list []Resource, path string) (int, bool) {

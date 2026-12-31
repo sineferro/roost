@@ -87,12 +87,15 @@ func match(ts []binding.Segment, ps []string, bound map[string]string, sibling f
 			}
 			continue
 		default:
-			if len(p) <= len(t.Pre)+len(t.Post) || !strings.HasPrefix(p, t.Pre) || !strings.HasSuffix(p, t.Post) {
+			if len(p) < len(t.Pre)+len(t.Post) || !strings.HasPrefix(p, t.Pre) || !strings.HasSuffix(p, t.Post) {
 				return false
 			}
 			text = p[len(t.Pre) : len(p)-len(t.Post)]
 			if sibling != nil {
 				text = jsondoc.Unescape(text)
+			}
+			if !t.Takes(text) {
+				return false
 			}
 		}
 		if was, ok := bound[t.Hole]; ok && was != text {
@@ -219,22 +222,27 @@ func Room(rs []Resource, rows []platform.StatedRow) int {
 // places a binding reads within bind none at all.
 func Bound(rs []Resource, rows []platform.StatedRow) map[string]bool {
 	places := map[string]bool{}
-	for at := range sources(rs, rows) {
+	for at := range Bindings(rs, rows) {
 		places[at] = true
 	}
 	return places
 }
 
-// sources are the places Bound gives, each with its row there.
-func sources(rs []Resource, rows []platform.StatedRow) map[string]StatedRow {
+// Bindings are the places Bound gives, each with its row there, whose index is that of rows.
+func Bindings(rs []Resource, rows []platform.StatedRow) map[string]StatedRow {
 	var ok []platform.StatedRow
-	for _, r := range rows {
+	var index []int
+	for i, r := range rows {
 		r.Stated = true
 		if _, err := parse(r); err == nil {
-			ok = append(ok, r)
+			ok, index = append(ok, r), append(index, i)
 		}
 	}
 	out, _, _ := walk(rs, ok, true) // past a bound, walk binds none
+	for at, b := range out {
+		b.Index = index[b.Index]
+		out[at] = b
+	}
 	return out
 }
 

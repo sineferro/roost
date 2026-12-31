@@ -95,6 +95,11 @@ stamp. A template keeps a path's segments as the trace holds them, so the summar
 marked, holds its serials and names as path segments, and is raw too: keep it with the trace, and summarize the
 sanitized trace to share.
 
+Two members say what the trace lacks: `lost`, the lines that the run could not write, a connection turned away at its cap among
+them, and `cut`, the requests that its end cut short. Where either is not 0, standard error says so too: every other figure is of
+the lines the trace has, so a count may be too low and an interval too long. A PATCH whose property names are not all listed has
+`propertiesCut`: [some passed a bound](../bounds.md#record-and-traces), or a body was not stored whole.
+
 A run that was killed may leave a trace whose last line is cut short. `record summarize` and `record sanitize` read it up
 to that line, leave the line out and say so; `record verify` takes only a whole trace, as the sanitizer writes one.
 
@@ -108,7 +113,7 @@ echo $?
 
 `record sanitize` takes the optional sanitizer key of [capture.md](capture.md#before-you-start), and writes a new
 trace at `--trace-out` and its report beside it. `--metrics` with `--metrics-out` sanitizes an exporter's `/metrics`
-file the same way, in the same run, with the same mapping. `--rules`, `--report`, `--emit-map`, `--map-in` and the keys
+file the same way, in the same run, with the same mapping. `--rules`, `--report` and the keys
 of the `--config` file are those of `roost capture sanitize`, but for `drop-etags`; `time-shift` moves
 [the times that tell when the trace was taken](capture.md#sanitize-a-capture-alone). Inside a git work tree each output
 must be git-ignored, as a capture's output must, or the run is refused; a metrics output is
@@ -175,8 +180,8 @@ roost record verify --waivers waivers.jsonl /tmp/lab1-trace
 ## Log ipmitool calls
 
 `roost record ipmi` stands in front of `ipmitool`. It appends one JSON line per call to `--log`, holding the call's
-sub-command words and option names and never a value, then runs `ipmitool` with the arguments unchanged and exits as
-it did:
+sub-command words and option names and never a value. `ipmitool` then takes its place, with the arguments unchanged, so a
+signal sent to the command reaches it, and it ends as `ipmitool` does:
 
 ```
 roost record ipmi --log ~/ipmi-calls.jsonl -- -I lanplus -H 192.0.2.10 -U admin -E sdr list

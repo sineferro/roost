@@ -149,7 +149,7 @@ func TestResumeAnchors(t *testing.T) {
 			b := smallTree(t)
 			dir := killRun(t, killable(t, b), "line", 7) // the journal one line behind
 			dir = killRun(t, resumeRun(t, b, dir), "line", 8)
-			wantClean(t, resumedSends(t, b, dir, nil))
+			wantEnded(t, resumedSends(t, b, dir, nil), dir, 12, "complete") // the killed resume's login has no line
 			stopsAre(t, captureOf(t, dir).Runs, "killed", "killed", "complete")
 		}))
 

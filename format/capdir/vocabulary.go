@@ -49,10 +49,11 @@ const (
 	RuleSession    Rule = "session"
 	RuleOutside    Rule = "outside"
 	RuleRedacted   Rule = "redacted" // read back from a body as written, it holds a redaction: a resume cannot know it
+	RuleScope      Rule = "scope"    // of a part of the tree that the run was told to leave out
 )
 
 var rules = []Rule{RuleAction, RuleSSE, RuleUpload, RuleAttachment, RuleImage, RuleURI, RuleSession, RuleOutside,
-	RuleRedacted}
+	RuleRedacted, RuleScope}
 
 // Outcome is how a probe went.
 type Outcome string
@@ -110,6 +111,8 @@ const (
 	StopPolicy        Stop = "policy"
 	StopUnhealthy     Stop = "unhealthy"      // health checks failed in a row
 	StopUnhealthyTime Stop = "unhealthy-time" // the BMC was unhealthy for too long in all
+	// StopSessionDropped is a session that the BMC took and then dropped, too soon after its login for another.
+	StopSessionDropped Stop = "session-dropped"
 )
 
 // StopKilled marks, in a journal's run list, a run that never wrote its stop. No run gives it, so capture.json
@@ -118,7 +121,8 @@ const StopKilled Stop = "killed"
 
 // stops are in the order the format lists them.
 var stops = []Stop{StopComplete, StopMaxRequests, StopMaxRuntime, StopSignal, StopWriteError, StopMaxLinks, StopMaxLog,
-	StopMaxBodies, StopMaxLine, StopUnreachable, StopPin, StopAuth, StopPolicy, StopUnhealthy, StopUnhealthyTime}
+	StopMaxBodies, StopMaxLine, StopUnreachable, StopPin, StopAuth, StopPolicy, StopUnhealthy, StopUnhealthyTime,
+	StopSessionDropped}
 
 // Stops lists every stop a run gives.
 func Stops() []Stop { return slices.Clone(stops) }

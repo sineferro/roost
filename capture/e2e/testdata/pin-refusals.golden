@@ -83,6 +83,7 @@ the setting unit: exit 2: tyto capture: --unit cannot be given with --resume: th
 the setting out: exit 2: tyto capture: --out cannot be given with --resume: the capture's first run set it
 the setting auth: exit 2: tyto capture: --auth cannot be given with --resume: the capture's first run set it
 the setting no-probes: exit 2: tyto capture: --no-probes cannot be given with --resume: the capture's first run set it
+the setting only: exit 2: tyto capture: --only cannot be given with --resume: the capture's first run set it
 the setting family: exit 2: tyto capture: --family cannot be given with --resume: the capture's first run set it
 the setting pass2: exit 2: tyto capture: --pass2 cannot be given with --resume: the capture's first run set it
 the setting key: exit 2: tyto capture: --key cannot be given with --raw: the run sanitizes nothing

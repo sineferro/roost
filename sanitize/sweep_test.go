@@ -8,7 +8,6 @@ import (
 	"compress/gzip"
 	"compress/zlib"
 	"io"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -41,6 +40,7 @@ func textPlan(t testing.TB) *plan {
 	if err != nil {
 		t.Fatal(err)
 	}
+	p.sw.logins = newLogins([]byte("0123456789abcdef0123456789abcdef"), nil)
 	return p
 }
 
@@ -60,8 +60,7 @@ var classSamples = map[identity.Class]string{
 }
 
 // Each class the table lists has a sweep form and a printing rule, and the maps hold no class it does not list. Each
-// is swept, but free text, which stands in other values: a plan of one original of it
-// registers a pattern of its class.
+// is swept, but free text, which stands in other values, and the times, which are found by their form.
 func TestPlanSweepsEveryClass(t *testing.T) {
 	base, err := rules.Embedded("base")
 	if err != nil {
@@ -88,9 +87,9 @@ func TestPlanSweepsEveryClass(t *testing.T) {
 		if _, ok := printedKept[c]; !ok {
 			t.Errorf("class %s is not decided on for printing", c)
 		}
-		swept := slices.ContainsFunc(p.sw.pats, func(pt pattern) bool { return pt.class == string(c) })
-		if swept == (c == identity.Freetext) {
-			t.Errorf("a plan of one %s original has a pattern of its class: %v", c, swept)
+		swept := slices.ContainsFunc(p.sw.known, func(o sought) bool { return o.class == c })
+		if swept == (c == identity.Freetext || c == identity.Timestamp) {
+			t.Errorf("a plan of one %s original looks for its class: %v", c, swept)
 		}
 	}
 }
@@ -125,38 +124,42 @@ func TestPlanReadsURLNames(t *testing.T) {
 	}
 }
 
-// redactedAt matches a redaction mark, which stands for the text it replaced.
-var redactedAt = regexp.MustCompile(`<redacted:[0-9]+>`)
-
-// redactedFrom says whether out is text with some runs of it, each one byte or more, written as redaction marks.
-func redactedFrom(text, out string) bool {
-	pieces := redactedAt.Split(out, -1)
-	last := pieces[len(pieces)-1]
-	if len(pieces) == 1 {
-		return text == out
+// A domain that is known is found in a distinguished name too, whichever of its labels are there, and any other stays.
+func TestPlanReadsDomainsInNames(t *testing.T) {
+	base, err := rules.Embedded("base")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !strings.HasPrefix(text, pieces[0]) {
-		return false
+	p, err := buildPlan(draft{key: []byte("0123456789abcdef0123456789abcdef"), set: baseSet(t, base), room: maxValueBytes,
+		list: []identity.Original{{Class: identity.Name, Value: "bmc7.lab.rvcorp.test"}, {Class: identity.Name,
+			Value: "rvsite.test"}, {Class: identity.Name, Value: "ntp.dmtf.org"}},
+		members: names{all: map[string]bool{}}})
+	if err != nil {
+		t.Fatal(err)
 	}
-	at := len(pieces[0])
-	for _, p := range pieces[1 : len(pieces)-1] {
-		if at+1 > len(text) {
-			return false
+	inDN := func(domain, sep string) string { return "dc=" + strings.ReplaceAll(p.sw.str(domain), ".", sep+"dc=") }
+	for in, want := range map[string]string{
+		"login of CN=svc,OU=IT,dc=lab,dc=rvcorp,dc=test failed": "login of CN=svc,OU=IT," + inDN("lab.rvcorp.test", ",") +
+			" failed",
+		"ou=it,dc=rvcorp,dc=test":      "ou=it," + inDN("rvcorp.test", ","),
+		"ou=it, dc=rvcorp, dc=test":    "ou=it, " + inDN("rvcorp.test", ", "),
+		"dc=rvsite,dc=test":            inDN("rvsite.test", ","),
+		"DC=RVCORP,DC=TEST":            strings.ToUpper(inDN("rvcorp.test", ",")),
+		"cn=svc,dc=other,dc=test":      "cn=svc,dc=other,dc=test",
+		"dc=dmtf,dc=org":               "dc=dmtf,dc=org",
+		"dc=rvcorp of 12 V, dc=test 2": "dc=rvcorp of 12 V, dc=test 2",
+	} {
+		if got := p.sw.str(in); got != want {
+			t.Errorf("%q became %q, want %q", in, got, want)
 		}
-		k := strings.Index(text[at+1:], p)
-		if k < 0 {
-			return false
-		}
-		at += 1 + k + len(p)
 	}
-	return strings.HasSuffix(text, last) && len(text)-len(last) >= at+1
+	if got := p.sw.str("OU=IT,DC=lab,DC=rvcorp,DC=test"); strings.Contains(got, "rvcorp") || !strings.HasPrefix(got, "OU=IT,") {
+		t.Errorf("one with its types in upper case became %q", got)
+	}
 }
 
-// FuzzSweepText holds what the sweep of a body that is not JSON keeps: a text holding no original and no slash comes
-// back unchanged, one with a slash at most with parts redacted, every other byte as it was; a word secret whole comes
-// back unchanged and listed; and once swept no original is left at a boundary, read escaped or not, but inside a
-// pseudonym, reported as left, or a word kept and listed where it stands whole or as a segment of a link, never in a
-// span holding a space.
+// FuzzSweepText holds what the sweep of a body that is not JSON keeps: a text of which nothing is told comes back as it was, what
+// is told lies in it, a word that is a secret stays and is listed, and once swept no original is left but in a pseudonym or told.
 func FuzzSweepText(f *testing.F) {
 	for _, s := range []string{"", "plain text", "serial S-PLANTED-0001 on plantedhost.example at 203.0.113.17",
 		"/x/S-PLANTED-0001%2F02%3A00%3A00%3AA1%3AB2%3AC3?q=plantedhost.example+203.0.113.17",
@@ -166,7 +169,8 @@ func FuzzSweepText(f *testing.F) {
 		"T3BlcmF0b3I=", "pw T3BlcmF0b3I= set", "got https://h.example/fw.bin, password Operator", "/var/log: Operator in",
 		"nfs://h/x/Operator/y.iso", "/a/Operator#Operator", "/a/x.Operator/b", "see /a/Operator then Operator",
 		"/a/Operator<b", "/a/Operator.bin", "got https://h/a then x/Operator", "/a?o=/b/Operator", "/a?/b/Operator",
-		"/a#?/b/Operator", "https://Operator/x", "https://h.example/a\tOperator/b"} {
+		"/a#?/b/Operator", "https://Operator/x", "https://h.example/a\tOperator/b",
+		"/x/planted?k=RVSER0001", "//:0\"@"} {
 		f.Add(s)
 	}
 	p := textPlan(f)
@@ -175,161 +179,60 @@ func FuzzSweepText(f *testing.F) {
 			return
 		}
 		r := p.sw.sweep(text, false)
-		quiet := true
-		// An original may hold a redaction, so the text as its query values are redacted is read too.
-		for _, v := range []view{unescapedView(text), {text, nil}, unescapedView(inPlace(text)), {inPlace(text), nil}} {
-			quiet = quiet && len(p.sw.runs(v.text, nil, false)) == 0
+		if len(r.found) == 0 && r.redacted == 0 && r.text != text {
+			t.Fatalf("%q became %q, and nothing is told", text, r.text)
 		}
-		if quiet && !strings.Contains(text, keyLabel) {
-			if !strings.Contains(text, "/") && r.text != text || !redactedFrom(text, r.text) {
-				t.Fatalf("%q holds no original and became %q", text, r.text)
+		for _, sp := range append(r.spans(), [2]int{len(r.text), len(r.text)}) {
+			if sp[0] < 0 || sp[1] < sp[0] || sp[1] > len(r.text) {
+				t.Fatalf("%q became %q, with nothing at %v", text, r.text, sp)
 			}
 		}
-		whole := false
-		for _, v := range []view{unescapedView(text), {text, nil}} {
-			whole = whole || strings.EqualFold(v.text, wordSecret)
-		}
-		if whole && (r.text != text || !r.word) {
+		if strings.EqualFold(text, wordSecret) && (r.text != text || !r.word) {
 			t.Fatalf("%q, the word whole, became %q, listed %v", text, r.text, r.word)
 		}
-		for _, v := range []view{unescapedView(r.text), {r.text, nil}} {
-			for _, h := range hitsOf(p.sw.runs(v.text, nil, false)) {
-				found := v.text[h.at:h.end]
-				if p.sw.pats[h.pat].whole && (h.at == 0 && h.end == len(v.text) || inLink(v.text, h.at, h.end)) {
-					if !r.word {
-						t.Fatalf("%q became %q, which keeps %q unlisted", text, r.text, found)
-					}
-					continue
-				}
-				if !overlaps(r.pseudo, v.at(h.at), v.at(h.end)) && !slices.Contains(r.left, found) {
-					t.Fatalf("%q became %q, which still holds %q, unreported", text, r.text, found)
-				}
+		for _, l := range p.sw.found(r.text) {
+			told := slices.ContainsFunc(r.places, func(k leftover) bool { return k.at == l.at })
+			if !told && !overlaps(r.spans(), l.at, l.at+1) {
+				t.Fatalf("%q became %q, which still holds %q, unreported", text, r.text, l.text)
 			}
 		}
 	})
 }
 
-// linkRun is a run of bytes a URL may hold.
-var linkRun = regexp.MustCompile(`[A-Za-z0-9._~:/?#\[\]@!$&'()*+,;=%-]+`)
-
-// inLink says whether [i, j) of t is a whole segment of a link's path in a run of bytes a URL may hold, which holds
-// no space, read apart from the sweep: free text is never one.
-func inLink(t string, i, j int) bool {
-	for _, r := range linkRun.FindAllStringIndex(t, -1) {
-		if r[0] > i || r[1] < j {
-			continue
-		}
-		run := t[r[0]:r[1]]
-		i, j = i-r[0], j-r[0]
-		_, rest, scheme := strings.Cut(run[:i], "://")
-		return i > 0 && (strings.HasPrefix(run, "/") || scheme && strings.Contains(rest, "/")) &&
-			!strings.Contains(run[:i], "?") && run[i-1] == '/' && (j == len(run) || strings.ContainsRune("/?#", rune(run[j])))
-	}
-	return false
-}
-
-func TestSweepPasses(t *testing.T) {
-	s := &sweeper{}
-	s.add("abc", pattern{repl: constant("zz abc")})
-	s.add("ROOM 12", pattern{repl: constant("MOOD 34")})
-	s.add("12-5678", pattern{repl: constant("98-7654")})
-	s.build()
-	t.Run("a pseudonym holding an original is never swept again, read escaped or as written", func(t *testing.T) {
-		for in, want := range map[string]string{"abc%20x": "zz abc%20x", "abc x": "zz abc x", "%61bc": "zz%20abc"} {
-			if got := s.sweep(in, false); got.text != want || len(got.left) != 0 {
-				t.Errorf("%q swept to %q, left %q; want %q", in, got.text, got.left, want)
-			}
-		}
-	})
-	t.Run("overlapping originals are replaced as one run, by their pseudonyms in order", func(t *testing.T) {
-		if got := s.sweep("in ROOM 12-5678 now", false); got.text != "in MOOD 3498-7654 now" {
-			t.Errorf("the run became %q", got.text)
-		}
-		if got := s.sweep("in ROOM 12 now", false); got.text != "in MOOD 34 now" {
-			t.Errorf("a lone original became %q", got.text)
-		}
-	})
-}
-
-// wantHits is what the sweep takes, found the plain way: at each offset the longest text registered first among
-// those equal case aside, whose ends no letter or digit touches and, for an address, no further group
-// continues; then, from the start, each that ends past the last one taken, the runs it overlaps joined.
-func wantHits(texts []string, ips []int, t string) []hit {
-	first := map[string]int{}
-	for i, x := range texts {
-		if _, ok := first[lowered(x)]; !ok && x != "" {
-			first[lowered(x)] = i
+// A word that is a secret stays, and is listed for review, but where a name says that it is one.
+func TestWordSecretStays(t *testing.T) {
+	p := textPlan(t)
+	for in, want := range map[string]string{
+		"set to Operator now": "set to Operator now", "/x/Operator/y": "/x/Operator/y",
+		"password=Operator":         "password=<redacted:8>",
+		"see http://a:Operator@h/x": "see http://<redacted:1>:<redacted:8>@h/x",
+	} {
+		if got := p.sw.sweep(in, false); got.text != want || !got.word && want == in || len(got.places) != 0 {
+			t.Errorf("%q became %q, listed %v, with %+v left; want %q", in, got.text, got.word, got.places, want)
 		}
 	}
-	var out []hit
-	end := 0
-	for i := 0; i < len(t); i++ {
-		if !freeBefore(t, i) {
-			continue
-		}
-		for j := len(t); j > i; j-- {
-			if p, ok := first[lowered(t[i:j])]; ok && freeAt(t, j) && ipFree(t, i, j, ips[p]) {
-				if j > end {
-					out = append(out, hit{at: i, end: j, pat: p})
-					end = j
-				}
-				break
-			}
-		}
-	}
-	return out
 }
 
-func lowered(s string) string {
-	b := []byte(s)
-	for i := range b {
-		b[i] = lower(b[i])
+// What a sweep tells of a place leads back to the original, and says how it was written there.
+func TestSweptPlaces(t *testing.T) {
+	p := textPlan(t)
+	r := p.sw.sweep("on 0200.00a1.b2c3, x%20S-PLANTED-0001 "+in64("at 02:00:00:a1:b2:c3 now"), false)
+	if len(r.found) != 3 {
+		t.Fatalf("found %+v", r.found)
 	}
-	return string(b)
-}
-
-func sweeperOf(texts []string, ips []int) *sweeper {
-	s := &sweeper{}
-	for i, x := range texts {
-		s.add(x, pattern{repl: constant("x"), ip: ips[i]})
-	}
-	s.build()
-	return s
-}
-
-// wantAll is every occurrence of each text in t, case aside, as offset and length.
-func wantAll(texts []string, t string) [][2]int {
-	var out [][2]int
-	low := lowered(t)
-	for i := range len(t) {
-		for _, x := range texts {
-			if x != "" && strings.HasPrefix(low[i:], lowered(x)) && !slices.Contains(out, [2]int{i, len(x)}) {
-				out = append(out, [2]int{i, len(x)})
-			}
+	for i, want := range []struct {
+		class    identity.Class
+		notation string
+		packed   bool
+	}{{identity.MAC, "0000.0000.0000", false}, {identity.Serial, "", false}, {identity.MAC, "00:00:00:00:00:00", true}} {
+		f := r.found[i]
+		if o := p.sw.known[f.Value]; o.class != want.class || f.Form.Notation != want.notation || (f.In != nil) != want.packed {
+			t.Errorf("place %d is of a %s, %+v, want %+v", i, o.class, f, want)
 		}
 	}
-	slices.SortFunc(out, func(a, b [2]int) int {
-		if a[0] != b[0] {
-			return a[0] - b[0]
-		}
-		return a[1] - b[1]
-	})
-	return out
-}
-
-func gotAll(texts []string, t string) [][2]int {
-	var out [][2]int
-	newMatcher(texts, false).each(t, false, func(at, n, _ int) bool {
-		out = append(out, [2]int{at, n})
-		return true
-	})
-	slices.SortFunc(out, func(a, b [2]int) int {
-		if a[0] != b[0] {
-			return a[0] - b[0]
-		}
-		return a[1] - b[1]
-	})
-	return slices.Compact(out)
+	if sp := r.spans(); len(sp) != 3 || !strings.HasPrefix(r.text[sp[1][0]:], p.drawn[0]) || sp[2][1] != len(r.text) {
+		t.Errorf("of %q the places are %v", r.text, sp)
+	}
 }
 
 // FuzzCoding fuzzes the bytes of a coded body: whatever they are, reading never panics, a body that is read and
@@ -404,4 +307,28 @@ func baseSet(t testing.TB, base rules.File) *rules.Set {
 		t.Fatal(err)
 	}
 	return s
+}
+
+// A word that the capture has stays where it is all of a string or a segment of a path, and is told of elsewhere in a text that
+// is not rewritten.
+func TestFoundWords(t *testing.T) {
+	s := &sweeper{}
+	s.secret("Rvmode", true, nil)
+	if err := s.build(); err != nil {
+		t.Fatal(err)
+	}
+	for text, want := range map[string]int{"Rvmode": 0, "%52vmode": 0, "/x/Rvmode/y": 0, "X-Rvmode": 1} {
+		if got := s.found(text); len(got) != want {
+			t.Errorf("%q: found %+v, want %d", text, got, want)
+		}
+		if got := s.kept(text); len(got) != 0 {
+			t.Errorf("%q, which is kept: found %+v", text, got)
+		}
+	}
+	for text, want := range map[string]string{"Rvmode": "Rvmode", "/x/Rvmode/y": "/x/Rvmode/y",
+		"in Rvmode now": "in <redacted:6> now", in64("is Rvmode set"): in64("is <redacted:6> set")} {
+		if got := s.sweep(text, false); got.text != want || len(got.places) != 0 || got.word != (text == want) {
+			t.Errorf("%q became %q, listed %v, with %+v left; want %q", text, got.text, got.word, got.places, want)
+		}
+	}
 }

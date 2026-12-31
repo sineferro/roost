@@ -84,6 +84,7 @@ func markedFirst(t *testing.T, dir string, made []string) {
 }
 
 func TestMarker(t *testing.T) {
+	t.Parallel()
 	t.Run("T-CAP-200", func(t *testing.T) {
 		t.Run("killed after its first request", func(t *testing.T) {
 			b := serve(t, addRules(fault("POST", coll, 0, stubbmc.FaultHang)))

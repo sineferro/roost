@@ -90,8 +90,6 @@ func sanitizerMarked(ts *sanitize.TraceScan) bool {
 	return err == nil && marker.Sanitize.Made(data)
 }
 
-const sessionPath = "/redfish/v1/SessionService/Sessions"
-
 // isWrite says whether a line's request is other than a GET, a HEAD, a session's create or its logout: a DELETE of
 // one segment of unreserved characters, never . or .., below the session collection. An absolute-form target is
 // judged by its path only when it names a loopback address, which the proxy's own listener alone may be.
@@ -104,7 +102,7 @@ func isWrite(l trace.Line) bool {
 	case "GET", "HEAD":
 		return false
 	case "POST":
-		return !ok || strings.TrimSuffix(path, "/") != sessionPath
+		return !ok || !isCreate("POST", path)
 	case "DELETE":
 		m, under := strings.CutPrefix(path, sessionPath+"/")
 		return !ok || !under || !plainSegment(m)

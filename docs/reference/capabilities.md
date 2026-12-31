@@ -17,7 +17,7 @@ Parameters take these forms:
 - A path is absolute under `/redfish/v1`, or starts `{system}` or `{manager}`: the system
   resource the controller powers, or the manager its capture links as managing it. It has no `.` or `..` segment.
 - A pointer is a JSON Pointer to one property below the body's root.
-- A list or map holds at most 64 entries, and a value at most 512 bytes.
+- A list or map holds at most 64 entries, and a value at most 512 bytes, unless its own entry says otherwise.
 
 <!-- keys platform.Capabilities -->
 
@@ -50,7 +50,7 @@ Parameters take these forms:
 - `load`: gives the controller a load ladder, which its load climbs and falls.
 - `firmware-update`: takes a firmware image pushed to the update service.
 - `attestation`: measures the parts it names from the machine and shows the symptoms an operator arms on them.
-- `event-log`: grows the controller's logs from the machine's events, by a model of each.
+- `event-log`: grows the controller's logs, by a model of each.
 - `event-service`: sends what the event logs append as events, by push and on a stream: to each destination subscribed
   in the subscriptions its captured event service links, and to each client of its captured server-sent event stream.
 - `certificate-replace`: replaces the certificate the controller's Redfish service presents, and keeps its private key,
@@ -164,7 +164,7 @@ setting's captured kind and `enumerations` do.
 - `copy` (text); one of `delta`, `full`; `delta` where not given.
 - `applyOn` (text); one of `next-post`, `immediate`; `next-post` where not given.
 - `enumerations` (map of text to list of text): `enumerations` are the values each BIOS attribute takes where it is an
-  enumeration, by the attribute's name.
+  enumeration, by the attribute's name: at most 4096 attributes of 256 values each, a value of any length.
 - `applyFailure` (object): `applyFailure` is how an apply an operator fails shows, refused with `applyOn: immediate`;
   none where the set states none.
 
@@ -462,7 +462,7 @@ image sets none of them; an empty target names nothing, and a path without its l
   locked where it is not given, as the standard has it; it is stated only with phases and a `busy` form that answers
   `now`, and is never empty.
 - `requires` (list of object): `requires` is what must hold for an update to be taken, in order: the first that does not
-  hold refuses it, before the controller reads or fetches any image.
+  hold refuses it, before the controller reads or fetches any image, and once more when it has the image.
 
 The members of `fetch`:
 
@@ -624,14 +624,14 @@ Each entry of `shows`:
 
 ## `event-log`
 
-`event-log` grows the controller's logs from the machine's events, by a model of each. A log starts with the entries its
-capture holds, oldest first, and appends an entry for each event of the machine its triggers match, dated by the
-controller's clock, which is the node's until a client sets it over IPMI or at its DateTime; an operator's act appends
-one by its name. The DateTime of its service shows that clock, where no client writes it. A log the set does not name is
-served as captured and never grows. Every whole number under it, as capacity, sensorNumber and eventType, is decimal
-digits with no leading zero, or 0x and lowercase hexadecimal digits: 1_000, +8 and 010 are refused. Two logs whose
-service names one LogService are refused, by roost check, and by a controller where {system} or {manager} makes them one
-path.
+`event-log` grows the controller's logs, by a model of each. A log starts with the entries its capture holds, oldest
+first, and appends what the alarms of the hardware file have it say and an entry at each event of the controller's own
+that its triggers match, dated by the controller's clock, which is the node's until a client sets it over IPMI or at its
+DateTime; an operator's act appends one by its name. The DateTime of its service shows that clock, where no client
+writes it. A log the set does not name is served as captured and never grows. Every whole number under it, as capacity,
+sensorNumber and eventType, is decimal digits with no leading zero, or 0x and lowercase hexadecimal digits: 1_000, +8
+and 010 are refused. Two logs whose service names one LogService are refused, by roost check, and by a controller where
+{system} or {manager} makes them one path.
 
 <!-- keys platform.EventLog -->
 
@@ -647,43 +647,46 @@ Each entry of `logs`:
 - `full` (text): `full` is what it does when full: `wrap` drops its oldest entry, `stop` appends nothing more.
 - `firmwareClears` (true or false): `firmwareClears` empties it, its ids starting again, when the controller's own
   firmware changes.
+- `unsent` (true or false): `unsent` has the event service send nothing of what the log appends, as a controller does
+  whose event stream opens and stays silent.
 - `type` (text): `type` is the OData type of the entries it appends, `#LogEntry.v1_15_0.LogEntry` where not given.
 - `members` (text): `members` is what the collection of its entries holds of each unasked: `links`, or the `whole`
   entry. Where not given it is what the captured collection holds, and links where that holds none. With `$expand` each
   entry is whole, once; one of `links`, `whole`.
-- `entries` (map of text to object): `entries` are the entries it appends, by a name of their own, at most 64; where
-  several match one event, they append in the order of their names.
+- `entries` (map of text to object): `entries` are the entries it can append, by a name of their own, at most 64, which
+  an alarm of the hardware file names, an event of the controller's own or an operator's act; where several match one
+  event, they append in the order of their names.
 
 Each entry of `entries`:
 
 <!-- keys platform.LogEntry -->
 
-- `on` (list of object): `on` are the events that append it, at most 8; with none, only an operator's act does.
+- `on` (list of object): `on` are the events of the controller's own that append it, at most 8. One with a placeholder
+  has none.
 - `entryType` (text): `entryType` is the entry's type: `SEL`, `Oem`, or the generic event entry's.
 - `severity` (text): `severity` is the entry's severity: `OK`, `Warning` or `Critical`.
 - `message` (text): `message` is the text of its message.
 - `messageId` (text): `messageId` is its MessageId, where given.
 - `messageArgs` (list of text): `messageArgs` are the arguments of its message, at most 8.
+- `origin` (text): `origin` is the path of the resource that the condition is of, which the entry and its event link as
+  their OriginOfCondition; none where not given.
 - `event` (object): `event` is the event a SEL entry records, where given.
+- `from` (text): `from` says where the entry was seen, for a reader of the file.
 
 Each entry of `on`:
 
 <!-- keys platform.LogTrigger -->
 
-- `key` (text): `key` is the machine key whose change appends the entry, such as `host.power`, or `f:board.absent` for a
-  fault. What the machine starts with is no change: a state, a fault or a signal's reading that it starts at appends
-  nothing.
-- `to` (text): `to` is the value `key` takes that appends it; any value where not given.
-- `gone` (true or false): `gone` appends it as `key` goes, in place of `to`.
-- `event` (text): `event` is an event of the controller's own in place of `key`: `controller-reset`; `log-cleared`, a
-  client's clear of the log the entry is of; `host-reset` or `dc-cycle`, a reset of the computer that a client asked the
-  controller for, by whichever act, as it begins; or `dc-cycle-skipped`, a `dc-cycle-or-skip` that the hardware's guard
-  did not let by, as it is asked for.
+- `event` (text): `event` is `controller-reset`; `log-cleared`, a client's clear of the log the entry is of;
+  `host-reset` or `dc-cycle`, a reset of the computer that a client asked the controller for, by whichever act, as it
+  begins; or `dc-cycle-skipped`, a `dc-cycle-or-skip` that the hardware's guard did not let by, as it is asked for.
 
 The members of `event`:
 
 <!-- keys platform.LogEvent -->
 
+- `fromSensor` (true or false): `fromSensor` works the event out of the limit of the alarm: the type and the number of
+  the sensor whose record reads the signal, which limit it is, and the reading and the limit as raw bytes.
 - `generator` (text): `generator` is the GeneratorId of what raised it.
 - `sensorType` (text): `sensorType` is the type of the sensor it is of.
 - `sensorNumber` (integer): `sensorNumber` is the number of its sensor, from 0 to 255.

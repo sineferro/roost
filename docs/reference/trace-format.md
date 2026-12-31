@@ -56,7 +56,7 @@ The stamp holds `sanitizer` (the build that ran, as the report has it), `rules` 
 | `seq`, `t` | Arrival order, from 1, and seconds since the start |
 | `label`, `conn` | The run's label and the connection the request came on |
 | `method`, `path`, `rawPath`, `rawQuery` | The request. `path` templates identifying segments as `{idN}`; raw forms as sent |
-| `query` | A parameter is `[name]`, or `[name, value]` for `$expand`, `$select`, `$top`, `$skip` and `only` |
+| `query` | A parameter is `[name]`, or `[name, value]` for `$expand`, `$select`, `$top`, `$skip` and `only`, both as sent: a client may escape a name, as in `%24expand` |
 | `auth` | How the request authenticated: `none`, `basic` or `session` |
 | `reqHeaders` | `ifMatch`, `ifNoneMatch`, `odataVersion` are flags; `contentType` is a value, omitted when absent |
 | `reqHeaderList`, `respHeaderList` | Every header, as `[name, value]` pairs, in order |
@@ -93,6 +93,9 @@ the bytes are not valid UTF-8. So no byte is lost to JSON and every value has ex
 A body with no sidecar and no `reason` has `len` 0. `file` is exactly `bodies/<seq>.req` or `.resp`
 for its line and side, and `truncated` is true exactly when `stored` is less than `len`. A request body cut short in
 transit has the `len` it declared and the `sha256` of what arrived.
+
+A release up to v0.9.2 takes the reason `error` of a whole body and not of a part. It wrote no line with such a part, whose
+exchange it counted in a gap record instead, and it refuses a trace that holds one, naming the line, as malformed (exit 2).
 
 ## What a reader guarantees
 

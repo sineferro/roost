@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
+	"io"
 	"log/slog"
 	"math"
 	"os"
@@ -178,4 +179,27 @@ func TestLineSize(t *testing.T) {
 			}
 		}
 	})
+}
+
+// The tests of whole runs lower the bound, so this one holds it as a run has it.
+func TestQueueBytes(t *testing.T) {
+	s, dir, end := limitedServer(t, 1<<30, nil, io.Discard, nil)
+	s.queueMax = 100
+	const places = 64
+	var held []*item
+	for range places + 1 {
+		if it := s.q.reserve(1, 1<<20, false); it != nil {
+			held = append(held, it)
+		}
+	}
+	if len(held) != places {
+		t.Errorf("%d lines of 1 MiB are taken, want %d", len(held), places)
+	}
+	for i, it := range held {
+		s.q.fill(it, testLine(i+1)) // each, or the writer waits for it
+	}
+	end()
+	if tr, _ := readTrace(t, dir); len(tr.Lines) != places || len(tr.Gaps) != 1 || tr.Gaps[0].Lost != 1 {
+		t.Errorf("%d lines, gaps %+v; want %d and a gap of 1", len(tr.Lines), tr.Gaps, places)
+	}
 }

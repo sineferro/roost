@@ -72,7 +72,7 @@ func TestStated(t *testing.T) {
 				report+`#/MetricValues/{i:MetricProperty="`+gpu2Temp+`"}/MetricValue`, "q:r{i}")},
 				map[string]string{report + "#/MetricValues/1/MetricValue": "q:r1"}},
 			{"a hole binds a pointer's text unescaped", []platform.StatedRow{stated(
-				"/redfish/v1/Chassis/{k}/Thermal#/{k}", "q:k")},
+				"/redfish/v1/Chassis/{k*}/Thermal#/{k*}", "q:k")},
 				map[string]string{"/redfish/v1/Chassis/x~y/Thermal#/x~0y": "q:k"}},
 			{"a literal place", []platform.StatedRow{stated(gpuTemp+"#/Reading", "q:gpu1.temp0")},
 				map[string]string{gpuTemp + "#/Reading": "q:gpu1.temp0"}},
@@ -135,7 +135,7 @@ func TestStated(t *testing.T) {
 		}
 	})
 	t.Run("a source hole that binds more than a name's characters is refused", func(t *testing.T) {
-		at := `/redfish/v1/Chassis/1/Thermal#/Temperatures/{i:Name="GPU Temp"}/Oem/Vendor/Details/{d}`
+		at := `/redfish/v1/Chassis/1/Thermal#/Temperatures/{i:Name="GPU Temp"}/Oem/Vendor/Details/{d*}`
 		_, err := quantity.Expand(rs, []platform.StatedRow{stated(at, "q:{d}")})
 		if !errors.Is(err, binding.ErrRow) || !strings.Contains(err.Error(), "row 0 ") {
 			t.Errorf("a source bound to text with a space: %v, want row 0 refused", err)
@@ -182,12 +182,12 @@ func TestStated(t *testing.T) {
 		}
 		// A source that expands past 1 KiB is over it too, however short as written.
 		wide := map[string]string{thermal: `{"` + strings.Repeat("k", 900) + `":1}`}
-		_, err = quantity.Expand(resources(wide, nil), []platform.StatedRow{stated(thermal+"#/{k}", "q:{k}{k}")})
+		_, err = quantity.Expand(resources(wide, nil), []platform.StatedRow{stated(thermal+"#/{k*}", "q:{k}{k}")})
 		if !errors.Is(err, binding.ErrTooLarge) {
 			t.Errorf("a source expanded past 1 KiB: %v, want it over the bound", err)
 		}
 		at := "q:{k}" + strings.Repeat("s", binding.MaxText-len("q:")-900)
-		if _, err := quantity.Expand(resources(wide, nil), []platform.StatedRow{stated(thermal+"#/{k}", at)}); err != nil {
+		if _, err := quantity.Expand(resources(wide, nil), []platform.StatedRow{stated(thermal+"#/{k*}", at)}); err != nil {
 			t.Errorf("a source expanded to 1 KiB: %v, want it taken", err)
 		}
 	})
@@ -206,8 +206,8 @@ func TestStatedBodies(t *testing.T) {
 		rs := resources(map[string]string{thermal: body, gpuTemp: details[gpuTemp]}, nil)
 		rows := []platform.StatedRow{stated(gpuTemp+"#/Reading", "q:a")}
 		for i := range 64 {
-			rows = append(rows, stated(fmt.Sprintf("/redfish/v1/Chassis/{c%d}/Thermal#/{p}", i), "q:x"),
-				stated(fmt.Sprintf("/redfish/v1/Chassis/{c%d}/Thermal#/{p}/{i}", i), "q:x"))
+			rows = append(rows, stated(fmt.Sprintf("/redfish/v1/Chassis/{c%d}/Thermal#/{p*}", i), "q:x"),
+				stated(fmt.Sprintf("/redfish/v1/Chassis/{c%d}/Thermal#/{p*}/{i}", i), "q:x"))
 		}
 		var before, after runtime.MemStats
 		runtime.GC()

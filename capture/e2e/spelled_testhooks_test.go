@@ -28,6 +28,7 @@ import (
 // What stays is the password of the login escaped three times: twice, and then by the JSON of the body. The capture looks two
 // escapes deep, and sanitizing does not know that password.
 func TestSpelledSecrets(t *testing.T) {
+	t.Parallel()
 	const (
 		echo  = "/redfish/v1/Echo"
 		login = `Hq7&x/Q"z9'Wm`
@@ -80,7 +81,7 @@ func TestSpelledSecrets(t *testing.T) {
 				body += "}"
 				sc.Rules = append(sc.Rules, answer("GET", path, 0, 200, []wire.Header{
 					{Name: "Content-Type", Value: "application/json"}, {Name: "X-Echo", Value: "Basic " + s.Text},
-					{Name: "X-Other", Value: "https://root:" + o.Text + "@198.51.100.7/"}}, body))
+					{Name: "X-Other", Value: "Basic " + o.Text}}, body))
 			}
 			page := answer("GET", echo+"/page", 0, 200, []wire.Header{{Name: "Content-Type", Value: "text/html"}},
 				"<p>"+fixtures.Spellings(login)[1].Text+" "+fixtures.Spellings(other)[1].Text+"</p>")

@@ -9,11 +9,13 @@ import (
 	"github.com/sineferro/libhootl/net/wire"
 )
 
-// isCreate says whether a request is a session create: a POST to the sessions path, whatever its query, trailing
-// slash, empty or dot segments.
+const sessionPath = "/redfish/v1/SessionService/Sessions"
+
+// isCreate says whether a request is a session create: a POST to the sessions path or, as DSP0266 has a service take of
+// any collection, to its Members; whatever its query, trailing slash, empty or dot segments.
 func isCreate(method, rawPath string) bool {
 	p, _, _ := strings.Cut(rawPath, "?")
-	return method == "POST" && path.Clean(p) == sessionPath
+	return method == "POST" && strings.TrimSuffix(path.Clean(p), "/Members") == sessionPath
 }
 
 // credentialed says whether a request carries credentials: it creates a session or has an Authorization header.

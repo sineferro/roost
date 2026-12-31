@@ -60,18 +60,23 @@ func (n NumberKind) Same(a, b string) bool {
 			return digits == hwid.ReadIn(b, size)
 		}
 	}
-	return strings.TrimSpace(a) == strings.TrimSpace(b)
+	return bare(a) == bare(b)
 }
+
+// bare is text without the white space around it, which tells no two numbers apart and makes none.
+func bare(text string) string { return strings.TrimSpace(text) }
 
 // printable says why no part has text as its serial or part number.
 func printable(text string) error {
 	switch {
 	case len(text) > MaxText:
 		return ErrLong
-	case strings.Trim(text, " ") == "" || !utf8.ValidString(text):
+	case !utf8.ValidString(text):
 		return ErrNumber
 	case strings.ContainsFunc(text, unicode.IsControl):
 		return ErrControl
+	case bare(text) == "":
+		return ErrNumber
 	}
 	return nil
 }

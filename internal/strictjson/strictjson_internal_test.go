@@ -14,6 +14,7 @@ func TestPresentNamesTheFirstMiss(t *testing.T) {
 	type inner struct {
 		X int `json:"x"`
 		Y int `json:"y,omitempty"`
+		Z int `json:"z,omitzero"`
 	}
 	type outer struct {
 		A int     `json:"a"`

@@ -273,3 +273,23 @@ func TestAnsweringRelayedID(t *testing.T) {
 		}
 	}
 }
+
+// bare says something beside a charset that is false too: a lone controller's answers with a charset are told by it, and
+// beside a controller whose answers carry one it keeps such an answer from being taken for that controller's.
+func TestAnsweringBareWithNoCharset(t *testing.T) {
+	no, yes := false, true
+	for name, c := range map[string]struct {
+		marks map[string]profile.Marks
+		want  answerer.ID
+	}{
+		"alone, bare":     {map[string]profile.Marks{"bmc": {Bare: true, Charset: &no}}, answerer.BMC},
+		"alone, not bare": {map[string]profile.Marks{"bmc": {Charset: &no}}, answerer.Unknown},
+		"beside a relay, bare": {map[string]profile.Marks{"bmc": {Bare: true, Charset: &no}, "rly": {Charset: &yes}},
+			answerer.Unknown},
+		"beside a relay, not so": {map[string]profile.Marks{"bmc": {Charset: &no}, "rly": {Charset: &yes}}, "rly"},
+	} {
+		if got := answerer.Answering(profile.Fingerprint{Controllers: c.marks}, stubMarks()); got != c.want {
+			t.Errorf("%s: answered %q, want %q", name, got, c.want)
+		}
+	}
+}
