@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sineferro/libhootl/hwid"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/instant"
 	"github.com/sineferro/roost/internal/rules"
@@ -99,12 +100,12 @@ func styled(value, r string) func(string) string {
 // respell is styled for a GUID r, but that the 0x of a found GUID says nothing of its case. A text that is none, whose
 // pseudonym came to look like one, has not the digits to write r by.
 func respell(value, r string) func(string) string {
-	digits, other := identity.Digits(r), styled(value, r)
+	digits, other := hwid.Read(r), styled(value, r)
 	return func(found string) string {
 		if found == value || guidIn(found) == "" {
 			return other(found)
 		}
-		return identity.WriteAs(found, digits)
+		return digits.WriteAs(found)
 	}
 }
 

@@ -321,7 +321,7 @@ func TestMalformedRequest(t *testing.T) {
 }
 
 func TestConcurrentRequests(t *testing.T) {
-	// Capture and the proxy drive the stub from many connections; run under -race (unit.yml).
+	// Capture and the proxy drive the stub from many connections; run under -race (make race).
 	s, _ := start(t, concurrentScript())
 	const n = 20
 	bodies := make([]string, n)

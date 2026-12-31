@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sineferro/roost/ipmi/records"
+	"github.com/sineferro/libhootl/ipmi/records"
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/testing/testkit"
 )

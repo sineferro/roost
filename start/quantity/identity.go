@@ -10,9 +10,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/encoding/jsondoc"
+	"github.com/sineferro/libhootl/hwid"
 	"github.com/sineferro/libhootl/redfish"
-	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/platform/binding"
 	"github.com/sineferro/roost/platform/statekey"
@@ -174,18 +174,17 @@ func (f fact) value(s string) string {
 	case idFact:
 		return s
 	case uuidFact:
-		digits = identity.UUIDDigits
+		digits = hwid.UUIDDigits
 	case macFact:
-		digits = identity.MACDigits
+		digits = hwid.MACDigits
 	case portFact, nodeFact, otherFact:
-		digits = identity.GUIDDigits
+		digits = hwid.GUIDDigits
 	}
-	_, number, _ := identity.In(s, digits)
-	d := identity.Digits(number)
+	d := hwid.ReadIn(s, digits)
 	if f == macFact && d != "" && strings.IndexByte("13579bdf", d[1]) >= 0 {
 		return "" // a group's address is no port's own
 	}
-	return d
+	return string(d)
 }
 
 // bare is the letters and digits of s in lower case.
@@ -573,7 +572,7 @@ func (x *identities) namer(p port) func(face) (string, bool) {
 			return given[0], !slices.ContainsFunc(given, func(n string) bool { return n != given[0] })
 		}
 		name := path.Base(f.by.path)
-		digits, letters := identity.Hex(name), bare(name)
+		digits, letters := hwid.Hex(name), bare(name)
 		return name, statekey.IsHoleText(name) && !units.in(digits) && !unitsOf(f.of).in(digits) &&
 			!slices.ContainsFunc(f.of, func(s shown) bool { return s.fact == idFact && s.value != name }) &&
 			!slices.ContainsFunc(x.serials[p.part], func(serial string) bool { return strings.Contains(letters, serial) })

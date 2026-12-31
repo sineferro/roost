@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"strings"
 
+	"github.com/sineferro/libhootl/hwid"
 	"github.com/sineferro/roost/identity"
 )
 
@@ -142,7 +143,7 @@ func (c *Collector) add(o identity.Original) {
 // canon is a serial number as one tool and another write it alike: in lower case, and with no 0x before its digits.
 func canon(v string) string {
 	v = lower(v)
-	if d, ok := strings.CutPrefix(v, "0x"); ok && d != "" && identity.Hex(d) == d {
+	if d, ok := strings.CutPrefix(v, "0x"); ok && d != "" && hwid.Hex(d) == d {
 		return d
 	}
 	return v
@@ -164,7 +165,7 @@ func (c *Collector) Originals() []identity.Original {
 		}
 	}
 	for _, v := range c.serials {
-		mac := identity.Hex(v)
+		mac := hwid.Hex(v)
 		if len(mac) == 16 {
 			mac, _, _ = macIn(mac, c.known)
 		}

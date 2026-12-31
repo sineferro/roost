@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/sineferro/libhootl/hwid"
 )
 
 // Notations returns each form that value is written in for its class. A secret has its own alone, as the encoders that may spell
@@ -31,58 +33,13 @@ func Notations(c Class, value string) ([]string, error) {
 // errUnknownClass is the refusal of a class name no value has: it may come from a file, so it is not quoted.
 var errUnknownClass = errors.New("identity: an unknown class")
 
-// form is a way to group a run of hex digits: widths of digits between separators.
-type form struct {
-	sep    string
-	widths []int
-}
-
-var (
-	macForms = []form{
-		{":", []int{2, 2, 2, 2, 2, 2}}, {"-", []int{2, 2, 2, 2, 2, 2}}, {".", []int{4, 4, 4}}, {"", []int{12}},
-	}
-	uuidForms = []form{{"-", []int{8, 4, 4, 4, 12}}, {"", []int{32}}, {"_", []int{8, 4, 4, 4, 12}}}
-)
-
-func (f form) digits() int {
-	n := 0
-	for _, w := range f.widths {
-		n += w
-	}
-	return n
-}
-
-func (f form) write(digits string) string {
-	groups := make([]string, len(f.widths))
-	for i, w := range f.widths {
-		groups[i], digits = digits[:w], digits[w:]
-	}
-	return strings.Join(groups, f.sep)
-}
-
-// readForms is the digits, in lower case, of a value written in any of forms, with either case of digit.
-func readForms(value string, forms []form) (string, bool) {
-	for _, f := range forms {
-		digits := strings.ReplaceAll(value, f.sep, "")
-		if len(digits) != f.digits() || strings.Trim(digits, hexDigit+"ABCDEF") != "" || f.write(digits) != value {
-			continue
-		}
-		return strings.ToLower(digits), true
-	}
-	return "", false
-}
-
-// hexNotations reads value in any of forms and writes it in each, upper case then lower.
-func hexNotations(c Class, value string, forms []form) ([]string, error) {
-	digits, ok := readForms(value, forms)
-	if !ok {
+// hexNotations is every notation of value, which has to be a number of so many digits in one of them, upper case then lower.
+func hexNotations(c Class, value string, digits int) ([]string, error) {
+	d := hwid.ReadAny(value)
+	if len(d) != digits {
 		return nil, fmt.Errorf("identity: not a %s", c)
 	}
-	var out []string
-	for _, f := range forms {
-		out = append(out, f.write(strings.ToUpper(digits)), f.write(digits))
-	}
-	return out, nil
+	return d.Notations(), nil
 }
 
 func certNotations(value string) ([]string, error) {

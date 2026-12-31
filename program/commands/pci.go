@@ -11,8 +11,8 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/sineferro/libhootl/pcie/pci"
 	"github.com/sineferro/roost/format/roostdir"
-	"github.com/sineferro/roost/pci"
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/program/cli"
 	"github.com/sineferro/roost/program/config"
@@ -74,7 +74,7 @@ What a guest cannot be shown is missing, as what is lost is.
 The last line counts what was not compared: a fact that one side alone says, and the place where a side does not say it, for
 which a function is found by its address or its id. The NUMA node is never compared.`
 
-// pciShown is the most lines of one class of difference.
+// pciShown is the most lines of one kind of difference.
 const pciShown = 20
 
 // pciDiffers is the exit of a comparison that found a difference.
@@ -188,7 +188,11 @@ func pciAgainst(env config.Env, eff config.Effective, set map[string]string, arg
 	for i := range l.Functions {
 		layout[i] = l.Functions[i].Function
 	}
-	c, err := pci.Compare(layout, there, eff["guest"].Val == "true")
+	compare := pci.Compare
+	if eff["guest"].Val == "true" {
+		compare = pci.CompareGuest
+	}
+	c, err := compare(layout, there)
 	if err != nil {
 		return &exit.Error{Kind: exit.Policy, Err: err}
 	}
@@ -205,7 +209,7 @@ func pciAgainst(env config.Env, eff config.Effective, set map[string]string, arg
 func pciReport(w io.Writer, functions int, c *pci.Comparison) {
 	count := map[string]int{}
 	for _, d := range c.Differences {
-		count[d.Class]++
+		count[d.Kind]++
 	}
 	verdict := "same"
 	if len(c.Differences) > 0 {
@@ -214,10 +218,10 @@ func pciReport(w io.Writer, functions int, c *pci.Comparison) {
 	fmt.Fprintf(w, "%d functions, %d found: %s\n", functions, c.Found, verdict)
 	shown := map[string]int{}
 	for _, d := range c.Differences {
-		if shown[d.Class]++; shown[d.Class] <= pciShown {
+		if shown[d.Kind]++; shown[d.Kind] <= pciShown {
 			fmt.Fprintln(w, d)
-		} else if shown[d.Class] == count[d.Class] {
-			fmt.Fprintf(w, "%s: %d more\n", d.Class, count[d.Class]-pciShown)
+		} else if shown[d.Kind] == count[d.Kind] {
+			fmt.Fprintf(w, "%s: %d more\n", d.Kind, count[d.Kind]-pciShown)
 		}
 	}
 	for i, a := range c.Own {
@@ -242,12 +246,12 @@ func pciReport(w io.Writer, functions int, c *pci.Comparison) {
 	}
 }
 
-// pciCounts is each class that there is any of and its count, with between between the two.
+// pciCounts is each kind that there is any of and its count, with between between the two.
 func pciCounts(count map[string]int, between string) string {
 	var out []string
-	for _, class := range pci.Classes {
-		if count[class] > 0 {
-			out = append(out, fmt.Sprintf("%s%s%d", class, between, count[class]))
+	for _, kind := range pci.DiffKinds {
+		if count[kind] > 0 {
+			out = append(out, fmt.Sprintf("%s%s%d", kind, between, count[kind]))
 		}
 	}
 	return strings.Join(out, ", ")

@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/hwid"
 	"github.com/sineferro/roost/identity"
 )
 
@@ -20,7 +21,7 @@ func (p *plan) macs(list []identity.Original) []string {
 	out := []string{}
 	for i, o := range list {
 		if o.Class == identity.MAC && p.drawn[i] != o.Value {
-			out = append(out, identity.Hex(p.drawn[i]))
+			out = append(out, hwid.Hex(p.drawn[i]))
 		}
 	}
 	slices.Sort(out)
@@ -35,7 +36,7 @@ func guidsOf(drawn []string) []string {
 	out := []string{}
 	for _, p := range drawn {
 		if d := guidIn(p); d != "" {
-			out = append(out, d)
+			out = append(out, string(d))
 		}
 	}
 	slices.Sort(out)
@@ -43,8 +44,8 @@ func guidsOf(drawn []string) []string {
 }
 
 // guidIn is the digits of the GUID that text is, or empty.
-func guidIn(text string) string {
-	if d := identity.Digits(text); len(d) == identity.GUIDDigits {
+func guidIn(text string) hwid.Digits {
+	if d := hwid.Read(text); len(d) == hwid.GUIDDigits {
 		return d
 	}
 	return ""
@@ -59,16 +60,16 @@ var guidSpellings = []string{"0000000000000000", "0x0000000000000000", "0000:000
 // a serial number, which nobody writes in groups, so it is looked for as it was collected.
 func respelled(v identity.Original) []identity.Original {
 	digits := guidIn(v.Value)
-	if v.Class != identity.Serial || strings.Trim(digits, "0123456789") == "" {
+	if v.Class != identity.Serial || strings.Trim(string(digits), "0123456789") == "" {
 		return nil
 	}
 	prefix := v.Prefix
 	if strings.HasPrefix(v.Value, prefix) { // a rule's is written as v is
-		prefix = digits[:max(0, len(identity.Hex(prefix))+len(digits)-len(identity.Hex(v.Value)))]
+		prefix = string(digits[:max(0, len(hwid.Hex(prefix))+len(digits)-len(hwid.Hex(v.Value)))])
 	}
 	var out []identity.Original
 	for _, like := range guidSpellings {
-		out = append(out, identity.Original{Class: v.Class, Value: identity.WriteAs(like, digits), Prefix: prefix})
+		out = append(out, identity.Original{Class: v.Class, Value: digits.WriteAs(like), Prefix: prefix})
 	}
 	return out
 }
@@ -78,8 +79,8 @@ func madeGUIDs(list []identity.Original) []identity.Original {
 	var out []identity.Original
 	for _, o := range list {
 		if o.Class == identity.MAC {
-			for _, digits := range identity.GUIDsOf(o.Value) {
-				out = append(out, identity.Original{Class: identity.Serial, Value: digits})
+			for _, digits := range hwid.Read(o.Value).GUIDs() {
+				out = append(out, identity.Original{Class: identity.Serial, Value: string(digits)})
 			}
 		}
 	}
@@ -88,15 +89,15 @@ func madeGUIDs(list []identity.Original) []identity.Original {
 
 // addMade has the sweep replace each of guids, by their digits, in every spelling, where no other original stands.
 func (s *sweeper) addMade(guids []identity.Original, drawn []string) {
-	s.made, s.met, s.madePat = make(map[string]string, len(guids)), map[string]bool{}, len(s.pats)
+	s.made, s.met, s.madePat = make(map[hwid.Digits]hwid.Digits, len(guids)), map[string]bool{}, len(s.pats)
 	for i, g := range guids {
-		s.made[g.Value] = drawn[i]
+		s.made[hwid.Digits(g.Value)] = hwid.Digits(drawn[i])
 	}
 	s.texts = append(s.texts, "") // the matcher finds none by it
 	s.pats = append(s.pats, pattern{class: string(identity.Serial), repl: func(found string) string {
-		r := s.made[identity.Digits(found)]
-		s.met[r] = true
-		return identity.WriteAs(found, r)
+		r := s.made[hwid.Read(found)]
+		s.met[string(r)] = true
+		return r.WriteAs(found)
 	}})
 }
 
@@ -106,7 +107,7 @@ func (s *sweeper) madeIn(t string, bounded bool) []hit {
 		return nil
 	}
 	var out []hit
-	var digits [identity.GUIDDigits]byte
+	var digits [hwid.GUIDDigits]byte
 	for i := 0; i+len(digits) <= len(t); i++ {
 		if bounded && i > 0 && alnum(t[i-1]) {
 			continue
@@ -116,7 +117,7 @@ func (s *sweeper) madeIn(t string, bounded bool) []hit {
 			continue
 		}
 		// Asking the map at each digit of a long run would take most of the sweep's time.
-		if m := string(digits[6:10]); m != "fffe" && m != "0300" || s.made[string(digits[:])] == "" {
+		if guid := hwid.Digits(digits[:]); !guid.FromMAC() || s.made[guid] == "" {
 			continue
 		}
 		out = append(out, hit{at: i, end: i + n, pat: s.madePat})
@@ -125,7 +126,7 @@ func (s *sweeper) madeIn(t string, bounded bool) []hit {
 }
 
 // readGUID reads the GUID that t starts with, in any spelling, into digits, and says how long it is there; 0 for none.
-func readGUID(t string, digits *[identity.GUIDDigits]byte) int {
+func readGUID(t string, digits *[hwid.GUIDDigits]byte) int {
 	i, width := 0, 0
 	if len(t) > 1 && t[0] == '0' && t[1]|0x20 == 'x' {
 		i = 2

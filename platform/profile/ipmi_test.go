@@ -4,14 +4,13 @@ package profile_test
 
 import (
 	"fmt"
-	"github.com/sineferro/libhootl/net/rmcp"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/sineferro/roost/ipmi"
+	"github.com/sineferro/libhootl/ipmi"
 	"github.com/sineferro/roost/platform/profile"
 )
 
@@ -281,8 +280,8 @@ func TestIPMIRead(t *testing.T) {
 	if got := l.Roles[longest].V; got != profile.Operator {
 		t.Errorf("a role of 64 bytes has level %d", got)
 	}
-	for role, want := range map[string]rmcp.Privilege{"Administrator": rmcp.PrivilegeAdministrator, "Operator": 0,
-		"ReadOnly": 0, "Auditor": rmcp.PrivilegeCallback, "Nobody": 0} {
+	for role, want := range map[string]ipmi.Privilege{"Administrator": ipmi.PrivilegeAdministrator, "Operator": 0,
+		"ReadOnly": 0, "Auditor": ipmi.PrivilegeCallback, "Nobody": 0} {
 		if got := i.Roles[role].V.Privilege(); got != want {
 			t.Errorf("a %s may have level %d, want %d", role, got, want)
 		}
@@ -307,8 +306,8 @@ func TestIPMICommandLevelsTakenAway(t *testing.T) {
 // The baseline gives each default as its own, so that a node that serves IPMI lists it.
 func TestIPMIBaseline(t *testing.T) {
 	i := loads(t, head).Defaults["fam"].IPMI
-	for role, want := range map[string]rmcp.Privilege{"Administrator": rmcp.PrivilegeAdministrator,
-		"Operator": rmcp.PrivilegeOperator, "ReadOnly": rmcp.PrivilegeUser} {
+	for role, want := range map[string]ipmi.Privilege{"Administrator": ipmi.PrivilegeAdministrator,
+		"Operator": ipmi.PrivilegeOperator, "ReadOnly": ipmi.PrivilegeUser} {
 		if got := i.Roles[role].V.Privilege(); got != want {
 			t.Errorf("a %s may have level %d, want %d", role, got, want)
 		}

@@ -5,7 +5,7 @@ package importer
 import (
 	"time"
 
-	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/encoding/jsondoc"
 	"github.com/sineferro/roost/format/capdir"
 )
 

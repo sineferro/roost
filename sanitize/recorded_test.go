@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/hwid"
 	"github.com/sineferro/roost/format/naming"
-	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/rules"
 )
 
@@ -54,7 +54,7 @@ func FuzzReportRules(f *testing.F) {
 				t.Fatalf("read %+v, which no run lists", got)
 			}
 		}
-		if slices.ContainsFunc(rec.guids, func(g string) bool { return len(g) != 16 || identity.WriteAs(g, g) != g }) {
+		if slices.ContainsFunc(rec.guids, func(g string) bool { return len(g) != 16 || hwid.Hex(g) != g }) {
 			t.Fatalf("read the GUIDs %q, which no run lists", rec.guids)
 		}
 		var doc map[string]json.RawMessage

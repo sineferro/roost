@@ -13,9 +13,9 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/sineferro/libhootl/pcie/pci"
 	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/internal/fault"
-	"github.com/sineferro/roost/pci"
 	"github.com/sineferro/roost/yamlfile"
 )
 

@@ -5,11 +5,10 @@ package platform
 import (
 	"errors"
 	"fmt"
-	"github.com/sineferro/libhootl/net/rmcp"
 	"slices"
 	"time"
 
-	"github.com/sineferro/roost/ipmi"
+	"github.com/sineferro/libhootl/ipmi"
 	"github.com/sineferro/roost/platform/profile"
 )
 
@@ -50,7 +49,7 @@ func (s *IPMISOL) check() error {
 	}
 	const most = 255 // of what IPMI gives a byte
 	switch {
-	case s.Level != 0 && s.Level.Privilege() < rmcp.PrivilegeUser:
+	case s.Level != 0 && s.Level.Privilege() < ipmi.PrivilegeUser:
 		return errors.New("/ipmi/sol/level: a level under user")
 	case !between(s.Accumulate, ipmi.SOLAccumulateUnit, most*ipmi.SOLAccumulateUnit, ipmi.SOLAccumulateUnit):
 		return errors.New("/ipmi/sol/accumulate: no multiple of 5ms from 5ms to 1275ms")

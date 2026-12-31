@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/hwid"
 	"github.com/sineferro/roost/identity"
 )
 
@@ -42,12 +43,12 @@ func TestGUIDSpelledElsewhere(t *testing.T) {
 	}
 	swept := func(what string, p *plan, spellings []string) string {
 		t.Helper()
-		guid := identity.Digits(p.sw.str(digits))
+		guid := p.sw.str(digits)
 		if guid == digits || !slices.Contains(p.guids, guid) {
 			t.Fatalf("%s: the digits became %q, and the report lists %q", what, guid, p.guids)
 		}
 		for _, s := range spellings {
-			if got, want := p.sw.str("port "+s+" up"), "port "+identity.WriteAs(s, guid)+" up"; got != want {
+			if got, want := p.sw.str("port "+s+" up"), "port "+hwid.Read(guid).WriteAs(s)+" up"; got != want {
 				t.Errorf("%s: %s became %q, want %q", what, s, got, want)
 			}
 		}
@@ -158,8 +159,8 @@ func TestGUIDsOfAToldMAC(t *testing.T) {
 			want := own(digits)
 			listed = append(listed, want)
 			for _, s := range append(slices.Clone(guidSpellings), "0X0000:0000:0000:0000", strings.ToUpper(digits)) {
-				s = cmp.Or(identity.WriteAs(s, digits), s)
-				if got, want := p.sw.str("port "+s+" up"), "port "+identity.WriteAs(s, want)+" up"; got != want {
+				s = cmp.Or(hwid.Digits(digits).WriteAs(s), s)
+				if got, want := p.sw.str("port "+s+" up"), "port "+hwid.Digits(want).WriteAs(s)+" up"; got != want {
 					t.Errorf("%s: %s became %q, want %q", name, s, got, want)
 				}
 				if left := p.sw.found("x"+s, nil); p.sw.str("x"+s) != "x"+s || len(left) != 1 || left[0].text != s {
@@ -175,7 +176,8 @@ func TestGUIDsOfAToldMAC(t *testing.T) {
 			t.Errorf("%s: the report lists %q, want %q", name, got, listed)
 		}
 		for _, digits := range strings.Fields(c.left) {
-			for _, s := range []string{digits, digits[:12] + ":" + digits[12:], identity.WriteAs("0000:0000:0000:0000", digits)} {
+			for _, s := range []string{digits, digits[:12] + ":" + digits[12:],
+				hwid.Digits(digits).WriteAs("0000:0000:0000:0000")} {
 				if got := p.sw.str(s); got != s {
 					t.Errorf("%s: %s became %q, though it is another's", name, s, got)
 				}
@@ -200,7 +202,7 @@ func TestGUIDsOfAToldMAC(t *testing.T) {
 	} {
 		p := planOf(list...)
 		for _, like := range guidSpellings {
-			if got := identity.Digits(p.sw.str(identity.WriteAs(like, digits))); !strings.HasPrefix(got, "00005e0300a1") ||
+			if got := hwid.Read(p.sw.str(hwid.Digits(digits).WriteAs(like))); !strings.HasPrefix(string(got), "00005e0300a1") ||
 				got == digits {
 				t.Errorf("told %s, the GUID became %s, want one that keeps the rule's prefix", name, got)
 			}
@@ -209,7 +211,7 @@ func TestGUIDsOfAToldMAC(t *testing.T) {
 	// Of the GUID and another original in one place the longer is replaced.
 	p = planOf(mac("00005ea1b2c3"), guid("QX-"+digits+"-77", ""), guid(digits+"-QX", ""), guid("0000-5e03", ""))
 	for text, want := range map[string]string{"QX-" + digits + "-77": p.drawn[1], digits + "-QX": p.drawn[2],
-		"0000-5e03": p.drawn[3], "0000-5e03-00a1-b2c3": identity.WriteAs("0000-0000-0000-0000", own(digits))} {
+		"0000-5e03": p.drawn[3], "0000-5e03-00a1-b2c3": hwid.Digits(own(digits)).WriteAs("0000-0000-0000-0000")} {
 		if got := p.sw.str(text); got != want {
 			t.Errorf("%s became %q, want %q", text, got, want)
 		}
@@ -219,20 +221,20 @@ func TestGUIDsOfAToldMAC(t *testing.T) {
 // The sweep reads as a GUID what package identity does, and no more.
 func FuzzReadGUID(f *testing.F) {
 	for _, like := range guidSpellings {
-		f.Add(identity.WriteAs(like, "00005efffea1b2c3"))
+		f.Add(hwid.Digits("00005efffea1b2c3").WriteAs(like))
 	}
 	for _, s := range []string{"0X00005E0300A1B2C3 up", "0000:5e03-00a1:b2c3", "00-00-5e-03-00-a1-b2", "0x", "00005e0300a1b2c",
 		""} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, text string) {
-		var digits [identity.GUIDDigits]byte
+		var digits [hwid.GUIDDigits]byte
 		n := readGUID(text, &digits)
 		whole := guidIn(text)
 		if whole != "" && n != len(text) {
 			t.Errorf("of the GUID %q %d bytes are read", text, n)
 		}
-		if got := string(digits[:]); n > 0 && strings.Trim(got, got[:1]) != "" && guidIn(text[:n]) != got {
+		if got := hwid.Digits(digits[:]); n > 0 && !got.Placeholder() && guidIn(text[:n]) != got {
 			t.Errorf("%q starts with a GUID of the digits %s, which %q has not", text, got, text[:n])
 		}
 	})

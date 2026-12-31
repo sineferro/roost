@@ -14,7 +14,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/encoding/jsondoc"
 	"github.com/sineferro/libhootl/redfish"
 	"github.com/sineferro/roost/platform"
 	"github.com/sineferro/roost/platform/profile"

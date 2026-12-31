@@ -3,14 +3,13 @@
 package platform
 
 import (
-	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"maps"
 	"slices"
 
-	"github.com/sineferro/roost/ipmi/sel"
+	"github.com/sineferro/libhootl/ipmi/sel"
 )
 
 // IPMISEL is the system event log that IPMI serves, which is one that the set's `event-log` models.
@@ -70,11 +69,10 @@ func (i *IPMI) checkSEL(c *Capabilities) error {
 func (v *LogEvent) Record() (sel.Record, error) {
 	e := sel.Event{SensorNumber: uint8(v.SensorNumber), EventType: uint8(v.EventType), //nolint:gosec // both checked
 		Deassert: v.Direction == logDirections[1], Data: [3]byte{0xff, 0xff, 0xff}}
-	generator, ok := sel.Hex(v.Generator, 2)
-	if !ok {
+	var ok bool
+	if e.Generator, ok = sel.GeneratorOf(v.Generator); !ok {
 		return sel.Record{}, errors.New("generator: not two bytes in hex, as 0x0020, which a record of the log of IPMI holds")
 	}
-	e.Generator = binary.BigEndian.Uint16(generator)
 	if e.SensorType, ok = sel.SensorTypeOf(v.SensorType); !ok {
 		return sel.Record{}, errors.New("sensorType: no type of sensor that DMTF names, nor a byte in hex, as 0xc1")
 	}

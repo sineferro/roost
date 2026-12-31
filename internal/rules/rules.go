@@ -12,6 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/sineferro/libhootl/hwid"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/facts"
 	"github.com/sineferro/roost/internal/stamp"
@@ -520,7 +521,7 @@ func (s *Set) classify(r Rule, v string) (o identity.Original, fallback, collect
 		digits, err := identity.Notations(c, v)
 		if err != nil {
 			o.Class, fallback = identity.Serial, true
-		} else if d := identity.Hex(digits[0]); strings.Trim(d, "0") == "" || strings.Trim(d, "f") == "" {
+		} else if d := hwid.Hex(digits[0]); strings.Trim(d, "0") == "" || strings.Trim(d, "f") == "" {
 			return o, false, false
 		}
 	case identity.IP, identity.Name:

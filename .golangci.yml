@@ -10,6 +10,7 @@ linters:
     - gosec
     - govet
     - lll
+    - revive
     - staticcheck
   settings:
     depguard:
@@ -24,10 +25,6 @@ linters:
           files: [$all, "!$test", "!${base-path}/testing/**", "!${base-path}/internal/dev/**"]
           deny:
             - pkg: github.com/sineferro/roost/testing
-              desc: only tests use the test support, whose packages no program or library links
-            - pkg: github.com/sineferro/libhootl/clock/clocktest
-              desc: only tests use the test support, whose packages no program or library links
-            - pkg: github.com/sineferro/libhootl/redact/credential/credentialtest
               desc: only tests use the test support, whose packages no program or library links
         commands:
           list-mode: lax
@@ -61,6 +58,13 @@ linters:
         # A reader of a capture directory it did not make uses a bounded open; Open is for a test's own directory.
         - pattern: ^capdir\.Open$
           pkg: ^github\.com/sineferro/roost/format/capdir$
+    # The packages of libhootl that are for tests: those below testing, and any whose name ends in test.
+    revive:
+      rules:
+        - name: imports-blocklist
+          arguments:
+            - github.com/sineferro/libhootl/testing/**
+            - github.com/sineferro/libhootl/**test
     lll:
       line-length: 130
       tab-width: 4
@@ -70,7 +74,10 @@ linters:
     rules:
       # Tests hard-code fake credentials, skip TLS verification on purpose, and fail on a lost write anyway.
       - path: _test\.go
-        linters: [errcheck, forbidigo, gosec]
+        linters: [errcheck, forbidigo, gosec, revive]
+      # What the tests are made of uses the support for tests.
+      - path: ^(testing|internal/dev)/
+        linters: [revive]
       # A CLI opening the paths it is given is the point; G304 is for paths that arrive off the network.
       - linters: [gosec]
         text: G304

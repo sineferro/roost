@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/sineferro/libhootl/hwid"
 	"github.com/sineferro/roost/identity"
 )
 
@@ -37,7 +38,7 @@ func (r *rawValues) add(class identity.Class, value string) {
 	}
 	switch class {
 	case identity.MAC, identity.UUID:
-		b, err := hex.DecodeString(identity.Hex(value))
+		b, err := hex.DecodeString(hwid.Hex(value))
 		if err != nil || len(b) != macBytes && len(b) != longestRaw {
 			return
 		}

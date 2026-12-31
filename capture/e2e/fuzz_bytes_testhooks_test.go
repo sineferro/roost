@@ -21,7 +21,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/encoding/jsondoc"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/program/commands"
 	"github.com/sineferro/roost/program/exit"

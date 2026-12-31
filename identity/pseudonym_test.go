@@ -17,8 +17,18 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sineferro/libhootl/hwid"
 	"github.com/sineferro/roost/identity"
 )
+
+const guidDigits = "02005e0300a1b2c3"
+
+// guidSpellings are the notations of the GUID of guidDigits, each in lower and in upper case.
+var guidSpellings = []string{
+	"02005e0300a1b2c3", "02005E0300A1B2C3", "0x02005e0300a1b2c3", "0X02005E0300A1B2C3", "0x02005E0300A1B2C3",
+	"0200:5e03:00a1:b2c3", "0200:5E03:00A1:B2C3", "0200-5e03-00a1-b2c3", "0200-5E03-00A1-B2C3", "0x0200:5e03:00a1:b2c3",
+	"02:00:5e:03:00:a1:b2:c3", "02:00:5E:03:00:A1:B2:C3", "02-00-5e-03-00-a1-b2-c3", "02-00-5E-03-00-A1-B2-C3",
+}
 
 var (
 	drawKey  = []byte("0123456789abcdef0123456789abcdef")
@@ -196,13 +206,13 @@ func TestPseudonyms(t *testing.T) {
 		})
 		t.Run("a GUID has one pseudonym in every spelling, that of its digits in a row and in lower case", func(t *testing.T) {
 			// Drawn so before a GUID had one pseudonym: a capture sanitized then agrees with one sanitized now.
-			const digits, want = "02005e0400a1b2c3", "99248a3581a8a3c8"
+			const digits, want hwid.Digits = "02005e0400a1b2c3", "99248a3581a8a3c8"
 			var spellings []string
 			for _, v := range guidSpellings {
-				spellings = append(spellings, identity.WriteAs(v, digits))
+				spellings = append(spellings, digits.WriteAs(v))
 			}
 			for v, p := range pairedWith(spellings, plain(t, of(identity.Serial, spellings...)...)) {
-				if alone := plain(t, of(identity.Serial, v)...)[0]; alone != identity.WriteAs(v, want) || p != alone {
+				if alone := plain(t, of(identity.Serial, v)...)[0]; alone != want.WriteAs(v) || p != alone {
 					t.Errorf("%s became %q, and beside the others %q, want %s in its notation", v, alone, p, want)
 				}
 			}
@@ -231,12 +241,12 @@ func TestPseudonyms(t *testing.T) {
 					return len(asked) < 12
 				}}
 			got := drawn(t, drawKey, o, of(identity.Serial, guidSpellings...)...)
-			d := identity.Digits(got[0])
-			if first := plain(t, of(identity.Serial, guidDigits)...)[0]; d == "" || d == first || asked[0] != first {
+			d := hwid.Read(got[0])
+			if first := plain(t, of(identity.Serial, guidDigits)...)[0]; d == "" || string(d) == first || asked[0] != first {
 				t.Fatalf("became %q after %q was taken, want other digits, asked for as digits", got[0], asked)
 			}
 			for v, p := range pairedWith(guidSpellings, got) {
-				if p != identity.WriteAs(v, d) {
+				if p != d.WriteAs(v) {
 					t.Errorf("%s became %q, want %s in its notation", v, p, d)
 				}
 			}
@@ -258,8 +268,8 @@ func TestPseudonyms(t *testing.T) {
 		})
 		t.Run("no GUID becomes another of the run, whatever the spelling of either", func(t *testing.T) {
 			taken := plain(t, of(identity.Serial, "0123456789abcdef")...)[0]
-			in := of(identity.Serial, "0123456789abcdef", "0x"+identity.WriteAs("0000:0000:0000:0000", taken))
-			if p := plain(t, in...)[0]; p == taken || identity.Digits(p) == "" {
+			in := of(identity.Serial, "0123456789abcdef", "0x"+hwid.Digits(taken).WriteAs("0000:0000:0000:0000"))
+			if p := plain(t, in...)[0]; p == taken || hwid.Read(p) == "" {
 				t.Errorf("a GUID became %q, want one that is no original", p)
 			}
 		})
@@ -278,7 +288,7 @@ func TestPseudonyms(t *testing.T) {
 				t.Errorf("without a rule, became %q", got[0])
 			}
 			if !strings.HasPrefix(bare, "02005e0300a1") || bare == guidDigits ||
-				p != identity.WriteAs("0x0200:5E03:00A1:B2C3", bare) {
+				p != hwid.Digits(bare).WriteAs("0x0200:5E03:00A1:B2C3") {
 				t.Errorf("became %q and %q, want one that starts 02005e0300a1", bare, p)
 			}
 		})
@@ -997,17 +1007,18 @@ func TestGUIDsOfMACs(t *testing.T) {
 		"with whole addresses": {WholeMAC: true}}
 	pseudonymOf := func(o identity.Options, mac string) string { return drawn(t, drawKey, o, of(identity.MAC, mac)...)[0] }
 	for _, c := range []struct {
-		guid, mac, middle string
-		flipped           bool
+		guid        hwid.Digits
+		mac, middle string
+		flipped     bool
 	}{
 		{"00005efffea1b2c3", mac, "fffe", false}, {"02005efffea1b2c3", mac, "fffe", true},
 		{"00005e0300a1b2c3", mac, "0300", false}, {"02005e0300a1b2c3", local, "0300", false},
 	} {
 		for name, o := range options {
-			want := guidOf(pseudonymOf(o, c.mac), c.middle, c.flipped)
+			want := hwid.Digits(guidOf(pseudonymOf(o, c.mac), c.middle, c.flipped))
 			for _, like := range guidSpellings {
-				v := identity.WriteAs(like, c.guid)
-				if p := drawn(t, drawKey, o, of(identity.Serial, v)...)[0]; p != identity.WriteAs(v, want) {
+				v := c.guid.WriteAs(like)
+				if p := drawn(t, drawKey, o, of(identity.Serial, v)...)[0]; p != want.WriteAs(v) {
 					t.Errorf("%s, %s became %q, want %s in its notation", name, v, p, want)
 				}
 			}

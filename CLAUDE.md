@@ -61,7 +61,8 @@ go test -tags testhooks -race -count=1 $PKGS                         # where the
     awk -v p=$t '{for(i=2;i<=NF;i++) if($i==p){print $1;break}}'; } | grep -v '\.test$' | sort -u
   ```
 
-- `make check` is all of it over the whole tree, and `make gate` judges the cases of `testing/gates.txt`: before a merge.
+- `make check` is all that CI runs but what needs a container, which it names at its end, `make gate` for the cases of
+  `testing/gates.txt` among it: before a merge.
 - A change to an exported name or to a format reaches tyto, which this repository's tests do not run. Say so in the report.
 - Regenerate what a change moves by the table in `docs/development.md`, read the diff, and rerun without `-update`.
 - Fuzz only the targets whose code changed: `go test -tags testhooks -run '^$' -fuzz '^FuzzX$' <pkg>`.
@@ -75,7 +76,8 @@ go test -tags testhooks -race -count=1 $PKGS                         # where the
   `os.Root`, `go.yaml.in/yaml/v3` through `yamlfile`. Custom code needs a stated reason, as libhootl's
   `wire` has: `net/http` canonicalises headers and hides the bytes a capture must hold. Avoiding a dependency is not a reason.
 - What describes no hardware and another project needs too is in [libhootl](https://github.com/sineferro/libhootl), and is changed
-  there: `clock`, `wire`, `credential`, `dirlock`, `tlscert`, `rmcp`. No copy of it here.
+  there: `clock`, `wire`, `credential`, `dirlock`, `tlscert`, `rmcp`, `ipmi`, `pci`, `hwid`. No copy of it
+  here.
 - A package is public only because tyto imports it. Anything else goes under `internal/`. The root holds no Go file: the files
   of a roost and a capture are read under `format/`, what a node starts from is loaded under `start/`, and what a command is
   made of lies under `program/`.

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/sineferro/roost/identity"
+	"github.com/sineferro/libhootl/hwid"
 )
 
 // A member that a keep rule names holds a product's text, and some controllers write a card's GUID or address there as a version.
@@ -87,10 +87,10 @@ func TestUnitsUnderKeptMembers(t *testing.T) {
 				jsonAt(card, `{"NodeGUID": "`+c.own+`", "Description": "port `+text+` up"}`))
 			out, r := sanitized(t, in, testKey)
 			shown := decoded(t, bodyFor(t, out, card))
-			own := identity.Digits(stringAt(t, shown, "/NodeGUID"))
+			own := hwid.Read(stringAt(t, shown, "/NodeGUID"))
 			version, described := stringAt(t, bodyFor0(t, out, item), "/Version"), stringAt(t, shown, "/Description")
-			if r.code != 0 || own == identity.Digits(groups) || version != identity.WriteAs(c.version, own) ||
-				described != "port 0x"+own+" up" {
+			if r.code != 0 || own == hwid.Read(groups) || version != own.WriteAs(c.version) ||
+				described != "port 0x"+string(own)+" up" {
 				t.Errorf("exit %d, version %q, text %q, card's %s; want one number", r.code, version, described, own)
 			}
 			if v := runVerify(t, "--in", out); v.code != 0 {

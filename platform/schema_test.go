@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/sineferro/libhootl/files/jsondoc"
+	"github.com/sineferro/libhootl/encoding/jsondoc"
+	"github.com/sineferro/libhootl/pcie/pci"
 	"github.com/sineferro/libhootl/testing/update"
-	"github.com/sineferro/roost/pci"
 	"github.com/sineferro/roost/platform/profile"
 	"github.com/sineferro/roost/testing/tagdump"
 	"github.com/sineferro/roost/yamlfile"

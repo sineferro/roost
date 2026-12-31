@@ -13,6 +13,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/sineferro/libhootl/hwid"
 	"github.com/sineferro/roost/identity"
 )
 
@@ -80,7 +81,7 @@ func FuzzPseudonyms(f *testing.F) {
 			// One made from a MAC address is hex of another shape: it keeps the middle, and the first 6 digits but for a bit.
 			shaped := err == nil && (serialShape(value, p) || middleOfMAC.MatchString(digits) && guidForm.MatchString(p) &&
 				alone[0][2:10] == digits[2:10])
-			if err != nil || !strings.EqualFold(p, identity.WriteAs(value, alone[0])) || !shaped || p == value {
+			if err != nil || !strings.EqualFold(p, hwid.Read(alone[0]).WriteAs(value)) || !shaped || p == value {
 				t.Errorf("the GUID %q became %q, and its digits %q", value, p, alone)
 			}
 		case hexPairRun.MatchString(value):

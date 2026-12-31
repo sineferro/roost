@@ -8,39 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/hwid"
 	"github.com/sineferro/roost/identity"
 )
-
-func TestCardAddress(t *testing.T) {
-	by := identity.CardAddress{Maker: "025a5a", Count: 2}
-	for _, c := range []struct{ digits, like, address, moved string }{ // moved is written as like is
-		{"00005e002001", "00005e002001", "00005e002001", "025a5a002003"},
-		{"00005effffff", "00005effffff", "00005effffff", "025a5a000001"},
-		{"00005e0300002001", "00005e0300002001", "00005e002001", "025a5a0300002003"},
-		{"02005e0300002001", "02005e0300002001", "02005e002001", "025a5a0300002003"},
-		{"00005efffe002001", "00005efffe002001", "00005e002001", "025a5afffe002003"},
-		{"02005efffe002001", "02005efffe002001", "00005e002001", "005a5afffe002003"}, // the bit is turned
-		{"02005efffe002001", "00005efffe002001", "02005e002001", "025a5afffe002003"}, // by like it is not
-		{"aabbccddee0000ff", "1122334455667701", "aabbccddee0000ff", "025a5a000101"},
-		{"00005e0300002001", "00005efffe002001", "", ""},
-		{"00005e002001", "00005e0300002001", "", ""},
-		{"00005e00200g", "00005e002001", "", ""},
-		{"", "", "", ""},
-	} {
-		a, ok := identity.CardAddressIn(c.digits, c.like)
-		if ok != (c.address != "") || ok && (a.String() != c.address || a.Moved(by).As(c.like) != c.moved) {
-			t.Errorf("%s as %s is %v, %v, and moved %s; want %s and %s", c.digits, c.like, a, ok, a.Moved(by).As(c.like),
-				c.address, c.moved)
-		}
-		if to := a.Moved(by); ok && a.Moved(to.From(a.Count)) != to {
-			t.Errorf("%s: the move from %v to %v is %v, which leads elsewhere", c.digits, a, to, to.From(a.Count))
-		}
-	}
-	const uuid = "3f2a7c1e5b4d4e8a9c617d20e4b5a332"
-	if a, ok := identity.CardAddressIn(uuid, uuid); !ok || a.As(uuid) != uuid || a.Maker != uuid {
-		t.Errorf("a UUID is %v, %v, want all of it its maker's", a, ok)
-	}
-}
 
 // aCard is a card's addresses, one after another, in several notations: each port's, and the GUIDs made from them and from the
 // one before.
@@ -50,8 +20,8 @@ var aCard = append(of(identity.MAC, "00:00:5e:00:20:01", "00-00-5E-00-20-02"),
 // aCardAt is aCard with the first port's address at count, and so each other as far from it as in aCard.
 func aCardAt(count int) []string {
 	at := func(n int) string { return fmt.Sprintf("%06x", (count+n)&0xffffff) }
-	return []string{colons("00005e" + at(0)), identity.WriteAs(aCard[1].Value, "00005e"+at(1)), "00005e0300" + at(-1),
-		"02005efffe" + at(0), identity.WriteAs(aCard[4].Value, "00005e0300"+at(1))}
+	return []string{colons("00005e" + at(0)), hwid.Digits("00005e" + at(1)).WriteAs(aCard[1].Value), "00005e0300" + at(-1),
+		"02005efffe" + at(0), hwid.Digits("00005e0300" + at(1)).WriteAs(aCard[4].Value)}
 }
 
 // movedTo fails unless got is aCard after one move, of which it gives the count of the first port.
@@ -84,8 +54,8 @@ func TestKeepDistances(t *testing.T) {
 	})
 	t.Run("the count goes round, and the prefix stays", func(t *testing.T) {
 		got := drawn(t, drawKey, keep, of(identity.MAC, "00005effffff", "00005e000000")...)
-		a, _ := identity.CardAddressIn(got[0], got[0])
-		if want := a.Moved(identity.CardAddress{Maker: "00005e", Count: 1}).String(); got[1] != want {
+		a, _ := hwid.Read(got[0]).Address()
+		if want := a.Moved(hwid.Move{Maker: "00005e", By: 1}).Digits(); got[1] != string(want) {
 			t.Errorf("the last and the first became %q, want the second %s", got, want)
 		}
 	})
@@ -119,7 +89,7 @@ func TestKeepDistances(t *testing.T) {
 		}
 		got := drawn(t, drawKey, o, aCard[:2]...)
 		for _, p := range got {
-			if d := identity.Digits(p); !strings.HasPrefix(d, "00005e") || o.Taken(identity.MAC, d) {
+			if d := hwid.Read(p); !strings.HasPrefix(string(d), "00005e") || o.Taken(identity.MAC, string(d)) {
 				t.Errorf("became %q, want two addresses that are free", got)
 			}
 		}
@@ -157,6 +127,17 @@ func TestDistancesAreNotKept(t *testing.T) {
 	}
 }
 
+// guidsOf are the GUIDs that may be made from the addresses, by their digits.
+func guidsOf(macs ...string) []string {
+	var out []string
+	for _, mac := range macs {
+		for _, guid := range hwid.Read(mac).GUIDs() {
+			out = append(out, string(guid))
+		}
+	}
+	return out
+}
+
 // Two addresses of one maker stay as far apart as they were, and a GUID is made from the address that it was made from.
 func FuzzKeepDistances(f *testing.F) {
 	f.Add([]byte("a"), uint32(0x5e), uint32(0x2001), uint32(1))
@@ -168,18 +149,18 @@ func FuzzKeepDistances(f *testing.F) {
 		maker &= 0xfdffff
 		at := func(n uint32) string { return fmt.Sprintf("%06x%06x", maker, n&0xffffff) }
 		one, two := at(count), at(count+gap)
-		if gap&0xffffff == 0 || identity.Digits(one) == "" || identity.Digits(two) == "" {
+		if gap&0xffffff == 0 || hwid.Digits(one).Placeholder() || hwid.Digits(two).Placeholder() {
 			return
 		}
-		guids := append(identity.GUIDsOf(one), identity.GUIDsOf(two)...)
+		guids := guidsOf(one, two)
 		got := drawn(t, key, identity.Options{KeepDistances: true}, append(of(identity.MAC, one, two),
 			of(identity.Serial, guids...)...)...)
-		a, _ := identity.CardAddressIn(got[0], got[0])
-		if want := a.Moved(identity.CardAddress{Maker: a.Maker, Count: gap}).String(); got[0] == one || got[0][:6] != one[:6] ||
-			got[1] != want {
+		a, _ := hwid.Read(got[0]).Address()
+		if want := a.Moved(hwid.Move{Maker: a.Maker, By: gap}).Digits(); got[0] == one || got[0][:6] != one[:6] ||
+			got[1] != string(want) {
 			t.Fatalf("%s and %s became %q, want the second %s", one, two, got[:2], want)
 		}
-		for i, g := range append(identity.GUIDsOf(got[0]), identity.GUIDsOf(got[1])...) {
+		for i, g := range guidsOf(got[0], got[1]) {
 			// One of digits alone may be a serial number.
 			if strings.ContainsAny(guids[i], "abcdef") && got[2+i] != g {
 				t.Errorf("the GUID %s became %s beside %q, want %s", guids[i], got[2+i], got[:2], g)

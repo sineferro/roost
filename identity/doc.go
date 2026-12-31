@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause
 
-// Package identity classifies identifiers, derives HMAC pseudonyms, and reads and writes a MAC address, a GUID or a UUID in any
-// of its notations: the digits of one (Digits), the one in a text (In), and one as another is written (WriteAs). CardAddress
-// is the one rule of how far two addresses of a card are apart and which GUID is made from which.
+// Package identity classifies identifiers and derives HMAC pseudonyms of them. The notations of a MAC address, a GUID or a UUID,
+// and which GUID is made from which address, are libhootl's hwid's.
 //
 // It owns the vocabulary of classes. The table in classes.go lists each class once, with how a value is written, how its
 // pseudonym is drawn, and what a pseudonym of it looks like. The table of package facts, below this one, holds how short a

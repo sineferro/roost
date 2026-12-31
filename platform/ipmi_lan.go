@@ -9,7 +9,8 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/sineferro/roost/ipmi"
+	"github.com/sineferro/libhootl/ipmi"
+	"github.com/sineferro/roost/platform/lanvalue"
 )
 
 // IPMILAN is the parameters of the LAN configuration that a set may state.
@@ -86,9 +87,9 @@ func (r LANRow) Constant() ([]byte, bool) {
 		if string(value) == "0" {
 			on = "false"
 		}
-		return ipmi.ReadLAN(r.Number, value, json.RawMessage(on))
+		return lanvalue.Read(r.Number, value, json.RawMessage(on))
 	}
-	return ipmi.ReadLAN(r.Number, value)
+	return lanvalue.Read(r.Number, value)
 }
 
 func (l IPMILAN) check() error {

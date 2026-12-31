@@ -7,7 +7,7 @@ toolchain go1.27.5
 require (
 	github.com/prometheus/client_model v0.6.3
 	github.com/prometheus/common v0.75.0
-	github.com/sineferro/libhootl v0.1.0
+	github.com/sineferro/libhootl v0.2.0
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
 	go.yaml.in/yaml/v3 v3.0.6
@@ -24,3 +24,5 @@ require (
 	golang.org/x/crypto v0.62.0 // indirect
 	golang.org/x/net v0.65.0 // indirect
 )
+
+tool github.com/sineferro/libhootl/cmd/release

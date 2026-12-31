@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/sineferro/libhootl/hwid"
 	"github.com/sineferro/roost/format/marker"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/atrest"
@@ -287,7 +288,7 @@ func (s *scanner) markedMACs(w where, line string) error {
 	}
 	for _, m := range scan.Raw(line, false) {
 		if m.Matcher != scan.MAC || len(m.Text) == 12 || !identity.MAC.Drawn(m.Text) ||
-			s.pseudonym(identity.MAC, identity.Hex(m.Text)) {
+			s.pseudonym(identity.MAC, hwid.Hex(m.Text)) {
 			continue
 		}
 		kind := kindScan

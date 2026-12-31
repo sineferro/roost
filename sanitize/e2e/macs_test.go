@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/sineferro/libhootl/hwid"
 	"github.com/sineferro/roost/format/capdir"
 	"github.com/sineferro/roost/identity"
 	"github.com/sineferro/roost/internal/record"
@@ -149,7 +150,7 @@ func TestVerifyKnowsTheGUIDs(t *testing.T) {
 			note := filepath.Join(out, "capture.json")
 			guid := stringAt(t, decoded(t, bodyFor(t, out, sys)), "/NodeGUID")
 			writtenFile(t, note, []byte(replaceOnce(t, string(readFile(t, note)), "port "+guid,
-				"port "+identity.WriteAs(spelling, "02005e0300d4e5f6"))))
+				"port "+hwid.Digits("02005e0300d4e5f6").WriteAs(spelling))))
 			// The report as the run left it, and then its list under a name that this build does not know.
 			for list, want := range map[string]int{`"guids"`: 1, `"older"`: 2} {
 				writtenFile(t, report, bytes.Replace(whole, []byte(`"guids"`), []byte(list), 1))
@@ -251,14 +252,14 @@ func TestGUIDOfAMAC(t *testing.T) {
 	}
 	shown := func(pointer string) string { return stringAt(t, decoded(t, body), pointer) }
 
-	mac, guid := identity.Digits(shown("/MACAddress")), shown("/InfiniBand/PortGUID")
-	if permanent := identity.Digits(shown("/Ethernet/PermanentMACAddress")); permanent != mac {
+	mac, guid := hwid.Read(shown("/MACAddress")), hwid.Digits(shown("/InfiniBand/PortGUID"))
+	if permanent := hwid.Read(shown("/Ethernet/PermanentMACAddress")); permanent != mac {
 		t.Errorf("one address became %s and %s", mac, permanent)
 	}
 	if guid != mac[:6]+"0300"+mac[6:] {
 		t.Errorf("the GUID became %s, want one made from %s, as the address became", guid, mac)
 	}
-	if got := stringAt(t, decoded(t, bodyFor(t, alone, sys)), "/NodeGUID"); identity.Digits(got) != guid {
+	if got := stringAt(t, decoded(t, bodyFor(t, alone, sys)), "/NodeGUID"); hwid.Read(got) != guid {
 		t.Errorf("in a capture that lacks the address the GUID became %s, want the digits %s", got, guid)
 	}
 	for _, dir := range []string{out, alone} {
@@ -269,19 +270,19 @@ func TestGUIDOfAMAC(t *testing.T) {
 	for member, spelling := range map[string]string{"PermanentPortGUID": "0x02005e0300a1b2c3", "NodeGUID": "02005E0300A1B2C3",
 		"SystemGUID": "0200:5e03:00a1:b2c3", "PermanentNodeGUID": "02:00:5e:03:00:a1:b2:c3",
 		"PermanentSystemGUID": "0200-5E03-00A1-B2C3"} {
-		if got, want := shown("/InfiniBand/"+member), identity.WriteAs(spelling, guid); got != want {
+		if got, want := shown("/InfiniBand/"+member), guid.WriteAs(spelling); got != want {
 			t.Errorf("%s became %s, want %s, as the GUID in a row is %s", spelling, got, want, guid)
 		}
 	}
-	if got, want := shown("/Description"), "port "+identity.WriteAs("0200:5e03:00a1:b2c3", guid)+" up"; got != want {
+	if got, want := shown("/Description"), "port "+guid.WriteAs("0200:5e03:00a1:b2c3")+" up"; got != want {
 		t.Errorf("the GUID in a text became %q, want %q", got, want)
 	}
 	if got := stringAt(t, decoded(t, body), "/PartNumber"); got != "SYN-100-0001" {
 		t.Errorf("the part number became %q", got)
 	}
-	for name, want := range map[string]string{"sys-devices": "enx" + mac, "lshw.json": mac,
+	for name, want := range map[string]hwid.Digits{"sys-devices": "enx" + mac, "lshw.json": mac,
 		"lspci-vvv": guid} {
-		if !strings.Contains(digits.Replace(string(files[name])), want) {
+		if !strings.Contains(digits.Replace(string(files[name])), string(want)) {
 			t.Errorf("%s lacks %s, the capture's address: %s", name, want, files[name])
 		}
 	}
@@ -335,7 +336,7 @@ func TestGUIDsOfAToldMAC(t *testing.T) {
 	}
 	d := openCapture(t, out)
 	body := decoded(t, bodyFor(t, out, sys))
-	mac := identity.Digits(stringAt(t, body, "/AssociatedMACAddresses/0"))
+	mac := string(hwid.Read(stringAt(t, body, "/AssociatedMACAddresses/0")))
 	want := "0200" + mac[4:6] + "fffe" + mac[6:]
 	at := sys + "/Ports/" + want
 	other := decoded(t, bodyOf(t, d, lineOf(t, d, at)))
