@@ -14,11 +14,12 @@ import (
 // FuzzLayout reads whatever it is given as each of the three files: it is refused in the words for that, or what it comes to
 // has every box inside of what it is in and nothing in two places.
 func FuzzLayout(f *testing.F) {
-	for _, text := range []string{node, leaf, tray, cdu, nodeRack, trayRack, pod, podded} {
+	for _, text := range []string{node, leaf, tray, cdu, nodeRack, trayRack, pod, podded, airRack, airHall} {
 		f.Add([]byte(text))
 	}
 	for text, changes := range map[string][]change{node: machineChanges, nodeRack: rackChanges, trayRack: manifoldChanges,
-		pod: hallChanges, podded: podChanges} {
+		pod: hallChanges, podded: podChanges,
+		airRack: rackAirChanges, airHall: hallAirChanges} {
 		for _, c := range changes {
 			f.Add([]byte(strings.Replace(text, c.old, c.now, 1)))
 		}
@@ -60,7 +61,10 @@ func FuzzLayout(f *testing.F) {
 				}
 			}
 		}
-		if k, err := layoutfile.ReadRack(data, nil, files{}.machine); !refused(err) {
+		if k, err := layoutfile.ReadRack(data, nil, files{}.machine, files{}.device); !refused(err) {
+			if p := k.Physics; p != nil && !(p.Leak >= 0 && p.HotShare >= 0 && p.HotShare <= 1) {
+				t.Fatalf("a rack of %+v", p)
+			}
 			of := map[int]bool{}
 			for _, s := range k.Spots {
 				inside(s.Name, s.Box, k.Size)
@@ -78,6 +82,13 @@ func FuzzLayout(f *testing.F) {
 			}
 			for _, a := range h.Aisles {
 				inside(a.Name, a.Box, h.Size)
+			}
+			if h.Physics != nil {
+				for _, a := range h.Physics.Aisles {
+					if !(a.Volume > 0) {
+						t.Fatalf("the aisle %s has no volume: %+v", a.Name, a)
+					}
+				}
 			}
 			inPod := map[string]bool{}
 			for _, p := range h.Pods {

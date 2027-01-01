@@ -1,0 +1,109 @@
+{
+  "from": "invented",
+  "size": [
+    600,
+    2300,
+    1200
+  ],
+  "units": 48,
+  "pitch": 44.45,
+  "foot": 90,
+  "spots": [
+    {
+      "name": "cdu",
+      "platform": "sealed-cdu",
+      "unit": 1,
+      "units": 4,
+      "at": [
+        80,
+        90,
+        100
+      ],
+      "size": [
+        440,
+        176,
+        800
+      ],
+      "faces": "front",
+      "breathes": "front"
+    },
+    {
+      "name": "tray-1",
+      "platform": "liquid-tray",
+      "unit": 8,
+      "units": 1,
+      "at": [
+        80,
+        401.15,
+        100
+      ],
+      "size": [
+        440,
+        43,
+        760
+      ],
+      "faces": "front",
+      "breathes": "front",
+      "manifold": "main"
+    },
+    {
+      "name": "tray-2",
+      "platform": "liquid-tray",
+      "unit": 9,
+      "units": 1,
+      "at": [
+        80,
+        445.6,
+        100
+      ],
+      "size": [
+        440,
+        43,
+        760
+      ],
+      "faces": "front",
+      "breathes": "front",
+      "manifold": "main"
+    },
+    {
+      "name": "spare",
+      "device": "tray",
+      "unit": 12,
+      "units": 1,
+      "at": [
+        0,
+        578.95,
+        100
+      ],
+      "size": [
+        600,
+        44.45,
+        1100
+      ],
+      "faces": "front",
+      "breathes": "front",
+      "manifold": "main"
+    }
+  ],
+  "manifolds": [
+    {
+      "name": "main",
+      "fedBy": "cdu",
+      "serves": [
+        "tray-1",
+        "tray-2",
+        "spare"
+      ],
+      "drop": {
+        "flow": 24,
+        "drop": 15
+      }
+    }
+  ],
+  "physics": {
+    "from": "invented",
+    "leak": 0.9,
+    "gap": 0.15,
+    "hotShare": 0.1
+  }
+}

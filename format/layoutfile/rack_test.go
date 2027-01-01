@@ -227,7 +227,8 @@ func TestRackRefusals(t *testing.T) {
 	}
 	// What fails below a file is no refusal of the file.
 	broken := errors.New("broken")
-	_, err := layoutfile.ReadRack([]byte(nodeRack), nil, func(string) (*layoutfile.Machine, error) { return nil, broken })
+	fails := func(string) (*layoutfile.Machine, error) { return nil, broken }
+	_, err := layoutfile.ReadRack([]byte(nodeRack), nil, fails, files{}.device)
 	if !errors.Is(err, broken) || errors.Is(err, layoutfile.ErrInvalid) {
 		t.Errorf("a platform that cannot be read: %v", err)
 	}

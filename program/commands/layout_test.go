@@ -30,7 +30,8 @@ func layoutOf(t *testing.T, args ...string) string {
 }
 
 func TestLayoutGolden(t *testing.T) {
-	for _, place := range []string{"platforms/liquid-tray", "racks/liquid-rack", "racks/door-rack", "halls/mixed"} {
+	for _, place := range []string{"platforms/liquid-tray", "racks/liquid-rack", "racks/door-rack", "halls/mixed",
+		"racks/sealed-own-rack", "halls/sealed"} {
 		for ext, args := range map[string][]string{".txt": {place}, ".json": {"--json", place}} {
 			got, file := layoutOf(t, args...), filepath.Join("testdata/layout", filepath.Base(place)+ext)
 			if update.Asked() {

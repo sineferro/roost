@@ -29,10 +29,13 @@ func (r *Roost) Device(name string) (*physics.Device, error) {
 	})
 }
 
-// checkDevices reads every device, and returns what they have that is probably a mistake.
-func (r *Roost) checkDevices() (notices []string, err error) {
+// checkDevices reads every device, and returns of each whether it has a circuit of coolant, and what they have that is probably
+// a mistake.
+func (r *Roost) checkDevices() (wet map[string]bool, notices []string, err error) {
+	wet = map[string]bool{}
 	err = each(r, devices, maxDevices, physics.MaxDeviceBytes, maxDevices*physics.MaxDeviceBytes, nodeReader(maxRoostNodes),
 		physics.ReadDevice, func(name string, d *physics.Device) error {
+			wet[name] = len(d.Coolant) > 0
 			for _, says := range d.Notices {
 				// A notice of the whole block begins with its colon.
 				if !strings.HasPrefix(says, ":") {
@@ -42,5 +45,5 @@ func (r *Roost) checkDevices() (notices []string, err error) {
 			}
 			return nil
 		})
-	return notices, err
+	return wet, notices, err
 }

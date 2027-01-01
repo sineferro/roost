@@ -72,6 +72,15 @@ pods:
 
 [The reference](../reference/roost.md#halls-hallsyaml) says what else a pod may be: rows on the open floor, or racks by themselves.
 
+## How the air goes
+
+A program that works out the heat of a hall wants to know more than where things are: how much air gets past the machines of a
+rack, what a cooled door can take, how large the room is and what opens into its aisles. That is `physics` in a rack and in a
+hall, `door` with a coil, and `drop` of a manifold, each with its own `from`. Write what you know: the rest is filled in and
+listed. Cold and hot, contained or not and the size of an aisle follow from the layout. `halls/sealed.yaml` of the test roost has
+all of it, and a rack there holds a [device](../reference/roost.md#devices-devicesyaml) in place of a machine.
+[The reference](../reference/roost.md#the-physics-of-racks-and-halls) has the keys.
+
 ## Look at it
 
 ```

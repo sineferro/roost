@@ -11,12 +11,25 @@ type layoutfile.airForm
   fans []string
   past []layoutfile.Stage inline
 
+type layoutfile.aisleAirForm
+  depth *float64
+  leak *float64
+  opening *float64
+
 type layoutfile.aisleForm
   contains string
   rows []string
 
 type layoutfile.doorForm
+  bypass *float64
+  coil *take.CoilForm
   depth *float64
+  drag []float64
+  fans *float64
+  from *string
+  passes *float64
+  push *float64
+  stores *float64
 
 type layoutfile.hallForm
   after string inline
@@ -24,9 +37,18 @@ type layoutfile.hallForm
   apiVersion string inline
   from string inline
   kind string inline
+  physics *layoutfile.hallPhysicsForm
   pods map[string]layoutfile.podForm
   rows map[string]layoutfile.rowForm
   size []float64 inline
+
+type layoutfile.hallPhysicsForm
+  aisles map[string]layoutfile.aisleAirForm
+  ceiling *layoutfile.plenumForm
+  floor *layoutfile.plenumForm
+  from string
+  structure *layoutfile.structureForm
+  volume *float64
 
 type layoutfile.layoutForm
   after string inline
@@ -45,6 +67,7 @@ type layoutfile.liquidForm
   pumps []string
 
 type layoutfile.manifoldForm
+  drop *take.DropForm
   fedBy string
   serves []string
 
@@ -53,6 +76,10 @@ type layoutfile.partForm
   grid []int
   size []float64
   step []float64
+
+type layoutfile.plenumForm
+  leak *float64
+  volume *float64
 
 type layoutfile.podForm
   aisle string
@@ -68,10 +95,18 @@ type layoutfile.rackForm
   inset float64
   kind string inline
   manifolds map[string]layoutfile.manifoldForm
+  physics *layoutfile.rackPhysicsForm
   pitch *float64
   size []float64 inline
   slots map[string]layoutfile.slotForm
   units int
+
+type layoutfile.rackPhysicsForm
+  byMix bool
+  from string
+  gap *float64
+  hotShare *float64
+  leak *float64
 
 type layoutfile.rowForm
   at []float64
@@ -81,11 +116,30 @@ type layoutfile.rowForm
   step []float64
 
 type layoutfile.slotForm
+  device string
   faces string
   platform string
   step *int32
   unit int
   units *int
+
+type layoutfile.structureForm
+  passes *float64
+  stores *float64
+
+type take.CoilForm
+  difference *float64
+  exponent *float64
+  flow *float64
+  ua *float64
+  water *float64
+  waterExponent *float64
+  waterPart *float64
+  watts *float64
+
+type take.DropForm
+  drop *float64
+  flow *float64
 
 custom layoutfile.Stage: a text, or a list of texts
 

@@ -3611,6 +3611,7 @@ manifolds:
 | `foot` | from the floor to unit 1, by default 0 |
 | `inset` | from the front of the rack to those of its machines, by default 0; for one that faces the rear, from the rear |
 | `door` | that it has a cooled rear door, `{}` where nothing else is known of it; without the key it has none |
+| `physics` | how the rack lets air by, for a program that works out its heat; see [below](#the-physics-of-racks-and-halls) |
 | `slots` | what stands in it, by name; required, and `{}` for an empty rack |
 | `manifolds` | what brings a coolant to its machines, by name |
 
@@ -3619,23 +3620,46 @@ manifolds:
 | Key | Holds |
 |---|---|
 | `depth` | how much deeper the door makes the rack, where that is known |
+| `from` | where the numbers below come from, one of the words of `from`; required with any of them |
+| `coil` | its exchanger; required with `from` |
+| `stores` | the J/K of its metal and the water in it, above 0; required with `from` |
+| `drag` | what it costs the air, two numbers of 0 or more, not both 0: Pa at a flow V in m3/s, the first times V and the second times V squared; required with `from` |
+| `bypass` | the part of the air that passes beside the coil, 0 or more and below 1, by default 0 |
+| `push` | the Pa that its fans add at full speed, by default 0, which is a passive door |
+| `fans` | the W that they draw at full speed, by default 0 |
+| `passes` | the l/min of water that it lets pass at 1 kPa, by default 0 |
+
+<!-- keys take.CoilForm -->
+
+| Key | Holds |
+|---|---|
+| `ua` | W/K at the two flows, above 0; or `watts` and `difference` in its place |
+| `watts` | the W that it passes at the two flows, above 0 |
+| `difference` | the K between what comes in on the two sides, for those watts, above 0 |
+| `flow` | the m3/min of air at which that holds; required, above 0 |
+| `water` | the l/min of water at which that holds; required, above 0 |
+| `exponent` | that of the flow on the side of the air, 0 to 1, by default 0.7 |
+| `waterExponent` | the same of the water, by default 0.7 |
+| `waterPart` | the part of its resistance that is on the side of the water, 0 or more and below 1, by default 0.5 |
 
 The name of a slot or a manifold begins with a letter, and is not `door`: by that name a file that says what feeds what, as a site's,
 can mean the door of a rack where it would name one of its manifolds. No slot has the name of a manifold either. A rack may have a door and a manifold. What feeds a door is not
-said here, nor how it cools.
+said here.
 
 <!-- keys layoutfile.slotForm -->
 
 | Key | Holds |
 |---|---|
-| `platform` | the platform tree of the machine; without it the slot holds a thing that is none, as a patch panel |
+| `platform` | the platform tree of the machine; without it and `device` the slot holds a thing that is none, as a patch panel |
+| `device` | the [device](#devices-devicesyaml) that the slot holds, in place of a machine |
 | `unit` | the lowest unit, of the first of a range, from 1 at the bottom; required |
-| `units` | its height, only and always where no layout of the platform tells it |
+| `units` | its height, only and always where no layout of a platform tells it, as for a device |
 | `step` | for a range alone: the units from one to the next, by default the height |
 | `faces` | the side of the rack that its own front looks to, `front` by default, or `rear` |
 
 A machine fills as many units as the height of its layout needs at the rack's `pitch`, with 2 mm forgiven. It stands midway between
-the sides. A unit holds one thing: two machines side by side in it, or one behind the other, cannot be said. What has no layout is taken to fill all that its units give, and a machine with none to breathe at its front.
+the sides. A unit holds one thing: two machines side by side in it, or one behind the other, cannot be said. What has no layout is taken to fill all that its units give, and a machine or a device with none to breathe at its front, the
+side that `faces` says.
 
 <!-- keys layoutfile.manifoldForm -->
 
@@ -3643,13 +3667,23 @@ the sides. A unit holds one thing: two machines side by side in it, or one behin
 |---|---|
 | `serves` | the slots on it, each beside the others; required |
 | `fedBy` | the slot whose machine sends the coolant round; without it that comes from outside of the rack |
+| `drop` | what its pipes cost the coolant, only in a rack with `physics`; without it nothing |
+
+<!-- keys take.DropForm -->
+
+| Key | Holds |
+|---|---|
+| `flow` | l/min, above 0; required |
+| `drop` | the kPa that are lost at that flow, above 0; required |
 
 The streams of a machine that a manifold feeds are those of its `liquid` with no `cooledBy`, and those that the feeding machine sends
-round are the ones with it, so no file names a stream of another.
+round are the ones with it, so no file names a stream of another. A device is fed where it has a circuit of `coolant`, and feeds
+no manifold.
 
 A rack is refused for a platform that the roost does not have; a unit that two slots use, or one past the units of the rack; a machine
 that is wider or deeper than the rack has room for; more units than its height holds; a slot on two manifolds, or on one though its
-layout has no `liquid` from outside; a `fedBy` whose machine has no stream that is `cooledBy` something; and
+layout has no `liquid` from outside, or whose device has no `coolant`; a slot with both a `platform` and a `device`, or a
+device that the roost does not have; a `fedBy` whose machine has no stream that is `cooledBy` something; and
 units that feed each other. `roost check` prints a
 notice of machines that take a coolant, send none and are on no manifold.
 
@@ -3678,6 +3712,7 @@ aisles:
 | `rows` | the rows of racks, by name; required, and `{}` for an empty hall |
 | `aisles` | the aisles that are contained, by name; all else is one open room |
 | `pods` | the pods, by name; what is in none of them is the hall's |
+| `physics` | the air of the hall, for a program that works out its heat; see [below](#the-physics-of-racks-and-halls) |
 
 <!-- keys layoutfile.rowForm -->
 
@@ -3745,6 +3780,86 @@ another pod has a claim on; and a row or an aisle in
 two pods. Where aisles are in pods, `roost check` prints a notice of the contained aisles that none has. `roost
 check` also prints a notice of a machine that takes its air from a contained hot aisle or blows it into a contained cold one, as a switch
 does that was not turned round.
+
+## The physics of racks and halls
+
+Optional, and read by programs that work out the heat of a hall; no command of roost works anything out from it. The numbers of a
+machine are in the [physics](#physics) of its hardware file, and those of a device in its file. Here are those of what they stand
+in. Air is in m3/min, at 1 Pa where it finds a way of its own, coolant and water in l/min, and the rest in W, W/K, J/K, Pa, kPa,
+m3 and mm. Each block has a `from`, and a `door`'s is its own. What a file leaves out is listed in `filled` of `roost layout
+--json`, with its place and the value that it is taken to be; `roost check` prints a notice of a block whose `from` is
+`invented`. A rack or a hall without these keys reads as it did.
+
+```yaml
+# racks/*.yaml
+physics: {from: invented, leak: 0.9, gap: 0.15, hotShare: 0.1}
+door: {depth: 130, from: invented, coil: {ua: 1500, flow: 60, water: 40}, stores: 40000, drag: [2.5, 6], passes: 6}
+manifolds:
+  main: {serves: ["tray-{1..4}"], drop: {flow: 24, drop: 15}}
+# halls/*.yaml
+physics:
+  from: invented
+  volume: 110
+  structure: {stores: 4000000, passes: 1500}
+  ceiling: {volume: 20, leak: 60}
+  aisles:
+    hot-1: {leak: 1.8, opening: 120}
+    "row-{1,2}/front": {opening: 120}
+```
+
+<!-- keys layoutfile.rackPhysicsForm -->
+
+| Key | Holds |
+|---|---|
+| `from` | required |
+| `leak` | the air that gets past the machines at 1 Pa, by default 0.96 |
+| `gap` | the air through the place of a machine that is out, at 1 Pa, by default 0 |
+| `hotShare` | the part of what the machines breathe that comes round the row from the hot side while no aisle beside the rack is contained, 0 to 1, by default 0.2 |
+| `byMix` | that part grows as less air is supplied; else it stays |
+
+<!-- keys layoutfile.hallPhysicsForm -->
+
+| Key | Holds |
+|---|---|
+| `from` | required |
+| `volume` | the m3 of the open room; required, above 0 |
+| `structure` | what warms and cools with the air: racks, floor, coils |
+| `floor` | the space that the air handlers blow into; without it the room |
+| `ceiling` | the space that they draw from; without it the room |
+| `aisles` | what an aisle has beyond its place, by the name of a contained aisle, or by a side of a row, as `row-1/front` or `row-1/rear` |
+
+<!-- keys layoutfile.structureForm -->
+
+| Key | Holds |
+|---|---|
+| `stores` | J/K, by default 0 |
+| `passes` | W/K from the air, by default 0 |
+
+<!-- keys layoutfile.plenumForm -->
+
+| Key | Holds |
+|---|---|
+| `volume` | m3; required, above 0 |
+| `leak` | the air that leaks to the room at 1 Pa, by default 0 |
+
+<!-- keys layoutfile.aisleAirForm -->
+
+| Key | Holds |
+|---|---|
+| `leak` | of a contained aisle alone: the air through its gaps to the room at 1 Pa, by default 0 |
+| `opening` | the air through its tiles from the floor, or its grilles to the ceiling, at 1 Pa, by default 0 |
+| `depth` | of a side of a row alone: how far from the row its air reaches, in mm, by default 1200 |
+
+Every aisle is there, whether the file names it or not: each contained one, and each side of a row that has a rack in the open
+room. What follows from the layout is not written, and `roost layout --json` tells it for each: whether it is contained; whether it
+is `cold`, which machines breathe from, or `hot`; and its volume. That of a contained aisle is its box, and that of a side is the
+width times the height of each rack that stands open there, times its depth. The front of a row is its cold side, unless more of
+its machines breathe from the rear of their racks than from the front.
+
+A block is refused for a number that is left out where no other can stand for it, or out of range; a coil with both `ua` and
+`watts` and `difference`, or neither; a `drop` in a rack with no `physics`; and in `aisles` for an aisle or a row that the hall
+does not have, a side of a row with no rack in the open room, a `depth` of a contained aisle and a `leak` of a side. What only an
+equation shows, as an exchanger that cannot pass what is said of it, is for the program that has the equations to refuse.
 
 ## Devices: `devices/*.yaml`
 

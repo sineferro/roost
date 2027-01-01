@@ -350,11 +350,11 @@ func (r *Roost) Checked() (*Checked, error) {
 	if err != nil {
 		return nil, err
 	}
-	standing, err := r.checkPlaces(names, trees)
+	wet, apart, err := r.checkDevices()
 	if err != nil {
 		return nil, err
 	}
-	apart, err := r.checkDevices()
+	standing, err := r.checkPlaces(names, trees, wet)
 	if err != nil {
 		return nil, err
 	}

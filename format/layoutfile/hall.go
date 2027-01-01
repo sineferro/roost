@@ -10,6 +10,7 @@ import (
 
 	"github.com/sineferro/libhootl/encoding/numbered"
 	"github.com/sineferro/roost/format/naming"
+	"github.com/sineferro/roost/internal/take"
 	"github.com/sineferro/roost/yamlfile"
 )
 
@@ -39,6 +40,10 @@ type Hall struct {
 	Aisles []Aisle `json:"aisles,omitempty"`
 	// Pods are by name. What is in none of them is the hall's.
 	Pods []Pod `json:"pods,omitempty"`
+	// Physics is the air of the hall, nil where the file says none.
+	Physics *HallPhysics `json:"physics,omitempty"`
+	// Racks are the racks that the hall names, by name: what can stand in it.
+	Racks map[string]*Rack `json:"-"`
 	// Notices are what is allowed and is probably a mistake.
 	Notices []string `json:"-"`
 }
@@ -92,6 +97,8 @@ type hallForm struct {
 	Rows   map[string]rowForm   `yaml:"rows"`
 	Aisles map[string]aisleForm `yaml:"aisles"`
 	Pods   map[string]podForm   `yaml:"pods"`
+	// Physics is nil for a hall that says nothing of its air.
+	Physics *hallPhysicsForm `yaml:"physics"`
 }
 
 type rowForm struct {
@@ -116,20 +123,19 @@ type podForm struct {
 // ReadHall reads a Hall. rack gives a rack by its name, or ErrAbsent.
 func ReadHall(data []byte, shared *yamlfile.Reader, rack func(name string) (*Rack, error)) (*Hall, error) {
 	var f hallForm
-	r := hallReader{h: &Hall{Stands: []Stand{}}, rack: rack, files: map[string]*Rack{}, rows: map[string]*row{},
+	r := hallReader{h: &Hall{Stands: []Stand{}, Racks: map[string]*Rack{}}, rack: rack, rows: map[string]*row{},
 		rowPod: map[string]string{}, aislePod: map[string]string{}, rackPod: map[string]string{}}
-	if err := read(data, shared, "Hall", &f, func(n *names) error { r.names = n; return r.resolve(&f) }); err != nil {
+	if err := read(data, shared, "Hall", &f, func(n *take.Names) error { r.Names = n; return r.resolve(&f) }); err != nil {
 		return nil, err
 	}
 	return r.h, nil
 }
 
 type hallReader struct {
-	*names
-	h     *Hall
-	rack  func(name string) (*Rack, error)
-	files map[string]*Rack
-	rows  map[string]*row
+	*take.Names
+	h    *Hall
+	rack func(name string) (*Rack, error)
+	rows map[string]*row
 	// rowPod, aislePod and rackPod name the pod of each row, aisle and rack by itself that is in one.
 	rowPod, aislePod, rackPod map[string]string
 }
@@ -164,13 +170,13 @@ func (r *hallReader) resolve(f *hallForm) error {
 	if f.Rows == nil {
 		return refuse("/rows", "left out: a hall with nothing in it says {}")
 	}
-	if err := each(r.names, "/rows", f.Rows, naming.Valid, r.row); err != nil {
+	if err := take.Each(r.Names, "/rows", f.Rows, naming.Valid, r.row); err != nil {
 		return err
 	}
 	slices.SortFunc(h.Stands, func(a, b Stand) int {
 		return cmp.Or(cmp.Compare(a.Row, b.Row), cmp.Compare(a.Number, b.Number))
 	})
-	if err := each(r.names, "/aisles", f.Aisles, naming.Valid, r.aisles); err != nil {
+	if err := take.Each(r.Names, "/aisles", f.Aisles, naming.Valid, r.aisles); err != nil {
 		return err
 	}
 	for i := range h.Stands {
@@ -179,7 +185,10 @@ func (r *hallReader) resolve(f *hallForm) error {
 		s.FrontAisle, s.RearAisle = w.at(w.front, s.Box), w.at(w.rear, s.Box)
 	}
 	r.astray()
-	return r.pods(f.Pods)
+	if err := r.pods(f.Pods); err != nil || f.Physics == nil {
+		return err
+	}
+	return r.physics(f.Physics)
 }
 
 // row places the rows names of the entry at at, one a step from the other.
@@ -223,8 +232,8 @@ func (r *hallReader) row(at string, names []string, f rowForm) error {
 func (r *hallReader) numbers(at string, rows map[string]string) ([]string, error) {
 	byNumber := map[int]string{}
 	isNumber := func(s string) bool { n, ok := numbered.Number(s); return ok && n > 0 }
-	err := each(r.names, at, rows, isNumber, func(at string, numbers []string, rack string) error {
-		if r.files[rack] == nil {
+	err := take.Each(r.Names, at, rows, isNumber, func(at string, numbers []string, rack string) error {
+		if r.h.Racks[rack] == nil {
 			if !naming.Valid(rack) {
 				return refuse(at, "no name of a rack")
 			}
@@ -235,7 +244,7 @@ func (r *hallReader) numbers(at string, rows map[string]string) ([]string, error
 			if err != nil {
 				return err
 			}
-			r.files[rack] = k
+			r.h.Racks[rack] = k
 		}
 		for _, text := range numbers {
 			n, _ := numbered.Number(text)
@@ -274,11 +283,11 @@ func (r *hallReader) stand(at, name string, w *row, racks []string, gap float64)
 	}
 	along, deep := axes(w.faces)
 	for _, rack := range racks {
-		w.Size[1], w.Size[deep] = max(w.Size[1], r.files[rack].Size[1]), max(w.Size[deep], r.files[rack].Size[2])
+		w.Size[1], w.Size[deep] = max(w.Size[1], r.h.Racks[rack].Size[1]), max(w.Size[deep], r.h.Racks[rack].Size[2])
 	}
 	from := 0.0
 	for i, rack := range racks {
-		size := r.files[rack].Size
+		size := r.h.Racks[rack].Size
 		s := Stand{Row: name, Number: i + 1, Rack: rack, Faces: w.faces, Box: w.Box}
 		s.At[along] = thousandth(w.At[along] + from)
 		s.Size[along], s.Size[1], s.Size[deep] = size[0], size[1], size[2]
@@ -313,7 +322,7 @@ func (r *hallReader) aisles(at string, names []string, f aisleForm) error {
 	for i, text := range f.Rows {
 		at := fmt.Sprintf("%s/rows/%d", at, i)
 		var err error
-		if sides[i], err = r.of(at, text); err != nil {
+		if sides[i], err = r.Of(at, text); err != nil {
 			return err
 		}
 		if len(sides[i]) != len(names) {
@@ -397,7 +406,7 @@ func (r *hallReader) astray() {
 		}
 		said[alike] = true
 		var from, into []string
-		for _, spot := range r.files[s.Rack].Spots {
+		for _, spot := range r.h.Racks[s.Rack].Spots {
 			in, out := s.Air(&spot)
 			if contains[in] == Hot {
 				from = append(from, spot.Name)
@@ -421,7 +430,7 @@ func (r *hallReader) astray() {
 // pods reads the pods, gives each its stands and tells of the contained aisles that none has, where there are pods.
 func (r *hallReader) pods(pods map[string]podForm) error {
 	h := r.h
-	err := each(r.names, "/pods", pods, naming.Valid, func(at string, names []string, f podForm) error {
+	err := take.Each(r.Names, "/pods", pods, naming.Valid, func(at string, names []string, f podForm) error {
 		for _, name := range names {
 			if err := r.pod(at, name, f); err != nil {
 				return err
@@ -466,7 +475,7 @@ func place(s Stand) string { return fmt.Sprintf("%s/%d", s.Row, s.Number) }
 
 // apart refuses a rack of the pod name that a pod of rows has a claim on.
 func (r *hallReader) apart(name string, s Stand) error {
-	at := under("/pods", name) + "/racks"
+	at := take.Under("/pods", name) + "/racks"
 	if o := r.rowPod[s.Row]; o != "" {
 		return refuse(at, place(s)+" is in a row of the pod "+o)
 	}
@@ -483,7 +492,7 @@ func (r *hallReader) racks(at, name string, texts []string) error {
 	n := 0
 	for i, text := range texts {
 		at := fmt.Sprintf("%s/racks/%d", at, i)
-		places, err := r.of(at, text)
+		places, err := r.Of(at, text)
 		if err != nil {
 			return err
 		}
@@ -535,7 +544,7 @@ func (r *hallReader) pod(at, name string, f podForm) error {
 	}
 	for i, text := range f.Rows {
 		at := fmt.Sprintf("%s/rows/%d", at, i)
-		rows, err := r.of(at, text)
+		rows, err := r.Of(at, text)
 		if err != nil {
 			return err
 		}

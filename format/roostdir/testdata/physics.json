@@ -1493,5 +1493,85 @@
       "shed": "host.shed",
       "speed": "host.speed"
     }
+  },
+  "sealed-cdu": {
+    "air": {
+      "filled": [
+        "line"
+      ],
+      "from": "invented",
+      "line": 0.6
+    },
+    "feeds": [
+      {
+        "filled": [
+          "share"
+        ],
+        "from": "invented",
+        "name": "feed-a",
+        "share": 1
+      }
+    ],
+    "from": "invented",
+    "notices": [
+      ": has no numbers for what the streams of layout.yaml pass: exchanger",
+      ": every number is invented"
+    ],
+    "parts": [
+      {
+        "busy": 60,
+        "clockExponent": 2,
+        "filled": [
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "stores"
+        ],
+        "from": "invented",
+        "idle": 60,
+        "name": "controls"
+      }
+    ],
+    "silent": true
+  },
+  "sealed-leaf": {
+    "air": {
+      "filled": [
+        "line"
+      ],
+      "from": "invented",
+      "line": 0.6
+    },
+    "feeds": [
+      {
+        "filled": [
+          "share"
+        ],
+        "from": "invented",
+        "name": "feed-a",
+        "share": 1
+      }
+    ],
+    "from": "invented",
+    "notices": [
+      ": has no numbers for what the streams of layout.yaml pass: asic, fan1, fan2, fan3, fan4, psu1, psu2",
+      ": every number is invented"
+    ],
+    "parts": [
+      {
+        "busy": 250,
+        "clockExponent": 2,
+        "filled": [
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "stores"
+        ],
+        "from": "invented",
+        "idle": 150,
+        "name": "controls"
+      }
+    ],
+    "silent": true
   }
 }

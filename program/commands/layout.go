@@ -155,7 +155,11 @@ func tellRack(w io.Writer, k *layoutfile.Rack) {
 		if s.Units > 1 {
 			units += fmt.Sprintf("-%d", s.Unit+s.Units-1)
 		}
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", units, s.Name, s.Platform, s.Faces, s.Breathes, s.Manifold, cells(s.Box))
+		what := s.Platform
+		if s.Device != "" {
+			what = "devices/" + s.Device
+		}
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n", units, s.Name, what, s.Faces, s.Breathes, s.Manifold, cells(s.Box))
 	}
 }
 

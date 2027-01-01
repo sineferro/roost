@@ -28,7 +28,19 @@ func TestNotices(t *testing.T) {
 	const gpus = "/redfish/v1/Systems/1/Processors/GPU"
 	own := []string{"platforms/gpu-node/hardware.yaml: /physics: every number is invented",
 		"platforms/liquid-tray/hardware.yaml: /physics: every number is invented", "devices/node.yaml: every number is invented",
-		"devices/tray.yaml: every number is invented"}
+		"devices/tray.yaml: every number is invented", "halls/sealed.yaml: /physics: every number is invented",
+		"racks/sealed-door-rack.yaml: /door: every number is invented"}
+	for _, rack := range []string{"sealed-door-rack", "sealed-own-rack", "sealed-rack", "sealed-tray-rack"} {
+		own = append(own, "racks/"+rack+".yaml: /physics: every number is invented")
+	}
+	for _, name := range []string{"sealed-cdu", "sealed-leaf"} {
+		file := "platforms/" + name + "/"
+		own = append(own, file+"hardware.yaml: /physics: every number is invented",
+			file+"layout.yaml: no place is given for controls")
+	}
+	unpassed := "hardware.yaml: /physics: has no numbers for what the streams of layout.yaml pass: "
+	own = append(own, "platforms/sealed-cdu/"+unpassed+"exchanger",
+		"platforms/sealed-leaf/"+unpassed+"asic, fan1, fan2, fan3, fan4, psu1, psu2")
 	guarded := machines.Replace(hardware, "regions: [power, boot-progress]\n",
 		"regions: [power, boot-progress]\n    guards: {dc-cycle: \"mirror(card1.health) == ok\"}\n")
 	awaited := machines.Replace(counted, "message: Card inserted\n",
@@ -210,7 +222,7 @@ func TestNotices(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Checked = %v, want the roost taken", err)
 			}
-			// Two platforms and the devices of the module's own roost say that their numbers are invented.
+			// The module's own roost says of what it invented that it is invented.
 			all := ch.Notices()
 			got := slices.DeleteFunc(slices.Clone(all), func(s string) bool { return slices.Contains(own, s) })
 			if len(all) != len(got)+len(own) || !slices.Equal(got, c.want) {

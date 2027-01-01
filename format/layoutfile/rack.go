@@ -10,6 +10,7 @@ import (
 	"slices"
 
 	"github.com/sineferro/roost/format/naming"
+	"github.com/sineferro/roost/internal/take"
 	"github.com/sineferro/roost/yamlfile"
 )
 
@@ -42,6 +43,8 @@ type Rack struct {
 	Door *Door `json:"door,omitempty"`
 	// Manifolds are by name.
 	Manifolds []Manifold `json:"manifolds,omitempty"`
+	// Physics is how it lets air by, nil where the file says nothing of it.
+	Physics *RackPhysics `json:"physics,omitempty"`
 	// Notices are what is allowed and is probably a mistake.
 	Notices []string `json:"-"`
 }
@@ -51,6 +54,8 @@ type Spot struct {
 	Name string `json:"name"`
 	// Platform is that of the machine, "" for a thing that is none.
 	Platform string `json:"platform,omitempty"`
+	// Device is that of a thing with physics that is no emulated machine, "" for all else.
+	Device string `json:"device,omitempty"`
 	// Unit is the lowest of its Units.
 	Unit  int `json:"unit"`
 	Units int `json:"units"`
@@ -58,7 +63,7 @@ type Spot struct {
 	// the rack has its machines. Of what has no size known it is all that the units give.
 	Box
 	// Faces is the side of the rack that the front of the machine looks to, and Breathes the one that it takes air from, "" for
-	// what is no machine. One whose layout is not known breathes at its front.
+	// what has neither a platform nor a device. One whose layout is not known breathes at its front.
 	Faces    string `json:"faces"`
 	Breathes string `json:"breathes,omitempty"`
 	// Manifold is the one that it hangs on, "" for none.
@@ -73,17 +78,31 @@ type Manifold struct {
 	FedBy string `json:"fedBy,omitempty"`
 	// Serves are the slots on it. What passes in them are the streams of their layouts that nothing there cools.
 	Serves []string `json:"serves"`
+	// Drop is what its pipes cost the coolant, nil where that is nothing.
+	Drop *Drop `json:"drop,omitempty"`
 }
 
 // Door is an exchanger behind the machines of a rack, which what they blow to the rear has to pass. Its coolant comes from
 // outside of the rack. Box is in the rack, and as deep as 0 where the depth is not known.
-type Door struct{ Box }
+type Door struct {
+	Box
+	// Physics is what it does, nil where the file says nothing of it.
+	Physics *DoorPhysics `json:"physics,omitempty"`
+}
 
 // DoorName is what a site calls the door of a rack by, where it would name one of its manifolds. No slot and no manifold has it.
 const DoorName = "door"
 
 type doorForm struct {
-	Depth *float64 `yaml:"depth"`
+	Depth  *float64       `yaml:"depth"`
+	From   *string        `yaml:"from"`
+	Coil   *take.CoilForm `yaml:"coil"`
+	Stores *float64       `yaml:"stores"`
+	Drag   []float64      `yaml:"drag"`
+	Bypass *float64       `yaml:"bypass"`
+	Push   *float64       `yaml:"push"`
+	Fans   *float64       `yaml:"fans"`
+	Passes *float64       `yaml:"passes"`
 }
 
 type rackForm struct {
@@ -95,10 +114,12 @@ type rackForm struct {
 	Door      *doorForm               `yaml:"door"`
 	Slots     map[string]slotForm     `yaml:"slots"`
 	Manifolds map[string]manifoldForm `yaml:"manifolds"`
+	Physics   *rackPhysicsForm        `yaml:"physics"`
 }
 
 type slotForm struct {
 	Platform string `yaml:"platform"`
+	Device   string `yaml:"device"`
 	Unit     int    `yaml:"unit"`
 	Units    *int   `yaml:"units"`
 	Step     *int32 `yaml:"step"`
@@ -106,28 +127,37 @@ type slotForm struct {
 }
 
 type manifoldForm struct {
-	Serves []string `yaml:"serves"`
-	FedBy  string   `yaml:"fedBy"`
+	Serves []string       `yaml:"serves"`
+	FedBy  string         `yaml:"fedBy"`
+	Drop   *take.DropForm `yaml:"drop"`
 }
 
-// ReadRack reads a Rack. machine gives the layout of a platform, nil for one that has none, or ErrAbsent.
-func ReadRack(data []byte, shared *yamlfile.Reader, machine func(platform string) (*Machine, error)) (*Rack, error) {
+// ReadRack reads a Rack. machine gives the layout of a platform, nil for one that has none, or ErrAbsent, and device whether a
+// device has a circuit of coolant, or ErrAbsent.
+func ReadRack(data []byte, shared *yamlfile.Reader, machine func(platform string) (*Machine, error),
+	device func(name string) (coolant bool, err error)) (*Rack, error) {
 	var f rackForm
-	r := rackReader{k: &Rack{Spots: []Spot{}}, machine: machine, layouts: map[string]*Machine{}}
-	if err := read(data, shared, "Rack", &f, func(n *names) error { r.names = n; return r.resolve(&f) }); err != nil {
+	r := rackReader{k: &Rack{Spots: []Spot{}}, machine: machine, layouts: map[string]*Machine{}, device: device,
+		wet: map[string]bool{}}
+	if err := read(data, shared, "Rack", &f, func(n *take.Names) error { r.Names = n; return r.resolve(&f) }); err != nil {
 		return nil, err
 	}
 	return r.k, nil
 }
 
 type rackReader struct {
-	*names
+	*take.Names
 	k *Rack
 	// deep is the depth of the rack without its door.
 	deep    float64
 	machine func(platform string) (*Machine, error)
 	// layouts are of the platforms that the rack names.
 	layouts map[string]*Machine
+	device  func(name string) (bool, error)
+	// wet says of the devices that the rack names whether they have a circuit of coolant.
+	wet map[string]bool
+	// form is what the file says of the physics of the rack.
+	form *rackPhysicsForm
 }
 
 func (r *rackReader) resolve(f *rackForm) error {
@@ -138,7 +168,7 @@ func (r *rackReader) resolve(f *rackForm) error {
 	}
 	r.deep = k.Size[2]
 	if f.Door != nil {
-		k.Door = &Door{Box{At: [3]float64{0, 0, r.deep}, Size: [3]float64{k.Size[0], k.Size[1], 0}}}
+		k.Door = &Door{Box: Box{At: [3]float64{0, 0, r.deep}, Size: [3]float64{k.Size[0], k.Size[1], 0}}}
 		if d := f.Door.Depth; d != nil {
 			if !(*d >= least && *d <= maxLength) {
 				return refuse("/door/depth", "a length out of range")
@@ -168,17 +198,37 @@ func (r *rackReader) resolve(f *rackForm) error {
 		return refuse("/slots", "left out: a rack with nothing in it says {}")
 	}
 	of := map[int]string{}
-	err = each(r.names, "/slots", f.Slots, isInRack, func(at string, names []string, s slotForm) error {
+	err = take.Each(r.Names, "/slots", f.Slots, isInRack, func(at string, names []string, s slotForm) error {
 		return r.slots(at, names, &s, f.Inset, of)
 	})
 	if err != nil {
 		return err
 	}
 	slices.SortFunc(k.Spots, func(a, b Spot) int { return cmp.Compare(a.Unit, b.Unit) })
+	r.form = f.Physics
 	if err := r.manifolds(f.Manifolds); err != nil {
 		return err
 	}
 	r.dry()
+	return r.physics(f)
+}
+
+// physics reads how the rack lets air by and what its door does.
+func (r *rackReader) physics(f *rackForm) error {
+	k := r.k
+	var err error
+	if f.Physics != nil {
+		if k.Physics, err = f.Physics.resolve(); err != nil {
+			return err
+		}
+		invented("/physics", k.Physics.Source, &k.Notices)
+	}
+	if f.Door != nil && f.Door.states() {
+		if k.Door.Physics, err = f.Door.resolve(); err != nil {
+			return err
+		}
+		invented("/door", k.Door.Physics.Source, &k.Notices)
+	}
 	return nil
 }
 
@@ -204,9 +254,39 @@ func (r *rackReader) layout(at, platform string) (*Machine, error) {
 	return m, nil
 }
 
+// circuits learns whether the device has a circuit of coolant.
+func (r *rackReader) circuits(at, device string) error {
+	if _, ok := r.wet[device]; ok {
+		return nil
+	}
+	if !naming.Valid(device) {
+		return refuse(at, "no name of a device")
+	}
+	wet, err := r.device(device)
+	if errors.Is(err, ErrAbsent) {
+		return refuse(at, "a device that the roost does not have")
+	}
+	r.wet[device] = wet
+	return err
+}
+
+// takes says whether a coolant from outside passes what is in a slot.
+func (r *rackReader) takes(s *Spot) bool {
+	takes, _ := r.coolant(s.Platform)
+	return takes || r.wet[s.Device]
+}
+
 // slots puts the slots names of the row at at into the rack, whose units hold what of says.
 func (r *rackReader) slots(at string, names []string, s *slotForm, inset float64, of map[int]string) error {
 	k := r.k
+	if s.Device != "" {
+		if s.Platform != "" {
+			return refuse(at+"/device", "beside a platform: a slot holds one thing")
+		}
+		if err := r.circuits(at+"/device", s.Device); err != nil {
+			return err
+		}
+	}
 	m, err := r.layout(at+"/platform", s.Platform)
 	if err != nil {
 		return err
@@ -242,7 +322,7 @@ func (r *rackReader) slots(at string, names []string, s *slotForm, inset float64
 		return refuse(at+"/unit", "left out, or no unit of the rack")
 	}
 	for i, name := range names {
-		p := Spot{Name: name, Platform: s.Platform, Unit: s.Unit + i*step, Units: high, Faces: faces}
+		p := Spot{Name: name, Platform: s.Platform, Device: s.Device, Unit: s.Unit + i*step, Units: high, Faces: faces}
 		if p.Unit < 1 || p.Unit+high-1 > k.Units {
 			return refuse(at, name+" is past the units of the rack")
 		}
@@ -258,7 +338,7 @@ func (r *rackReader) slots(at string, names []string, s *slotForm, inset float64
 			p.At[2] = thousandth(r.deep - inset - size[2])
 		}
 		switch {
-		case s.Platform == "":
+		case s.Platform == "" && s.Device == "":
 		case m != nil && m.Airflow == RearToFront:
 			p.Breathes = across(faces)
 		default:
@@ -296,7 +376,7 @@ func (r *rackReader) spot(name string) *Spot {
 }
 
 func (r *rackReader) manifolds(rows map[string]manifoldForm) error {
-	err := each(r.names, "/manifolds", rows, isInRack, func(at string, names []string, f manifoldForm) error {
+	err := take.Each(r.Names, "/manifolds", rows, isInRack, func(at string, names []string, f manifoldForm) error {
 		if len(names) != 1 {
 			return refuse(at, "a range: each manifold serves slots of its own")
 		}
@@ -305,7 +385,7 @@ func (r *rackReader) manifolds(rows map[string]manifoldForm) error {
 			return refuse(at, "the name of a slot, and a site calls either by its name")
 		}
 		var err error
-		if m.Serves, err = r.list(at+"/serves", f.Serves); err != nil {
+		if m.Serves, err = r.List(at+"/serves", f.Serves); err != nil {
 			return err
 		}
 		if len(m.Serves) == 0 {
@@ -321,7 +401,11 @@ func (r *rackReader) manifolds(rows map[string]manifoldForm) error {
 			case name == m.FedBy:
 				return refuse(at+"/serves", name+" feeds the manifold")
 			}
-			if takes, _ := r.coolant(s.Platform); !takes {
+			switch {
+			case r.takes(s):
+			case s.Device != "":
+				return refuse(at+"/serves", name+" is a device with no circuit of coolant")
+			default:
 				return refuse(at+"/serves", name+" has no stream of liquid from outside in its layout")
 			}
 			s.Manifold = m.Name
@@ -333,6 +417,14 @@ func (r *rackReader) manifolds(rows map[string]manifoldForm) error {
 			}
 			if _, sends := r.coolant(s.Platform); !sends {
 				return refuse(at+"/fedBy", "a machine with no stream of liquid that it cools")
+			}
+		}
+		if f.Drop != nil {
+			if r.form == nil {
+				return refuse(at+"/drop", "in a rack with no physics, which would say where it is from")
+			}
+			if m.Drop, err = dropAt(at+"/drop", f.Drop); err != nil {
+				return err
 			}
 		}
 		r.k.Manifolds = append(r.k.Manifolds, m)
@@ -357,7 +449,7 @@ func (r *rackReader) round() error {
 				break
 			}
 			if at = fedBy[r.spot(at).Manifold]; at == m.FedBy {
-				return refuse(under("/manifolds", m.Name)+"/fedBy", at+" is fed by what it feeds")
+				return refuse(take.Under("/manifolds", m.Name)+"/fedBy", at+" is fed by what it feeds")
 			}
 		}
 	}
@@ -368,7 +460,7 @@ func (r *rackReader) round() error {
 func (r *rackReader) dry() {
 	var names []string
 	for _, s := range r.k.Spots {
-		if takes, sends := r.coolant(s.Platform); takes && !sends && s.Manifold == "" {
+		if _, sends := r.coolant(s.Platform); r.takes(&s) && !sends && s.Manifold == "" {
 			names = append(names, s.Name)
 		}
 	}
