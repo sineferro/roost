@@ -3,6 +3,7 @@
 package layoutfile_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -13,11 +14,11 @@ import (
 // FuzzLayout reads whatever it is given as each of the three files: it is refused in the words for that, or what it comes to
 // has every box inside of what it is in and nothing in two places.
 func FuzzLayout(f *testing.F) {
-	for _, text := range []string{node, leaf, tray, cdu, nodeRack, trayRack, pod} {
+	for _, text := range []string{node, leaf, tray, cdu, nodeRack, trayRack, pod, podded} {
 		f.Add([]byte(text))
 	}
 	for text, changes := range map[string][]change{node: machineChanges, nodeRack: rackChanges, trayRack: manifoldChanges,
-		pod: hallChanges} {
+		pod: hallChanges, podded: podChanges} {
 		for _, c := range changes {
 			f.Add([]byte(strings.Replace(text, c.old, c.now, 1)))
 		}
@@ -77,6 +78,24 @@ func FuzzLayout(f *testing.F) {
 			}
 			for _, a := range h.Aisles {
 				inside(a.Name, a.Box, h.Size)
+			}
+			inPod := map[string]bool{}
+			for _, p := range h.Pods {
+				racks := 0
+				for _, s := range h.Stands {
+					if slices.Contains(p.Rows, s.Row) {
+						racks++
+					}
+				}
+				for _, row := range p.Rows {
+					if inPod[row] || !slices.Contains(p.Aisle.Rows[:], row) {
+						t.Fatalf("%s is in two pods, or not at the aisle of %s", row, p.Name)
+					}
+					inPod[row] = true
+				}
+				if racks == 0 || racks != len(p.Stands) {
+					t.Fatalf("the pod %s has %d of its %d racks", p.Name, len(p.Stands), racks)
+				}
 			}
 		}
 	})

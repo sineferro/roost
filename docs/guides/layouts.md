@@ -59,6 +59,16 @@ Stand rows back to back and front to front, and name an aisle between two of the
 two rears, `contains: cold` between two fronts, and an aisle that is not closed off is not named. `halls/mixed.yaml` of the test
 roost has all three, with doors on half of the racks.
 
+A large hall may name pods, by which a program that simulates it can split it. A pod is most often two rows that face one contained
+cold aisle, so that its machines draw from the aisle and blow into the hall. In a fat tree network it is a set of leaves.
+
+```yaml
+pods:
+  p1: {rows: [row-1, row-2], aisle: cold-1}
+```
+
+[The reference](../reference/roost.md#halls-hallsyaml) says what else a pod may be: rows on the open floor, or racks by themselves.
+
 ## Look at it
 
 ```

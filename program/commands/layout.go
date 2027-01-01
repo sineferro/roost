@@ -3,6 +3,7 @@
 package commands
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -25,7 +26,8 @@ const layoutLong = `Print where things are at PLACE of the roost, with every ran
   platforms/NAME  the parts of a machine as boxes, and what its air and its coolant pass in which order, from the
                   layout.yaml of the platform
   racks/NAME      what stands in which units of a rack, on which manifold, and whether there is a cooled door behind it
-  halls/NAME      where the racks of a hall stand, and which contained aisle each has in front of it and behind it
+  halls/NAME      where the racks of a hall stand, which contained aisle each has in front of it and behind it, and
+                  the pods of rows or racks that the hall names
 
 All lengths are millimetres: across to the right, up, and away from who looks at the front, from the lower left front corner.
 A hall is seen from its south side.
@@ -164,6 +166,14 @@ func tellHall(w io.Writer, h *layoutfile.Hall) {
 	}
 	for _, a := range h.Aisles {
 		fmt.Fprintf(w, "%s\t%s\t%s, %s\t%s\n", a.Name, a.Contains, a.Rows[0], a.Rows[1], cells(a.Box))
+	}
+	if len(h.Pods) > 0 {
+		fmt.Fprint(w, "\npod\taisle\trows\tracks\n")
+	}
+	for _, p := range h.Pods {
+		// A pod of racks has their places in the column of the rows.
+		aisle, of := cmp.Or(p.Aisle.Name, "-"), slices.Concat(p.Rows, p.Racks)
+		fmt.Fprintf(w, "%s\t%s\t%s\t%d\n", p.Name, aisle, strings.Join(of, ", "), len(p.Stands))
 	}
 	fmt.Fprintf(w, "\nstand\track\tfaces\tin front\tbehind\t%s\n", boxColumns)
 	open := func(aisle string) string {

@@ -24,6 +24,7 @@ type layoutfile.hallForm
   apiVersion string inline
   from string inline
   kind string inline
+  pods map[string]layoutfile.podForm
   rows map[string]layoutfile.rowForm
   size []float64 inline
 
@@ -52,6 +53,11 @@ type layoutfile.partForm
   grid []int
   size []float64
   step []float64
+
+type layoutfile.podForm
+  aisle string
+  racks []string
+  rows []string
 
 type layoutfile.rackForm
   after string inline

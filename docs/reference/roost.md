@@ -34,7 +34,7 @@ platforms/<tree>/controllers/<controller>/<level>.yaml  a controller set: its ke
                                              capabilities and its hand-written binding rows
 machines/<machine>.yaml                      a machine: the oracle a test builds its fixture from
 racks/<rack>.yaml                            a rack: the machines in its units, its manifolds, its door (optional)
-halls/<hall>.yaml                            a hall: its rows of racks and its contained aisles (optional)
+halls/<hall>.yaml                            a hall: its rows of racks its contained aisles and its pods (optional)
 scenarios/<scenario>.yaml                    a scenario: steps run against every machine that has what it needs
 tools/<tool>.yaml                            a tool under test: how it is built or found, run, and what it writes
 tools/<directory>/                           the sources that the builds of tools copy, by default the directory of the tool's
@@ -3632,7 +3632,7 @@ notice of machines that take a coolant, send none and are on no manifold.
 
 ## Halls: `halls/*.yaml`
 
-`kind: Hall`. Optional. Where the rows of a hall stand, which way they face and which aisles are contained.
+`kind: Hall`. Optional. Where the rows of a hall stand, which way they face, which aisles are contained and which rows or racks make a pod.
 
 ```yaml
 apiVersion: roost/v1
@@ -3654,6 +3654,7 @@ aisles:
 | `size` | the width, the height and the depth of the hall; required |
 | `rows` | the rows of racks, by name; required, and `{}` for an empty hall |
 | `aisles` | the aisles that are contained, by name; all else is one open room |
+| `pods` | the pods, by name; what is in none of them is the hall's |
 
 <!-- keys layoutfile.rowForm -->
 
@@ -3675,6 +3676,37 @@ line.
 | `contains` | `hot`, between two rows that turn their rears to each other, or `cold`, between two that turn their fronts |
 | `rows` | the two rows that it lies between; for a range of aisles, a range of as many rows each |
 
+<!-- keys layoutfile.podForm -->
+
+| Key | Holds |
+|---|---|
+| `rows` | the rows of the pod, as `["row-{1,2}"]`; at least one |
+| `aisle` | the contained aisle that they stand at, each row one of its two; left out for rows that stand at none |
+| `racks` | in place of `rows` and `aisle`: places where racks stand, as `["row-7/1"]`, ranges as elsewhere |
+
+A pod is what a program that simulates a large hall may split it by; in a fat tree network it is a set of leaves. Usually it is two
+rows that face one contained cold aisle, so that its machines draw from the aisle and blow into the hall:
+
+```yaml
+pods:
+  p1: {rows: [row-1, row-2], aisle: cold-1}
+```
+
+A pod may be one of the two rows, and its aisle a hot one, which its machines blow into while they draw from the hall. A pod has
+every rack of its rows, also one that stands past the end of its aisle, which breathes the open room. A row is in one pod at
+most, and so is an aisle. What is in no pod is the hall's. A hall without `pods` has none.
+
+The levels of a site are device, rack, row, pod, hall. A pod may also be rows on the open floor, which stand at no contained
+aisle, or racks by themselves, such as one rack that is cooled by a liquid:
+
+```yaml
+pods:
+  open: {rows: [row-5, row-6]}
+  nvl: {racks: [row-7/1]}
+```
+
+A rack by itself is in one pod at most, is in no row that a pod has, and stands at no contained aisle that a pod has.
+
 A hot aisle, a cold one and none, each with racks with a door and without, may all be in one hall. Which aisle a machine breathes and
 which it blows into follows from `faces`, `airflow` and `aisles`, and is not written.
 
@@ -3683,8 +3715,12 @@ there are two, and one beyond the end of the aisle is in the open room. So a lon
 from it.
 
 A hall is refused for a rack that the roost does not have; racks that overlap or leave the hall; an aisle whose rows do not both turn
-that side to each other, do not stand across from each other or have a rack between them; and two aisles that meet at one side of a row. `roost
-check` prints a notice of a machine that takes its air from a contained hot aisle or blows it into a contained cold one, as a switch
+that side to each other, do not stand across from each other or have a rack between them; two aisles that meet at one side of a row; a pod
+with no row or rack, with a row or an aisle that the hall does not have, with a row that does not stand at its aisle or, without an
+aisle, stands at a contained one, with `racks` beside `rows` or an `aisle`, with a place where no rack stands or one that
+another pod has a claim on; and a row or an aisle in
+two pods. Where aisles are in pods, `roost check` prints a notice of the contained aisles that none has. `roost
+check` also prints a notice of a machine that takes its air from a contained hot aisle or blows it into a contained cold one, as a switch
 does that was not turned round.
 
 ## Scenarios: `scenarios/*.yaml`

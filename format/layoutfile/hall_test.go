@@ -286,3 +286,95 @@ func TestHallAisleHeight(t *testing.T) {
 		}
 	}
 }
+
+// A pod is told with all that is of it, the pods in the order of their names and their rows in that of theirs. An aisle that no
+// pod has, where others are in one, is allowed and told of.
+func TestHallPods(t *testing.T) {
+	h, err := files{"pod": podded}.hall("pod")
+	testkit.Must(t, err)
+	aisle := func(name string) layoutfile.Aisle {
+		return h.Aisles[slices.IndexFunc(h.Aisles, func(a layoutfile.Aisle) bool { return a.Name == name })]
+	}
+	want := []layoutfile.Pod{
+		{Name: "b1", Rows: []string{"row-1", "row-2"}, Aisle: aisle("cold-1"), Stands: []layoutfile.Stand{
+			stand(h, "row-1", 1), stand(h, "row-1", 2), stand(h, "row-2", 1), stand(h, "row-2", 2)}},
+		{Name: "b2", Rows: []string{"row-3", "row-4"}, Aisle: aisle("cold-2"), Stands: []layoutfile.Stand{
+			stand(h, "row-3", 1), stand(h, "row-3", 2), stand(h, "row-4", 1), stand(h, "row-4", 2)}},
+	}
+	if !reflect.DeepEqual(h.Pods, want) {
+		t.Errorf("the pods are %+v, want %+v", h.Pods, want)
+	}
+	if want := []string{"in no pod, where other contained aisles are: back"}; !slices.Equal(h.Notices, want) {
+		t.Errorf("it says %q, want %q", h.Notices, want)
+	}
+}
+
+// A pod may be one row, and its aisle a hot one; all else stays with the hall.
+func TestHallPodOfOneRow(t *testing.T) {
+	h, err := files{"pod": pod + "pods:\n  a: {rows: [row-3], aisle: hot-2}\n"}.hall("pod")
+	testkit.Must(t, err)
+	if len(h.Pods) != 1 || len(h.Pods[0].Stands) != 8 || h.Pods[0].Aisle.Contains != layoutfile.Hot {
+		t.Errorf("the pods are %+v", h.Pods)
+	}
+	if want := []string{"in no pod, where other contained aisles are: hot-1"}; !slices.Equal(h.Notices, want) {
+		t.Errorf("it says %q, want %q", h.Notices, want)
+	}
+}
+
+// A pod may be rows on the open floor, or racks by themselves, which stand at no aisle of another pod. Aisles are told of
+// only where one is in a pod.
+func TestHallPodsAtNoAisle(t *testing.T) {
+	open := strings.Replace(pod, `"row-{1,3}", "row-{2,4}"]`, `row-1, row-2]`, 1)
+	open = strings.Replace(open, `"hot-{1..2}"`, "hot-1", 1)
+	h, err := files{"pod": open + "pods:\n  a: {rows: [row-4, row-3]}\n"}.hall("pod")
+	testkit.Must(t, err)
+	if p := h.Pods[0]; !slices.Equal(p.Rows, []string{"row-3", "row-4"}) || p.Aisle.Name != "" || len(p.Stands) != 16 ||
+		len(h.Notices) != 0 {
+		t.Errorf("the pods are %+v; it says %q", h.Pods, h.Notices)
+	}
+	h, err = files{"pod": pod + `pods: {a: {racks: ["row-3/{2,1}"]}}` + "\n"}.hall("pod")
+	testkit.Must(t, err)
+	want := []layoutfile.Pod{{Name: "a", Racks: []string{"row-3/1", "row-3/2"},
+		Stands: []layoutfile.Stand{stand(h, "row-3", 1), stand(h, "row-3", 2)}}}
+	if !reflect.DeepEqual(h.Pods, want) || len(h.Notices) != 0 {
+		t.Errorf("the pods are %+v, want %+v; it says %q", h.Pods, want, h.Notices)
+	}
+	refusals(t, pod+"pods:\n  a: {racks: [row-3/1]}\n  b: {rows: [row-1], aisle: hot-1}\n",
+		func(text string) error { _, err := files{"pod": text}.hall("pod"); return err }, rackPodChanges)
+}
+
+var rackPodChanges = []change{
+	{"rows and racks", "racks: [row-3/1]", "racks: [row-3/1], rows: [row-3]",
+		"/pods/a/racks: a pod has rows, at an aisle or not, or racks, never both"},
+	{"racks and an aisle", "racks: [row-3/1]", "racks: [row-3/1], aisle: hot-2",
+		"/pods/a/racks: a pod has rows, at an aisle or not, or racks, never both"},
+	{"no rack", "[row-3/1]", "[]", "/pods/a/racks: left out, or none"},
+	{"no such place", "[row-3/1]", "[row-3/9]", "/pods/a/racks/0: no place where a rack of the hall stands"},
+	{"a rack twice", "[row-3/1]", `[row-3/1, "row-3/{1..2}"]`, "/pods/a/racks/1: a name twice"},
+	{"a rack of two pods", "b: {rows: [row-1], aisle: hot-1}", "b: {racks: [row-3/1]}",
+		"/pods/b/racks/0: row-3/1 is in the pod a already"},
+	{"a rack of a row of a pod", "[row-3/1]", "[row-1/1]", "/pods/a/racks: row-1/1 is in a row of the pod b"},
+	{"a rack at the aisle of a pod", "[row-3/1]", "[row-2/1]",
+		"/pods/a/racks: row-2/1 stands at hot-1, which the pod b has"},
+}
+
+const ofTwo, ofOne = `b2: {rows: ["row-{4,3}"], aisle: cold-2}`, `rows: [row-1, row-2], aisle: cold-1`
+
+var podChanges = []change{
+	{"a pod of no row", "rows: [row-1, row-2], aisle", "rows: [], aisle", "/pods/b{1}/rows: left out, or none"},
+	{"a pod with rows left out", "rows: [row-1, row-2], aisle", "aisle", "/pods/b{1}/rows: left out, or none"},
+	{"a pod of a row that is not there", ofOne, "rows: [row-1, row-5], aisle: cold-1", "/pods/b{1}/rows/1: no row of the hall"},
+	{"a pod of a row twice", ofOne, `rows: [row-1, "row-{1,2}"], aisle: cold-1`, "/pods/b{1}/rows/1: a name twice"},
+	{"a pod of rows at an aisle that it leaves out", ", aisle: cold-1", "",
+		"/pods/b{1}/rows/0: row-1 stands at the contained aisle cold-1, which the pod has to name"},
+	{"a pod at an aisle that is not there", "aisle: cold-1", "aisle: cold-3", "/pods/b{1}/aisle: no contained aisle of the hall"},
+	{"a row of a pod elsewhere", ofTwo, "b2: {rows: [row-1], aisle: cold-2}", "/pods/b2/rows/0: row-1 does not stand at cold-2"},
+	{"an aisle of two pods", ofTwo, "b2: {rows: [row-2], aisle: cold-1}", "/pods/b{1}/aisle: cold-1 is in the pod b2 already"},
+	{"a row of two pods", ofTwo, "b2: {rows: [row-2], aisle: back}", "/pods/b{1}/rows/1: row-2 is in the pod b2 already"},
+	{"two pods of one range", `"b{1}":`, `"c{1..2}":`, "/pods/c{1..2}/aisle: cold-1 is in the pod c1 already"},
+	{"a pod with no name", `"b{1}":`, `"b c":`, "/pods/b c: " + noName},
+}
+
+func TestHallPodRefusals(t *testing.T) {
+	refusals(t, podded, func(text string) error { _, err := files{"pod": text}.hall("pod"); return err }, podChanges)
+}
