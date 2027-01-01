@@ -36,6 +36,7 @@ machines/<machine>.yaml                      a machine: the oracle a test builds
 racks/<rack>.yaml                            a rack: the machines in its units, its manifolds, its door (optional)
 halls/<hall>.yaml                            a hall: its rows of racks its contained aisles and its pods (optional)
 devices/<device>.yaml                        a thing with physics that is no emulated machine (optional)
+plants/<plant>.yaml                          what feeds, cools and caps a site, which no roost check reads yet (optional)
 scenarios/<scenario>.yaml                    a scenario: steps run against every machine that has what it needs
 tools/<tool>.yaml                            a tool under test: how it is built or found, run, and what it writes
 tools/<directory>/                           the sources that the builds of tools copy, by default the directory of the tool's
@@ -74,7 +75,7 @@ directories are optional; a roost without one has none of its kind. `roost check
 - At the roost's top, a file of any other name, such as a README, is left alone. So is a directory, but `roost check`
   prints a notice of it, since it may be a kind's name misspelled: nothing in `scenario/` is ever read. A symbolic link
   there has the same notice, unless it leads to a file in the roost.
-- `networks/` and `sites/` at the top are for other programs that read a roost. What is in them has a form of its own, which
+- `networks/` and `sites/` at the top are for other programs that read a roost, and `plants/` is not checked yet. What is in them has a form of its own, which
   those programs check. `roost check` reads nothing there and prints no notice of it, so a roost that passes says nothing of
   them.
 - `roost check` prints a notice, and passes, for what is allowed and is probably a mistake:
@@ -3892,6 +3893,302 @@ It differs from the block of a hardware file in this:
 - A signal anywhere, and `while`, are refused.
 
 `devices/node.yaml` and `devices/tray.yaml` of the [test roost](../../testing/roost) are two, with invented numbers.
+
+## Plants: `plants/*.yaml`
+
+`kind: Plant`. What carries power, cools and caps: feeds and PDUs, loops of coolant, the air handlers of halls, programs that
+cap, jobs and probes, with the kinds that give their numbers. It is read by programs that simulate a site; `roost check` does not
+read it yet. It does not say which racks and devices are there. The [guide](../guides/plants.md) builds one in steps.
+
+Units are those of [the physics of racks and halls](#the-physics-of-racks-and-halls): m3/min of air, l/min of coolant and water,
+C, K, W, W/K, J/K, V, Pa, kPa, l, mm and s. Every number is finite, and an amount is at most 1e9, a flow of air 6e7.
+
+- A name may hold a range, as [in a layout](#layoutyaml). In an entry whose name has one, a reference with a range of
+  as many pairs with it in order: `"whip-{1..4}": {on: "row-{1..4}"}`. A reference without a range is the same for all. A list, as
+  `of` and `feeds`, takes each name that its ranges stand for.
+- A file may be 64 KiB, and its names stand for at most 65536 in all.
+- `from` is required where a block states numbers of its own: in every kind, in a feed that has a breaker, loss, switch or
+  generator, in a job, and in a program that caps whose `limit`, `floor` or `most` is written. What a switch, a set point or a
+  speed is set to is a choice, and has none. `roost` lists each number that the file leaves out, with its place and value, and
+  notes each block whose `from` is `invented`.
+- A feed is named by its name, and `""` or no key is the mains. A PDU makes feeds of its own: an outlet is `a1/5`, numbered from 1
+  bank by bank, and a bank `a1/bank1`. One outlet has one thing on it. The cord of a pump or a chiller may name the PDU, which
+  gives it an outlet that is free; every other user of an outlet names it.
+
+<!-- keys plantfile.plantForm -->
+
+| Key | Holds |
+|---|---|
+| `kinds` | the numbers of what the others name, [below](#kinds-of-a-plant) |
+| `feeds` | by name, what carries power |
+| `pdus` | by name, the PDUs |
+| `loops` | by name, the loops of coolant |
+| `halls` | by name, what cools the air of each hall |
+| `capping` | by name, the programs that hold devices under a limit |
+| `jobs` | by name, the jobs whose load goes up and down |
+| `probes` | by name, what reads a temperature somewhere |
+
+### Kinds of a plant
+
+A kind's name takes no range. Every kind has `from`, and is held to its ranges whether anything names it or not.
+
+<!-- keys plantfile.kindsForm -->
+
+| Key | Holds |
+|---|---|
+| `breakers` | trip curves |
+| `pdus` | strips of outlets |
+| `airHandlers` | fans with a coil |
+| `loops` | pumps, coolant and exchanger |
+| `ups` | batteries that go on once a feed is lost |
+| `capping` | how a program holds a limit |
+
+<!-- keys plantfile.breakerForm -->
+
+| Key | Holds |
+|---|---|
+| `from` | required |
+| `points` | pairs of a load, as a part of the rating, and the seconds after which it opens: 2 to 64, the first load from 1.01, loads rising to at most 1000 and seconds falling, above 0 |
+| `testedFrom` | the least and the most steady load before the maker's tests, as parts of the rating, 0 to 1; by default `[0, 1]` |
+| `runsOn` | which reading of the curve opens it, `early` (the default) or `late` |
+
+<!-- keys plantfile.pduKindForm -->
+
+| Key | Holds |
+|---|---|
+| `from` | required |
+| `breaker` | the kind of breaker that all of it is behind |
+| `rating` | W of that breaker, above 0; required with `breaker` and refused without |
+| `volts` | V between a line and neutral, 0 to 1e6; without it no amperes are told |
+| `outlets` | 1 to 1000; or `banks`, never both |
+| `banks` | the banks, 1000 outlets at most in all |
+
+<!-- keys plantfile.bankForm -->
+
+| Key | Holds |
+|---|---|
+| `breaker` | the kind of its breaker |
+| `rating` | W, as of the PDU |
+| `outlets` | 1 to 1000; required |
+| `line` | `L1`, `L2`, `L3`, `L1-L2`, `L2-L3` or `L3-L1`: that of the PDU |
+
+<!-- keys plantfile.airHandlerKindForm -->
+
+| Key | Holds |
+|---|---|
+| `from` | required |
+| `flow` | m3/min at full speed; required, above 0 |
+| `standing` | m3/min that pass it at 1 Pa while it stands; by default 0, as with a damper |
+| `fan` | W that its fan draws at full speed, by default 0 |
+| `coil` | its coil, as [of a door](#the-physics-of-racks-and-halls), with m3/min of air; required |
+| `passes` | l/min of water at 1 kPa, by default 0; required to hang it on a loop |
+
+<!-- keys plantfile.loopKindForm -->
+
+| Key | Holds |
+|---|---|
+| `from` | required |
+| `coolant` | `water`, or `pg25` for a quarter of propylene glycol; required |
+| `volume` | l; required, above 0 |
+| `exponent` | that of the flow in the drop of every way, 1 to 2, by default 1.7 |
+| `pumps` | 1 to 1024; required |
+| `inSeries` | the pumps are in a row, and not side by side |
+| `pump` | one pump at full speed; required |
+| `unit` | the way through exchanger and filter, before the place where a pressure is held |
+| `common` | the way beyond it that all branches share |
+| `exchanger` | what passes the heat to the water or the loop that cools it, as a `coil`, with l/min of coolant; or `chillers`, never both |
+| `passes` | l/min of coolant at 1 kPa through the far side of the exchanger, by default 0; required where another loop cools it |
+| `chillers` | what cools it in place of an exchanger |
+
+One of `unit`, `common` and `pump.falls` has to hold back the flow. `unit` and `common` are each a `flow` and a `drop`, as of a manifold.
+
+<!-- keys plantfile.pumpForm -->
+
+| Key | Holds |
+|---|---|
+| `head` | kPa without a flow; required, above 0 |
+| `falls` | kPa less at the flow `at`, 0 to `head`, by default 0 |
+| `at` | l/min; required, above 0 |
+| `watts` | W at full speed, by default 0 |
+
+<!-- keys plantfile.chillersForm -->
+
+| Key | Holds |
+|---|---|
+| `number` | 1 to 1024; required |
+| `watts` | W of heat that each takes out at most; required |
+| `cop` | W of heat for each W that it draws, above 0 and at most 100; required |
+| `restart` | s from the return of its power until it cools again, 0 to 1e6; required |
+
+<!-- keys plantfile.upsForm -->
+
+| Key | Holds |
+|---|---|
+| `from` | required |
+| `rated` | W that it can give; required, above 0 |
+| `efficiency` | 3 or more pairs of a load, rising, above 0 and at most 10, and an efficiency above 0 and at most 1; without it no loss |
+| `runtimes` | pairs of a load and the seconds that a full battery lasts at it, 1 s or more; required |
+| `exponent` | with one runtime alone: by which power of the load it lasts shorter, 1 to 2, by default 1.24 |
+| `transfer` | s that it gives nothing when it goes to its battery and back, 0 to 60, by default 0 |
+| `charge` | how its battery is filled; required |
+| `limits` | pairs of a load and the seconds that its mean is taken over, 0.01 to 86400, above which it goes off while its feed has power |
+| `batteryLimits` | the same while it is on its battery |
+
+<!-- keys plantfile.chargeForm -->
+
+| Key | Holds |
+|---|---|
+| `watts` | W that it draws for that at first; required, above 0 |
+| `seconds` | s that an empty battery would take at those watts, above 0, by default 1533 |
+| `knee` | the part that is still missing when it begins to draw less, above 0 and at most 1, by default 0.217 |
+
+<!-- keys plantfile.cappingKindForm -->
+
+| Key | Holds |
+|---|---|
+| `from` | required |
+| `cut` | it caps once the mean draw is above this part of the limit, by default 0.97 |
+| `target` | to this part, by default 0.95 |
+| `release` | and lets go while below this one, by default 0.9; above 0, below `target`, below `cut` |
+| `window` | s that the mean is taken over, 0.1 to 3600, by default 7 |
+| `delay` | s from a decision until the devices draw less, 0 to 1e6; required |
+| `hold` | s below `release` before a step up, by default 30 |
+| `raise` | that step, as a part of the limit, above 0 and below `cut` less `release`, by default 0.05 |
+
+### What a plant says there is
+
+<!-- keys plantfile.feedForm -->
+
+| Key | Holds |
+|---|---|
+| `from` | required where it has a breaker, loss, transfer or generator |
+| `on` | the feed or outlet that it hangs on; no feed hangs on itself by way of others |
+| `breaker` | the kind of its breaker |
+| `rating` | W, above 0; required with `breaker` and refused without |
+| `line` | the line of the feed that it hangs on that it is on, as of a bank |
+| `loss` | what a transformer in it loses |
+| `ups` | the kind of UPS that it is; it has no breaker and no loss |
+| `transfer` | a switch that turns it to another feed once the one it is `on` is dark; it has to be `on` one and is no UPS |
+| `generator` | it is a generator, which hangs `on` nothing and is neither of the two |
+
+<!-- keys plantfile.lossForm -->
+
+| Key | Holds |
+|---|---|
+| `rated` | W that it can give; required, above 0 |
+| `efficiency` | as of a UPS; required |
+
+<!-- keys plantfile.transferForm -->
+
+| Key | Holds |
+|---|---|
+| `other` | the feed that it turns to; required |
+| `waits` | s that the first has to be dark until it calls for the generator, 0 to 1e6; required |
+| `gap` | s that it gives nothing when it turns, 0 to 1e6; required |
+| `returns` | s that the first has to have power until it turns back, 0 to 1e6; required |
+
+<!-- keys plantfile.generatorForm -->
+
+| Key | Holds |
+|---|---|
+| `starts` | s from the call until it gives power, 1 to 1e6; required |
+
+<!-- keys plantfile.pduForm -->
+
+| Key | Holds |
+|---|---|
+| `kind` | its kind; required. A PDU is a feed, whose name no feed has |
+| `on` | the feed or outlet that it hangs on |
+| `line` | the line of that feed that it is on |
+
+<!-- keys plantfile.loopForm -->
+
+| Key | Holds |
+|---|---|
+| `kind` | its kind; required |
+| `water` | the water of the facility: exactly one of it, `loop` and chillers in the kind |
+| `loop` | the loop that cools it, whose kind it needs `passes` for; no loop cools itself |
+| `set` | C that it gives its coolant, -100 to 1000, by default 0 |
+| `hold` | what the pumps hold: `speed` (the default) as a part of the full one, `pressure` in kPa or `flow` in l/min |
+| `held` | how much of that; required with `pressure` and `flow`, else the full speed, at most 1 |
+| `running` | how many pumps are to run, by default all |
+| `feeds` | the feed of each pump; none for the mains |
+| `chillerFeeds` | the feed of each chiller; none for the mains |
+
+<!-- keys plantfile.waterForm -->
+
+| Key | Holds |
+|---|---|
+| `temperature` | C, -100 to 1000; required |
+| `flow` | l/min, 0 or more; required |
+
+<!-- keys plantfile.hallForm -->
+
+| Key | Holds |
+|---|---|
+| `layout` | the [hall](#halls-hallsyaml) that it is laid out as, which has to say its `physics`; by default its own name |
+| `push` | the most Pa that its air handlers hold between a plenum and the room, by default 0; above 0 and required where the hall has a `floor` or a `ceiling` |
+| `dewPoint` | C below which water forms on what is cold, -100 to 100, by default 10 |
+| `airHandlers` | by name |
+
+<!-- keys plantfile.airHandlerForm -->
+
+| Key | Holds |
+|---|---|
+| `kind` | its kind; required |
+| `set` | C that it gives its air, -100 to 1000, by default 0 |
+| `speed` | of its fan, 0 to 1, by default 1 |
+| `feed` | the feed or outlet of its fan |
+| `loop` | the loop whose coolant comes to its coil, whose kind of air handler needs `passes`; or `water`, never both |
+| `water` | the water that comes to its coil |
+
+<!-- keys plantfile.cappingForm -->
+
+| Key | Holds |
+|---|---|
+| `from` | required where `limit`, `floor` or `most` is written |
+| `kind` | its kind; required |
+| `feed` | the feed, PDU, outlet or bank whose draw it holds |
+| `limit` | W, above 0; by default the rating of the breaker of that feed, and required where there is none |
+| `of` | the racks and devices that it caps, as `r1` or `r1/n1`; required without `feed` |
+| `floor` | W below which no device is capped, below `most` |
+| `most` | W that a device draws at most, for one whose draw is told from outside |
+
+<!-- keys plantfile.jobForm -->
+
+| Key | Holds |
+|---|---|
+| `from` | required |
+| `of` | the devices that it runs on, or parts of them, as `r1/n1/gpu1`; required |
+| `high` | the load while high; required, above 0 |
+| `low` | the load while low, 0 or more and below `high`; required |
+| `period` | s from one high to the next, 0.001 to 86400; required |
+| `share` | the part of the period that is high, 0.01 to 0.99, by default 0.5 |
+
+<!-- keys plantfile.probeForm -->
+
+| Key | Holds |
+|---|---|
+| `rack` | the rack that it hangs at |
+| `unit` | the unit at whose middle, 1 to 100; at a rack alone |
+| `offset` | mm from there: right as one looks at the front, away from the rack, and up; only from a `unit` |
+| `hall` | the hall of the plant whose open room it is in |
+| `aisle` | an aisle of one, as `hall/hot-1` or `hall/row-1/front` |
+| `airHandler` | as `hall/unit-1` |
+| `loop` | the loop |
+| `side` | of a rack `front`, `rear` or `door`; of a hall nothing, `floor` or `ceiling` where it has that space; of an air handler or a loop `supply` or `return`; of an aisle none |
+| `feed` | the feed or PDU without which it reads nothing |
+| `lag` | s after which it has gone 63 % of the way, by default 0 |
+| `error` | K that it reads too much, or too little below 0, -100 to 100 |
+
+A probe is at exactly one of `rack`, `hall`, `aisle`, `airHandler` and `loop`.
+
+A plant is refused for a name that is not there, a circle of feeds or loops, two things on one outlet or more cords than a PDU has
+outlets, a number left out where no other can stand for it or out of range, and a hall that the roost does not have or that says
+nothing of its air. What only an equation shows is for the program that has the equations to refuse. The names of racks, devices and
+parts are not looked up: the file does not say which are there.
+
+[`plants/`](../../testing/roost/plants) of the test roost has three, with invented numbers.
 
 ## Scenarios: `scenarios/*.yaml`
 

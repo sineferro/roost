@@ -29,8 +29,10 @@ func TestNotices(t *testing.T) {
 	own := []string{"platforms/gpu-node/hardware.yaml: /physics: every number is invented",
 		"platforms/liquid-tray/hardware.yaml: /physics: every number is invented", "devices/node.yaml: every number is invented",
 		"devices/tray.yaml: every number is invented", "halls/sealed.yaml: /physics: every number is invented",
+		"halls/small.yaml: /physics: every number is invented",
 		"racks/sealed-door-rack.yaml: /door: every number is invented"}
-	for _, rack := range []string{"sealed-door-rack", "sealed-own-rack", "sealed-rack", "sealed-tray-rack"} {
+	for _, rack := range []string{"sealed-door-rack", "sealed-own-rack", "sealed-rack", "sealed-tray-rack",
+		"small-server-rack", "small-tray-rack"} {
 		own = append(own, "racks/"+rack+".yaml: /physics: every number is invented")
 	}
 	for _, name := range []string{"sealed-cdu", "sealed-leaf"} {

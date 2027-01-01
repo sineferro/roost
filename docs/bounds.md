@@ -249,6 +249,10 @@ sequence and 8 levels deep. The ranges in one stand for at most 4096 names in al
 (`layoutfile.maxNames`), as each thing is compared with all others beside it. A roost has at most 256 racks and 64 halls
 (`roostdir.maxRacks`, `roostdir.maxHalls`).
 
+A plant is at most 64 KiB (`plantfile.MaxBytes`) with the YAML bounds of a layout, and the names of its ranges are at most
+65536 in all, as many as a large site has things. A range that pairs is expanded once, however many entries it is paired with. A
+feed or PDU of a plant hangs on at most 64 others (`plantfile.mostAbove`).
+
 A device's file is at most 64 KiB (`physics.MaxDeviceBytes`), 8 Ki YAML nodes, 1 Ki entries in one mapping or sequence and 8
 levels deep, and its ranges stand for at most 4096 names, as those of `physics` below. A roost has at most 256 devices
 (`roostdir.maxDevices`).

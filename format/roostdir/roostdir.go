@@ -45,7 +45,7 @@ const WaiversDir = "waivers"
 
 // others are the directories at a roost's top that other programs keep files in. A check reads nothing of them, and its notice
 // of a stray directory would read as a mistake.
-var others = []string{"networks", "sites"}
+var others = []string{"networks", "plants", "sites"}
 
 // MaxPlatforms is the most platform trees of a roost, and MaxBundles the most bundles of one, which with the tree's other
 // files stay within the files one tree read takes.

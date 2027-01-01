@@ -47,11 +47,6 @@ type Names struct {
 	most, left int
 }
 
-// NewNames is the Names of what may stand for at most most names in all.
-func NewNames(invalid error, most int) *Names {
-	return &Names{Invalid: invalid, most: most, left: most}
-}
-
 // Refuse refuses the file at a place.
 func (n *Names) Refuse(at, why string) error { return &fault.Error{Kind: n.Invalid, At: at, Why: why} }
 

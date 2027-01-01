@@ -1,0 +1,279 @@
+// SPDX-License-Identifier: BSD-3-Clause
+
+package plantfile
+
+import (
+	"fmt"
+	"slices"
+
+	"github.com/sineferro/roost/format/layoutfile"
+	"github.com/sineferro/roost/internal/take"
+)
+
+// The bounds of numbers that are no amounts, and what is taken where a file leaves a number out.
+const (
+	mostAmount  = take.MostAmount
+	mostAir     = 6e7
+	mostSeconds = 1e6
+	mostPoints  = 64   // of a trip curve
+	mostParts   = 1024 // pumps and chillers of a loop
+	mostOutlets = 1000 // of a PDU
+
+	loopExponent   = 1.7
+	chargeSeconds  = 1533
+	chargeKnee     = 0.217
+	battery        = 1.24
+	cut, target    = 0.97, 0.95
+	release, raise = 0.9, 0.05
+	window, hold   = 7, 30
+)
+
+// lines are the lines that a feed, a PDU and a bank may be on.
+var lines = []string{"", "L1", "L2", "L3", "L1-L2", "L2-L3", "L3-L1"}
+
+const noLine = "none of L1, L2, L3, L1-L2, L2-L3 and L3-L1"
+
+func line(t *take.Taker, key, l string) string {
+	if !slices.Contains(lines, l) {
+		t.Fail(key, noLine)
+	}
+	return l
+}
+
+// count is a whole number from 1 to hi that the file has to state.
+func count(t *take.Taker, key string, v, hi int) int {
+	if v < 1 || v > hi {
+		t.Fail(key, fmt.Sprintf("not from 1 to %d", hi))
+	}
+	return v
+}
+
+// pairs is a list of pairs, each number of which check judges beside the pair before.
+func pairs(t *take.Taker, key string, list [][]float64, least int, check func(i int, p, before [2]float64) bool,
+	why string) (out [][2]float64) {
+	if len(list) < least {
+		t.Fail(key, fmt.Sprintf("fewer than %d pairs", least))
+	}
+	var before [2]float64
+	for i, p := range list {
+		if len(p) != 2 || !check(i, [2]float64(p), before) {
+			t.Fail(fmt.Sprintf("%s/%d", key, i), why)
+			return nil
+		}
+		before = [2]float64(p)
+		out = append(out, before)
+	}
+	return out
+}
+
+// efficiency is that of what loses power, none if the file leaves it out.
+func efficiency(t *take.Taker, key string, list [][]float64, needed bool) [][2]float64 {
+	if list == nil && !needed {
+		return nil
+	}
+	return pairs(t, key, list, 3, func(i int, p, before [2]float64) bool {
+		return p[0] > 0 && p[0] <= 10 && (i == 0 || p[0] > before[0]) && p[1] > 0 && p[1] <= 1
+	}, "not a load above 0, above the one before and at most 10, and an efficiency above 0 and at most 1")
+}
+
+// limits are pairs of a load and the seconds that its mean is taken over.
+func limits(t *take.Taker, key string, list [][]float64) [][2]float64 {
+	if list == nil {
+		return nil
+	}
+	return pairs(t, key, list, 1, func(_ int, p, _ [2]float64) bool {
+		return p[0] > 0 && p[0] <= mostAmount && p[1] >= 0.01 && p[1] <= 86400
+	}, "not a load above 0 and from 0.01 to 86400 seconds")
+}
+
+// guards refuses a breaker without a rating, one that is not there and a rating without one.
+func (r *reader) guards(t *take.Taker, breaker string, rating *float64) float64 {
+	switch {
+	case breaker == "":
+		if rating != nil {
+			t.Fail("rating", "it is that of a breaker, and there is none")
+		}
+		return 0
+	case r.p.Kinds.Breakers[breaker].Points == nil:
+		t.Fail("breaker", "no kind of breaker")
+	}
+	return t.Above("rating", rating, mostAmount)
+}
+
+func (r *reader) breaker(t *take.Taker, f breakerForm) Breaker {
+	b := Breaker{From: r.from(t, f.From, true), RunsOn: "early", TestedFrom: [2]float64{0, 1}}
+	b.Points = pairs(t, "points", f.Points, 2, func(i int, p, before [2]float64) bool {
+		if i == 0 {
+			return p[0] >= 1.01 && p[0] <= 1000 && p[1] > 0 && p[1] <= mostAmount
+		}
+		return p[0] > before[0] && p[0] <= 1000 && p[1] > 0 && p[1] < before[1]
+	}, "not a load from 1.01, rising, and seconds above 0, falling")
+	if len(f.Points) > mostPoints {
+		t.Fail("points", "more than 64 pairs")
+	}
+	switch {
+	case f.TestedFrom == nil:
+		t.Fill("testedFrom/0", 0)
+		t.Fill("testedFrom/1", 1)
+	case len(f.TestedFrom) != 2 || !(f.TestedFrom[0] >= 0 && f.TestedFrom[0] <= f.TestedFrom[1] && f.TestedFrom[1] <= 1):
+		t.Fail("testedFrom", "not two loads from 0 to 1, the first not above the second")
+	default:
+		b.TestedFrom = [2]float64(f.TestedFrom)
+	}
+	switch f.RunsOn {
+	case "", "early":
+	case "late":
+		b.RunsOn = f.RunsOn
+	default:
+		t.Fail("runsOn", "neither early nor late")
+	}
+	return b
+}
+
+func (r *reader) pduKind(t *take.Taker, f pduKindForm) PDUKind {
+	k := PDUKind{From: r.from(t, f.From, true), Breaker: f.Breaker}
+	k.Rating = r.guards(t, f.Breaker, f.Rating)
+	if f.Volts != nil {
+		k.Volts = t.Must("volts", f.Volts, 0, 1e6)
+	}
+	sum := 0
+	switch {
+	case (f.Outlets != nil) == (f.Banks != nil):
+		t.Fail("outlets", "it has either outlets or banks of them")
+	case f.Outlets != nil:
+		k.Outlets = count(t, "outlets", *f.Outlets, mostOutlets)
+		sum = k.Outlets
+	case len(f.Banks) == 0:
+		t.Fail("banks", "none")
+	}
+	for i, b := range f.Banks {
+		at := r.taker(fmt.Sprintf("%s/banks/%d", t.At, i))
+		bank := Bank{Breaker: b.Breaker, Rating: r.guards(at, b.Breaker, b.Rating),
+			Outlets: count(at, "outlets", b.Outlets, mostOutlets), Line: line(at, "line", b.Line)}
+		k.Banks, sum = append(k.Banks, bank), sum+bank.Outlets
+		keep(t, r.done(at))
+	}
+	if sum > mostOutlets {
+		t.Fail("banks", "more than 1000 outlets")
+	}
+	return k
+}
+
+func (r *reader) airHandlerKind(t *take.Taker, f airHandlerKindForm) AirHandlerKind {
+	return AirHandlerKind{From: r.from(t, f.From, true), Flow: t.Above("flow", f.Flow, mostAir),
+		Standing: optional(t, "standing", f.Standing, mostAir), Fan: optional(t, "fan", f.Fan, mostAmount),
+		Coil: layoutfile.Exchanger(t.Coil("coil", f.Coil, mostAir)), Passes: optional(t, "passes", f.Passes, mostAmount)}
+}
+
+// optional is a number from 0 to hi that says of itself that there is nothing where it is left out.
+func optional(t *take.Taker, key string, v *float64, hi float64) float64 {
+	if v == nil {
+		return 0
+	}
+	return t.Must(key, v, 0, hi)
+}
+
+func drop(t *take.Taker, key string, f *take.DropForm) *layoutfile.Drop {
+	if f == nil {
+		return nil
+	}
+	d := layoutfile.Drop(t.Drop(key+"/", f))
+	return &d
+}
+
+func (r *reader) loopKind(t *take.Taker, f loopKindForm) LoopKind {
+	k := LoopKind{From: r.from(t, f.From, true), Coolant: f.Coolant, Volume: t.Above("volume", f.Volume, mostAmount),
+		Exponent: t.May("exponent", f.Exponent, loopExponent, 1, 2), Pumps: count(t, "pumps", f.Pumps, mostParts),
+		InSeries: f.InSeries, Unit: drop(t, "unit", f.Unit), Common: drop(t, "common", f.Common),
+		Passes: optional(t, "passes", f.Passes, mostAmount)}
+	if f.Coolant != "water" && f.Coolant != "pg25" {
+		t.Fail("coolant", "neither water nor pg25")
+	}
+	if p := f.Pump; p == nil {
+		t.Fail("pump", "left out")
+	} else {
+		k.Pump = Pump{Head: t.Above("pump/head", p.Head, mostAmount), At: t.Above("pump/at", p.At, mostAmount),
+			Watts: optional(t, "pump/watts", p.Watts, mostAmount)}
+		k.Pump.Falls = optional(t, "pump/falls", p.Falls, k.Pump.Head)
+	}
+	if k.Unit == nil && k.Common == nil && k.Pump.Falls == 0 {
+		t.Fail("unit", "one of unit, common and pump/falls has to hold back the flow")
+	}
+	switch c := f.Chillers; {
+	case (c == nil) == (f.Exchanger == nil):
+		t.Fail("exchanger", "it has either an exchanger or chillers")
+	case c == nil:
+		x := layoutfile.Exchanger(t.Coil("exchanger", f.Exchanger, mostAmount))
+		k.Exchanger = &x
+	default:
+		k.Chillers = &Chillers{Number: count(t, "chillers/number", c.Number, mostParts),
+			Watts: t.Above("chillers/watts", c.Watts, mostAmount), COP: t.Above("chillers/cop", c.COP, 100),
+			Restart: t.Must("chillers/restart", c.Restart, 0, mostSeconds)}
+	}
+	return k
+}
+
+func (r *reader) upsKind(t *take.Taker, f upsForm) UPSKind {
+	k := UPSKind{From: r.from(t, f.From, true), Rated: t.Above("rated", f.Rated, mostAmount),
+		Efficiency: efficiency(t, "efficiency", f.Efficiency, false), Transfer: optional(t, "transfer", f.Transfer, 60),
+		Limits: limits(t, "limits", f.Limits), BatteryLimits: limits(t, "batteryLimits", f.BatteryLimits)}
+	k.Runtimes = pairs(t, "runtimes", f.Runtimes, 1, func(_ int, p, _ [2]float64) bool {
+		return p[0] > 0 && p[0] <= mostAmount && p[1] >= 1 && p[1] <= mostAmount
+	}, "not a load above 0 and 1 second or more")
+	switch {
+	case len(f.Runtimes) == 1:
+		k.Exponent = t.May("exponent", f.Exponent, battery, 1, 2)
+	case f.Exponent != nil:
+		t.Fail("exponent", "it is for a battery with one runtime")
+	}
+	c := f.Charge
+	if c == nil {
+		c = &chargeForm{}
+	}
+	k.Charge = Charge{Watts: t.Above("charge/watts", c.Watts, mostAmount), Seconds: chargeSeconds,
+		Knee: t.May("charge/knee", c.Knee, chargeKnee, 0, 1)}
+	if c.Seconds == nil {
+		t.Fill("charge/seconds", chargeSeconds)
+	} else {
+		k.Charge.Seconds = t.Above("charge/seconds", c.Seconds, mostAmount)
+	}
+	if k.Charge.Knee == 0 {
+		t.Fail("charge/knee", "not above 0")
+	}
+	return k
+}
+
+func (r *reader) cappingKind(t *take.Taker, f cappingKindForm) CappingKind {
+	k := CappingKind{From: r.from(t, f.From, true), Cut: t.May("cut", f.Cut, cut, 0, 10),
+		Target: t.May("target", f.Target, target, 0, 10), Release: t.May("release", f.Release, release, 0, 10),
+		Window: t.May("window", f.Window, window, 0.1, 3600), Delay: t.Must("delay", f.Delay, 0, mostSeconds),
+		Hold: t.May("hold", f.Hold, hold, 0, mostSeconds), Raise: t.May("raise", f.Raise, raise, 0, 10)}
+	if !(0 < k.Release && k.Release < k.Target && k.Target < k.Cut) {
+		t.Fail("target", "release is above 0, below target, which is below cut")
+	}
+	if !(k.Raise > 0 && k.Raise < k.Cut-k.Release) {
+		t.Fail("raise", "not above 0 and below cut less release")
+	}
+	return k
+}
+
+func (r *reader) kinds(f *plantForm) (err error) {
+	k, from := &r.p.Kinds, &f.Kinds
+	if k.Breakers, err = kinds(r, "breakers", from.Breakers, r.breaker); err != nil {
+		return err
+	}
+	if k.PDUs, err = kinds(r, "pdus", from.PDUs, r.pduKind); err != nil {
+		return err
+	}
+	if k.AirHandlers, err = kinds(r, "airHandlers", from.AirHandlers, r.airHandlerKind); err != nil {
+		return err
+	}
+	if k.Loops, err = kinds(r, "loops", from.Loops, r.loopKind); err != nil {
+		return err
+	}
+	if k.UPS, err = kinds(r, "ups", from.UPS, r.upsKind); err != nil {
+		return err
+	}
+	k.Capping, err = kinds(r, "capping", from.Capping, r.cappingKind)
+	return err
+}

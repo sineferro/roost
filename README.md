@@ -34,7 +34,8 @@ you want to do:
 4. **Characterize a machine**, from its captures to a roost that describes it:
    [characterize a machine](docs/guides/characterize.md). [Start a platform tree from a capture](docs/guides/author.md) has the
    two commands that write most of it.
-5. **Say where things are** in a machine, a rack and a hall: [layouts](docs/guides/layouts.md).
+5. **Say where things are** in a machine, a rack and a hall: [layouts](docs/guides/layouts.md). For what feeds and cools
+   them: [plants](docs/guides/plants.md).
 
 To serve a node, write and run scenarios, or run a controller's own firmware, go on to
 [tyto's guides](https://github.com/sineferro/tyto#start-here).
