@@ -16,6 +16,8 @@ type plantForm struct {
 	Capping    map[string]cappingForm `yaml:"capping"`
 	Jobs       map[string]jobForm     `yaml:"jobs"`
 	Probes     map[string]probeForm   `yaml:"probes"`
+	// Stands is nil for a plant that only runs where a caller says what stands.
+	Stands *standsForm `yaml:"stands" json:"-"`
 }
 
 type kindsForm struct {

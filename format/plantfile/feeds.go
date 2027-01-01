@@ -16,6 +16,40 @@ import (
 type outlets struct {
 	all, banks, cords int
 	taken             map[int]bool
+	// sizes are the outlets of each bank, or all of them of a PDU without banks.
+	sizes []int
+}
+
+// plug takes an outlet for a cord that names none: the lowest free one of the bank with the most free ones, the first such bank
+// on a tie, so that no one breaker carries all. ref has seen to it that one is free.
+func (o *outlets) plug() (outlet int) {
+	first, most := 1, 0
+	for _, size := range o.sizes {
+		free, lowest := 0, 0
+		for n := first + size - 1; n >= first; n-- {
+			if !o.taken[n] {
+				free, lowest = free+1, n
+			}
+		}
+		if free > most {
+			outlet, most = lowest, free
+		}
+		first += size
+	}
+	o.taken[outlet] = true
+	return outlet
+}
+
+// empty is a PDU of this kind with nothing plugged into it.
+func (k PDUKind) empty() *outlets {
+	o := &outlets{all: k.Outlets, banks: len(k.Banks), taken: map[int]bool{}}
+	for _, b := range k.Banks {
+		o.all, o.sizes = o.all+b.Outlets, append(o.sizes, b.Outlets)
+	}
+	if o.sizes == nil {
+		o.sizes = []int{o.all}
+	}
+	return o
 }
 
 // The ways that a thing may name a feed, beside its own name.
@@ -151,12 +185,7 @@ func (r *reader) feeds(f *plantForm) (err error) {
 		if _, ok := r.p.Feeds[name]; ok {
 			return r.Refuse(take.Under("/pdus", name), "there is a feed of that name as well")
 		}
-		k := r.p.Kinds.PDUs[p.Kind]
-		o := &outlets{all: k.Outlets, banks: len(k.Banks), taken: map[int]bool{}}
-		for _, b := range k.Banks {
-			o.all += b.Outlets
-		}
-		r.pdus[name] = o
+		r.pdus[name] = r.p.Kinds.PDUs[p.Kind].empty()
 	}
 	above := map[string][]string{}
 	for _, name := range slices.Sorted(maps.Keys(r.p.Feeds)) {

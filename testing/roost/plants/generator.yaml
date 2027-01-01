@@ -36,3 +36,8 @@ halls:
 
 loops:
   facility: {kind: chilled, set: 12, feeds: [critical, critical], chillerFeeds: [mechanical, mechanical]}
+
+stands:
+  racks:
+    "r{1..2}": {at: "small/a/{1..2}", feeds: [critical]}
+    "r{3..4}": {at: "small/b/{1..2}", feeds: [critical]}

@@ -38,13 +38,18 @@ type reader struct {
 	pdus map[string]*outlets
 }
 
-// Read reads a plant. hall gives the layout of a hall by its name, or layoutfile.ErrAbsent. device gives a device, for
-// what says who stands where; no key of this file names one.
-func Read(data []byte, shared *yamlfile.Reader, hall func(name string) (*layoutfile.Hall, error),
-	_ func(name string) (*physics.Device, error)) (*File, error) {
+// Lookup is how a plant finds what it names beside its own file, each by name, or layoutfile.ErrAbsent. Device gives a
+// file of devices/, and Platform the physics of a platform, nil for one that has none.
+type Lookup struct {
+	Hall     func(name string) (*layoutfile.Hall, error)
+	Device   func(name string) (*physics.Device, error)
+	Platform func(name string) (*physics.Device, error)
+}
+
+// Read reads a plant. Only Hall of the lookup is asked now; With asks the rest.
+func Read(data []byte, shared *yamlfile.Reader, lookup Lookup) (*File, error) {
 	var f plantForm
-	r := reader{p: &File{}, hall: hall, pdus: map[string]*outlets{},
-		rooms: map[string]*layoutfile.Hall{}, ranges: map[string][]string{}, aisles: map[string]bool{}}
+	r := newReader(lookup)
 	file := take.File{Bytes: MaxBytes, Names: maxNames, Invalid: ErrInvalid}
 	err := file.Read(data, shared, "Plant", &f, func(n *take.Names) error { r.Names = n; return r.resolve(&f) })
 	if err != nil {
@@ -53,8 +58,13 @@ func Read(data []byte, shared *yamlfile.Reader, hall func(name string) (*layoutf
 	return r.p, nil
 }
 
+func newReader(lookup Lookup) reader {
+	return reader{p: &File{lookup: lookup}, hall: lookup.Hall, pdus: map[string]*outlets{},
+		rooms: map[string]*layoutfile.Hall{}, ranges: map[string][]string{}, aisles: map[string]bool{}}
+}
+
 func (r *reader) resolve(f *plantForm) error {
-	for _, step := range []func(*plantForm) error{r.kinds, r.feeds, r.loops, r.halls, r.cappings, r.jobs, r.probes} {
+	for _, step := range []func(*plantForm) error{r.kinds, r.feeds, r.loops, r.halls, r.cappings, r.jobs, r.probes, r.stands} {
 		if err := step(f); err != nil {
 			return err
 		}

@@ -22,7 +22,7 @@ import (
 const usage = "usage: roost capture [flags], roost capture sanitize|verify|tag [flags], roost record [flags], " +
 	"roost record sanitize|verify|summarize|ipmi [flags], roost init DIR, roost check [DIR], " +
 	"roost scaffold [flags], roost gaps [flags], " +
-	"roost pci [flags] LISTING..., roost layout [flags] PLACE, roost version, or roost --version"
+	"roost pci [flags] LISTING..., roost layout [flags] PLACE, roost plant [flags] NAME, roost version, or roost --version"
 
 // stamped is the version that a build gives with -ldflags -X; see scripts/version.sh.
 var stamped string
@@ -31,7 +31,7 @@ var program = config.Program{Name: "roost", Env: "ROOST_", Other: "TYTO_", Roost
 
 func tools() []cli.Tool {
 	return append(commands.Tools(), commands.Init(), commands.Check(), commands.Scaffold(), commands.Gaps(nil), commands.PCI(),
-		commands.Layout())
+		commands.Layout(), commands.Plant())
 }
 
 // simulators are the commands that only tyto has, by the word that starts one here or after tyto roost.

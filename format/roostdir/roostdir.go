@@ -45,7 +45,7 @@ const WaiversDir = "waivers"
 
 // others are the directories at a roost's top that other programs keep files in. A check reads nothing of them, and its notice
 // of a stray directory would read as a mistake.
-var others = []string{"networks", "plants", "sites"}
+var others = []string{"networks", "sites"}
 
 // MaxPlatforms is the most platform trees of a roost, and MaxBundles the most bundles of one, which with the tree's other
 // files stay within the files one tree read takes.
@@ -300,8 +300,8 @@ func (r *Roost) Families() fs.FS {
 
 // Checked reads the roost as a run would, and every file of its kinds: the families serve loads, each over its baseline,
 // each platform tree for each of its bundles, and each machine, whose family and platform tree must be there; each rack and
-// each hall, against the platforms and the racks it names; each device; each tool, and the sources it names, without running
-// a build; and each scenario, against them. It reads nothing outside the layout,
+// each hall, against the platforms and the racks it names; each device and each plant; each tool, and the sources it names,
+// without running a build; and each scenario, against them. It reads nothing outside the layout,
 // and no capture of a machine; the sanitized captures a tree names are the callers', who read them within a budget
 // of their own. It returns what it read: the families, each platform tree loaded once, and each machine with the
 // variants it is checked in, at most so many in all.
@@ -358,6 +358,10 @@ func (r *Roost) Checked() (*Checked, error) {
 	if err != nil {
 		return nil, err
 	}
+	plantNotices, err := r.checkPlants()
+	if err != nil {
+		return nil, err
+	}
 	held, err := r.checkTools()
 	if err != nil {
 		return nil, err
@@ -382,7 +386,7 @@ func (r *Roost) Checked() (*Checked, error) {
 	if ch != nil {
 		ch.acts, ch.emulated = acts, emulations(names, trees)
 		ch.notices = slices.Concat(r.topNotices(), r.linkNotices(), notices, suiteNotices(table),
-			treeNotices(table, names, trees), standing, apart, shown.notices, idle, r.captureNotices(names, trees))
+			treeNotices(table, names, trees), standing, apart, plantNotices, shown.notices, idle, r.captureNotices(names, trees))
 	}
 	return ch, err
 }

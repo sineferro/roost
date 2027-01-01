@@ -151,6 +151,7 @@ type plantfile.plantForm
   loops map[string]plantfile.loopForm
   pdus map[string]plantfile.pduForm
   probes map[string]plantfile.probeForm
+  stands *plantfile.standsForm
 
 type plantfile.probeForm
   airHandler string
@@ -170,6 +171,35 @@ type plantfile.pumpForm
   falls *float64
   head *float64
   watts *float64
+
+type plantfile.standDeviceForm
+  air *float64
+  device string
+  feeds []string
+  in string
+  load *float64
+  loads map[string]float64
+  platform string
+
+type plantfile.standLoopForm
+  from []string
+  serves []string
+
+type plantfile.standRackForm
+  at string
+  doorFeed string
+  feeds []string
+  slots map[string]*plantfile.standSlotForm
+
+type plantfile.standSlotForm
+  feeds []string
+  load *float64
+  loads map[string]float64
+
+type plantfile.standsForm
+  devices map[string]plantfile.standDeviceForm
+  loops map[string]plantfile.standLoopForm
+  racks map[string]plantfile.standRackForm
 
 type plantfile.transferForm
   gap *float64

@@ -7,7 +7,7 @@ import "github.com/sineferro/roost/format/layoutfile"
 // The units are those of the physics of racks and halls: m3/min of air, l/min of coolant and water, C, K, W, W/K, J/K, V, Pa,
 // kPa, l, mm and s. A reference to a thing is its name, a range taken apart; "" is the mains for a feed, and none elsewhere.
 
-// File is what a plant's file comes to. It does not say which racks and devices are there.
+// File is what a plant's file comes to. Which racks and devices are there is in its Stands, if it says.
 type File struct {
 	Kinds   Kinds              `json:"kinds"`
 	Feeds   map[string]Feed    `json:"feeds,omitempty"`
@@ -17,10 +17,15 @@ type File struct {
 	Capping map[string]Capping `json:"capping,omitempty"`
 	Jobs    map[string]Job     `json:"jobs,omitempty"`
 	Probes  map[string]Probe   `json:"probes,omitempty"`
+	// Stands is what the file says stands where, nil where it says nothing.
+	Stands *Stands `json:"stands,omitempty"`
 	// Filled are the numbers that the file leaves out, by their places, in order. They are nobody's, so they are invented.
 	Filled []layoutfile.Filled `json:"filled,omitempty"`
 	// Notices are what is allowed and is to be known, or probably a mistake.
 	Notices []string `json:"-"`
+
+	// lookup is what Read was given, by which With finds the devices and platforms that stand.
+	lookup Lookup
 }
 
 // Kinds are the numbers of what the others name, by name.

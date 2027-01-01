@@ -111,7 +111,7 @@ func hallOf(name string) (*layoutfile.Hall, error) {
 func noDevice(string) (*physics.Device, error) { return nil, layoutfile.ErrAbsent }
 
 func readPlant(text string) (*plantfile.File, error) {
-	return plantfile.Read([]byte(text), nil, hallOf, noDevice)
+	return plantfile.Read([]byte(text), nil, plantfile.Lookup{Hall: hallOf})
 }
 
 func TestRead(t *testing.T) {
@@ -335,7 +335,7 @@ func TestRefused(t *testing.T) {
 func TestLayoutReadOnce(t *testing.T) {
 	reads := 0
 	_, err := plantfile.Read([]byte(head+"halls: {\"h{1..9}\": {layout: sealed, push: 1}}\n"), nil,
-		func(name string) (*layoutfile.Hall, error) { reads++; return hallOf(name) }, noDevice)
+		plantfile.Lookup{Hall: func(name string) (*layoutfile.Hall, error) { reads++; return hallOf(name) }})
 	if err != nil || reads != 1 {
 		t.Errorf("%d reads, %v", reads, err)
 	}
@@ -364,7 +364,7 @@ func TestExamples(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := plantfile.Read(data, nil, r.Hall, r.Device); err != nil {
+		if _, err := plantfile.Read(data, nil, plantfile.Lookup{Hall: r.Hall}); err != nil {
 			t.Errorf("%s: %v", file, err)
 		}
 	}

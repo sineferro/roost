@@ -34,9 +34,9 @@ platforms/<tree>/controllers/<controller>/<level>.yaml  a controller set: its ke
                                              capabilities and its hand-written binding rows
 machines/<machine>.yaml                      a machine: the oracle a test builds its fixture from
 racks/<rack>.yaml                            a rack: the machines in its units, its manifolds, its door (optional)
-halls/<hall>.yaml                            a hall: its rows of racks its contained aisles and its pods (optional)
+halls/<hall>.yaml                            a hall: its rows of racks, its contained aisles and its pods (optional)
 devices/<device>.yaml                        a thing with physics that is no emulated machine (optional)
-plants/<plant>.yaml                          what feeds, cools and caps a site, which no roost check reads yet (optional)
+plants/<plant>.yaml                          what feeds, cools and caps a site (optional)
 scenarios/<scenario>.yaml                    a scenario: steps run against every machine that has what it needs
 tools/<tool>.yaml                            a tool under test: how it is built or found, run, and what it writes
 tools/<directory>/                           the sources that the builds of tools copy, by default the directory of the tool's
@@ -75,7 +75,7 @@ directories are optional; a roost without one has none of its kind. `roost check
 - At the roost's top, a file of any other name, such as a README, is left alone. So is a directory, but `roost check`
   prints a notice of it, since it may be a kind's name misspelled: nothing in `scenario/` is ever read. A symbolic link
   there has the same notice, unless it leads to a file in the roost.
-- `networks/` and `sites/` at the top are for other programs that read a roost, and `plants/` is not checked yet. What is in them has a form of its own, which
+- `networks/` and `sites/` at the top are for other programs that read a roost. What is in them has a form of its own, which
   those programs check. `roost check` reads nothing there and prints no notice of it, so a roost that passes says nothing of
   them.
 - `roost check` prints a notice, and passes, for what is allowed and is probably a mistake:
@@ -183,7 +183,8 @@ profile and `ipmi` in a controller set. [The IPMI guide][tyto: ipmi.md] says wha
 | a PCI layout | made of 1 to 16 listings |
 | a layout, a rack or a hall | 64 KiB, and 4096 names that its ranges stand for |
 | a device | 64 KiB, and 4096 names that its ranges stand for |
-| racks, halls, devices | 256, 64 and 256 files |
+| a plant | 64 KiB, and 65536 names that its ranges stand for |
+| racks, halls, devices, plants | 256, 64, 256 and 64 files |
 | sanitizer rule files | 64 files of 256 KiB each, and 16 named by one family |
 | starts one check admits | 1024: one for each bundle, and one for each other bundle that a scenario starts a machine on |
 | captures that sets list beside their primary | 1024, each a start more |
@@ -3897,8 +3898,8 @@ It differs from the block of a hardware file in this:
 ## Plants: `plants/*.yaml`
 
 `kind: Plant`. What carries power, cools and caps: feeds and PDUs, loops of coolant, the air handlers of halls, programs that
-cap, jobs and probes, with the kinds that give their numbers. It is read by programs that simulate a site; `roost check` does not
-read it yet. It does not say which racks and devices are there. The [guide](../guides/plants.md) builds one in steps.
+cap, jobs and probes, with the kinds that give their numbers, and which racks and devices stand there. It is read by programs
+that simulate a site, as a file or [resolved](#a-plant-resolved). The [guide](../guides/plants.md) builds one in steps.
 
 Units are those of [the physics of racks and halls](#the-physics-of-racks-and-halls): m3/min of air, l/min of coolant and water,
 C, K, W, W/K, J/K, V, Pa, kPa, l, mm and s. Every number is finite, and an amount is at most 1e9, a flow of air 6e7.
@@ -3913,7 +3914,9 @@ C, K, W, W/K, J/K, V, Pa, kPa, l, mm and s. Every number is finite, and an amoun
   notes each block whose `from` is `invented`.
 - A feed is named by its name, and `""` or no key is the mains. A PDU makes feeds of its own: an outlet is `a1/5`, numbered from 1
   bank by bank, and a bank `a1/bank1`. One outlet has one thing on it. The cord of a pump or a chiller may name the PDU, which
-  gives it an outlet that is free; every other user of an outlet names it.
+  gives it an outlet that is free; every other user of an outlet names it. The outlets that are named are taken first. Each
+  cord that names only the PDU then gets the lowest free outlet of the bank that has the most free ones, the first such bank on
+  a tie, so that the banks fill by turns; without banks it is the lowest free outlet of all.
 
 <!-- keys plantfile.plantForm -->
 
@@ -3927,6 +3930,7 @@ C, K, W, W/K, J/K, V, Pa, kPa, l, mm and s. Every number is finite, and an amoun
 | `capping` | by name, the programs that hold devices under a limit |
 | `jobs` | by name, the jobs whose load goes up and down |
 | `probes` | by name, what reads a temperature somewhere |
+| `stands` | which racks and devices are there, [below](#what-stands-there); a program that says so itself replaces it whole |
 
 ### Kinds of a plant
 
@@ -4152,7 +4156,7 @@ One of `unit`, `common` and `pump.falls` has to hold back the flow. `unit` and `
 | `limit` | W, above 0; by default the rating of the breaker of that feed, and required where there is none |
 | `of` | the racks and devices that it caps, as `r1` or `r1/n1`; required without `feed` |
 | `floor` | W below which no device is capped, below `most` |
-| `most` | W that a device draws at most, for one whose draw is told from outside |
+| `most` | W that a device draws at most; required where one that it caps is told from outside |
 
 <!-- keys plantfile.jobForm -->
 
@@ -4160,7 +4164,7 @@ One of `unit`, `common` and `pump.falls` has to hold back the flow. `unit` and `
 |---|---|
 | `from` | required |
 | `of` | the devices that it runs on, or parts of them, as `r1/n1/gpu1`; required |
-| `high` | the load while high; required, above 0 |
+| `high` | the load while high; required, above 0, and at most 1 on a part whose load is a share |
 | `low` | the load while low, 0 or more and below `high`; required |
 | `period` | s from one high to the next, 0.001 to 86400; required |
 | `share` | the part of the period that is high, 0.01 to 0.99, by default 0.5 |
@@ -4183,10 +4187,85 @@ One of `unit`, `common` and `pump.falls` has to hold back the flow. `unit` and `
 
 A probe is at exactly one of `rack`, `hall`, `aisle`, `airHandler` and `loop`.
 
+### What stands there
+
+The halls and their racks say what can stand in each slot. `stands` says which racks are there, by what name, which slots are
+filled and what feeds and cools them. A plant without it is checked as far as it goes, and runs only where a program says what
+stands.
+
+<!-- keys plantfile.standsForm -->
+
+| Key | Holds |
+|---|---|
+| `racks` | by name, the racks that are there |
+| `devices` | by name, what stands in no rack |
+| `loops` | by the name of a loop of the plant, what it is to what stands |
+
+<!-- keys plantfile.standRackForm -->
+
+| Key | Holds |
+|---|---|
+| `at` | `hall/row/number`, a stand of a hall of the plant, which says the file of the rack; required |
+| `feeds` | by cord, the feeds of all that stands in it: a thing of more cords takes them in turn, and none is the mains |
+| `doorFeed` | that of the fans of a cooled door, by default the first of `feeds`; only for a door with fans |
+| `slots` | by name, the slots that are filled; without the key all that the rack has |
+
+<!-- keys plantfile.standSlotForm -->
+
+| Key | Holds |
+|---|---|
+| `feeds` | in place of those of the rack, no more than it has cords or pumps in it, unless it is told from outside |
+| `load` | how busy it is until something says otherwise, 0 to 1, by default 1 |
+| `loads` | the watts of each part whose draw only a signal would tell, by the name of the part; required for those |
+
+<!-- keys plantfile.standDeviceForm -->
+
+| Key | Holds |
+|---|---|
+| `device` | a file of `devices/`; or `platform`, never both |
+| `platform` | a platform, for a machine in no rack |
+| `in` | the hall of the plant whose open room it stands in |
+| `air` | C that it breathes where it is in no hall, by default 22 |
+| `feeds` | by cord, no more than it has cords or pumps in it, unless it is told from outside |
+| `load` | as of a slot |
+| `loads` | as of a slot |
+
+<!-- keys plantfile.standLoopForm -->
+
+| Key | Holds |
+|---|---|
+| `from` | the units that its pumps are in, which hang on what feeds those, so that the loop states no `feeds`; by default the units that feed the manifolds it serves |
+| `serves` | what it cools: `rack/manifold`, `rack/door`, `rack/slot` or a device |
+
+A unit is what is in a filled slot, named `rack/slot`, or a device. A range in the name of a rack pairs with one in `at`, and the
+lists take each name of theirs. A unit with several circuits of coolant takes the one loop that serves it for all of them, or else
+as many loops as it has circuits, in the order of their names. A cooled door needs a loop, and each machine's platform needs
+`physics`.
+
+### A plant resolved
+
+`roost plant NAME --json` prints a plant with what stands in it as one JSON object, with the numbers of all that it names: halls
+with the racks that are there, the air of the open aisles beside those, the pods with their rows or racks, each file of a rack and each
+kind of device once, and each unit with its feeds and loops. Each cord on a PDU has its outlet by number. The names of keys are
+those above. Under `platforms` and `devices` the physics are in SI units, under the keys of a hardware file's `physics` where it
+has one: a stream's stages are `past`, and a part, mover or supply is named in its `name`. What the file does not have is said
+under a key of its own, as `filled`, `silent`, and the `body` of what stores heat. It is at most 16 MiB and 65536 units. A
+program that takes one from another is refused what it does not know, a member in another case or twice, and what no plant of a
+roost comes to. Each refusal names its place as a JSON pointer.
+
 A plant is refused for a name that is not there, a circle of feeds or loops, two things on one outlet or more cords than a PDU has
 outlets, a number left out where no other can stand for it or out of range, and a hall that the roost does not have or that says
-nothing of its air. What only an equation shows is for the program that has the equations to refuse. The names of racks, devices and
-parts are not looked up: the file does not say which are there.
+nothing of its air. Where something stands, it is also refused for a rack, device or part that is not there, a job on a thing
+twice, and a loop or a door that does not fit. So is what no program could run: two jobs on one unit, or one on a part of a
+unit that is told from outside or on a unit with no part; a program that caps no unit, or names one that does not hang on its
+`feed`; a rack between two contained aisles, one whose machines breathe from a side that holds hot air or from the side of its
+door, and one that shares by the mix where no floor supplies its cold aisle; a feed or PDU named `always_on` while something
+hangs on the mains, as that name may stand for them; and a feed or PDU that hangs on more than 64 others in all. What only an
+equation shows is for the program that has the equations to refuse.
+
+The `capacity` of a circuit holds for a machine alone: on a loop of a plant it is the loop's `coolant` that counts, with
+4.17e6 J/(m3 K) for `water` and 4.053e6 for `pg25`. [`roost check`](#roost-check) has a notice for a circuit that is more than
+1 % from that of its loop.
 
 [`plants/`](../../testing/roost/plants) of the test roost has three, with invented numbers.
 
@@ -4647,7 +4726,7 @@ directory by default. It reads nothing outside the layout, and nothing of `captu
 4. loads every platform tree for each of its bundles;
 5. reads every machine: its family and its platform tree must be there;
 6. reads every rack against the layouts of the platforms it names, and every hall against its racks;
-7. reads every device;
+7. reads every device, and every plant, which it resolves where the plant says what stands;
 8. reads every tool, and walks the sources it names, running nothing;
 9. lists the goldens, holding each to its limits;
 10. reads every scenario against the families, the machines, the tools and the goldens;
@@ -4692,8 +4771,8 @@ $ echo $?
 ### Digests
 
 The digest is the SHA-256, in hex, of the roost's tracked content: `roost.yaml`, and every file and link under
-`devices`, `families`, `goldens`, `halls`, `machines`, `platforms`, `racks`, `sanitizer`, `scenarios` and `tools`. Names that start with
-`.` are left out, as the layout skips them, but within a tool's source directory, whose build copies them. Each file counts by its
+`devices`, `families`, `goldens`, `halls`, `machines`, `plants`, `platforms`, `racks`, `sanitizer`, `scenarios` and `tools`.
+Names that start with `.` are left out, as the layout skips them, but within a tool's source directory, whose build copies them. Each file counts by its
 name below the roost and its bytes, and each link by its name and the name it holds, never what it reaches. So a change to
 a file that is not tracked content, and that a link among it leads to, changes no digest: `roost check` prints a notice of
 such a link. Names are taken as the bytes they are, in any encoding. They are taken in a fixed order: `roost.yaml`, then the kinds' directories

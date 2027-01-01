@@ -59,7 +59,22 @@ loops:
   facility: {kind: chilled, set: 12, feeds: [pumps, pumps]}
 ```
 
-A loop that cools cold plates has an `exchanger` instead, and names the loop that cools it with `loop`, or the facility's `water`.
+A loop that cools cold plates has an `exchanger` instead, and names the loop that cools it with `loop`, or the facility's `water`:
+
+```yaml
+kinds:
+  loops:
+    cdu:
+      from: invented
+      coolant: pg25
+      volume: 60
+      pumps: 2
+      pump: {head: 150, falls: 50, at: 60, watts: 400}
+      passes: 15
+      exchanger: {watts: 60000, difference: 15, flow: 60, water: 100}
+loops:
+  plates: {kind: cdu, loop: facility, set: 32, feeds: [pumps, pumps]}
+```
 
 ## What reads it
 
@@ -72,7 +87,22 @@ probes:
   under-floor: {hall: small, side: floor, feed: pdu, lag: 60}
 ```
 
-The racks `r1` to `r4` are not named anywhere else: which racks are there, under what names, is not said by a plant.
+## Who stands where
+
+The halls say what can stand. `stands` says what does, and on which feed:
+
+```yaml
+stands:
+  racks:
+    "r{1..2}": {at: "small/a/{1..2}", feeds: [pdu]}
+    "r{3..4}": {at: "small/b/{1..2}", feeds: [pdu]}
+    liquid: {at: small/c/1, feeds: [pdu]}
+  loops:
+    plates: {serves: [liquid/main]}
+```
+
+These are the racks that the probes name. A program that knows what stands, as one with a site of its own, gives its own list in
+its place. `roost plant chain` prints what this comes to, and `--json` all of it.
 
 ## More
 

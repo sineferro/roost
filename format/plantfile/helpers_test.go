@@ -19,3 +19,5 @@ func testRoost(t *testing.T) *roostdir.Roost {
 	}
 	return r
 }
+
+func roostdirOpen() (*roostdir.Roost, error) { return roostdir.Open("../../testing/roost") }

@@ -47,3 +47,11 @@ probes:
   "r{1..4}-front": {rack: "r{1..4}", side: front, unit: 18, feed: pdu, lag: 60}
   "r{1..4}-rear": {rack: "r{1..4}", side: rear, unit: 18, offset: [0, 50, 0], feed: pdu, lag: 60}
   under-floor: {hall: small, side: floor, feed: pdu, lag: 60}
+
+stands:
+  racks:
+    "r{1..2}": {at: "small/a/{1..2}", feeds: [pdu]}
+    "r{3..4}": {at: "small/b/{1..2}", feeds: [pdu]}
+    liquid: {at: small/c/1, feeds: [pdu]}
+  loops:
+    plates: {serves: [liquid/main]}

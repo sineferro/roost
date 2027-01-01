@@ -161,6 +161,13 @@ standard error and goes on without it.
 | `against` | flag |  | the name of a layout to compare the listings with, in place of writing one; with no flag but --roost, --platform, --computer and --guest |
 | `guest` | flag |  | the listings to compare are of a guest that is shown the layout |
 
+## `roost plant`
+
+| Setting | Given by | Default | Meaning |
+| ------- | -------- | ------- | ------- |
+| `roost` | flag, `ROOST_ROOST` | `.` | the roost; the working directory by default |
+| `json` | flag |  | print one JSON object |
+
 ## `roost record`
 
 | Setting | Given by | Default | Meaning |
