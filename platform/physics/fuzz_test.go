@@ -17,10 +17,12 @@ import (
 // FuzzBlock holds whatever a block says to a refusal at a place, or to a device whose places are there, none in two streams, with
 // shares that a stream has.
 func FuzzBlock(f *testing.F) {
-	for _, text := range []string{node, tray, small} {
+	for _, text := range []string{node, tray, small, silent} {
 		f.Add(text)
 	}
-	for text, changes := range map[string][]change{node: nodeRefusals, tray: trayRefusals} {
+	halved := strings.Replace(silent, "busy: 700, ", "", 1)
+	for text, changes := range map[string][]change{node: nodeRefusals, tray: trayRefusals, silent: silentRefusals,
+		halved: halfNamed} {
 		for _, c := range changes {
 			f.Add(strings.Replace(text, c.old, c.now, 1))
 		}
@@ -70,13 +72,47 @@ func FuzzBlock(f *testing.F) {
 					}
 				}
 			}
-			for _, s := range d.Supplies {
-				if s.Feed < 0 || s.Feed >= len(d.Feeds) {
-					t.Fatalf("a supply hangs on the feed %d of %d", s.Feed, len(d.Feeds))
-				}
-			}
+			heldSupplies(t, d)
 		}
 	})
+}
+
+// FuzzReadDevice holds whatever a file says to a refusal, or to a silent device with supplies on feeds that are there.
+func FuzzReadDevice(f *testing.F) {
+	f.Add(box)
+	for _, c := range deviceRefusals {
+		f.Add(strings.Replace(box, c.old, c.now, 1))
+	}
+	f.Fuzz(func(t *testing.T, text string) {
+		if len(text) > 4<<10 {
+			return
+		}
+		switch d, err := physics.ReadDevice([]byte(text), nil); {
+		case err != nil:
+			if d != nil || err.Error() == "" {
+				t.Fatalf("refused as %v, with %+v", err, d)
+			}
+		case !d.Silent || len(d.Feeds) == 0:
+			t.Fatalf("a device that is not silent, or draws from nothing: %+v", d)
+		default:
+			heldSupplies(t, d)
+		}
+	})
+}
+
+// heldSupplies holds the supplies of d to feeds that are there, and its movers to supplies that are.
+func heldSupplies(t *testing.T, d *physics.Device) {
+	t.Helper()
+	for _, s := range d.Supplies {
+		if s.Feed < 0 || s.Feed >= len(d.Feeds) {
+			t.Fatalf("a supply hangs on the feed %d of %d", s.Feed, len(d.Feeds))
+		}
+	}
+	for _, m := range d.Movers {
+		if m.In != "" && !slices.ContainsFunc(d.Supplies, func(s physics.Supply) bool { return s.Name == m.In }) {
+			t.Fatalf("a mover is in %q, which is no supply", m.In)
+		}
+	}
 }
 
 func streams(all []physics.Coolant) (out []physics.Stream) {

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/sineferro/roost/internal/fault"
@@ -14,19 +15,24 @@ import (
 
 // feeds finds what the supplies hang on, and shares out what they draw: as the file states it, else by their ratings.
 func (r *resolver) feeds() error {
+	hangs, err := r.hangs()
+	if err != nil {
+		return err
+	}
 	rated := map[string]float64{}
 	total := 0.0
-	for i := range r.d.Supplies {
-		s := &r.d.Supplies[i]
-		from := r.Feeds(s.Name)
-		if len(from) != 1 {
-			return refuse(r.bodies[s.Name].at, fmt.Sprintf("%s hangs on %d of the feeds of power, where it has to be 1", s.Name,
-				len(from)))
-		}
-		rated[from[0]] += s.Rated
+	for i, s := range r.d.Supplies {
+		rated[hangs[i]] += s.Rated
 		total += s.Rated
 	}
-	names := slices.Sorted(maps.Keys(rated))
+	names := slices.Collect(maps.Keys(rated))
+	// The cords of a device go by their numbers, and the sources of a machine by their names.
+	slices.SortFunc(names, func(a, b string) int {
+		if r.alone {
+			return cmp.Or(cmp.Compare(len(a), len(b)), strings.Compare(a, b))
+		}
+		return strings.Compare(a, b)
+	})
 	if len(names) == 0 {
 		name := ""
 		if len(r.Sources) == 1 {
@@ -35,7 +41,7 @@ func (r *resolver) feeds() error {
 		names, rated[name], total = []string{name}, 1, 1
 	}
 	for i := range r.d.Supplies {
-		r.d.Supplies[i].Feed = slices.Index(names, r.Feeds(r.d.Supplies[i].Name)[0])
+		r.d.Supplies[i].Feed = slices.Index(names, hangs[i])
 	}
 	stated := 0
 	for _, name := range slices.Sorted(maps.Keys(r.b.Feeds)) {
@@ -73,6 +79,33 @@ func (r *resolver) feeds() error {
 		return refuse("/feeds", "shares that are not 1 together")
 	}
 	return nil
+}
+
+// hangs are the feeds that the supplies hang on: those of the machine, or the cords of a device, which are 1 to their number.
+func (r *resolver) hangs() ([]string, error) {
+	out := make([]string, len(r.d.Supplies))
+	var cords []int
+	for i, s := range r.d.Supplies {
+		if r.alone {
+			cords = append(cords, r.cords[s.Name])
+			out[i] = strconv.Itoa(r.cords[s.Name])
+			continue
+		}
+		from := r.Feeds(s.Name)
+		if len(from) != 1 {
+			return nil, refuse(r.bodies[s.Name].at, fmt.Sprintf("%s hangs on %d of the feeds of power, where it has to be 1",
+				s.Name, len(from)))
+		}
+		out[i] = from[0]
+	}
+	slices.Sort(cords)
+	for i, cord := range slices.Compact(cords) {
+		if cord != i+1 {
+			name := r.d.Supplies[slices.Index(out, strconv.Itoa(cord))].Name
+			return nil, refuse(r.bodies[name].at+"/cord", "a cord above one that no supply is on")
+		}
+	}
+	return out, nil
 }
 
 // held holds the streams to those of the layout, where it says what a fluid passes. A part that a coolant passes may be in the
@@ -158,8 +191,10 @@ func (r *resolver) invented() {
 			others = true
 		}
 	}
-	for key, f := range r.b.Air.Streams {
-		see("air/streams/"+key, f.From)
+	if r.b.Air != nil {
+		for key, f := range r.b.Air.Streams {
+			see("air/streams/"+key, f.From)
+		}
 	}
 	for key, f := range r.b.Coolant {
 		see("coolant/"+key, f.Stream.From)

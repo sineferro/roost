@@ -40,10 +40,10 @@ const (
 const slack = 0.01
 
 // FromWords are the words for where the numbers of a file come from, from the best to the least.
-var FromWords = []string{"measured", "data-sheet", "published", "read-off-a-figure", "invented"}
+var FromWords = []string{"measured", "data-sheet", "published", "fitted", "read-off-a-figure", "invented"}
 
 // NoFrom is why another word is refused.
-const NoFrom = "none of measured, data-sheet, published, read-off-a-figure and invented"
+const NoFrom = "none of measured, data-sheet, published, fitted, read-off-a-figure and invented"
 
 // Box is a space along the axes of what it is in: its lower left front corner, and its width, height and depth.
 type Box struct {

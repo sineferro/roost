@@ -107,6 +107,12 @@ func TestDigest(t *testing.T) {
 			{"a tool's dotfile edited", put("tools/t/.env", "edited"), true},
 			{"a golden edited", put("goldens/g", "goldem"), true},
 			{"a file added", put("scenarios/t.yaml", ""), true},
+			{"a device added", func(dir string) error {
+				if err := os.Mkdir(filepath.Join(dir, "devices"), 0o755); err != nil {
+					return err
+				}
+				return put("devices/d.yaml", "x")(dir)
+			}, true},
 			{"a file removed", func(dir string) error { return os.Remove(filepath.Join(dir, "goldens/g")) }, true},
 			{"a file renamed", mv("machines/m.yaml", "machines/n.yaml"), true},
 			{"a file moved to another kind", mv("goldens/g", "machines/g"), true},

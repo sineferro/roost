@@ -39,6 +39,9 @@ How much air and heat there is, a layout does not say. That is `physics` in `har
 its stages from the layout, and needs only its numbers. The platforms `gpu-node` and `liquid-tray` of the test roost have both, one cooled by
 air and one with cold plates, all of it invented. [The reference](../reference/roost.md#physics) has the keys and their units.
 
+A thing that has physics and is no emulated machine, which has no platform tree, has a file of its own in
+[`devices/`](../reference/roost.md#devices-devicesyaml): the same numbers, and no signal.
+
 ## A rack
 
 ```yaml

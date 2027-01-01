@@ -23,7 +23,8 @@ var (
 		"../scenariofile/testdata/roost-schema.txt", "../seriesfile/testdata/roost-schema.txt",
 		"../toolfile/testdata/roost-schema.txt",
 		"../layoutfile/testdata/roost-schema.txt",
-		"../../platform/testdata/roost-schema.txt", "../../platform/profile/testdata/roost-schema.txt"}
+		"../../platform/testdata/roost-schema.txt", "../../platform/profile/testdata/roost-schema.txt",
+		"../../platform/physics/testdata/roost-schema.txt"}
 	schemaPages = []string{"../../docs/reference/roost.md", "../../docs/reference/capabilities.md"}
 )
 

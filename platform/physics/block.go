@@ -2,7 +2,13 @@
 
 package physics
 
-import "github.com/sineferro/roost/format/layoutfile"
+import (
+	"maps"
+	"slices"
+
+	"github.com/sineferro/roost/format/layoutfile"
+	"github.com/sineferro/roost/internal/fault"
+)
 
 // Block is the block as a hardware file says it. A key of a mapping of parts, movers or supplies may have a range. A number left
 // out is nil, which is not to say 0.
@@ -19,14 +25,16 @@ type Block struct {
 }
 
 type airForm struct {
-	Inlet    string                `yaml:"inlet"`
-	Sensor   string                `yaml:"sensor,omitempty"`
-	Flow     string                `yaml:"flow,omitempty"`
-	Line     *float64              `yaml:"line,omitempty"`
-	Stops    *float64              `yaml:"stops,omitempty"`
-	Intake   *intakeForm           `yaml:"intake,omitempty"`
-	Misreads *float64              `yaml:"misreads,omitempty"`
-	Streams  map[string]streamForm `yaml:"streams,omitempty"`
+	Inlet    string      `yaml:"inlet"`
+	Sensor   string      `yaml:"sensor,omitempty"`
+	Flow     string      `yaml:"flow,omitempty"`
+	Line     *float64    `yaml:"line,omitempty"`
+	Stops    *float64    `yaml:"stops,omitempty"`
+	Intake   *intakeForm `yaml:"intake,omitempty"`
+	Misreads *float64    `yaml:"misreads,omitempty"`
+	// InletLimit is of a device alone, or of a machine that names no signal: any other hardware file has its limits in limits.
+	InletLimit *float64              `yaml:"inletLimit,omitempty"`
+	Streams    map[string]streamForm `yaml:"streams,omitempty"`
 }
 
 type intakeForm struct {
@@ -78,6 +86,7 @@ type partForm struct {
 	Cap           string            `yaml:"cap,omitempty"`
 	Job           string            `yaml:"job,omitempty"`
 	Foul          string            `yaml:"foul,omitempty"`
+	Limit         *float64          `yaml:"limit,omitempty"` // as InletLimit
 	While         string            `yaml:"while,omitempty"`
 	Body          bodyForm          `yaml:",inline"`
 	Tells         map[string]string `yaml:"tells,omitempty"`
@@ -90,6 +99,7 @@ type moverForm struct {
 	Rotation *float64          `yaml:"rotation,omitempty"`
 	Speed    string            `yaml:"speed,omitempty"`
 	While    string            `yaml:"while,omitempty"`
+	In       string            `yaml:"in,omitempty"`
 	Tells    map[string]string `yaml:"tells,omitempty"`
 }
 
@@ -98,6 +108,12 @@ type supplyForm struct {
 	Rated      *float64          `yaml:"rated"`
 	Loss       []float64         `yaml:"loss,omitempty"`
 	Efficiency [][]float64       `yaml:"efficiency,omitempty"`
+	Cord       *int              `yaml:"cord,omitempty"` // of a device alone
+	Limits     [][]float64       `yaml:"limits,omitempty"`
+	Retries    *int32            `yaml:"retries,omitempty"`
+	RetryAfter *float64          `yaml:"retryAfter,omitempty"`
+	Forgets    *float64          `yaml:"forgets,omitempty"`
+	HoldUp     *float64          `yaml:"holdUp,omitempty"`
 	Body       bodyForm          `yaml:",inline"`
 	Tells      map[string]string `yaml:"tells,omitempty"`
 }
@@ -105,4 +121,56 @@ type supplyForm struct {
 type feedForm struct {
 	Share *float64          `yaml:"share,omitempty"`
 	Tells map[string]string `yaml:"tells,omitempty"`
+}
+
+// signal is the place of the first signal that the block names, "" for one that names none.
+func (b *Block) signal() string {
+	at := ""
+	found := func(place, signal string) {
+		if at == "" && signal != "" {
+			at = place
+		}
+	}
+	told := func(place string, tells map[string]string) {
+		for _, word := range slices.Sorted(maps.Keys(tells)) {
+			found(place+"/tells/"+fault.Key(word), tells[word])
+		}
+	}
+	told("", b.Tells)
+	if a := b.Air; a != nil {
+		found("/air/inlet", a.Inlet)
+		found("/air/sensor", a.Sensor)
+		found("/air/flow", a.Flow)
+		for _, name := range slices.Sorted(maps.Keys(a.Streams)) {
+			told("/air/streams/"+fault.Key(name), a.Streams[name].Tells)
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(b.Coolant)) {
+		c, place := b.Coolant[name], "/coolant/"+fault.Key(name)
+		found(place+"/inlet", c.Inlet)
+		found(place+"/flow", c.Flow)
+		found(place+"/open", c.Open)
+		told(place, c.Stream.Tells)
+	}
+	for _, name := range slices.Sorted(maps.Keys(b.Parts)) {
+		p, place := b.Parts[name], "/parts/"+fault.Key(name)
+		found(place+"/load", p.Load)
+		found(place+"/draw", p.Draw)
+		found(place+"/cap", p.Cap)
+		found(place+"/job", p.Job)
+		found(place+"/foul", p.Foul)
+		told(place, p.Tells)
+	}
+	for _, name := range slices.Sorted(maps.Keys(b.Movers)) {
+		m, place := b.Movers[name], "/movers/"+fault.Key(name)
+		found(place+"/speed", m.Speed)
+		told(place, m.Tells)
+	}
+	for _, name := range slices.Sorted(maps.Keys(b.Supplies)) {
+		told("/supplies/"+fault.Key(name), b.Supplies[name].Tells)
+	}
+	for _, name := range slices.Sorted(maps.Keys(b.Feeds)) {
+		told("/feeds/"+fault.Key(name), b.Feeds[name].Tells)
+	}
+	return at
 }

@@ -28,6 +28,11 @@ const (
 	litresPerMinute  = 1.0 / 60_000
 	leakageRunsAway  = 0.5 // of the heat that warms a part
 	maxLoss, maxLoad = 1e3, 10
+	// Of a supply: the times for always, the seconds that a mean of its load is over, those that it is off at least, and those
+	// that it may go on without its feed.
+	always                          = -1
+	leastMean, mostMean, leastRetry = 0.01, 86400, 0.1
+	mostHoldUp                      = 60
 )
 
 func refuse(at, why string) error { return &fault.Error{Kind: ErrInvalid, At: at, Why: why} }
@@ -35,9 +40,16 @@ func refuse(at, why string) error { return &fault.Error{Kind: ErrInvalid, At: at
 func unknown(at, why string) error { return &fault.Error{Kind: ErrReference, At: at, Why: why} }
 
 // Resolve returns what b comes to on the machine m. An error is a *fault.Error with the place below the block.
-func (b *Block) Resolve(m Machine) (*Device, error) {
-	r := &resolver{Machine: m, b: b, d: &Device{From: b.From, After: b.After}, left: maxNames,
-		bodies: map[string]*body{}, movers: map[string]mover{}, stands: map[string]standing{}, told: map[string]bool{}}
+func (b *Block) Resolve(m Machine) (*Device, error) { return b.resolve(m, false) }
+
+// resolve is Resolve, and with alone that of a device, which is held to nothing but itself.
+func (b *Block) resolve(m Machine, alone bool) (*Device, error) {
+	r := &resolver{Machine: m, b: b, alone: alone, d: &Device{From: b.From, After: b.After, Silent: b.signal() == ""},
+		left: maxNames, bodies: map[string]*body{}, movers: map[string]mover{}, stands: map[string]standing{},
+		told: map[string]bool{}, cords: map[string]int{}}
+	if alone && !r.d.Silent {
+		return nil, refuse(b.signal(), "a signal, which a device has none of")
+	}
 	for _, step := range []func() error{r.head, r.parts, r.supplies, r.moved, r.coolant, r.air, r.loose, r.feeds, r.held} {
 		if err := step(); err != nil {
 			return nil, err
@@ -56,6 +68,8 @@ type resolver struct {
 	movers map[string]mover    // those that the block has
 	stands map[string]standing // where bodies and movers are in a stream
 	told   map[string]bool     // the signals that are told something
+	alone  bool                // a device, and not the block of a hardware file
+	cords  map[string]int      // of the supplies of a device
 }
 
 // body is what the block says of a part or a supply as something that stands in a stream.
@@ -114,6 +128,7 @@ func (r *resolver) names(at, text string) ([]string, error) {
 type entry[T any] struct {
 	name, at string
 	form     T
+	nth, of  int // which of the names of its key it is, and how many those are
 }
 
 // entries are those of the mapping m under key, by name. Nothing may be a part, a mover and a supply at once.
@@ -125,11 +140,15 @@ func entries[T any](r *resolver, key string, m map[string]T) ([]entry[T], error)
 		if err != nil {
 			return nil, err
 		}
-		for _, name := range names {
-			if !r.Part(name) {
+		for i, name := range names {
+			switch {
+			case r.Part(name):
+			case r.alone:
+				return nil, refuse(at, "not a name")
+			default:
 				return nil, unknown(at, "no component of the hardware")
 			}
-			out = append(out, entry[T]{name, at, m[text]})
+			out = append(out, entry[T]{name, at, m[text], i, len(names)})
 		}
 	}
 	slices.SortStableFunc(out, func(a, b entry[T]) int { return strings.Compare(a.name, b.name) })
@@ -256,6 +275,17 @@ func stated(keys ...keyed) string {
 	return ""
 }
 
+// limit is a temperature above which a run says so, which a hardware file states in its limits and a device beside the thing.
+func (r *resolver) limit(n *numbers, key string, v *float64) *float64 {
+	if v == nil {
+		return nil
+	}
+	if !r.alone && !r.d.Silent {
+		n.refuse(key, "a limit, which has its place in limits")
+	}
+	return new(n.must(key, v, -mostDegrees, mostDegrees))
+}
+
 func (r *resolver) region(at, id string) error {
 	if id != "" && !r.Region(id) {
 		return unknown(at+"/while", "a region that is the power of nothing the model holds")
@@ -297,7 +327,7 @@ func (r *resolver) part(p *Part, index int, e entry[partForm]) error {
 		switch {
 		case p.Busy < p.Idle:
 			n.refuse("busy", "below idle")
-		case (f.Busy != nil) != (f.Load != ""):
+		case !r.d.Silent && (f.Busy != nil) != (f.Load != ""):
 			n.refuse("load", "a load without busy, or busy without a load to reach it")
 		case (f.Ready != nil) != (f.Job != ""):
 			n.refuse("job", "a job without ready, or ready without a job that says when")
@@ -314,6 +344,7 @@ func (r *resolver) part(p *Part, index int, e entry[partForm]) error {
 		n.refuse("leaksFrom", "with no leaks")
 	}
 	p.Body = n.body(&f.Body)
+	p.Limit = r.limit(n, "limit", f.Limit)
 	if f.Foul != "" && f.Body.Within == nil && f.Body.Passes == nil {
 		n.refuse("foul", "with neither within nor passes, which are what it makes worse")
 	}
@@ -353,6 +384,15 @@ func (r *resolver) supplies() error {
 		} else {
 			s.Efficiency = n.efficiency(f.Efficiency)
 		}
+		n.protection(s, f)
+		switch {
+		case !r.alone && f.Cord != nil:
+			n.refuse("cord", "a cord, which power.graph says")
+		case f.Cord != nil:
+			r.cords[e.name] = int(n.must("cord", new(float64(*f.Cord)), 1, float64(len(all))))
+		default:
+			r.cords[e.name] = 1
+		}
 		s.Source = n.Source
 		r.bodies[e.name] = &body{at: e.at, index: i, supply: true, form: f.Body, Body: s.Body, Source: &s.Source}
 		s.Tells, err = r.tells(e.at, e.name, f.Tells, SupplyWords)
@@ -369,6 +409,7 @@ func (r *resolver) moved() error {
 		return err
 	}
 	r.d.Movers = make([]Mover, len(all))
+	supplies := map[string][]string{} // by the place of a key, those that its in stands for
 	for i, e := range all {
 		m, f, n := &r.d.Movers[i], &e.form, r.numbersOf(e.at, e.form.From)
 		*m = Mover{Name: e.name, Still: n.may("still", f.Still, 0, 0, most), Turning: n.must("turning", f.Turning, 0, most),
@@ -379,6 +420,14 @@ func (r *resolver) moved() error {
 		}
 		m.Source = n.Source
 		r.movers[e.name] = mover{e.at, i}
+		if f.In != "" {
+			if supplies[e.at] == nil {
+				if supplies[e.at], err = r.in(e.at+"/in", f.In, e.of); err != nil {
+					return err
+				}
+			}
+			m.In = supplies[e.at][e.nth%len(supplies[e.at])]
+		}
 		var bad error
 		m.Speed, bad = r.signal(e.at+"/speed", e.name, f.Speed, "")
 		r.partOfOne(e.at+"/speed", m.Speed)
@@ -388,4 +437,21 @@ func (r *resolver) moved() error {
 		}
 	}
 	return nil
+}
+
+// in are the supplies that text names for a key of so many movers: one for all of them, or a range with one for each.
+func (r *resolver) in(at, text string, movers int) ([]string, error) {
+	names, err := r.names(at, text)
+	if err != nil {
+		return nil, err
+	}
+	if numbered.Ranged(text) && len(names) != movers {
+		return nil, refuse(at, "a range of another count than that of the key")
+	}
+	for _, name := range names {
+		if b := r.bodies[name]; b == nil || !b.supply {
+			return nil, unknown(at, "names no supply of the block")
+		}
+	}
+	return names, nil
 }

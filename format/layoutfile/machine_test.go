@@ -195,7 +195,7 @@ var machineChanges = []change{
 	{"fans in liquid", "air:", "liquid: {a: {fans: [fan1], past: [gpu1]}}\nair:", "has an unknown field"},
 	{"a part in two branches", "air:", "liquid: {a: {past: [gpu1]}, b: {past: [gpu2, gpu1]}}\nair:",
 		"/liquid/b/past/1: gpu1 is passed already"},
-	{"no from", "from: invented\n", "", "/from: none of measured, data-sheet, published, read-off-a-figure and invented"},
+	{"no from", "from: invented\n", "", "/from: none of measured, data-sheet, published, fitted, read-off-a-figure and invented"},
 	{"a long after", "size: [440", "after: \"" + strings.Repeat("x", 1025) + "\"\nsize: [440", "/after: over 1024 bytes"},
 	{"no size", "size: [440, 352, 850]\n", "", "/size: not a list of 3 numbers"},
 	{"two ranges in a name", `"fan{1..5}"`, `"fan{1..5}{1..2}"`, "/parts/fan{1..5}{1..2}: does not hold one range in braces"},

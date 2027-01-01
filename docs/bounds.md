@@ -249,6 +249,10 @@ sequence and 8 levels deep. The ranges in one stand for at most 4096 names in al
 (`layoutfile.maxNames`), as each thing is compared with all others beside it. A roost has at most 256 racks and 64 halls
 (`roostdir.maxRacks`, `roostdir.maxHalls`).
 
+A device's file is at most 64 KiB (`physics.MaxDeviceBytes`), 8 Ki YAML nodes, 1 Ki entries in one mapping or sequence and 8
+levels deep, and its ranges stand for at most 4096 names, as those of `physics` below. A roost has at most 256 devices
+(`roostdir.maxDevices`).
+
 The ranges and lists of a hardware file's `physics` stand for at most 4096 names in all (`physics.maxNames`), as the places of a stream
 are compared with all of its fans.
 

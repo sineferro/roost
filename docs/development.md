@@ -183,8 +183,9 @@ by line, and run the test again without `-update`: a file that changes twice is 
 | What | Command |
 |---|---|
 | Commands, settings and exit codes in `docs/reference/` | `go test ./cmd/roost -run '^TestReferences$' -update` |
+| What the physics of the test roost comes to | `go test -tags testhooks ./format/roostdir -run '^TestPhysicsStandsStill$' -update` |
 | The capability reference | `go test ./platform -run '^TestCapabilityReference$' -update` |
-| The schemas of a roost's files | `go test -tags testhooks ./format/{layoutfile,machinefile,roostdir,scenariofile,seriesfile,toolfile} ./platform ./platform/profile -run '^TestRoostSchema$' -update` |
+| The schemas of a roost's files | `go test -tags testhooks ./format/{layoutfile,machinefile,roostdir,scenariofile,seriesfile,toolfile} ./platform ./platform/profile ./platform/physics -run '^TestRoostSchema$' -update` |
 
 Five more pages are written by hand and held to the code by a test:
 

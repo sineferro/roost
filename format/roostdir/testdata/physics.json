@@ -1,0 +1,1497 @@
+{
+  "gpu-node": {
+    "air": {
+      "face": {
+        "intake": {
+          "full": 0.7,
+          "line": 0.6,
+          "stops": 175
+        },
+        "total": {
+          "full": 0.7,
+          "line": 0.6,
+          "stops": 175
+        }
+      },
+      "filled": [
+        "intake",
+        "line",
+        "misreads"
+      ],
+      "flow": "chassis.airflow",
+      "from": "invented",
+      "inlet": "chassis.inlet",
+      "line": 0.6,
+      "streams": [
+        {
+          "chassis": 0.4,
+          "exponent": 0.33,
+          "filled": [
+            "exponent",
+            "mixes"
+          ],
+          "from": "invented",
+          "full": 0.2,
+          "hole": 0.5,
+          "name": "lower",
+          "past": [
+            {
+              "movers": [
+                6,
+                7,
+                8,
+                9,
+                1
+              ]
+            },
+            {
+              "parts": [
+                {
+                  "behind": [
+                    6,
+                    7
+                  ],
+                  "index": 1,
+                  "share": 0.5
+                },
+                {
+                  "behind": [
+                    9,
+                    1
+                  ],
+                  "index": 2,
+                  "share": 0.5
+                }
+              ]
+            },
+            {
+              "parts": [
+                {
+                  "behind": [
+                    6
+                  ],
+                  "index": 11,
+                  "share": 0.1111111111111111
+                },
+                {
+                  "behind": [
+                    6,
+                    7
+                  ],
+                  "index": 12,
+                  "share": 0.1111111111111111
+                },
+                {
+                  "behind": [
+                    7
+                  ],
+                  "index": 13,
+                  "share": 0.1111111111111111
+                },
+                {
+                  "behind": [
+                    7,
+                    8
+                  ],
+                  "index": 14,
+                  "share": 0.1111111111111111
+                },
+                {
+                  "behind": [
+                    8
+                  ],
+                  "index": 15,
+                  "share": 0.1111111111111111
+                },
+                {
+                  "behind": [
+                    8,
+                    9
+                  ],
+                  "index": 16,
+                  "share": 0.1111111111111111
+                },
+                {
+                  "behind": [
+                    9
+                  ],
+                  "index": 17,
+                  "share": 0.1111111111111111
+                },
+                {
+                  "behind": [
+                    9,
+                    1
+                  ],
+                  "index": 18,
+                  "share": 0.1111111111111111
+                },
+                {
+                  "behind": [
+                    1
+                  ],
+                  "share": 0.1111111111111111
+                }
+              ]
+            }
+          ],
+          "walls": 0.7
+        },
+        {
+          "chassis": 0.4,
+          "exponent": 0.33,
+          "filled": [
+            "exponent",
+            "mixes"
+          ],
+          "from": "invented",
+          "full": 0.5,
+          "hole": 0.5,
+          "name": "upper",
+          "past": [
+            {
+              "movers": [
+                0,
+                2,
+                3,
+                4,
+                5
+              ]
+            },
+            {
+              "parts": [
+                {
+                  "behind": [
+                    0,
+                    2
+                  ],
+                  "index": 3,
+                  "share": 0.25
+                },
+                {
+                  "behind": [
+                    2,
+                    3
+                  ],
+                  "index": 4,
+                  "share": 0.25
+                },
+                {
+                  "behind": [
+                    3,
+                    4
+                  ],
+                  "index": 5,
+                  "share": 0.25
+                },
+                {
+                  "behind": [
+                    4,
+                    5
+                  ],
+                  "index": 6,
+                  "share": 0.25
+                }
+              ]
+            },
+            {
+              "parts": [
+                {
+                  "behind": [
+                    0,
+                    2
+                  ],
+                  "index": 7,
+                  "share": 0.25
+                },
+                {
+                  "behind": [
+                    2,
+                    3
+                  ],
+                  "index": 8,
+                  "share": 0.25
+                },
+                {
+                  "behind": [
+                    3,
+                    4
+                  ],
+                  "index": 9,
+                  "share": 0.25
+                },
+                {
+                  "behind": [
+                    4,
+                    5
+                  ],
+                  "index": 10,
+                  "share": 0.25
+                }
+              ]
+            },
+            {
+              "supplies": [
+                {
+                  "behind": [
+                    0
+                  ],
+                  "share": 0.16666666666666666
+                },
+                {
+                  "behind": [
+                    0,
+                    2
+                  ],
+                  "index": 1,
+                  "share": 0.16666666666666666
+                },
+                {
+                  "behind": [
+                    2,
+                    3
+                  ],
+                  "index": 2,
+                  "share": 0.16666666666666666
+                },
+                {
+                  "behind": [
+                    3,
+                    4
+                  ],
+                  "index": 3,
+                  "share": 0.16666666666666666
+                },
+                {
+                  "behind": [
+                    4,
+                    5
+                  ],
+                  "index": 4,
+                  "share": 0.16666666666666666
+                },
+                {
+                  "behind": [
+                    5
+                  ],
+                  "index": 5,
+                  "share": 0.16666666666666666
+                }
+              ]
+            }
+          ],
+          "walls": 0.7
+        }
+      ]
+    },
+    "feeds": [
+      {
+        "filled": [
+          "share"
+        ],
+        "from": "invented",
+        "name": "feed-a",
+        "share": 0.5
+      },
+      {
+        "filled": [
+          "share"
+        ],
+        "from": "invented",
+        "name": "feed-b",
+        "share": 0.5
+      }
+    ],
+    "from": "invented",
+    "movers": [
+      {
+        "filled": [
+          "still"
+        ],
+        "from": "invented",
+        "name": "fan1",
+        "rotation": 12000,
+        "speed": "chassis.fans",
+        "tells": {
+          "power": "fan1.power",
+          "rotation": "fan1.speed"
+        },
+        "turning": 150
+      },
+      {
+        "filled": [
+          "still"
+        ],
+        "from": "invented",
+        "name": "fan10",
+        "speed": "chassis.fans",
+        "turning": 150
+      },
+      {
+        "filled": [
+          "still"
+        ],
+        "from": "invented",
+        "name": "fan2",
+        "speed": "chassis.fans",
+        "turning": 150
+      },
+      {
+        "filled": [
+          "still"
+        ],
+        "from": "invented",
+        "name": "fan3",
+        "speed": "chassis.fans",
+        "turning": 150
+      },
+      {
+        "filled": [
+          "still"
+        ],
+        "from": "invented",
+        "name": "fan4",
+        "speed": "chassis.fans",
+        "turning": 150
+      },
+      {
+        "filled": [
+          "still"
+        ],
+        "from": "invented",
+        "name": "fan5",
+        "speed": "chassis.fans",
+        "turning": 150
+      },
+      {
+        "filled": [
+          "still"
+        ],
+        "from": "invented",
+        "name": "fan6",
+        "speed": "chassis.fans",
+        "turning": 150
+      },
+      {
+        "filled": [
+          "still"
+        ],
+        "from": "invented",
+        "name": "fan7",
+        "speed": "chassis.fans",
+        "turning": 150
+      },
+      {
+        "filled": [
+          "still"
+        ],
+        "from": "invented",
+        "name": "fan8",
+        "speed": "chassis.fans",
+        "turning": 150
+      },
+      {
+        "filled": [
+          "still"
+        ],
+        "from": "invented",
+        "name": "fan9",
+        "speed": "chassis.fans",
+        "turning": 150
+      }
+    ],
+    "notices": [
+      ": every number is invented"
+    ],
+    "parts": [
+      {
+        "body": {
+          "passes": 7,
+          "stores": 200,
+          "toAir": 0.2
+        },
+        "busy": 10,
+        "clockExponent": 2,
+        "filled": [
+          "busy",
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share",
+          "within"
+        ],
+        "from": "invented",
+        "idle": 10,
+        "name": "bmc"
+      },
+      {
+        "body": {
+          "passes": 25,
+          "stores": 600,
+          "toAir": 0.5,
+          "within": 0.03
+        },
+        "busy": 150,
+        "clockExponent": 2,
+        "filled": [
+          "busy",
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share"
+        ],
+        "from": "invented",
+        "idle": 150,
+        "name": "cpu1",
+        "while": "host.power"
+      },
+      {
+        "body": {
+          "passes": 25,
+          "stores": 600,
+          "toAir": 0.5,
+          "within": 0.03
+        },
+        "busy": 150,
+        "clockExponent": 2,
+        "filled": [
+          "busy",
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share"
+        ],
+        "from": "invented",
+        "idle": 150,
+        "name": "cpu2",
+        "while": "host.power"
+      },
+      {
+        "body": {
+          "passes": 40,
+          "stores": 900,
+          "toAir": 0.5,
+          "within": 0.02
+        },
+        "busy": 700,
+        "cap": "gpu1.cap",
+        "clockExponent": 2,
+        "filled": [
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share"
+        ],
+        "foul": "gpu1.foul",
+        "from": "invented",
+        "idle": 70,
+        "load": "gpu1.load",
+        "name": "gpu1",
+        "tells": {
+          "power": "gpu1.power",
+          "temperature": "gpu1.temp0"
+        },
+        "while": "host.power"
+      },
+      {
+        "body": {
+          "passes": 40,
+          "stores": 900,
+          "toAir": 0.5,
+          "within": 0.02
+        },
+        "busy": 700,
+        "cap": "gpu2.cap",
+        "clockExponent": 2,
+        "filled": [
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share"
+        ],
+        "foul": "gpu2.foul",
+        "from": "invented",
+        "idle": 70,
+        "load": "gpu2.load",
+        "name": "gpu2",
+        "tells": {
+          "power": "gpu2.power",
+          "temperature": "gpu2.temp0"
+        },
+        "while": "host.power"
+      },
+      {
+        "body": {
+          "passes": 40,
+          "stores": 900,
+          "toAir": 0.5,
+          "within": 0.02
+        },
+        "busy": 700,
+        "cap": "gpu3.cap",
+        "clockExponent": 2,
+        "filled": [
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share"
+        ],
+        "foul": "gpu3.foul",
+        "from": "invented",
+        "idle": 70,
+        "load": "gpu3.load",
+        "name": "gpu3",
+        "tells": {
+          "power": "gpu3.power",
+          "temperature": "gpu3.temp0"
+        },
+        "while": "host.power"
+      },
+      {
+        "body": {
+          "passes": 40,
+          "stores": 900,
+          "toAir": 0.5,
+          "within": 0.02
+        },
+        "busy": 700,
+        "cap": "gpu4.cap",
+        "clockExponent": 2,
+        "filled": [
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share"
+        ],
+        "foul": "gpu4.foul",
+        "from": "invented",
+        "idle": 70,
+        "load": "gpu4.load",
+        "name": "gpu4",
+        "tells": {
+          "power": "gpu4.power",
+          "temperature": "gpu4.temp0"
+        },
+        "while": "host.power"
+      },
+      {
+        "body": {
+          "passes": 40,
+          "stores": 900,
+          "toAir": 0.5,
+          "within": 0.02
+        },
+        "busy": 700,
+        "cap": "gpu5.cap",
+        "clockExponent": 2,
+        "filled": [
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share"
+        ],
+        "foul": "gpu5.foul",
+        "from": "invented",
+        "idle": 70,
+        "load": "gpu5.load",
+        "name": "gpu5",
+        "tells": {
+          "power": "gpu5.power",
+          "temperature": "gpu5.temp0"
+        },
+        "while": "host.power"
+      },
+      {
+        "body": {
+          "passes": 40,
+          "stores": 900,
+          "toAir": 0.5,
+          "within": 0.02
+        },
+        "busy": 700,
+        "cap": "gpu6.cap",
+        "clockExponent": 2,
+        "filled": [
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share"
+        ],
+        "foul": "gpu6.foul",
+        "from": "invented",
+        "idle": 70,
+        "load": "gpu6.load",
+        "name": "gpu6",
+        "tells": {
+          "power": "gpu6.power",
+          "temperature": "gpu6.temp0"
+        },
+        "while": "host.power"
+      },
+      {
+        "body": {
+          "passes": 40,
+          "stores": 900,
+          "toAir": 0.5,
+          "within": 0.02
+        },
+        "busy": 700,
+        "cap": "gpu7.cap",
+        "clockExponent": 2,
+        "filled": [
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share"
+        ],
+        "foul": "gpu7.foul",
+        "from": "invented",
+        "idle": 70,
+        "load": "gpu7.load",
+        "name": "gpu7",
+        "tells": {
+          "power": "gpu7.power",
+          "temperature": "gpu7.temp0"
+        },
+        "while": "host.power"
+      },
+      {
+        "body": {
+          "passes": 40,
+          "stores": 900,
+          "toAir": 0.5,
+          "within": 0.02
+        },
+        "busy": 700,
+        "cap": "gpu8.cap",
+        "clockExponent": 2,
+        "filled": [
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share"
+        ],
+        "foul": "gpu8.foul",
+        "from": "invented",
+        "idle": 70,
+        "load": "gpu8.load",
+        "name": "gpu8",
+        "tells": {
+          "power": "gpu8.power",
+          "temperature": "gpu8.temp0"
+        },
+        "while": "host.power"
+      },
+      {
+        "body": {
+          "passes": 7,
+          "stores": 200,
+          "toAir": 0.2
+        },
+        "busy": 20,
+        "clockExponent": 2,
+        "filled": [
+          "busy",
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share",
+          "within"
+        ],
+        "from": "invented",
+        "idle": 20,
+        "name": "nic1",
+        "while": "host.power"
+      },
+      {
+        "body": {
+          "passes": 7,
+          "stores": 200,
+          "toAir": 0.2
+        },
+        "busy": 20,
+        "clockExponent": 2,
+        "filled": [
+          "busy",
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share",
+          "within"
+        ],
+        "from": "invented",
+        "idle": 20,
+        "name": "nic2",
+        "while": "host.power"
+      },
+      {
+        "body": {
+          "passes": 7,
+          "stores": 200,
+          "toAir": 0.2
+        },
+        "busy": 20,
+        "clockExponent": 2,
+        "filled": [
+          "busy",
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share",
+          "within"
+        ],
+        "from": "invented",
+        "idle": 20,
+        "name": "nic3",
+        "while": "host.power"
+      },
+      {
+        "body": {
+          "passes": 7,
+          "stores": 200,
+          "toAir": 0.2
+        },
+        "busy": 20,
+        "clockExponent": 2,
+        "filled": [
+          "busy",
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share",
+          "within"
+        ],
+        "from": "invented",
+        "idle": 20,
+        "name": "nic4",
+        "while": "host.power"
+      },
+      {
+        "body": {
+          "passes": 7,
+          "stores": 200,
+          "toAir": 0.2
+        },
+        "busy": 20,
+        "clockExponent": 2,
+        "filled": [
+          "busy",
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share",
+          "within"
+        ],
+        "from": "invented",
+        "idle": 20,
+        "name": "nic5",
+        "while": "host.power"
+      },
+      {
+        "body": {
+          "passes": 7,
+          "stores": 200,
+          "toAir": 0.2
+        },
+        "busy": 20,
+        "clockExponent": 2,
+        "filled": [
+          "busy",
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share",
+          "within"
+        ],
+        "from": "invented",
+        "idle": 20,
+        "name": "nic6",
+        "while": "host.power"
+      },
+      {
+        "body": {
+          "passes": 7,
+          "stores": 200,
+          "toAir": 0.2
+        },
+        "busy": 20,
+        "clockExponent": 2,
+        "filled": [
+          "busy",
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share",
+          "within"
+        ],
+        "from": "invented",
+        "idle": 20,
+        "name": "nic7",
+        "while": "host.power"
+      },
+      {
+        "body": {
+          "passes": 7,
+          "stores": 200,
+          "toAir": 0.2
+        },
+        "busy": 20,
+        "clockExponent": 2,
+        "filled": [
+          "busy",
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share",
+          "within"
+        ],
+        "from": "invented",
+        "idle": 20,
+        "name": "nic8",
+        "while": "host.power"
+      }
+    ],
+    "supplies": [
+      {
+        "body": {
+          "passes": 50,
+          "stores": 2000,
+          "toAir": 0.5
+        },
+        "efficiency": [
+          {
+            "efficiency": 0.9,
+            "load": 0.1
+          },
+          {
+            "efficiency": 0.94,
+            "load": 0.2
+          },
+          {
+            "efficiency": 0.96,
+            "load": 0.5
+          },
+          {
+            "efficiency": 0.94,
+            "load": 1
+          }
+        ],
+        "filled": [
+          "share",
+          "within"
+        ],
+        "from": "invented",
+        "loss": [
+          0,
+          0,
+          0
+        ],
+        "name": "psu1",
+        "rated": 2700,
+        "tells": {
+          "load": "psu1.load"
+        }
+      },
+      {
+        "body": {
+          "passes": 50,
+          "stores": 2000,
+          "toAir": 0.5
+        },
+        "efficiency": [
+          {
+            "efficiency": 0.9,
+            "load": 0.1
+          },
+          {
+            "efficiency": 0.94,
+            "load": 0.2
+          },
+          {
+            "efficiency": 0.96,
+            "load": 0.5
+          },
+          {
+            "efficiency": 0.94,
+            "load": 1
+          }
+        ],
+        "filled": [
+          "share",
+          "within"
+        ],
+        "from": "invented",
+        "loss": [
+          0,
+          0,
+          0
+        ],
+        "name": "psu2",
+        "rated": 2700,
+        "tells": {
+          "load": "psu2.load"
+        }
+      },
+      {
+        "body": {
+          "passes": 50,
+          "stores": 2000,
+          "toAir": 0.5
+        },
+        "efficiency": [
+          {
+            "efficiency": 0.9,
+            "load": 0.1
+          },
+          {
+            "efficiency": 0.94,
+            "load": 0.2
+          },
+          {
+            "efficiency": 0.96,
+            "load": 0.5
+          },
+          {
+            "efficiency": 0.94,
+            "load": 1
+          }
+        ],
+        "filled": [
+          "share",
+          "within"
+        ],
+        "from": "invented",
+        "loss": [
+          0,
+          0,
+          0
+        ],
+        "name": "psu3",
+        "rated": 2700,
+        "tells": {
+          "load": "psu3.load"
+        }
+      },
+      {
+        "body": {
+          "passes": 50,
+          "stores": 2000,
+          "toAir": 0.5
+        },
+        "efficiency": [
+          {
+            "efficiency": 0.9,
+            "load": 0.1
+          },
+          {
+            "efficiency": 0.94,
+            "load": 0.2
+          },
+          {
+            "efficiency": 0.96,
+            "load": 0.5
+          },
+          {
+            "efficiency": 0.94,
+            "load": 1
+          }
+        ],
+        "feed": 1,
+        "filled": [
+          "share",
+          "within"
+        ],
+        "from": "invented",
+        "loss": [
+          0,
+          0,
+          0
+        ],
+        "name": "psu4",
+        "rated": 2700,
+        "tells": {
+          "load": "psu4.load"
+        }
+      },
+      {
+        "body": {
+          "passes": 50,
+          "stores": 2000,
+          "toAir": 0.5
+        },
+        "efficiency": [
+          {
+            "efficiency": 0.9,
+            "load": 0.1
+          },
+          {
+            "efficiency": 0.94,
+            "load": 0.2
+          },
+          {
+            "efficiency": 0.96,
+            "load": 0.5
+          },
+          {
+            "efficiency": 0.94,
+            "load": 1
+          }
+        ],
+        "feed": 1,
+        "filled": [
+          "share",
+          "within"
+        ],
+        "from": "invented",
+        "loss": [
+          0,
+          0,
+          0
+        ],
+        "name": "psu5",
+        "rated": 2700,
+        "tells": {
+          "load": "psu5.load"
+        }
+      },
+      {
+        "body": {
+          "passes": 50,
+          "stores": 2000,
+          "toAir": 0.5
+        },
+        "efficiency": [
+          {
+            "efficiency": 0.9,
+            "load": 0.1
+          },
+          {
+            "efficiency": 0.94,
+            "load": 0.2
+          },
+          {
+            "efficiency": 0.96,
+            "load": 0.5
+          },
+          {
+            "efficiency": 0.94,
+            "load": 1
+          }
+        ],
+        "feed": 1,
+        "filled": [
+          "share",
+          "within"
+        ],
+        "from": "invented",
+        "loss": [
+          0,
+          0,
+          0
+        ],
+        "name": "psu6",
+        "rated": 2700,
+        "tells": {
+          "load": "psu6.load"
+        }
+      }
+    ],
+    "tells": {
+      "draw": "chassis.draw",
+      "exhaust": "chassis.exhaust",
+      "shed": "chassis.shed",
+      "speed": "chassis.speed"
+    }
+  },
+  "liquid-tray": {
+    "air": {
+      "filled": [
+        "line"
+      ],
+      "from": "invented",
+      "inlet": "host.inlet",
+      "line": 0.6,
+      "streams": [
+        {
+          "exponent": 0.33,
+          "filled": [
+            "chassis",
+            "exponent",
+            "hole",
+            "mixes"
+          ],
+          "from": "invented",
+          "full": 0.05,
+          "name": "main",
+          "past": [
+            {
+              "movers": [
+                0,
+                1,
+                2,
+                3
+              ]
+            },
+            {
+              "parts": [
+                {
+                  "behind": [
+                    1
+                  ],
+                  "index": 6,
+                  "share": 0.5
+                },
+                {
+                  "behind": [
+                    3
+                  ],
+                  "index": 7,
+                  "share": 0.5
+                }
+              ]
+            }
+          ],
+          "walls": 0.7
+        }
+      ]
+    },
+    "coolant": [
+      {
+        "capacity": 4050000,
+        "filled": [
+          "chassis",
+          "exponent",
+          "hole",
+          "mixes",
+          "walls"
+        ],
+        "flow": "host.flow-left",
+        "from": "invented",
+        "full": 0.00005,
+        "inlet": "host.supply",
+        "name": "left",
+        "passes": 0.000016666666666666667,
+        "past": [
+          {
+            "parts": [
+              {
+                "share": 1
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "index": 2,
+                "share": 1
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "index": 4,
+                "share": 1
+              }
+            ]
+          }
+        ],
+        "tells": {
+          "heat": "host.heat-left",
+          "outlet": "host.return",
+          "passes": "host.passes-left"
+        }
+      },
+      {
+        "capacity": 4050000,
+        "filled": [
+          "chassis",
+          "exponent",
+          "hole",
+          "mixes",
+          "walls"
+        ],
+        "flow": "host.flow-right",
+        "from": "invented",
+        "full": 0.00005,
+        "inlet": "host.supply",
+        "name": "right",
+        "passes": 0.000016666666666666667,
+        "past": [
+          {
+            "parts": [
+              {
+                "index": 1,
+                "share": 1
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "index": 3,
+                "share": 1
+              }
+            ]
+          },
+          {
+            "parts": [
+              {
+                "index": 5,
+                "share": 1
+              }
+            ]
+          }
+        ],
+        "tells": {
+          "heat": "host.heat-right",
+          "passes": "host.passes-right"
+        }
+      }
+    ],
+    "feeds": [
+      {
+        "filled": [
+          "share"
+        ],
+        "from": "invented",
+        "name": "feed-a",
+        "share": 1
+      }
+    ],
+    "from": "invented",
+    "movers": [
+      {
+        "filled": [
+          "still"
+        ],
+        "from": "invented",
+        "name": "fan1",
+        "turning": 15,
+        "while": "host.power"
+      },
+      {
+        "filled": [
+          "still"
+        ],
+        "from": "invented",
+        "name": "fan2",
+        "turning": 15,
+        "while": "host.power"
+      },
+      {
+        "filled": [
+          "still"
+        ],
+        "from": "invented",
+        "name": "fan3",
+        "turning": 15,
+        "while": "host.power"
+      },
+      {
+        "filled": [
+          "still"
+        ],
+        "from": "invented",
+        "name": "fan4",
+        "turning": 15,
+        "while": "host.power"
+      }
+    ],
+    "notices": [
+      ": every number is invented"
+    ],
+    "parts": [
+      {
+        "body": {
+          "passes": 25,
+          "stores": 200,
+          "toAir": 0.7,
+          "within": 0.02
+        },
+        "busy": 150,
+        "clockExponent": 2,
+        "filled": [
+          "busy",
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share"
+        ],
+        "from": "invented",
+        "idle": 150,
+        "name": "cpu1",
+        "while": "host.power"
+      },
+      {
+        "body": {
+          "passes": 25,
+          "stores": 200,
+          "toAir": 0.7,
+          "within": 0.02
+        },
+        "busy": 150,
+        "clockExponent": 2,
+        "filled": [
+          "busy",
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share"
+        ],
+        "from": "invented",
+        "idle": 150,
+        "name": "cpu2",
+        "while": "host.power"
+      },
+      {
+        "body": {
+          "passes": 50,
+          "stores": 300,
+          "toAir": 0.7,
+          "within": 0.01
+        },
+        "busy": 700,
+        "clockExponent": 2,
+        "filled": [
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share"
+        ],
+        "foul": "gpu1.foul",
+        "from": "invented",
+        "idle": 70,
+        "load": "gpu1.load",
+        "name": "gpu1",
+        "tells": {
+          "temperature": "gpu1.temp0"
+        },
+        "while": "host.power"
+      },
+      {
+        "body": {
+          "passes": 50,
+          "stores": 300,
+          "toAir": 0.7,
+          "within": 0.01
+        },
+        "busy": 700,
+        "clockExponent": 2,
+        "filled": [
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share"
+        ],
+        "foul": "gpu2.foul",
+        "from": "invented",
+        "idle": 70,
+        "load": "gpu2.load",
+        "name": "gpu2",
+        "tells": {
+          "temperature": "gpu2.temp0"
+        },
+        "while": "host.power"
+      },
+      {
+        "body": {
+          "passes": 50,
+          "stores": 300,
+          "toAir": 0.7,
+          "within": 0.01
+        },
+        "busy": 700,
+        "clockExponent": 2,
+        "filled": [
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share"
+        ],
+        "foul": "gpu3.foul",
+        "from": "invented",
+        "idle": 70,
+        "load": "gpu3.load",
+        "name": "gpu3",
+        "tells": {
+          "temperature": "gpu3.temp0"
+        },
+        "while": "host.power"
+      },
+      {
+        "body": {
+          "passes": 50,
+          "stores": 300,
+          "toAir": 0.7,
+          "within": 0.01
+        },
+        "busy": 700,
+        "clockExponent": 2,
+        "filled": [
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share"
+        ],
+        "foul": "gpu4.foul",
+        "from": "invented",
+        "idle": 70,
+        "load": "gpu4.load",
+        "name": "gpu4",
+        "tells": {
+          "temperature": "gpu4.temp0"
+        },
+        "while": "host.power"
+      },
+      {
+        "body": {
+          "passes": 7,
+          "stores": 200,
+          "toAir": 0.2
+        },
+        "busy": 25,
+        "clockExponent": 2,
+        "filled": [
+          "busy",
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share",
+          "within"
+        ],
+        "from": "invented",
+        "idle": 25,
+        "name": "nic1",
+        "while": "host.power"
+      },
+      {
+        "body": {
+          "passes": 7,
+          "stores": 200,
+          "toAir": 0.2
+        },
+        "busy": 25,
+        "clockExponent": 2,
+        "filled": [
+          "busy",
+          "clockExponent",
+          "leaks",
+          "lowest",
+          "share",
+          "within"
+        ],
+        "from": "invented",
+        "idle": 25,
+        "name": "nic2",
+        "while": "host.power"
+      }
+    ],
+    "tells": {
+      "draw": "host.draw",
+      "exhaust": "host.exhaust",
+      "shed": "host.shed",
+      "speed": "host.speed"
+    }
+  }
+}

@@ -35,6 +35,7 @@ platforms/<tree>/controllers/<controller>/<level>.yaml  a controller set: its ke
 machines/<machine>.yaml                      a machine: the oracle a test builds its fixture from
 racks/<rack>.yaml                            a rack: the machines in its units, its manifolds, its door (optional)
 halls/<hall>.yaml                            a hall: its rows of racks its contained aisles and its pods (optional)
+devices/<device>.yaml                        a thing with physics that is no emulated machine (optional)
 scenarios/<scenario>.yaml                    a scenario: steps run against every machine that has what it needs
 tools/<tool>.yaml                            a tool under test: how it is built or found, run, and what it writes
 tools/<directory>/                           the sources that the builds of tools copy, by default the directory of the tool's
@@ -107,6 +108,7 @@ directories are optional; a roost without one has none of its kind. `roost check
     sanitized capture;
   - a scenario that no machine can run;
   - a scenario with no `start` for a machine that runs it and whose tree has more than one bundle;
+  - numbers of a [device](#devices-devicesyaml) that are `invented`;
   - numbers of [physics](#physics) that are `invented`, a signal it takes that is of another kind, a load, a speed or an
     `open` whose signal can be outside of 0 to 1, a `cap` that can be below `idle`, as one in kW, and what a stream of the
     layout passes that it has no numbers for;
@@ -179,7 +181,8 @@ profile and `ipmi` in a controller set. [The IPMI guide][tyto: ipmi.md] says wha
 | a platform tree file | 32 MiB, and 2 Mi YAML nodes |
 | a PCI layout | made of 1 to 16 listings |
 | a layout, a rack or a hall | 64 KiB, and 4096 names that its ranges stand for |
-| racks, halls | 256 and 64 files |
+| a device | 64 KiB, and 4096 names that its ranges stand for |
+| racks, halls, devices | 256, 64 and 256 files |
 | sanitizer rule files | 64 files of 256 KiB each, and 16 named by one family |
 | starts one check admits | 1024: one for each bundle, and one for each other bundle that a scenario starts a machine on |
 | captures that sets list beside their primary | 1024, each a start more |
@@ -1629,6 +1632,11 @@ physics:
     "psu{1..2}": {rated: 1200, loss: [0.01, 0.01, 0.03], stores: 1000, passes: 20}
 ```
 
+- **A block that names no signal** is allowed: the machine cannot tell what it draws or how warm it is. A program that
+  simulates the machine alone, as tyto does, passes it over, and one that simulates what the machine stands in works all of it
+  out. Such a block names no signal at all, under `tells` either. It needs no `inlet`, no `flow` and no `load` beside a `busy`,
+  and may leave out `air`. With one signal named, all that is required is required, and what is left out is refused at its
+  place. What the block comes to says which of the two it is.
 - **Names.** A key of `parts`, `movers` and `supplies` is a component, or a [range](#layoutyaml) of them, as `gpu{1..8}`. A
   component is in one of the three at most.
 - **Signals.** Where a part, a mover or a supply names a signal without a dot, it is that component's own: `load` of `gpu{1..8}` is
@@ -1651,13 +1659,13 @@ physics:
 - **A number left out** is the default below, which is nobody's: a program gets it marked as filled in, whatever `from` says. So a `0`
   that is stated is a claim, and one that is left out is none.
 
-<!-- keys physics.Block -->
+<!-- keys physics.Block physics.deviceForm -->
 
 | Key | Holds |
 |---|---|
 | `from` | where the numbers come from; required |
 | `after` | a link to that; optional |
-| `air` | the air; required, for its `inlet` |
+| `air` | the air; required, for its `inlet`, unless the block names no signal |
 | `coolant` | the circuits of a coolant, by names of their own |
 | `parts` | what draws power, by component; at least one |
 | `movers` | the fans and pumps, by component |
@@ -1669,12 +1677,13 @@ physics:
 
 | Key | Unit | Holds |
 |---|---|---|
-| `inlet` | C | the signal of the air that comes in; required |
+| `inlet` | C | the signal of the air that comes in; required where the block names a signal |
 | `sensor` | C | the input that a room tells what a sensor at the inlet sees, which may be warmer than what the parts breathe |
 | `flow` | m3/min | the input that a room tells the flow that passes. Until it is given one, and without it, the fans say |
 | `streams` | | the streams, side by side, by name |
 | `line` | 1 | how straight the flow falls with the pressure against it, 0 to 0.95: 0 is a square root. Left out it is 0.6 |
 | `stops` | Pa | the pressure against the machine that stops its air at full speed, for a room. Left out, a room can only take the free flow |
+| `inletLimit` | C | the inlet above which a run says so, and nothing else follows from it; of a [device](#devices-devicesyaml) or a machine that names no signal |
 | `intake` | | the passage from the cold side alone, where some of the air comes in by the lid; left out, all of it comes from there |
 | `misreads` | 1 | how far the sensor at the inlet is wrong once the pressure stops the intake, as a part of the way to the temperature of the hot side; 0 |
 
@@ -1707,8 +1716,8 @@ A stream has the name of one in `layout.yaml`, and then need not say what it is 
 |---|---|---|
 | `full`, `from`, `past`, `exponent`, `walls`, `chassis`, `hole`, `mixes` | | as those of a stream of air |
 | `capacity` | J/(m3 K) | what a volume takes to warm by a degree: 4.17e6 for water, 4.05e6 with a quarter of propylene glycol; required |
-| `inlet` | C | the signal of the coolant that comes in; required |
-| `flow` | l/min | the input of the flow that passes. Until it is given one, the pumps of the circuit say. A circuit with no pump has to have it, and starts at its `from` |
+| `inlet` | C | the signal of the coolant that comes in; required where the block names a signal |
+| `flow` | l/min | the input of the flow that passes. Until it is given one, the pumps of the circuit say. Where the block names a signal, a circuit with no pump has to have it, and starts at its `from` |
 | `passes` | l/min | what passes at a drop of 1 kPa while it is open, by which a loop shares its flow; 0 |
 | `open` | 1 | the signal of how far it is open, 0 to 1; left out it is all open |
 | `tells` | | as for air, and `heat`, W, into the coolant, and `passes`, in the unit of that key |
@@ -1720,7 +1729,7 @@ A stream has the name of one in `layout.yaml`, and then need not say what it is 
 | `from` | | as that of the block |
 | `idle` | W | the draw without a load; 0 |
 | `busy` | W | the draw at a load of 1; left out it is `idle`. It goes with `load` |
-| `load` | 1 | the signal of the load, 0 to 1 |
+| `load` | 1 | the signal of the load, 0 to 1; with a `busy`, in a block that names a signal |
 | `ready` | W | the draw without a load while `job` holds, from `idle` to `busy` |
 | `job` | | the signal that is not 0 while work is set up on the part. It goes with `ready` |
 | `draw` | W | the signal of all that the part draws, in place of the five above, `lowest` and `clockExponent` |
@@ -1729,6 +1738,7 @@ A stream has the name of one in `layout.yaml`, and then need not say what it is 
 | `clockExponent` | 1 | that of the clock in what a load draws, 1 to 3, for the clock that is told; 2 |
 | `leaks` | W/K | what the part draws more for each degree; 0 |
 | `leaksFrom` | C | the temperature at which it leaks nothing. It goes with `leaks` |
+| `limit` | C | the reading of its sensor above which a run says so, and nothing else follows from it; of a [device](#devices-devicesyaml) or a machine that names no signal |
 | `while` | | the `power` region that has to be on for the part to draw, as `host.power`; left out, the part has power as the machine says |
 | `stores` | J/K | the heat that the part and its sink take to warm by a degree; required beside any of the next three. With none of the four the heat goes into the air at once |
 | `within` | K/W | from the sensor to the body of the part, at any flow; 0 |
@@ -1749,6 +1759,7 @@ A stream has the name of one in `layout.yaml`, and then need not say what it is 
 | `speed` | 1 | the signal of its speed, 0 to 1, which is no duty; left out it is 1 |
 | `rotation` | 1/min | its full speed; required where that is told |
 | `while` | | as that of a part |
+| `in` | | the supply that it is in: it stands while that has failed or has no feed, and turns on if a limit took that off. One supply for all that the key stands for, or a range with one for each, in their order |
 | `tells` | | the signals that are told `rotation`, 1/min, and `power`, W |
 
 <!-- keys physics.supplyForm -->
@@ -1760,6 +1771,12 @@ A stream has the name of one in `layout.yaml`, and then need not say what it is 
 | `loss` | 1 | what it loses as a part of its rating: a list of three numbers, for `a + b x + c x^2` at the part `x` of the rating; this or `efficiency` |
 | `efficiency` | 1 | in place of `loss`, three or more points of a load, as a part of the rating, and the efficiency there, rising: `[[0.2, 0.94], [0.5, 0.96], [1, 0.94]]` |
 | `stores`, `within`, `passes`, `toAir`, `share`, `behind` | | as those of a part, for the heat of what is lost |
+| `limits` | | pairs of a load, as a part of `rated`, and seconds from 0.01 to 86400: it goes off once its mean load over so many seconds is above that. Left out, it never does |
+| `retries` | | how often it comes on again by itself, -1 for always; 0, and so it stays off. It goes with `limits`, as do the next two |
+| `retryAfter` | s | how long it is off before that, 0.1 or more; required with a `retries` that is not 0 |
+| `forgets` | s | the time on without a break after which its retries are counted anew; 0, never |
+| `holdUp` | s | how long it goes on without its feed at all that it can give, and longer with less, 0 to 60; 0 |
+| `cord` | | the cord that it is on, from 1; 1. Of a [device](#devices-devicesyaml) alone, as `power.graph` says it of a machine |
 | `tells` | | the signals that are told `temperature` and `inlet`, C; `draw` and `given`, W; `load`, what it gives as a part of `rated` |
 
 <!-- keys physics.feedForm -->
@@ -1771,13 +1788,18 @@ A stream has the name of one in `layout.yaml`, and then need not say what it is 
 
 Which feed a supply hangs on is said by `power.graph`, and has to be one that is `external`, reached through other parts or not.
 
+Of `forgets`, `holdUp` and `retries`, one that is left out is marked as filled in where the supply has `limits`.
+
 A part that a coolant passes stands in that alone, also where the air of the layout passes it: what it gives to the air is its `toAir`.
 Where the layout has streams of a fluid, what `past` says is held to them: a part, a supply or a mover in one stream here and in
 another or none there is refused. A stream of the layout with a `cooledBy` goes round within the machine and is not looked at, nor is
 the order of the stages. `roost check` prints a notice of what the layout's streams pass and the block has no numbers for.
 
 The block is refused, too, for a number out of range, `busy` below `idle`, a loss that gives power back, a part that leaks so much
-more as it warms that nothing can hold it, more of a stream shared out than there is, and air or a coolant that nothing moves. A program that works by
+more as it warms that nothing can hold it, more of a stream shared out than there is, and air or a coolant that nothing moves in a block that names a signal. It is
+also refused for an `in` that names no supply, or a range of another count than that of its key, for what only a
+[device](#devices-devicesyaml) has (`cord`, and in a machine that names a signal `limit` and `inletLimit`: it has its limits in
+[`limits`](#limits-1) and its cords in `power.graph`), and for a number of a supply's protection beside no `limits`. A program that works by
 the numbers may refuse more: a curve that does not fit the points of an `efficiency`, and a leak that only the flow it works out
 cannot hold.
 
@@ -1943,8 +1965,9 @@ These hold for a layout, a rack and a hall alike:
   seen from its south side, so there x is east and z north; `south` is a word of the plan, not of the compass.
 - **A range** names many at once: `gpu{1..8}`, `row-{1,3}`, `n{1..3,7}`. One text has one range at most, of whole numbers that are not
   padded and never run backwards. `step` is the way from one to the next, and the one number that may be below zero.
-- **`from`** says where the numbers come from, by the weakest of them: `measured`, `data-sheet`, `published`, `read-off-a-figure` or
-  `invented`. It is required.
+- **`from`** says where the numbers come from, by the weakest of them: `measured`, `data-sheet`, `published`, `fitted`,
+  `read-off-a-figure` or `invented`. `fitted` is a number that was worked out so that a model agrees with what was published or
+  seen. It is required.
 
 <!-- keys layoutfile.layoutForm -->
 
@@ -3723,6 +3746,38 @@ two pods. Where aisles are in pods, `roost check` prints a notice of the contain
 check` also prints a notice of a machine that takes its air from a contained hot aisle or blows it into a contained cold one, as a switch
 does that was not turned round.
 
+## Devices: `devices/*.yaml`
+
+`kind: Device`, a file for each thing that has physics and is no emulated machine, such as a server that only takes its place in
+a rack. Its keys, beside `apiVersion` and `kind`, are those of [physics](#physics), with their units and defaults, and it is a
+block that names no signal. What it comes to says so, and gives its feeds by the numbers of its cords.
+
+```yaml
+apiVersion: roost/v1
+kind: Device
+from: invented
+parts:
+  "cpu{1..2}": {idle: 60, busy: 180, stores: 400, within: 0.05, passes: 10, toAir: 0.3, limit: 95}
+movers: {"fan{1..4}": {still: 1, turning: 15}}
+supplies:
+  psu1: {rated: 2000, loss: [0.01, 0.02, 0.03], stores: 500, passes: 5}
+  psu2: {cord: 2, rated: 2000, loss: [0.01, 0.02, 0.03], stores: 500, passes: 5}
+air:
+  inletLimit: 25
+  streams:
+    main: {full: 6, past: ["fan{1..4}", "cpu{1..2}", "psu{1..2}"]}
+```
+
+It differs from the block of a hardware file in this:
+
+- Any name may be a part, a mover or a supply, as there is no hardware to hold it to: it has the form of a name in the layout.
+- There is no layout, so each stream states its `past`.
+- `limit` of a part, `inletLimit` of the air and `cord` of a supply are stated here. Cords are 1 to their number, and `feeds`
+  names them as `"1"`, `"2"`.
+- A signal anywhere, and `while`, are refused.
+
+`devices/node.yaml` and `devices/tray.yaml` of the [test roost](../../testing/roost) are two, with invented numbers.
+
 ## Scenarios: `scenarios/*.yaml`
 
 `kind: Scenario`. A scenario is plain data: a list of steps run against each machine that has what it needs. It has no
@@ -4180,10 +4235,11 @@ directory by default. It reads nothing outside the layout, and nothing of `captu
 4. loads every platform tree for each of its bundles;
 5. reads every machine: its family and its platform tree must be there;
 6. reads every rack against the layouts of the platforms it names, and every hall against its racks;
-7. reads every tool, and walks the sources it names, running nothing;
-8. lists the goldens, holding each to its limits;
-9. reads every scenario against the families, the machines, the tools and the goldens;
-10. holds each set of the exposed controller to carry a key where its family reads one, and every capture every set lists
+7. reads every device;
+8. reads every tool, and walks the sources it names, running nothing;
+9. lists the goldens, holding each to its limits;
+10. reads every scenario against the families, the machines, the tools and the goldens;
+11. holds each set of the exposed controller to carry a key where its family reads one, and every capture every set lists
     to the machines, switches, states and bundles of its tree.
 
 It starts no node, since roost has none. So it does not say whether a node can be modelled from each start (each platform
@@ -4224,7 +4280,7 @@ $ echo $?
 ### Digests
 
 The digest is the SHA-256, in hex, of the roost's tracked content: `roost.yaml`, and every file and link under
-`families`, `goldens`, `halls`, `machines`, `platforms`, `racks`, `sanitizer`, `scenarios` and `tools`. Names that start with
+`devices`, `families`, `goldens`, `halls`, `machines`, `platforms`, `racks`, `sanitizer`, `scenarios` and `tools`. Names that start with
 `.` are left out, as the layout skips them, but within a tool's source directory, whose build copies them. Each file counts by its
 name below the roost and its bytes, and each link by its name and the name it holds, never what it reaches. So a change to
 a file that is not tracked content, and that a link among it leads to, changes no digest: `roost check` prints a notice of

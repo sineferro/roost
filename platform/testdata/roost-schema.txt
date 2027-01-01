@@ -32,6 +32,7 @@ type physics.Block
 type physics.airForm
   flow string omitempty
   inlet string
+  inletLimit *float64 omitempty
   intake *physics.intakeForm omitempty
   line *float64 omitempty
   misreads *float64 omitempty
@@ -65,6 +66,7 @@ type physics.intakeForm
 
 type physics.moverForm
   from string omitempty
+  in string omitempty
   rotation *float64 omitempty
   speed string omitempty
   still *float64 omitempty
@@ -84,6 +86,7 @@ type physics.partForm
   job string omitempty
   leaks *float64 omitempty
   leaksFrom *float64 omitempty
+  limit *float64 omitempty
   load string omitempty
   lowest *float64 omitempty
   passes *float64 inline omitempty
@@ -108,11 +111,17 @@ type physics.streamForm
 
 type physics.supplyForm
   behind []string inline omitempty
+  cord *int omitempty
   efficiency [][]float64 omitempty
+  forgets *float64 omitempty
   from string omitempty
+  holdUp *float64 omitempty
+  limits [][]float64 omitempty
   loss []float64 omitempty
   passes *float64 inline omitempty
   rated *float64
+  retries *int32 omitempty
+  retryAfter *float64 omitempty
   share *float64 inline omitempty
   stores *float64 inline omitempty
   tells map[string]string omitempty
@@ -1215,7 +1224,7 @@ words Hardware hosts.*.consolePort: ttyS0 ttyS1
 words Hardware hosts.*.resetWhenOff: start
 words Hardware limits.*.from: captured data-sheet invented published
 words Hardware limits.*.turnsOff keys: lower-caution lower-critical lower-fatal upper-caution upper-critical upper-fatal
-words Hardware physics from: data-sheet invented measured published read-off-a-figure
+words Hardware physics from: data-sheet fitted invented measured published read-off-a-figure
 words Hardware physics.air.streams.*.tells keys: flow outlet
 words Hardware physics.coolant.*.tells keys: flow heat outlet passes
 words Hardware physics.feeds.*.tells keys: draw

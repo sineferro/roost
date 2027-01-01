@@ -93,4 +93,4 @@ words Hall aisles.*.contains: cold hot
 words Hall rows.*.faces: east north south west
 words Layout airflow: front-to-rear rear-to-front
 words Rack slots.*.faces: front rear
-words every file from: data-sheet invented measured published read-off-a-figure
+words every file from: data-sheet fitted invented measured published read-off-a-figure

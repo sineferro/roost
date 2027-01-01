@@ -1,0 +1,122 @@
+# The formats this package reads: each file, the keys of the types it decodes into, the forms of the types that
+# decode themselves, the free nodes, and the closed word lists its checks hold. A test holds it to the code.
+# Rewrite it with: go test -tags testhooks -run '^TestRoostSchema$' -update
+
+file devices/*.yaml kind Device reader yaml type physics.deviceForm
+
+type physics.airForm
+  flow string omitempty
+  inlet string
+  inletLimit *float64 omitempty
+  intake *physics.intakeForm omitempty
+  line *float64 omitempty
+  misreads *float64 omitempty
+  sensor string omitempty
+  stops *float64 omitempty
+  streams map[string]physics.streamForm omitempty
+
+type physics.coolantForm
+  capacity *float64
+  chassis *float64 inline omitempty
+  exponent *float64 inline omitempty
+  flow string omitempty
+  from string inline omitempty
+  full *float64 inline
+  hole *float64 inline omitempty
+  inlet string
+  mixes *float64 inline omitempty
+  open string omitempty
+  passes *float64 omitempty
+  past []layoutfile.Stage inline omitempty
+  tells map[string]string inline omitempty
+  walls *float64 inline omitempty
+
+type physics.deviceForm
+  after string inline omitempty
+  air *physics.airForm inline omitempty
+  apiVersion string
+  coolant map[string]physics.coolantForm inline omitempty
+  feeds map[string]physics.feedForm inline omitempty
+  from string inline
+  kind string
+  movers map[string]physics.moverForm inline omitempty
+  parts map[string]physics.partForm inline
+  supplies map[string]physics.supplyForm inline omitempty
+  tells map[string]string inline omitempty
+
+type physics.feedForm
+  share *float64 omitempty
+  tells map[string]string omitempty
+
+type physics.intakeForm
+  full *float64
+  stops *float64
+
+type physics.moverForm
+  from string omitempty
+  in string omitempty
+  rotation *float64 omitempty
+  speed string omitempty
+  still *float64 omitempty
+  tells map[string]string omitempty
+  turning *float64
+  while string omitempty
+
+type physics.partForm
+  behind []string inline omitempty
+  busy *float64 omitempty
+  cap string omitempty
+  clockExponent *float64 omitempty
+  draw string omitempty
+  foul string omitempty
+  from string omitempty
+  idle *float64 omitempty
+  job string omitempty
+  leaks *float64 omitempty
+  leaksFrom *float64 omitempty
+  limit *float64 omitempty
+  load string omitempty
+  lowest *float64 omitempty
+  passes *float64 inline omitempty
+  ready *float64 omitempty
+  share *float64 inline omitempty
+  stores *float64 inline omitempty
+  tells map[string]string omitempty
+  toAir *float64 inline omitempty
+  while string omitempty
+  within *float64 inline omitempty
+
+type physics.streamForm
+  chassis *float64 omitempty
+  exponent *float64 omitempty
+  from string omitempty
+  full *float64
+  hole *float64 omitempty
+  mixes *float64 omitempty
+  past []layoutfile.Stage omitempty
+  tells map[string]string omitempty
+  walls *float64 omitempty
+
+type physics.supplyForm
+  behind []string inline omitempty
+  cord *int omitempty
+  efficiency [][]float64 omitempty
+  forgets *float64 omitempty
+  from string omitempty
+  holdUp *float64 omitempty
+  limits [][]float64 omitempty
+  loss []float64 omitempty
+  passes *float64 inline omitempty
+  rated *float64
+  retries *int32 omitempty
+  retryAfter *float64 omitempty
+  share *float64 inline omitempty
+  stores *float64 inline omitempty
+  tells map[string]string omitempty
+  toAir *float64 inline omitempty
+  within *float64 inline omitempty
+
+custom layoutfile.Stage: a text, or a list of texts
+
+words Device from: data-sheet fitted invented measured published read-off-a-figure
+words every file apiVersion: roost/v1

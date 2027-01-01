@@ -27,7 +27,8 @@ func TestNotices(t *testing.T) {
 	const refusals = update + ": /capabilities/firmware-update/refusals/"
 	const gpus = "/redfish/v1/Systems/1/Processors/GPU"
 	own := []string{"platforms/gpu-node/hardware.yaml: /physics: every number is invented",
-		"platforms/liquid-tray/hardware.yaml: /physics: every number is invented"}
+		"platforms/liquid-tray/hardware.yaml: /physics: every number is invented", "devices/node.yaml: every number is invented",
+		"devices/tray.yaml: every number is invented"}
 	guarded := machines.Replace(hardware, "regions: [power, boot-progress]\n",
 		"regions: [power, boot-progress]\n    guards: {dc-cycle: \"mirror(card1.health) == ok\"}\n")
 	awaited := machines.Replace(counted, "message: Card inserted\n",
@@ -209,7 +210,7 @@ func TestNotices(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Checked = %v, want the roost taken", err)
 			}
-			// Two platforms of the module's own roost say that their physics is invented, which no change here ends.
+			// Two platforms and the devices of the module's own roost say that their numbers are invented.
 			all := ch.Notices()
 			got := slices.DeleteFunc(slices.Clone(all), func(s string) bool { return slices.Contains(own, s) })
 			if len(all) != len(got)+len(own) || !slices.Equal(got, c.want) {

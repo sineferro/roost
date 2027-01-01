@@ -48,7 +48,7 @@ func TestRoostSchema(t *testing.T) {
 // The kinds the packages of a roost's files decode are those the goldens describe.
 func TestSchemaKinds(t *testing.T) {
 	for dir, want := range map[string]string{".": "Roost", "../machinefile": "Machine", "../scenariofile": "Scenario",
-		"../toolfile": "Tool"} {
+		"../toolfile": "Tool", "../../platform/physics": "Device"} {
 		if got, err := tagdump.KindsIn(dir); err != nil || !slices.Equal(got, []string{want}) {
 			t.Errorf("the code in %s decodes the kinds %v, %v; want %s", dir, got, err, want)
 		}
