@@ -9,7 +9,7 @@ and its exit codes in [exit-codes.md](exit-codes.md).
 ## `roost`
 
 ```text
-usage: roost capture [flags], roost capture sanitize|verify|tag [flags], roost record [flags], roost record sanitize|verify|summarize|ipmi [flags], roost init DIR, roost check [DIR], roost scaffold [flags], roost gaps [flags], roost pci [flags] LISTING..., roost layout [flags] PLACE, roost version, or roost --version
+usage: roost capture [flags], roost capture sanitize|verify|tag [flags], roost record [flags], roost record sanitize|verify|summarize|ipmi [flags], roost init DIR, roost check [DIR], roost scaffold [flags], roost gaps [flags], roost pci [flags] LISTING..., roost layout [flags] PLACE, roost plant [flags] NAME, roost version, or roost --version
 
 Usage:
   roost [flags]
@@ -24,6 +24,7 @@ Available Commands:
   init        Make a directory a roost
   layout      Print where things are in a machine, a rack or a hall
   pci         Write a platform's PCI layout from listings, or compare them with it
+  plant       Print a plant resolved
   record      Record a Redfish client's traffic to a BMC
   scaffold    Write a platform tree from a sanitized capture
   version     Print the version of this build
@@ -567,7 +568,8 @@ Print where things are at PLACE of the roost, with every range of names written 
   platforms/NAME  the parts of a machine as boxes, and what its air and its coolant pass in which order, from the
                   layout.yaml of the platform
   racks/NAME      what stands in which units of a rack, on which manifold, and whether there is a cooled door behind it
-  halls/NAME      where the racks of a hall stand, and which contained aisle each has in front of it and behind it
+  halls/NAME      where the racks of a hall stand, which contained aisle each has in front of it and behind it, and
+                  the pods of rows or racks that the hall names
 
 All lengths are millimetres: across to the right, up, and away from who looks at the front, from the lower left front corner.
 A hall is seen from its south side.
@@ -671,6 +673,32 @@ Flags:
       --platform string        the platform tree to write into, or that has the layout; required
       --replace[=true|false]   write in place of a layout of that name
       --roost string           the roost; the working directory by default (default ".")
+```
+
+## `roost plant`
+
+```text
+Print the plant NAME of the roost as it resolves, from plants/NAME.yaml, with what its stands say is there:
+its halls, the racks that stand in them, the units that draw power with their feeds and loops, and how many there are of
+feeds, PDUs and loops.
+
+With --json a program gets all of it as one JSON object, with the numbers of all that it names, as a simulator takes it.
+
+A plant whose file has no stands is refused: only a program that says what stands can resolve it.
+
+Exit codes:
+  0   done
+  2   usage error: a bad flag or argument, or a directory that is not there or cannot be used
+  4   the roost is refused
+  5   internal error
+
+Usage:
+  roost plant NAME [flags]
+
+Flags:
+  -h, --help[=true|false]   help for plant
+      --json[=true|false]   print one JSON object
+      --roost string        the roost; the working directory by default (default ".")
 ```
 
 ## `roost record`

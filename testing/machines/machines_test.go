@@ -66,7 +66,7 @@ func ran(out string) (on, na []string) {
 var own = []string{"boot", "cdu", "counted", "desync", "enumerated", "forms", "gpu-node", "host-on", "host", "integrity",
 	"kept-target", "leaf", "levels", "limits", "liquid-tray",
 	"media", "pair", "plain", "public-rackmount1", "refuse", "relay", "riser-default",
-	"riser", "stage", "stepped", "stored", "surface", "update", "uplevels"}
+	"riser", "sealed-cdu", "sealed-leaf", "stage", "stepped", "stored", "surface", "update", "uplevels"}
 
 func TestEach(t *testing.T) {
 	t.Parallel()

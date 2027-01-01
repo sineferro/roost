@@ -159,3 +159,45 @@ func TestPlacesDigest(t *testing.T) {
 		was = now
 	}
 }
+
+// A rack may hold a device, whose coolant decides whether a manifold may serve it, and what is wrong with it is said of it.
+func TestPlacesDevice(t *testing.T) {
+	const wet = placeHead + "Device\nparts: {board: {idle: 25, passes: 1, stores: 10}}\n" +
+		"coolant: {main: {full: 6, capacity: 4e6, past: [board]}}\n"
+	rack := plK1 + "  box: {device: d1, unit: 10, units: 2}\nphysics: {from: invented}\n"
+	served := rack + "manifolds: {main: {serves: [box], drop: {flow: 6, drop: 10}}}\n"
+	const refused = "roost: racks/k1.yaml is not a valid layout: "
+	for name, c := range map[string]struct {
+		rack, device string
+		want         string
+	}{
+		"a device with coolant": {served, wet, ""},
+		"a dry one": {served, devBox,
+			refused + "/manifolds/main/serves: box is a device with no circuit of coolant"},
+		"none":   {rack, "", refused + "/slots/box/device: a device that the roost does not have"},
+		"broken": {rack, devWrong, "roost: devices/d1.yaml is not valid physics: /parts/board/load"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := placed(t, map[string]string{plRack: c.rack, devFile: c.device})
+			r, err := roostdir.Open(dir)
+			testkit.Must(t, err)
+			defer r.Close()
+			k, err := r.Rack("k1")
+			for _, err := range []error{err, checks(dir)} {
+				if (err == nil) != (c.want == "") || err != nil && !testkit.Says(err.Error(), c.want) &&
+					!strings.Contains(err.Error(), "a signal, which a device has none of") {
+					t.Errorf("it says %v, want %q", err, c.want)
+				}
+			}
+			if c.want == "" && (k == nil || len(k.Spots) != 3 || k.Spots[2].Device != "d1" || k.Manifolds[0].Drop.Drop != 10) {
+				t.Errorf("the rack is %+v", k)
+			}
+		})
+	}
+	ch, err := checked(t, placed(t, map[string]string{plRack: rack, devFile: wet}))
+	testkit.Must(t, err)
+	if got := ch.Notices(); !slices.Contains(got, "racks/k1.yaml: /physics: every number is invented") ||
+		!slices.Contains(got, "racks/k1.yaml: no manifold brings a coolant to box") {
+		t.Errorf("Notices = %q", got)
+	}
+}

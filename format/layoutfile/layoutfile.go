@@ -5,15 +5,12 @@ package layoutfile
 import (
 	"errors"
 	"fmt"
-	"maps"
 	"math"
 	"slices"
 
-	"go.yaml.in/yaml/v3"
-
-	"github.com/sineferro/libhootl/encoding/numbered"
 	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/internal/fault"
+	"github.com/sineferro/roost/internal/take"
 	"github.com/sineferro/roost/yamlfile"
 )
 
@@ -27,23 +24,22 @@ var (
 // MaxBytes is the most bytes a layout, a rack or a hall may hold.
 const MaxBytes = 64 << 10
 
-// The other bounds of a file, those of one document as yamlfile has them. maxNames is the most names that its texts stand for
-// in all, and maxLength the longest length, 1 km, and least the shortest of a thing.
+// maxNames is the most names that the texts of a file stand for in all, and maxLength the longest length, 1 km, and least the
+// shortest of a thing.
 const (
-	maxNodes, maxWidth, maxDepth = 8 << 10, 1 << 10, 8
-	maxNames                     = 1 << 12
-	maxLength                    = 1e6
-	least                        = 1e-3
+	maxNames  = 1 << 12
+	maxLength = 1e6
+	least     = 1e-3
 )
 
 // slack is how far two numbers may be apart, in mm, and be meant as one.
 const slack = 0.01
 
 // FromWords are the words for where the numbers of a file come from, from the best to the least.
-var FromWords = []string{"measured", "data-sheet", "published", "read-off-a-figure", "invented"}
+var FromWords = []string{"measured", "data-sheet", "published", "fitted", "read-off-a-figure", "invented"}
 
 // NoFrom is why another word is refused.
-const NoFrom = "none of measured, data-sheet, published, read-off-a-figure and invented"
+const NoFrom = "none of measured, data-sheet, published, fitted, read-off-a-figure and invented"
 
 // Box is a space along the axes of what it is in: its lower left front corner, and its width, height and depth.
 type Box struct {
@@ -100,90 +96,11 @@ func (h *head) check() (size [3]float64, err error) {
 
 // read reads data, a document of kind, into v, its nodes charged to shared where that is given, and then has resolve make of it
 // what it comes to.
-func read(data []byte, shared *yamlfile.Reader, kind string, v any, resolve func(*names) error) error {
-	y := yamlfile.New(yamlfile.Limits{Bytes: MaxBytes, Nodes: maxNodes, Width: maxWidth, Depth: maxDepth,
-		KeyWork: 2 * maxWidth * maxWidth})
-	err := y.Document(data, kind, v, func(doc *yaml.Node) error { return yamlfile.NoNull(yamlfile.Below(doc), "") })
-	if err == nil && shared != nil {
-		err = shared.Charge(maxNodes - y.NodesLeft())
-	}
-	if err == nil {
-		err = resolve(&names{left: maxNames})
-	}
-	if err != nil {
-		return yamlfile.Refused(ErrInvalid, err, data)
-	}
-	return nil
+func read(data []byte, shared *yamlfile.Reader, kind string, v any, resolve func(*take.Names) error) error {
+	return take.File{Bytes: MaxBytes, Names: maxNames, Invalid: ErrInvalid}.Read(data, shared, kind, v, resolve)
 }
 
 func refuse(at, why string) error { return &fault.Error{Kind: ErrInvalid, At: at, Why: why} }
-
-// under is the place of the key name below at.
-func under(at, name string) string { return at + "/" + fault.Key(name) }
-
-// names expands the texts of one file, which may stand for only so many names in all.
-type names struct{ left int }
-
-// of is the names that text stands for.
-func (n *names) of(at, text string) ([]string, error) {
-	out := []string{text}
-	if numbered.Ranged(text) {
-		var err error
-		if out, err = numbered.Expand(text, min(n.left, maxNames)); err != nil {
-			return nil, refuse(at, err.Error())
-		}
-	}
-	if n.left -= len(out); n.left < 0 {
-		return nil, refuse(at, numbered.ErrMany.Error())
-	}
-	return out, nil
-}
-
-// list is the names that the texts of the list at at stand for, none of them twice.
-func (n *names) list(at string, texts []string) ([]string, error) {
-	var out []string
-	for i, text := range texts {
-		at := fmt.Sprintf("%s/%d", at, i)
-		more, err := n.of(at, text)
-		if err != nil {
-			return nil, err
-		}
-		for _, name := range more {
-			if slices.Contains(out, name) {
-				return nil, refuse(at, "a name twice")
-			}
-			out = append(out, name)
-		}
-	}
-	return out, nil
-}
-
-// each gives f every entry of m, a mapping at at whose keys may have a range: by its key, with the names that this stands for
-// and with its place. No name may be there twice, and each has to be valid.
-func each[T any](n *names, at string, m map[string]T, valid func(string) bool,
-	f func(at string, names []string, v T) error) error {
-	seen := map[string]bool{}
-	for _, key := range slices.Sorted(maps.Keys(m)) {
-		at := under(at, key)
-		all, err := n.of(at, key)
-		if err != nil {
-			return err
-		}
-		for _, name := range all {
-			switch {
-			case !valid(name):
-				return refuse(at, "no name that a thing may have here")
-			case seen[name]:
-				return refuse(at, "a name that is there already")
-			}
-			seen[name] = true
-		}
-		if err := f(at, all, m[key]); err != nil {
-			return err
-		}
-	}
-	return nil
-}
 
 // isSlot says whether s names a slot, a manifold or a stream: with a letter first, so that no slot is taken for the number of
 // a unit.

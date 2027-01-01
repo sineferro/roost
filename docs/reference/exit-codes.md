@@ -103,6 +103,15 @@ A command's `--help` lists the same codes.
 | 5 | internal error |
 | 10 | with --against, the listings differ from the layout |
 
+## `roost plant`
+
+| Code | Meaning |
+| ---- | ------- |
+| 0 | done |
+| 2 | usage error: a bad flag or argument, or a directory that is not there or cannot be used |
+| 4 | the roost is refused |
+| 5 | internal error |
+
 ## `roost record`
 
 | Code | Meaning |

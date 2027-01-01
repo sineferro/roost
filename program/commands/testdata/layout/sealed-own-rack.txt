@@ -1,0 +1,8 @@
+600 x 2300 x 1200 mm, 48 units of 44.45 mm, invented
+manifold main, fed by cdu
+
+units  slot    platform      faces  air from  manifold  x   y       z    wide  high   deep
+12     spare   devices/tray  front  front     main      0   578.95  100  600   44.45  1100
+9      tray-2  liquid-tray   front  front     main      80  445.6   100  440   43     760
+8      tray-1  liquid-tray   front  front     main      80  401.15  100  440   43     760
+1-4    cdu     sealed-cdu    front  front               80  90      100  440   176    800

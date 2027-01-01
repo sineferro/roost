@@ -30,7 +30,8 @@ func layoutOf(t *testing.T, args ...string) string {
 }
 
 func TestLayoutGolden(t *testing.T) {
-	for _, place := range []string{"platforms/liquid-tray", "racks/liquid-rack", "racks/door-rack", "halls/mixed"} {
+	for _, place := range []string{"platforms/liquid-tray", "racks/liquid-rack", "racks/door-rack", "halls/mixed",
+		"racks/sealed-own-rack", "halls/sealed"} {
 		for ext, args := range map[string][]string{".txt": {place}, ".json": {"--json", place}} {
 			got, file := layoutOf(t, args...), filepath.Join("testdata/layout", filepath.Base(place)+ext)
 			if update.Asked() {
@@ -87,5 +88,25 @@ func TestLayoutRefused(t *testing.T) {
 	}
 	if text := layoutOf(t, "halls/pod"); !strings.Contains(text, "row-3/8") {
 		t.Errorf("the hall is told as %q", text)
+	}
+}
+
+// A hall with pods is told with them, to a person and to a program.
+func TestLayoutPods(t *testing.T) {
+	dir := t.TempDir()
+	testkit.Must(t, os.CopyFS(dir, os.DirFS(testRoost)))
+	f, err := os.OpenFile(filepath.Join(dir, "halls/mixed.yaml"), os.O_APPEND|os.O_WRONLY, 0)
+	testkit.Must(t, err)
+	_, err = f.WriteString("pods:\n  p1: {rows: [\"row-{1,2}\"], aisle: cold-1}\n")
+	testkit.Must(t, err)
+	testkit.Must(t, f.Close())
+	const table = "\npod  aisle   rows          racks\np1   cold-1  row-1, row-2  12\n\nstand "
+	if text := layoutOf(t, "--roost", dir, "halls/mixed"); !strings.Contains(text, table) {
+		t.Errorf("the hall is told as %q", text)
+	}
+	var h layoutfile.Hall
+	testkit.Must(t, json.Unmarshal([]byte(layoutOf(t, "--roost", dir, "--json", "halls/mixed")), &h))
+	if len(h.Pods) != 1 || h.Pods[0].Name != "p1" || h.Pods[0].Aisle.Name != "cold-1" || len(h.Pods[0].Stands) != 12 {
+		t.Errorf("a program is told of the pods %+v", h.Pods)
 	}
 }

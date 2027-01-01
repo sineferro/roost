@@ -100,6 +100,21 @@ rows:
 aisles:
   "hot-{1..2}": {contains: hot, rows: ["row-{1,3}", "row-{2,4}"]}
 `
+	// Two pods at cold aisles, and a hot aisle between their backs.
+	podded = `apiVersion: roost/v1
+kind: Hall
+from: invented
+size: [9000, 3500, 12000]
+rows:
+  "row-{1,3}": {at: [1500, 1800], step: [0, 4800], faces: north, racks: {"{1..2}": node-rack}}
+  "row-{2,4}": {at: [1500, 4200], step: [0, 4800], faces: south, racks: {"{1..2}": node-rack}}
+aisles:
+  "cold-{1..2}": {contains: cold, rows: ["row-{1,3}", "row-{2,4}"]}
+  back: {contains: hot, rows: [row-2, row-3]}
+pods:
+  b2: {rows: ["row-{4,3}"], aisle: cold-2}
+  "b{1}": {rows: [row-1, row-2], aisle: cold-1}
+`
 )
 
 // components are those of a machine that has so many of each kind, a port on each GPU and a chassis.
@@ -152,12 +167,21 @@ func (f files) machine(platform string) (*layoutfile.Machine, error) {
 	return layoutfile.ReadMachine([]byte(text), nil, hardware[platform])
 }
 
+// device has two devices, one of them with a circuit of coolant.
+func (f files) device(name string) (bool, error) {
+	wet, ok := map[string]bool{"box": false, "plate": true}[name]
+	if !ok {
+		return false, layoutfile.ErrAbsent
+	}
+	return wet, nil
+}
+
 func (f files) rack(name string) (*layoutfile.Rack, error) {
 	text, ok := f.text(name)
 	if !ok {
 		return nil, layoutfile.ErrAbsent
 	}
-	return layoutfile.ReadRack([]byte(text), nil, f.machine)
+	return layoutfile.ReadRack([]byte(text), nil, f.machine, f.device)
 }
 
 func (f files) hall(name string) (*layoutfile.Hall, error) {
@@ -198,12 +222,13 @@ func refusals(t *testing.T, text string, read func(text string) error, changes [
 // Each cause that the checks give a refusal is one that a test sees.
 func TestCauses(t *testing.T) {
 	var all []string
-	for _, c := range slices.Concat(machineChanges, rackChanges, manifoldChanges, hallChanges) {
+	for _, c := range slices.Concat(machineChanges, rackChanges, manifoldChanges, hallChanges, podChanges, rackPodChanges,
+		rackAirChanges, hallAirChanges) {
 		all = append(all, c.want)
 	}
 	seen := strings.Join(append(all, "no stream: left out, the way of the air is not known",
 		"left out: a rack with nothing in it says {}", "left out: a hall with nothing in it says {}"), "\n")
-	for _, cause := range testkit.Causes(t, "layoutfile.go", "machine.go", "rack.go", "hall.go") {
+	for _, cause := range testkit.Causes(t, "layoutfile.go", "machine.go", "rack.go", "hall.go", "physics.go") {
 		if !strings.Contains(seen, cause) {
 			t.Errorf("no test is refused with %q", cause)
 		}

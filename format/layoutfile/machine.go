@@ -11,6 +11,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/sineferro/roost/internal/take"
 	"github.com/sineferro/roost/yamlfile"
 )
 
@@ -129,14 +130,14 @@ func (s *Stage) UnmarshalYAML(n *yaml.Node) error {
 func ReadMachine(data []byte, shared *yamlfile.Reader, parts map[string]Part) (*Machine, error) {
 	var f layoutForm
 	r := machineReader{parts: parts, m: &Machine{Parts: []Placed{}}, own: map[string]Box{}, passed: map[string]bool{}}
-	if err := read(data, shared, "Layout", &f, func(n *names) error { r.names = n; return r.resolve(&f) }); err != nil {
+	if err := read(data, shared, "Layout", &f, func(n *take.Names) error { r.Names = n; return r.resolve(&f) }); err != nil {
 		return nil, err
 	}
 	return r.m, nil
 }
 
 type machineReader struct {
-	*names
+	*take.Names
 	parts map[string]Part
 	m     *Machine
 	own   map[string]Box
@@ -164,18 +165,18 @@ func (r *machineReader) resolve(f *layoutForm) error {
 		return refuse("/liquid", "no stream: left out, the way of a coolant is not known")
 	}
 	for _, name := range slices.Sorted(maps.Keys(f.Air)) {
-		s, err := r.stream(under("/air", name), name, "fans", f.Air[name].Fans, f.Air[name].Pass)
+		s, err := r.stream(take.Under("/air", name), name, "fans", f.Air[name].Fans, f.Air[name].Pass)
 		if err != nil {
 			return err
 		}
-		if err := r.ordered(under("/air", name), s); err != nil {
+		if err := r.ordered(take.Under("/air", name), s); err != nil {
 			return err
 		}
 		m.Air = append(m.Air, s)
 	}
 	clear(r.passed)
 	for _, name := range slices.Sorted(maps.Keys(f.Liquid)) {
-		s, err := r.stream(under("/liquid", name), name, "pumps", f.Liquid[name].Pumps, f.Liquid[name].Pass)
+		s, err := r.stream(take.Under("/liquid", name), name, "pumps", f.Liquid[name].Pumps, f.Liquid[name].Pass)
 		if err != nil {
 			return err
 		}
@@ -188,7 +189,7 @@ func (r *machineReader) resolve(f *layoutForm) error {
 func (r *machineReader) place(parts map[string]partForm) error {
 	isPart := func(name string) bool { _, ok := r.parts[name]; return ok }
 	var placed []Placed
-	err := each(r.names, "/parts", parts, isPart, func(at string, names []string, p partForm) error {
+	err := take.Each(r.Names, "/parts", parts, isPart, func(at string, names []string, p partForm) error {
 		boxes, err := p.boxes(at, len(names))
 		if err != nil {
 			return err
@@ -343,7 +344,7 @@ func (r *machineReader) stream(at, name, movers string, moved []string, p passFo
 		return s, refuse(at, "a stream that is past nothing and cooled by nothing")
 	}
 	known := func(at string, texts []string) ([]string, error) {
-		all, err := r.list(at, texts)
+		all, err := r.List(at, texts)
 		if err != nil {
 			return nil, err
 		}

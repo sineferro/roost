@@ -26,10 +26,10 @@ func (r *resolver) coolant() error {
 		if err := r.stream(n, &c.Stream, name, true, &f.Stream, 0); err != nil {
 			return err
 		}
-		if f.Inlet == "" {
+		if f.Inlet == "" && !r.d.Silent {
 			return refuse(at+"/inlet", "left out, so that nothing says how warm the coolant comes")
 		}
-		if f.Flow == "" && !c.moved() {
+		if f.Flow == "" && !c.moved() && !r.d.Silent {
 			return refuse(at+"/flow", "left out of a circuit with no mover, so that nothing ever passes")
 		}
 		var errs [4]error
@@ -53,7 +53,11 @@ func (s *Stream) moved() bool {
 
 func (r *resolver) air() error {
 	f := r.b.Air
-	if f == nil {
+	switch {
+	case f != nil:
+	case r.d.Silent:
+		f = &airForm{}
+	default:
 		return refuse("/air", "left out, so that nothing says how warm the air is")
 	}
 	n := r.numbersOf("/air", "")
@@ -75,13 +79,14 @@ func (r *resolver) air() error {
 		a.Streams = append(a.Streams, s)
 	}
 	r.face(n, f, full)
+	a.InletLimit = r.limit(n, "inletLimit", f.InletLimit)
 	a.Source = n.Source
 	switch {
 	case n.err != nil:
 		return n.err
-	case f.Inlet == "":
+	case f.Inlet == "" && !r.d.Silent:
 		return refuse("/air/inlet", "left out, so that nothing says how warm the air comes")
-	case len(f.Streams) > 0 && f.Flow == "" && !moved:
+	case len(f.Streams) > 0 && f.Flow == "" && !moved && !r.d.Silent:
 		return refuse("/air/flow", "left out where no stream has a mover, so that nothing ever passes")
 	}
 	var errs [3]error
@@ -200,6 +205,9 @@ func (r *resolver) past(at, name string, coolant bool, stated []layoutfile.Stage
 				out = append(out, here)
 			}
 		}
+	}
+	if out == nil && r.alone {
+		return nil, refuse(at+"/past", "left out, and a device has no layout to say it")
 	}
 	if out == nil {
 		return nil, refuse(at+"/past", "left out, and layout.yaml has no stream of that name past something that the block knows")

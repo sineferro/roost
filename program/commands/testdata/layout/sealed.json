@@ -1,0 +1,423 @@
+{
+  "from": "invented",
+  "size": [
+    5000,
+    3500,
+    9000
+  ],
+  "stands": [
+    {
+      "row": "row-1",
+      "number": 1,
+      "rack": "sealed-rack",
+      "at": [
+        1200,
+        0,
+        1200
+      ],
+      "size": [
+        600,
+        2300,
+        1200
+      ],
+      "faces": "south",
+      "rearAisle": "hot-1"
+    },
+    {
+      "row": "row-1",
+      "number": 2,
+      "rack": "sealed-rack",
+      "at": [
+        1800,
+        0,
+        1200
+      ],
+      "size": [
+        600,
+        2300,
+        1200
+      ],
+      "faces": "south",
+      "rearAisle": "hot-1"
+    },
+    {
+      "row": "row-1",
+      "number": 3,
+      "rack": "sealed-door-rack",
+      "at": [
+        2400,
+        0,
+        1200
+      ],
+      "size": [
+        600,
+        2300,
+        1330
+      ],
+      "faces": "south",
+      "rearAisle": "hot-1"
+    },
+    {
+      "row": "row-2",
+      "number": 1,
+      "rack": "sealed-tray-rack",
+      "at": [
+        1200,
+        0,
+        3600
+      ],
+      "size": [
+        600,
+        2300,
+        1200
+      ],
+      "faces": "north",
+      "rearAisle": "hot-1"
+    },
+    {
+      "row": "row-2",
+      "number": 2,
+      "rack": "sealed-tray-rack",
+      "at": [
+        1800,
+        0,
+        3600
+      ],
+      "size": [
+        600,
+        2300,
+        1200
+      ],
+      "faces": "north",
+      "rearAisle": "hot-1"
+    },
+    {
+      "row": "row-2",
+      "number": 3,
+      "rack": "sealed-cdu-rack",
+      "at": [
+        2400,
+        0,
+        3600
+      ],
+      "size": [
+        600,
+        2300,
+        1200
+      ],
+      "faces": "north",
+      "rearAisle": "hot-1"
+    },
+    {
+      "row": "row-3",
+      "number": 1,
+      "rack": "sealed-door-rack",
+      "at": [
+        1200,
+        0,
+        6000
+      ],
+      "size": [
+        600,
+        2300,
+        1330
+      ],
+      "faces": "south"
+    },
+    {
+      "row": "row-3",
+      "number": 2,
+      "rack": "sealed-door-rack",
+      "at": [
+        1800,
+        0,
+        6000
+      ],
+      "size": [
+        600,
+        2300,
+        1330
+      ],
+      "faces": "south"
+    },
+    {
+      "row": "row-3",
+      "number": 3,
+      "rack": "sealed-own-rack",
+      "at": [
+        2400,
+        0,
+        6000
+      ],
+      "size": [
+        600,
+        2300,
+        1200
+      ],
+      "faces": "south"
+    }
+  ],
+  "aisles": [
+    {
+      "name": "hot-1",
+      "contains": "hot",
+      "rows": [
+        "row-1",
+        "row-2"
+      ],
+      "at": [
+        1200,
+        0,
+        2530
+      ],
+      "size": [
+        1800,
+        2300,
+        1070
+      ]
+    }
+  ],
+  "pods": [
+    {
+      "name": "p1",
+      "rows": [
+        "row-1",
+        "row-2"
+      ],
+      "aisle": {
+        "name": "hot-1",
+        "contains": "hot",
+        "rows": [
+          "row-1",
+          "row-2"
+        ],
+        "at": [
+          1200,
+          0,
+          2530
+        ],
+        "size": [
+          1800,
+          2300,
+          1070
+        ]
+      },
+      "stands": [
+        {
+          "row": "row-1",
+          "number": 1,
+          "rack": "sealed-rack",
+          "at": [
+            1200,
+            0,
+            1200
+          ],
+          "size": [
+            600,
+            2300,
+            1200
+          ],
+          "faces": "south",
+          "rearAisle": "hot-1"
+        },
+        {
+          "row": "row-1",
+          "number": 2,
+          "rack": "sealed-rack",
+          "at": [
+            1800,
+            0,
+            1200
+          ],
+          "size": [
+            600,
+            2300,
+            1200
+          ],
+          "faces": "south",
+          "rearAisle": "hot-1"
+        },
+        {
+          "row": "row-1",
+          "number": 3,
+          "rack": "sealed-door-rack",
+          "at": [
+            2400,
+            0,
+            1200
+          ],
+          "size": [
+            600,
+            2300,
+            1330
+          ],
+          "faces": "south",
+          "rearAisle": "hot-1"
+        },
+        {
+          "row": "row-2",
+          "number": 1,
+          "rack": "sealed-tray-rack",
+          "at": [
+            1200,
+            0,
+            3600
+          ],
+          "size": [
+            600,
+            2300,
+            1200
+          ],
+          "faces": "north",
+          "rearAisle": "hot-1"
+        },
+        {
+          "row": "row-2",
+          "number": 2,
+          "rack": "sealed-tray-rack",
+          "at": [
+            1800,
+            0,
+            3600
+          ],
+          "size": [
+            600,
+            2300,
+            1200
+          ],
+          "faces": "north",
+          "rearAisle": "hot-1"
+        },
+        {
+          "row": "row-2",
+          "number": 3,
+          "rack": "sealed-cdu-rack",
+          "at": [
+            2400,
+            0,
+            3600
+          ],
+          "size": [
+            600,
+            2300,
+            1200
+          ],
+          "faces": "north",
+          "rearAisle": "hot-1"
+        }
+      ]
+    },
+    {
+      "name": "p2",
+      "racks": [
+        "row-3/3"
+      ],
+      "stands": [
+        {
+          "row": "row-3",
+          "number": 3,
+          "rack": "sealed-own-rack",
+          "at": [
+            2400,
+            0,
+            6000
+          ],
+          "size": [
+            600,
+            2300,
+            1200
+          ],
+          "faces": "south"
+        }
+      ]
+    }
+  ],
+  "physics": {
+    "from": "invented",
+    "filled": [
+      {
+        "place": "aisles/row-1/front/depth",
+        "is": 1200
+      },
+      {
+        "place": "aisles/row-1/front/opening",
+        "is": 0
+      },
+      {
+        "place": "aisles/row-2/front/depth",
+        "is": 1200
+      },
+      {
+        "place": "aisles/row-2/front/opening",
+        "is": 0
+      },
+      {
+        "place": "aisles/row-3/front/depth",
+        "is": 1200
+      },
+      {
+        "place": "aisles/row-3/front/opening",
+        "is": 0
+      },
+      {
+        "place": "aisles/row-3/rear/depth",
+        "is": 1200
+      },
+      {
+        "place": "aisles/row-3/rear/opening",
+        "is": 0
+      }
+    ],
+    "volume": 110,
+    "structure": {
+      "stores": 4000000,
+      "passes": 1500
+    },
+    "ceiling": {
+      "volume": 20,
+      "leak": 60
+    },
+    "aisles": [
+      {
+        "name": "hot-1",
+        "holds": "hot",
+        "contained": true,
+        "volume": 4.4298,
+        "leak": 1.8,
+        "opening": 120
+      },
+      {
+        "name": "row-1/front",
+        "holds": "cold",
+        "volume": 4.968,
+        "leak": 0,
+        "opening": 0,
+        "depth": 1200
+      },
+      {
+        "name": "row-2/front",
+        "holds": "cold",
+        "volume": 4.968,
+        "leak": 0,
+        "opening": 0,
+        "depth": 1200
+      },
+      {
+        "name": "row-3/front",
+        "holds": "cold",
+        "volume": 4.968,
+        "leak": 0,
+        "opening": 0,
+        "depth": 1200
+      },
+      {
+        "name": "row-3/rear",
+        "holds": "hot",
+        "volume": 4.968,
+        "leak": 0,
+        "opening": 0,
+        "depth": 1200
+      }
+    ]
+  }
+}

@@ -47,7 +47,7 @@ From the top down.
 - **What a roost says of a machine.** `platform` is a platform tree and `platform/profile` a controller family.
   `platform/statekey` has the names of a machine's state and what may be a number of a part, `platform/signal` the expressions its signals are defined by,
   `platform/physics` the numbers by which a machine draws power and warms, `platform/literal` how a number is written, and `platform/lanvalue` how a parameter of IPMI's LAN configuration is.
-  `format/layoutfile` is where things are in a machine, a rack and a hall. The ranges of names in it are read by libhootl.
+  `format/layoutfile` is where things are in a machine, a rack and a hall, and `format/plantfile` what feeds and cools them. The ranges of names in it are read by libhootl.
   `format/machinefile`, `format/scenariofile`, `format/seriesfile` and `format/toolfile` are the other hand-written files.
 - **What the tools write.** `format/capdir` is a capture directory, `internal/trace` a trace, and `format/marker` the marker of
   raw output.

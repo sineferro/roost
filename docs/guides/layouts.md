@@ -39,6 +39,9 @@ How much air and heat there is, a layout does not say. That is `physics` in `har
 its stages from the layout, and needs only its numbers. The platforms `gpu-node` and `liquid-tray` of the test roost have both, one cooled by
 air and one with cold plates, all of it invented. [The reference](../reference/roost.md#physics) has the keys and their units.
 
+A thing that has physics and is no emulated machine, which has no platform tree, has a file of its own in
+[`devices/`](../reference/roost.md#devices-devicesyaml): the same numbers, and no signal.
+
 ## A rack
 
 ```yaml
@@ -58,6 +61,25 @@ Two things may cool a rack besides the air of the room, one, both or neither: `m
 Stand rows back to back and front to front, and name an aisle between two of them where it is closed off. `contains: hot` is between
 two rears, `contains: cold` between two fronts, and an aisle that is not closed off is not named. `halls/mixed.yaml` of the test
 roost has all three, with doors on half of the racks.
+
+A large hall may name pods, by which a program that simulates it can split it. A pod is most often two rows that face one contained
+cold aisle, so that its machines draw from the aisle and blow into the hall. In a fat tree network it is a set of leaves.
+
+```yaml
+pods:
+  p1: {rows: [row-1, row-2], aisle: cold-1}
+```
+
+[The reference](../reference/roost.md#halls-hallsyaml) says what else a pod may be: rows on the open floor, or racks by themselves.
+
+## How the air goes
+
+A program that works out the heat of a hall wants to know more than where things are: how much air gets past the machines of a
+rack, what a cooled door can take, how large the room is and what opens into its aisles. That is `physics` in a rack and in a
+hall, `door` with a coil, and `drop` of a manifold, each with its own `from`. Write what you know: the rest is filled in and
+listed. Cold and hot, contained or not and the size of an aisle follow from the layout. `halls/sealed.yaml` of the test roost has
+all of it, and a rack there holds a [device](../reference/roost.md#devices-devicesyaml) in place of a machine.
+[The reference](../reference/roost.md#the-physics-of-racks-and-halls) has the keys.
 
 ## Look at it
 

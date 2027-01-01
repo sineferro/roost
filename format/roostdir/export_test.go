@@ -93,3 +93,10 @@ func SetMaxTop(n int) func() {
 	maxTop = n
 	return func() { maxTop = was }
 }
+
+// SetMaxDevices sets the most devices of a roost, until the function it returns restores them.
+func SetMaxDevices(n int) func() {
+	was := maxDevices
+	maxDevices = n
+	return func() { maxDevices = was }
+}

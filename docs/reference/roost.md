@@ -34,7 +34,9 @@ platforms/<tree>/controllers/<controller>/<level>.yaml  a controller set: its ke
                                              capabilities and its hand-written binding rows
 machines/<machine>.yaml                      a machine: the oracle a test builds its fixture from
 racks/<rack>.yaml                            a rack: the machines in its units, its manifolds, its door (optional)
-halls/<hall>.yaml                            a hall: its rows of racks and its contained aisles (optional)
+halls/<hall>.yaml                            a hall: its rows of racks, its contained aisles and its pods (optional)
+devices/<device>.yaml                        a thing with physics that is no emulated machine (optional)
+plants/<plant>.yaml                          what feeds, cools and caps a site (optional)
 scenarios/<scenario>.yaml                    a scenario: steps run against every machine that has what it needs
 tools/<tool>.yaml                            a tool under test: how it is built or found, run, and what it writes
 tools/<directory>/                           the sources that the builds of tools copy, by default the directory of the tool's
@@ -107,6 +109,7 @@ directories are optional; a roost without one has none of its kind. `roost check
     sanitized capture;
   - a scenario that no machine can run;
   - a scenario with no `start` for a machine that runs it and whose tree has more than one bundle;
+  - numbers of a [device](#devices-devicesyaml) that are `invented`;
   - numbers of [physics](#physics) that are `invented`, a signal it takes that is of another kind, a load, a speed or an
     `open` whose signal can be outside of 0 to 1, a `cap` that can be below `idle`, as one in kW, and what a stream of the
     layout passes that it has no numbers for;
@@ -179,7 +182,9 @@ profile and `ipmi` in a controller set. [The IPMI guide][tyto: ipmi.md] says wha
 | a platform tree file | 32 MiB, and 2 Mi YAML nodes |
 | a PCI layout | made of 1 to 16 listings |
 | a layout, a rack or a hall | 64 KiB, and 4096 names that its ranges stand for |
-| racks, halls | 256 and 64 files |
+| a device | 64 KiB, and 4096 names that its ranges stand for |
+| a plant | 64 KiB, and 65536 names that its ranges stand for |
+| racks, halls, devices, plants | 256, 64, 256 and 64 files |
 | sanitizer rule files | 64 files of 256 KiB each, and 16 named by one family |
 | starts one check admits | 1024: one for each bundle, and one for each other bundle that a scenario starts a machine on |
 | captures that sets list beside their primary | 1024, each a start more |
@@ -1629,6 +1634,11 @@ physics:
     "psu{1..2}": {rated: 1200, loss: [0.01, 0.01, 0.03], stores: 1000, passes: 20}
 ```
 
+- **A block that names no signal** is allowed: the machine cannot tell what it draws or how warm it is. A program that
+  simulates the machine alone, as tyto does, passes it over, and one that simulates what the machine stands in works all of it
+  out. Such a block names no signal at all, under `tells` either. It needs no `inlet`, no `flow` and no `load` beside a `busy`,
+  and may leave out `air`. With one signal named, all that is required is required, and what is left out is refused at its
+  place. What the block comes to says which of the two it is.
 - **Names.** A key of `parts`, `movers` and `supplies` is a component, or a [range](#layoutyaml) of them, as `gpu{1..8}`. A
   component is in one of the three at most.
 - **Signals.** Where a part, a mover or a supply names a signal without a dot, it is that component's own: `load` of `gpu{1..8}` is
@@ -1651,13 +1661,13 @@ physics:
 - **A number left out** is the default below, which is nobody's: a program gets it marked as filled in, whatever `from` says. So a `0`
   that is stated is a claim, and one that is left out is none.
 
-<!-- keys physics.Block -->
+<!-- keys physics.Block physics.deviceForm -->
 
 | Key | Holds |
 |---|---|
 | `from` | where the numbers come from; required |
 | `after` | a link to that; optional |
-| `air` | the air; required, for its `inlet` |
+| `air` | the air; required, for its `inlet`, unless the block names no signal |
 | `coolant` | the circuits of a coolant, by names of their own |
 | `parts` | what draws power, by component; at least one |
 | `movers` | the fans and pumps, by component |
@@ -1669,12 +1679,13 @@ physics:
 
 | Key | Unit | Holds |
 |---|---|---|
-| `inlet` | C | the signal of the air that comes in; required |
+| `inlet` | C | the signal of the air that comes in; required where the block names a signal |
 | `sensor` | C | the input that a room tells what a sensor at the inlet sees, which may be warmer than what the parts breathe |
 | `flow` | m3/min | the input that a room tells the flow that passes. Until it is given one, and without it, the fans say |
 | `streams` | | the streams, side by side, by name |
 | `line` | 1 | how straight the flow falls with the pressure against it, 0 to 0.95: 0 is a square root. Left out it is 0.6 |
 | `stops` | Pa | the pressure against the machine that stops its air at full speed, for a room. Left out, a room can only take the free flow |
+| `inletLimit` | C | the inlet above which a run says so, and nothing else follows from it; of a [device](#devices-devicesyaml) or a machine that names no signal |
 | `intake` | | the passage from the cold side alone, where some of the air comes in by the lid; left out, all of it comes from there |
 | `misreads` | 1 | how far the sensor at the inlet is wrong once the pressure stops the intake, as a part of the way to the temperature of the hot side; 0 |
 
@@ -1707,8 +1718,8 @@ A stream has the name of one in `layout.yaml`, and then need not say what it is 
 |---|---|---|
 | `full`, `from`, `past`, `exponent`, `walls`, `chassis`, `hole`, `mixes` | | as those of a stream of air |
 | `capacity` | J/(m3 K) | what a volume takes to warm by a degree: 4.17e6 for water, 4.05e6 with a quarter of propylene glycol; required |
-| `inlet` | C | the signal of the coolant that comes in; required |
-| `flow` | l/min | the input of the flow that passes. Until it is given one, the pumps of the circuit say. A circuit with no pump has to have it, and starts at its `from` |
+| `inlet` | C | the signal of the coolant that comes in; required where the block names a signal |
+| `flow` | l/min | the input of the flow that passes. Until it is given one, the pumps of the circuit say. Where the block names a signal, a circuit with no pump has to have it, and starts at its `from` |
 | `passes` | l/min | what passes at a drop of 1 kPa while it is open, by which a loop shares its flow; 0 |
 | `open` | 1 | the signal of how far it is open, 0 to 1; left out it is all open |
 | `tells` | | as for air, and `heat`, W, into the coolant, and `passes`, in the unit of that key |
@@ -1720,7 +1731,7 @@ A stream has the name of one in `layout.yaml`, and then need not say what it is 
 | `from` | | as that of the block |
 | `idle` | W | the draw without a load; 0 |
 | `busy` | W | the draw at a load of 1; left out it is `idle`. It goes with `load` |
-| `load` | 1 | the signal of the load, 0 to 1 |
+| `load` | 1 | the signal of the load, 0 to 1; with a `busy`, in a block that names a signal |
 | `ready` | W | the draw without a load while `job` holds, from `idle` to `busy` |
 | `job` | | the signal that is not 0 while work is set up on the part. It goes with `ready` |
 | `draw` | W | the signal of all that the part draws, in place of the five above, `lowest` and `clockExponent` |
@@ -1729,6 +1740,7 @@ A stream has the name of one in `layout.yaml`, and then need not say what it is 
 | `clockExponent` | 1 | that of the clock in what a load draws, 1 to 3, for the clock that is told; 2 |
 | `leaks` | W/K | what the part draws more for each degree; 0 |
 | `leaksFrom` | C | the temperature at which it leaks nothing. It goes with `leaks` |
+| `limit` | C | the reading of its sensor above which a run says so, and nothing else follows from it; of a [device](#devices-devicesyaml) or a machine that names no signal |
 | `while` | | the `power` region that has to be on for the part to draw, as `host.power`; left out, the part has power as the machine says |
 | `stores` | J/K | the heat that the part and its sink take to warm by a degree; required beside any of the next three. With none of the four the heat goes into the air at once |
 | `within` | K/W | from the sensor to the body of the part, at any flow; 0 |
@@ -1749,6 +1761,7 @@ A stream has the name of one in `layout.yaml`, and then need not say what it is 
 | `speed` | 1 | the signal of its speed, 0 to 1, which is no duty; left out it is 1 |
 | `rotation` | 1/min | its full speed; required where that is told |
 | `while` | | as that of a part |
+| `in` | | the supply that it is in: it stands while that has failed or has no feed, and turns on if a limit took that off. One supply for all that the key stands for, or a range with one for each, in their order |
 | `tells` | | the signals that are told `rotation`, 1/min, and `power`, W |
 
 <!-- keys physics.supplyForm -->
@@ -1760,6 +1773,12 @@ A stream has the name of one in `layout.yaml`, and then need not say what it is 
 | `loss` | 1 | what it loses as a part of its rating: a list of three numbers, for `a + b x + c x^2` at the part `x` of the rating; this or `efficiency` |
 | `efficiency` | 1 | in place of `loss`, three or more points of a load, as a part of the rating, and the efficiency there, rising: `[[0.2, 0.94], [0.5, 0.96], [1, 0.94]]` |
 | `stores`, `within`, `passes`, `toAir`, `share`, `behind` | | as those of a part, for the heat of what is lost |
+| `limits` | | pairs of a load, as a part of `rated`, and seconds from 0.01 to 86400: it goes off once its mean load over so many seconds is above that. Left out, it never does |
+| `retries` | | how often it comes on again by itself, -1 for always; 0, and so it stays off. It goes with `limits`, as do the next two |
+| `retryAfter` | s | how long it is off before that, 0.1 or more; required with a `retries` that is not 0 |
+| `forgets` | s | the time on without a break after which its retries are counted anew; 0, never |
+| `holdUp` | s | how long it goes on without its feed at all that it can give, and longer with less, 0 to 60; 0 |
+| `cord` | | the cord that it is on, from 1; 1. Of a [device](#devices-devicesyaml) alone, as `power.graph` says it of a machine |
 | `tells` | | the signals that are told `temperature` and `inlet`, C; `draw` and `given`, W; `load`, what it gives as a part of `rated` |
 
 <!-- keys physics.feedForm -->
@@ -1771,13 +1790,18 @@ A stream has the name of one in `layout.yaml`, and then need not say what it is 
 
 Which feed a supply hangs on is said by `power.graph`, and has to be one that is `external`, reached through other parts or not.
 
+Of `forgets`, `holdUp` and `retries`, one that is left out is marked as filled in where the supply has `limits`.
+
 A part that a coolant passes stands in that alone, also where the air of the layout passes it: what it gives to the air is its `toAir`.
 Where the layout has streams of a fluid, what `past` says is held to them: a part, a supply or a mover in one stream here and in
 another or none there is refused. A stream of the layout with a `cooledBy` goes round within the machine and is not looked at, nor is
 the order of the stages. `roost check` prints a notice of what the layout's streams pass and the block has no numbers for.
 
 The block is refused, too, for a number out of range, `busy` below `idle`, a loss that gives power back, a part that leaks so much
-more as it warms that nothing can hold it, more of a stream shared out than there is, and air or a coolant that nothing moves. A program that works by
+more as it warms that nothing can hold it, more of a stream shared out than there is, and air or a coolant that nothing moves in a block that names a signal. It is
+also refused for an `in` that names no supply, or a range of another count than that of its key, for what only a
+[device](#devices-devicesyaml) has (`cord`, and in a machine that names a signal `limit` and `inletLimit`: it has its limits in
+[`limits`](#limits-1) and its cords in `power.graph`), and for a number of a supply's protection beside no `limits`. A program that works by
 the numbers may refuse more: a curve that does not fit the points of an `efficiency`, and a leak that only the flow it works out
 cannot hold.
 
@@ -1943,8 +1967,9 @@ These hold for a layout, a rack and a hall alike:
   seen from its south side, so there x is east and z north; `south` is a word of the plan, not of the compass.
 - **A range** names many at once: `gpu{1..8}`, `row-{1,3}`, `n{1..3,7}`. One text has one range at most, of whole numbers that are not
   padded and never run backwards. `step` is the way from one to the next, and the one number that may be below zero.
-- **`from`** says where the numbers come from, by the weakest of them: `measured`, `data-sheet`, `published`, `read-off-a-figure` or
-  `invented`. It is required.
+- **`from`** says where the numbers come from, by the weakest of them: `measured`, `data-sheet`, `published`, `fitted`,
+  `read-off-a-figure` or `invented`. `fitted` is a number that was worked out so that a model agrees with what was published or
+  seen. It is required.
 
 <!-- keys layoutfile.layoutForm -->
 
@@ -3588,6 +3613,7 @@ manifolds:
 | `foot` | from the floor to unit 1, by default 0 |
 | `inset` | from the front of the rack to those of its machines, by default 0; for one that faces the rear, from the rear |
 | `door` | that it has a cooled rear door, `{}` where nothing else is known of it; without the key it has none |
+| `physics` | how the rack lets air by, for a program that works out its heat; see [below](#the-physics-of-racks-and-halls) |
 | `slots` | what stands in it, by name; required, and `{}` for an empty rack |
 | `manifolds` | what brings a coolant to its machines, by name |
 
@@ -3596,23 +3622,46 @@ manifolds:
 | Key | Holds |
 |---|---|
 | `depth` | how much deeper the door makes the rack, where that is known |
+| `from` | where the numbers below come from, one of the words of `from`; required with any of them |
+| `coil` | its exchanger; required with `from` |
+| `stores` | the J/K of its metal and the water in it, above 0; required with `from` |
+| `drag` | what it costs the air, two numbers of 0 or more, not both 0: Pa at a flow V in m3/s, the first times V and the second times V squared; required with `from` |
+| `bypass` | the part of the air that passes beside the coil, 0 or more and below 1, by default 0 |
+| `push` | the Pa that its fans add at full speed, by default 0, which is a passive door |
+| `fans` | the W that they draw at full speed, by default 0 |
+| `passes` | the l/min of water that it lets pass at 1 kPa, by default 0 |
+
+<!-- keys take.CoilForm -->
+
+| Key | Holds |
+|---|---|
+| `ua` | W/K at the two flows, above 0; or `watts` and `difference` in its place |
+| `watts` | the W that it passes at the two flows, above 0 |
+| `difference` | the K between what comes in on the two sides, for those watts, above 0 |
+| `flow` | the m3/min of air at which that holds; required, above 0 |
+| `water` | the l/min of water at which that holds; required, above 0 |
+| `exponent` | that of the flow on the side of the air, 0 to 1, by default 0.7 |
+| `waterExponent` | the same of the water, by default 0.7 |
+| `waterPart` | the part of its resistance that is on the side of the water, 0 or more and below 1, by default 0.5 |
 
 The name of a slot or a manifold begins with a letter, and is not `door`: by that name a file that says what feeds what, as a site's,
 can mean the door of a rack where it would name one of its manifolds. No slot has the name of a manifold either. A rack may have a door and a manifold. What feeds a door is not
-said here, nor how it cools.
+said here.
 
 <!-- keys layoutfile.slotForm -->
 
 | Key | Holds |
 |---|---|
-| `platform` | the platform tree of the machine; without it the slot holds a thing that is none, as a patch panel |
+| `platform` | the platform tree of the machine; without it and `device` the slot holds a thing that is none, as a patch panel |
+| `device` | the [device](#devices-devicesyaml) that the slot holds, in place of a machine |
 | `unit` | the lowest unit, of the first of a range, from 1 at the bottom; required |
-| `units` | its height, only and always where no layout of the platform tells it |
+| `units` | its height, only and always where no layout of a platform tells it, as for a device |
 | `step` | for a range alone: the units from one to the next, by default the height |
 | `faces` | the side of the rack that its own front looks to, `front` by default, or `rear` |
 
 A machine fills as many units as the height of its layout needs at the rack's `pitch`, with 2 mm forgiven. It stands midway between
-the sides. A unit holds one thing: two machines side by side in it, or one behind the other, cannot be said. What has no layout is taken to fill all that its units give, and a machine with none to breathe at its front.
+the sides. A unit holds one thing: two machines side by side in it, or one behind the other, cannot be said. What has no layout is taken to fill all that its units give, and a machine or a device with none to breathe at its front, the
+side that `faces` says.
 
 <!-- keys layoutfile.manifoldForm -->
 
@@ -3620,19 +3669,29 @@ the sides. A unit holds one thing: two machines side by side in it, or one behin
 |---|---|
 | `serves` | the slots on it, each beside the others; required |
 | `fedBy` | the slot whose machine sends the coolant round; without it that comes from outside of the rack |
+| `drop` | what its pipes cost the coolant, only in a rack with `physics`; without it nothing |
+
+<!-- keys take.DropForm -->
+
+| Key | Holds |
+|---|---|
+| `flow` | l/min, above 0; required |
+| `drop` | the kPa that are lost at that flow, above 0; required |
 
 The streams of a machine that a manifold feeds are those of its `liquid` with no `cooledBy`, and those that the feeding machine sends
-round are the ones with it, so no file names a stream of another.
+round are the ones with it, so no file names a stream of another. A device is fed where it has a circuit of `coolant`, and feeds
+no manifold.
 
 A rack is refused for a platform that the roost does not have; a unit that two slots use, or one past the units of the rack; a machine
 that is wider or deeper than the rack has room for; more units than its height holds; a slot on two manifolds, or on one though its
-layout has no `liquid` from outside; a `fedBy` whose machine has no stream that is `cooledBy` something; and
+layout has no `liquid` from outside, or whose device has no `coolant`; a slot with both a `platform` and a `device`, or a
+device that the roost does not have; a `fedBy` whose machine has no stream that is `cooledBy` something; and
 units that feed each other. `roost check` prints a
 notice of machines that take a coolant, send none and are on no manifold.
 
 ## Halls: `halls/*.yaml`
 
-`kind: Hall`. Optional. Where the rows of a hall stand, which way they face and which aisles are contained.
+`kind: Hall`. Optional. Where the rows of a hall stand, which way they face, which aisles are contained and which rows or racks make a pod.
 
 ```yaml
 apiVersion: roost/v1
@@ -3654,6 +3713,8 @@ aisles:
 | `size` | the width, the height and the depth of the hall; required |
 | `rows` | the rows of racks, by name; required, and `{}` for an empty hall |
 | `aisles` | the aisles that are contained, by name; all else is one open room |
+| `pods` | the pods, by name; what is in none of them is the hall's |
+| `physics` | the air of the hall, for a program that works out its heat; see [below](#the-physics-of-racks-and-halls) |
 
 <!-- keys layoutfile.rowForm -->
 
@@ -3675,6 +3736,37 @@ line.
 | `contains` | `hot`, between two rows that turn their rears to each other, or `cold`, between two that turn their fronts |
 | `rows` | the two rows that it lies between; for a range of aisles, a range of as many rows each |
 
+<!-- keys layoutfile.podForm -->
+
+| Key | Holds |
+|---|---|
+| `rows` | the rows of the pod, as `["row-{1,2}"]`; at least one |
+| `aisle` | the contained aisle that they stand at, each row one of its two; left out for rows that stand at none |
+| `racks` | in place of `rows` and `aisle`: places where racks stand, as `["row-7/1"]`, ranges as elsewhere |
+
+A pod is what a program that simulates a large hall may split it by; in a fat tree network it is a set of leaves. Usually it is two
+rows that face one contained cold aisle, so that its machines draw from the aisle and blow into the hall:
+
+```yaml
+pods:
+  p1: {rows: [row-1, row-2], aisle: cold-1}
+```
+
+A pod may be one of the two rows, and its aisle a hot one, which its machines blow into while they draw from the hall. A pod has
+every rack of its rows, also one that stands past the end of its aisle, which breathes the open room. A row is in one pod at
+most, and so is an aisle. What is in no pod is the hall's. A hall without `pods` has none.
+
+The levels of a site are device, rack, row, pod, hall. A pod may also be rows on the open floor, which stand at no contained
+aisle, or racks by themselves, such as one rack that is cooled by a liquid:
+
+```yaml
+pods:
+  open: {rows: [row-5, row-6]}
+  nvl: {racks: [row-7/1]}
+```
+
+A rack by itself is in one pod at most, is in no row that a pod has, and stands at no contained aisle that a pod has.
+
 A hot aisle, a cold one and none, each with racks with a door and without, may all be in one hall. Which aisle a machine breathes and
 which it blows into follows from `faces`, `airflow` and `aisles`, and is not written.
 
@@ -3683,9 +3775,499 @@ there are two, and one beyond the end of the aisle is in the open room. So a lon
 from it.
 
 A hall is refused for a rack that the roost does not have; racks that overlap or leave the hall; an aisle whose rows do not both turn
-that side to each other, do not stand across from each other or have a rack between them; and two aisles that meet at one side of a row. `roost
-check` prints a notice of a machine that takes its air from a contained hot aisle or blows it into a contained cold one, as a switch
+that side to each other, do not stand across from each other or have a rack between them; two aisles that meet at one side of a row; a pod
+with no row or rack, with a row or an aisle that the hall does not have, with a row that does not stand at its aisle or, without an
+aisle, stands at a contained one, with `racks` beside `rows` or an `aisle`, with a place where no rack stands or one that
+another pod has a claim on; and a row or an aisle in
+two pods. Where aisles are in pods, `roost check` prints a notice of the contained aisles that none has. `roost
+check` also prints a notice of a machine that takes its air from a contained hot aisle or blows it into a contained cold one, as a switch
 does that was not turned round.
+
+## The physics of racks and halls
+
+Optional, and read by programs that work out the heat of a hall; no command of roost works anything out from it. The numbers of a
+machine are in the [physics](#physics) of its hardware file, and those of a device in its file. Here are those of what they stand
+in. Air is in m3/min, at 1 Pa where it finds a way of its own, coolant and water in l/min, and the rest in W, W/K, J/K, Pa, kPa,
+m3 and mm. Each block has a `from`, and a `door`'s is its own. What a file leaves out is listed in `filled` of `roost layout
+--json`, with its place and the value that it is taken to be; `roost check` prints a notice of a block whose `from` is
+`invented`. A rack or a hall without these keys reads as it did.
+
+```yaml
+# racks/*.yaml
+physics: {from: invented, leak: 0.9, gap: 0.15, hotShare: 0.1}
+door: {depth: 130, from: invented, coil: {ua: 1500, flow: 60, water: 40}, stores: 40000, drag: [2.5, 6], passes: 6}
+manifolds:
+  main: {serves: ["tray-{1..4}"], drop: {flow: 24, drop: 15}}
+# halls/*.yaml
+physics:
+  from: invented
+  volume: 110
+  structure: {stores: 4000000, passes: 1500}
+  ceiling: {volume: 20, leak: 60}
+  aisles:
+    hot-1: {leak: 1.8, opening: 120}
+    "row-{1,2}/front": {opening: 120}
+```
+
+<!-- keys layoutfile.rackPhysicsForm -->
+
+| Key | Holds |
+|---|---|
+| `from` | required |
+| `leak` | the air that gets past the machines at 1 Pa, by default 0.96 |
+| `gap` | the air through the place of a machine that is out, at 1 Pa, by default 0 |
+| `hotShare` | the part of what the machines breathe that comes round the row from the hot side while no aisle beside the rack is contained, 0 to 1, by default 0.2 |
+| `byMix` | that part grows as less air is supplied; else it stays |
+
+<!-- keys layoutfile.hallPhysicsForm -->
+
+| Key | Holds |
+|---|---|
+| `from` | required |
+| `volume` | the m3 of the open room; required, above 0 |
+| `structure` | what warms and cools with the air: racks, floor, coils |
+| `floor` | the space that the air handlers blow into; without it the room |
+| `ceiling` | the space that they draw from; without it the room |
+| `aisles` | what an aisle has beyond its place, by the name of a contained aisle, or by a side of a row, as `row-1/front` or `row-1/rear` |
+
+<!-- keys layoutfile.structureForm -->
+
+| Key | Holds |
+|---|---|
+| `stores` | J/K, by default 0 |
+| `passes` | W/K from the air, by default 0 |
+
+<!-- keys layoutfile.plenumForm -->
+
+| Key | Holds |
+|---|---|
+| `volume` | m3; required, above 0 |
+| `leak` | the air that leaks to the room at 1 Pa, by default 0 |
+
+<!-- keys layoutfile.aisleAirForm -->
+
+| Key | Holds |
+|---|---|
+| `leak` | of a contained aisle alone: the air through its gaps to the room at 1 Pa, by default 0 |
+| `opening` | the air through its tiles from the floor, or its grilles to the ceiling, at 1 Pa, by default 0 |
+| `depth` | of a side of a row alone: how far from the row its air reaches, in mm, by default 1200 |
+
+Every aisle is there, whether the file names it or not: each contained one, and each side of a row that has a rack in the open
+room. What follows from the layout is not written, and `roost layout --json` tells it for each: whether it is contained; whether it
+is `cold`, which machines breathe from, or `hot`; and its volume. That of a contained aisle is its box, and that of a side is the
+width times the height of each rack that stands open there, times its depth. The front of a row is its cold side, unless more of
+its machines breathe from the rear of their racks than from the front.
+
+A block is refused for a number that is left out where no other can stand for it, or out of range; a coil with both `ua` and
+`watts` and `difference`, or neither; a `drop` in a rack with no `physics`; and in `aisles` for an aisle or a row that the hall
+does not have, a side of a row with no rack in the open room, a `depth` of a contained aisle and a `leak` of a side. What only an
+equation shows, as an exchanger that cannot pass what is said of it, is for the program that has the equations to refuse.
+
+## Devices: `devices/*.yaml`
+
+`kind: Device`, a file for each thing that has physics and is no emulated machine, such as a server that only takes its place in
+a rack. Its keys, beside `apiVersion` and `kind`, are those of [physics](#physics), with their units and defaults, and it is a
+block that names no signal. What it comes to says so, and gives its feeds by the numbers of its cords.
+
+```yaml
+apiVersion: roost/v1
+kind: Device
+from: invented
+parts:
+  "cpu{1..2}": {idle: 60, busy: 180, stores: 400, within: 0.05, passes: 10, toAir: 0.3, limit: 95}
+movers: {"fan{1..4}": {still: 1, turning: 15}}
+supplies:
+  psu1: {rated: 2000, loss: [0.01, 0.02, 0.03], stores: 500, passes: 5}
+  psu2: {cord: 2, rated: 2000, loss: [0.01, 0.02, 0.03], stores: 500, passes: 5}
+air:
+  inletLimit: 25
+  streams:
+    main: {full: 6, past: ["fan{1..4}", "cpu{1..2}", "psu{1..2}"]}
+```
+
+It differs from the block of a hardware file in this:
+
+- Any name may be a part, a mover or a supply, as there is no hardware to hold it to: it has the form of a name in the layout.
+- There is no layout, so each stream states its `past`.
+- `limit` of a part, `inletLimit` of the air and `cord` of a supply are stated here. Cords are 1 to their number, and `feeds`
+  names them as `"1"`, `"2"`.
+- A signal anywhere, and `while`, are refused.
+
+`devices/node.yaml` and `devices/tray.yaml` of the [test roost](../../testing/roost) are two, with invented numbers.
+
+## Plants: `plants/*.yaml`
+
+`kind: Plant`. What carries power, cools and caps: feeds and PDUs, loops of coolant, the air handlers of halls, programs that
+cap, jobs and probes, with the kinds that give their numbers, and which racks and devices stand there. It is read by programs
+that simulate a site, as a file or [resolved](#a-plant-resolved). The [guide](../guides/plants.md) builds one in steps.
+
+Units are those of [the physics of racks and halls](#the-physics-of-racks-and-halls): m3/min of air, l/min of coolant and water,
+C, K, W, W/K, J/K, V, Pa, kPa, l, mm and s. Every number is finite, and an amount is at most 1e9, a flow of air 6e7.
+
+- A name may hold a range, as [in a layout](#layoutyaml). In an entry whose name has one, a reference with a range of
+  as many pairs with it in order: `"whip-{1..4}": {on: "row-{1..4}"}`. A reference without a range is the same for all. A list, as
+  `of` and `feeds`, takes each name that its ranges stand for.
+- A file may be 64 KiB, and its names stand for at most 65536 in all.
+- `from` is required where a block states numbers of its own: in every kind, in a feed that has a breaker, loss, switch or
+  generator, in a job, and in a program that caps whose `limit`, `floor` or `most` is written. What a switch, a set point or a
+  speed is set to is a choice, and has none. `roost` lists each number that the file leaves out, with its place and value, and
+  notes each block whose `from` is `invented`.
+- A feed is named by its name, and `""` or no key is the mains. A PDU makes feeds of its own: an outlet is `a1/5`, numbered from 1
+  bank by bank, and a bank `a1/bank1`. One outlet has one thing on it. The cord of a pump or a chiller may name the PDU, which
+  gives it an outlet that is free; every other user of an outlet names it. The outlets that are named are taken first. Each
+  cord that names only the PDU then gets the lowest free outlet of the bank that has the most free ones, the first such bank on
+  a tie, so that the banks fill by turns; without banks it is the lowest free outlet of all.
+
+<!-- keys plantfile.plantForm -->
+
+| Key | Holds |
+|---|---|
+| `kinds` | the numbers of what the others name, [below](#kinds-of-a-plant) |
+| `feeds` | by name, what carries power |
+| `pdus` | by name, the PDUs |
+| `loops` | by name, the loops of coolant |
+| `halls` | by name, what cools the air of each hall |
+| `capping` | by name, the programs that hold devices under a limit |
+| `jobs` | by name, the jobs whose load goes up and down |
+| `probes` | by name, what reads a temperature somewhere |
+| `stands` | which racks and devices are there, [below](#what-stands-there); a program that says so itself replaces it whole |
+
+### Kinds of a plant
+
+A kind's name takes no range. Every kind has `from`, and is held to its ranges whether anything names it or not.
+
+<!-- keys plantfile.kindsForm -->
+
+| Key | Holds |
+|---|---|
+| `breakers` | trip curves |
+| `pdus` | strips of outlets |
+| `airHandlers` | fans with a coil |
+| `loops` | pumps, coolant and exchanger |
+| `ups` | batteries that go on once a feed is lost |
+| `capping` | how a program holds a limit |
+
+<!-- keys plantfile.breakerForm -->
+
+| Key | Holds |
+|---|---|
+| `from` | required |
+| `points` | pairs of a load, as a part of the rating, and the seconds after which it opens: 2 to 64, the first load from 1.01, loads rising to at most 1000 and seconds falling, above 0 |
+| `testedFrom` | the least and the most steady load before the maker's tests, as parts of the rating, 0 to 1; by default `[0, 1]` |
+| `runsOn` | which reading of the curve opens it, `early` (the default) or `late` |
+
+<!-- keys plantfile.pduKindForm -->
+
+| Key | Holds |
+|---|---|
+| `from` | required |
+| `breaker` | the kind of breaker that all of it is behind |
+| `rating` | W of that breaker, above 0; required with `breaker` and refused without |
+| `volts` | V between a line and neutral, 0 to 1e6; without it no amperes are told |
+| `outlets` | 1 to 1000; or `banks`, never both |
+| `banks` | the banks, 1000 outlets at most in all |
+
+<!-- keys plantfile.bankForm -->
+
+| Key | Holds |
+|---|---|
+| `breaker` | the kind of its breaker |
+| `rating` | W, as of the PDU |
+| `outlets` | 1 to 1000; required |
+| `line` | `L1`, `L2`, `L3`, `L1-L2`, `L2-L3` or `L3-L1`: that of the PDU |
+
+<!-- keys plantfile.airHandlerKindForm -->
+
+| Key | Holds |
+|---|---|
+| `from` | required |
+| `flow` | m3/min at full speed; required, above 0 |
+| `standing` | m3/min that pass it at 1 Pa while it stands; by default 0, as with a damper |
+| `fan` | W that its fan draws at full speed, by default 0 |
+| `coil` | its coil, as [of a door](#the-physics-of-racks-and-halls), with m3/min of air; required |
+| `passes` | l/min of water at 1 kPa, by default 0; required to hang it on a loop |
+
+<!-- keys plantfile.loopKindForm -->
+
+| Key | Holds |
+|---|---|
+| `from` | required |
+| `coolant` | `water`, or `pg25` for a quarter of propylene glycol; required |
+| `volume` | l; required, above 0 |
+| `exponent` | that of the flow in the drop of every way, 1 to 2, by default 1.7 |
+| `pumps` | 1 to 1024; required |
+| `inSeries` | the pumps are in a row, and not side by side |
+| `pump` | one pump at full speed; required |
+| `unit` | the way through exchanger and filter, before the place where a pressure is held |
+| `common` | the way beyond it that all branches share |
+| `exchanger` | what passes the heat to the water or the loop that cools it, as a `coil`, with l/min of coolant; or `chillers`, never both |
+| `passes` | l/min of coolant at 1 kPa through the far side of the exchanger, by default 0; required where another loop cools it |
+| `chillers` | what cools it in place of an exchanger |
+
+One of `unit`, `common` and `pump.falls` has to hold back the flow. `unit` and `common` are each a `flow` and a `drop`, as of a manifold.
+
+<!-- keys plantfile.pumpForm -->
+
+| Key | Holds |
+|---|---|
+| `head` | kPa without a flow; required, above 0 |
+| `falls` | kPa less at the flow `at`, 0 to `head`, by default 0 |
+| `at` | l/min; required, above 0 |
+| `watts` | W at full speed, by default 0 |
+
+<!-- keys plantfile.chillersForm -->
+
+| Key | Holds |
+|---|---|
+| `number` | 1 to 1024; required |
+| `watts` | W of heat that each takes out at most; required |
+| `cop` | W of heat for each W that it draws, above 0 and at most 100; required |
+| `restart` | s from the return of its power until it cools again, 0 to 1e6; required |
+
+<!-- keys plantfile.upsForm -->
+
+| Key | Holds |
+|---|---|
+| `from` | required |
+| `rated` | W that it can give; required, above 0 |
+| `efficiency` | 3 or more pairs of a load, rising, above 0 and at most 10, and an efficiency above 0 and at most 1; without it no loss |
+| `runtimes` | pairs of a load and the seconds that a full battery lasts at it, 1 s or more; required |
+| `exponent` | with one runtime alone: by which power of the load it lasts shorter, 1 to 2, by default 1.24 |
+| `transfer` | s that it gives nothing when it goes to its battery and back, 0 to 60, by default 0 |
+| `charge` | how its battery is filled; required |
+| `limits` | pairs of a load and the seconds that its mean is taken over, 0.01 to 86400, above which it goes off while its feed has power |
+| `batteryLimits` | the same while it is on its battery |
+
+<!-- keys plantfile.chargeForm -->
+
+| Key | Holds |
+|---|---|
+| `watts` | W that it draws for that at first; required, above 0 |
+| `seconds` | s that an empty battery would take at those watts, above 0, by default 1533 |
+| `knee` | the part that is still missing when it begins to draw less, above 0 and at most 1, by default 0.217 |
+
+<!-- keys plantfile.cappingKindForm -->
+
+| Key | Holds |
+|---|---|
+| `from` | required |
+| `cut` | it caps once the mean draw is above this part of the limit, by default 0.97 |
+| `target` | to this part, by default 0.95 |
+| `release` | and lets go while below this one, by default 0.9; above 0, below `target`, below `cut` |
+| `window` | s that the mean is taken over, 0.1 to 3600, by default 7 |
+| `delay` | s from a decision until the devices draw less, 0 to 1e6; required |
+| `hold` | s below `release` before a step up, by default 30 |
+| `raise` | that step, as a part of the limit, above 0 and below `cut` less `release`, by default 0.05 |
+
+### What a plant says there is
+
+<!-- keys plantfile.feedForm -->
+
+| Key | Holds |
+|---|---|
+| `from` | required where it has a breaker, loss, transfer or generator |
+| `on` | the feed or outlet that it hangs on; no feed hangs on itself by way of others |
+| `breaker` | the kind of its breaker |
+| `rating` | W, above 0; required with `breaker` and refused without |
+| `line` | the line of the feed that it hangs on that it is on, as of a bank |
+| `loss` | what a transformer in it loses |
+| `ups` | the kind of UPS that it is; it has no breaker and no loss |
+| `transfer` | a switch that turns it to another feed once the one it is `on` is dark; it has to be `on` one and is no UPS |
+| `generator` | it is a generator, which hangs `on` nothing and is neither of the two |
+
+<!-- keys plantfile.lossForm -->
+
+| Key | Holds |
+|---|---|
+| `rated` | W that it can give; required, above 0 |
+| `efficiency` | as of a UPS; required |
+
+<!-- keys plantfile.transferForm -->
+
+| Key | Holds |
+|---|---|
+| `other` | the feed that it turns to; required |
+| `waits` | s that the first has to be dark until it calls for the generator, 0 to 1e6; required |
+| `gap` | s that it gives nothing when it turns, 0 to 1e6; required |
+| `returns` | s that the first has to have power until it turns back, 0 to 1e6; required |
+
+<!-- keys plantfile.generatorForm -->
+
+| Key | Holds |
+|---|---|
+| `starts` | s from the call until it gives power, 1 to 1e6; required |
+
+<!-- keys plantfile.pduForm -->
+
+| Key | Holds |
+|---|---|
+| `kind` | its kind; required. A PDU is a feed, whose name no feed has |
+| `on` | the feed or outlet that it hangs on |
+| `line` | the line of that feed that it is on |
+
+<!-- keys plantfile.loopForm -->
+
+| Key | Holds |
+|---|---|
+| `kind` | its kind; required |
+| `water` | the water of the facility: exactly one of it, `loop` and chillers in the kind |
+| `loop` | the loop that cools it, whose kind it needs `passes` for; no loop cools itself |
+| `set` | C that it gives its coolant, -100 to 1000, by default 0 |
+| `hold` | what the pumps hold: `speed` (the default) as a part of the full one, `pressure` in kPa or `flow` in l/min |
+| `held` | how much of that; required with `pressure` and `flow`, else the full speed, at most 1 |
+| `running` | how many pumps are to run, by default all |
+| `feeds` | the feed of each pump; none for the mains |
+| `chillerFeeds` | the feed of each chiller; none for the mains |
+
+<!-- keys plantfile.waterForm -->
+
+| Key | Holds |
+|---|---|
+| `temperature` | C, -100 to 1000; required |
+| `flow` | l/min, 0 or more; required |
+
+<!-- keys plantfile.hallForm -->
+
+| Key | Holds |
+|---|---|
+| `layout` | the [hall](#halls-hallsyaml) that it is laid out as, which has to say its `physics`; by default its own name |
+| `push` | the most Pa that its air handlers hold between a plenum and the room, by default 0; above 0 and required where the hall has a `floor` or a `ceiling` |
+| `dewPoint` | C below which water forms on what is cold, -100 to 100, by default 10 |
+| `airHandlers` | by name |
+
+<!-- keys plantfile.airHandlerForm -->
+
+| Key | Holds |
+|---|---|
+| `kind` | its kind; required |
+| `set` | C that it gives its air, -100 to 1000, by default 0 |
+| `speed` | of its fan, 0 to 1, by default 1 |
+| `feed` | the feed or outlet of its fan |
+| `loop` | the loop whose coolant comes to its coil, whose kind of air handler needs `passes`; or `water`, never both |
+| `water` | the water that comes to its coil |
+
+<!-- keys plantfile.cappingForm -->
+
+| Key | Holds |
+|---|---|
+| `from` | required where `limit`, `floor` or `most` is written |
+| `kind` | its kind; required |
+| `feed` | the feed, PDU, outlet or bank whose draw it holds |
+| `limit` | W, above 0; by default the rating of the breaker of that feed, and required where there is none |
+| `of` | the racks and devices that it caps, as `r1` or `r1/n1`; required without `feed` |
+| `floor` | W below which no device is capped, below `most` |
+| `most` | W that a device draws at most; required where one that it caps is told from outside |
+
+<!-- keys plantfile.jobForm -->
+
+| Key | Holds |
+|---|---|
+| `from` | required |
+| `of` | the devices that it runs on, or parts of them, as `r1/n1/gpu1`; required |
+| `high` | the load while high; required, above 0, and at most 1 on a part whose load is a share |
+| `low` | the load while low, 0 or more and below `high`; required |
+| `period` | s from one high to the next, 0.001 to 86400; required |
+| `share` | the part of the period that is high, 0.01 to 0.99, by default 0.5 |
+
+<!-- keys plantfile.probeForm -->
+
+| Key | Holds |
+|---|---|
+| `rack` | the rack that it hangs at |
+| `unit` | the unit at whose middle, 1 to 100; at a rack alone |
+| `offset` | mm from there: right as one looks at the front, away from the rack, and up; only from a `unit` |
+| `hall` | the hall of the plant whose open room it is in |
+| `aisle` | an aisle of one, as `hall/hot-1` or `hall/row-1/front` |
+| `airHandler` | as `hall/unit-1` |
+| `loop` | the loop |
+| `side` | of a rack `front`, `rear` or `door`; of a hall nothing, `floor` or `ceiling` where it has that space; of an air handler or a loop `supply` or `return`; of an aisle none |
+| `feed` | the feed or PDU without which it reads nothing |
+| `lag` | s after which it has gone 63 % of the way, by default 0 |
+| `error` | K that it reads too much, or too little below 0, -100 to 100 |
+
+A probe is at exactly one of `rack`, `hall`, `aisle`, `airHandler` and `loop`.
+
+### What stands there
+
+The halls and their racks say what can stand in each slot. `stands` says which racks are there, by what name, which slots are
+filled and what feeds and cools them. A plant without it is checked as far as it goes, and runs only where a program says what
+stands.
+
+<!-- keys plantfile.standsForm -->
+
+| Key | Holds |
+|---|---|
+| `racks` | by name, the racks that are there |
+| `devices` | by name, what stands in no rack |
+| `loops` | by the name of a loop of the plant, what it is to what stands |
+
+<!-- keys plantfile.standRackForm -->
+
+| Key | Holds |
+|---|---|
+| `at` | `hall/row/number`, a stand of a hall of the plant, which says the file of the rack; required |
+| `feeds` | by cord, the feeds of all that stands in it: a thing of more cords takes them in turn, and none is the mains |
+| `doorFeed` | that of the fans of a cooled door, by default the first of `feeds`; only for a door with fans |
+| `slots` | by name, the slots that are filled; without the key all that the rack has |
+
+<!-- keys plantfile.standSlotForm -->
+
+| Key | Holds |
+|---|---|
+| `feeds` | in place of those of the rack, no more than it has cords or pumps in it, unless it is told from outside |
+| `load` | how busy it is until something says otherwise, 0 to 1, by default 1 |
+| `loads` | the watts of each part whose draw only a signal would tell, by the name of the part; required for those |
+
+<!-- keys plantfile.standDeviceForm -->
+
+| Key | Holds |
+|---|---|
+| `device` | a file of `devices/`; or `platform`, never both |
+| `platform` | a platform, for a machine in no rack |
+| `in` | the hall of the plant whose open room it stands in |
+| `air` | C that it breathes where it is in no hall, by default 22 |
+| `feeds` | by cord, no more than it has cords or pumps in it, unless it is told from outside |
+| `load` | as of a slot |
+| `loads` | as of a slot |
+
+<!-- keys plantfile.standLoopForm -->
+
+| Key | Holds |
+|---|---|
+| `from` | the units that its pumps are in, which hang on what feeds those, so that the loop states no `feeds`; by default the units that feed the manifolds it serves |
+| `serves` | what it cools: `rack/manifold`, `rack/door`, `rack/slot` or a device |
+
+A unit is what is in a filled slot, named `rack/slot`, or a device. A range in the name of a rack pairs with one in `at`, and the
+lists take each name of theirs. A unit with several circuits of coolant takes the one loop that serves it for all of them, or else
+as many loops as it has circuits, in the order of their names. A cooled door needs a loop, and each machine's platform needs
+`physics`.
+
+### A plant resolved
+
+`roost plant NAME --json` prints a plant with what stands in it as one JSON object, with the numbers of all that it names: halls
+with the racks that are there, the air of the open aisles beside those, the pods with their rows or racks, each file of a rack and each
+kind of device once, and each unit with its feeds and loops. Each cord on a PDU has its outlet by number. The names of keys are
+those above. Under `platforms` and `devices` the physics are in SI units, under the keys of a hardware file's `physics` where it
+has one: a stream's stages are `past`, and a part, mover or supply is named in its `name`. What the file does not have is said
+under a key of its own, as `filled`, `silent`, and the `body` of what stores heat. It is at most 16 MiB and 65536 units. A
+program that takes one from another is refused what it does not know, a member in another case or twice, and what no plant of a
+roost comes to. Each refusal names its place as a JSON pointer.
+
+A plant is refused for a name that is not there, a circle of feeds or loops, two things on one outlet or more cords than a PDU has
+outlets, a number left out where no other can stand for it or out of range, and a hall that the roost does not have or that says
+nothing of its air. Where something stands, it is also refused for a rack, device or part that is not there, a job on a thing
+twice, and a loop or a door that does not fit. So is what no program could run: two jobs on one unit, or one on a part of a
+unit that is told from outside or on a unit with no part; a program that caps no unit, or names one that does not hang on its
+`feed`; a rack between two contained aisles, one whose machines breathe from a side that holds hot air or from the side of its
+door, and one that shares by the mix where no floor supplies its cold aisle; a feed or PDU named `always_on` while something
+hangs on the mains, as that name may stand for them; and a feed or PDU that hangs on more than 64 others in all. What only an
+equation shows is for the program that has the equations to refuse.
+
+The `capacity` of a circuit holds for a machine alone: on a loop of a plant it is the loop's `coolant` that counts, with
+4.17e6 J/(m3 K) for `water` and 4.053e6 for `pg25`. [`roost check`](#roost-check) has a notice for a circuit that is more than
+1 % from that of its loop.
+
+[`plants/`](../../testing/roost/plants) of the test roost has three, with invented numbers.
 
 ## Scenarios: `scenarios/*.yaml`
 
@@ -4144,10 +4726,11 @@ directory by default. It reads nothing outside the layout, and nothing of `captu
 4. loads every platform tree for each of its bundles;
 5. reads every machine: its family and its platform tree must be there;
 6. reads every rack against the layouts of the platforms it names, and every hall against its racks;
-7. reads every tool, and walks the sources it names, running nothing;
-8. lists the goldens, holding each to its limits;
-9. reads every scenario against the families, the machines, the tools and the goldens;
-10. holds each set of the exposed controller to carry a key where its family reads one, and every capture every set lists
+7. reads every device, and every plant, which it resolves where the plant says what stands;
+8. reads every tool, and walks the sources it names, running nothing;
+9. lists the goldens, holding each to its limits;
+10. reads every scenario against the families, the machines, the tools and the goldens;
+11. holds each set of the exposed controller to carry a key where its family reads one, and every capture every set lists
     to the machines, switches, states and bundles of its tree.
 
 It starts no node, since roost has none. So it does not say whether a node can be modelled from each start (each platform
@@ -4188,8 +4771,8 @@ $ echo $?
 ### Digests
 
 The digest is the SHA-256, in hex, of the roost's tracked content: `roost.yaml`, and every file and link under
-`families`, `goldens`, `halls`, `machines`, `platforms`, `racks`, `sanitizer`, `scenarios` and `tools`. Names that start with
-`.` are left out, as the layout skips them, but within a tool's source directory, whose build copies them. Each file counts by its
+`devices`, `families`, `goldens`, `halls`, `machines`, `plants`, `platforms`, `racks`, `sanitizer`, `scenarios` and `tools`.
+Names that start with `.` are left out, as the layout skips them, but within a tool's source directory, whose build copies them. Each file counts by its
 name below the roost and its bytes, and each link by its name and the name it holds, never what it reaches. So a change to
 a file that is not tracked content, and that a link among it leads to, changes no digest: `roost check` prints a notice of
 such a link. Names are taken as the bytes they are, in any encoding. They are taken in a fixed order: `roost.yaml`, then the kinds' directories

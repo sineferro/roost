@@ -25,7 +25,7 @@ func Main(args []string, stdout, stderr io.Writer) int {
 
 func Run(ctx context.Context, args, environ []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	tools := append(commands.Tools(), cli.Tool{Use: "roost", Sub: []cli.Tool{commands.Init(), commands.Check(),
-		commands.Scaffold(), commands.Gaps(nil), commands.PCI(), commands.Layout()}})
+		commands.Scaffold(), commands.Gaps(nil), commands.PCI(), commands.Layout(), commands.Plant()}})
 	root := cli.New(config.Program{Name: "tyto", Env: "TYTO_", Roost: "tyto roost"}, "", tools, environ)
 	return cli.Run(ctx, root, args, stdin, stdout, stderr)
 }

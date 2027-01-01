@@ -13,44 +13,40 @@ concurrency:
   group: integration-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  integration:
+  project:
+    name: ${{ matrix.project }}
     runs-on: ubuntu-26.04
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [tyto, parliament]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: their latest releases
+      - name: its latest release
         id: latest
         env:
           GH_TOKEN: ${{ github.token }}
+          PROJECT: ${{ matrix.project }}
         run: |
-          for of in tyto parliament; do
-            tag=$(gh release view -R "sineferro/$of" --json tagName --jq .tagName)
-            echo "$of $tag"
-            echo "$of=$tag" >> "$GITHUB_OUTPUT"
-          done
+          tag=$(gh release view -R "sineferro/$PROJECT" --json tagName --jq .tagName)
+          echo "tag=$tag" | tee -a "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: sineferro/tyto
-          ref: refs/tags/${{ steps.latest.outputs.tyto }}
-          path: tyto
-          persist-credentials: false
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: sineferro/parliament
-          ref: refs/tags/${{ steps.latest.outputs.parliament }}
-          path: parliament
+          repository: sineferro/${{ matrix.project }}
+          ref: refs/tags/${{ steps.latest.outputs.tag }}
+          path: ${{ matrix.project }}
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache-dependency-path: |
             go.sum
-            tyto/go.sum
-            parliament/go.sum
-      - name: tyto builds, vets, and passes its tests of what imports roost
-        run: scripts/check-tyto.sh tyto
-      - name: parliament builds, vets, and passes its tests of what imports roost
-        if: ${{ !cancelled() }}
-        run: scripts/check-parliament.sh parliament
+            ${{ matrix.project }}/go.sum
+      - name: it builds, vets, and passes its tests of what imports roost
+        env:
+          PROJECT: ${{ matrix.project }}
+        run: |
+          "scripts/check-$PROJECT.sh" "$PROJECT"

@@ -4,6 +4,7 @@ package roostdir_test
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/sineferro/roost/start/quantity"
@@ -27,9 +28,38 @@ func TestNotices(t *testing.T) {
 	const refusals = update + ": /capabilities/firmware-update/refusals/"
 	const gpus = "/redfish/v1/Systems/1/Processors/GPU"
 	own := []string{"platforms/gpu-node/hardware.yaml: /physics: every number is invented",
-		"platforms/liquid-tray/hardware.yaml: /physics: every number is invented"}
+		"platforms/liquid-tray/hardware.yaml: /physics: every number is invented", "devices/node.yaml: every number is invented",
+		"devices/tray.yaml: every number is invented", "halls/sealed.yaml: /physics: every number is invented",
+		"halls/small.yaml: /physics: every number is invented",
+		"racks/sealed-door-rack.yaml: /door: every number is invented"}
+	for _, rack := range []string{"sealed-door-rack", "sealed-own-rack", "sealed-rack", "sealed-tray-rack",
+		"small-server-rack", "small-tray-rack"} {
+		own = append(own, "racks/"+rack+".yaml: /physics: every number is invented")
+	}
+	for _, name := range []string{"sealed-cdu", "sealed-leaf"} {
+		file := "platforms/" + name + "/"
+		own = append(own, file+"hardware.yaml: /physics: every number is invented",
+			file+"layout.yaml: no place is given for controls")
+	}
+	unpassed := "hardware.yaml: /physics: has no numbers for what the streams of layout.yaml pass: "
+	own = append(own, "platforms/sealed-cdu/"+unpassed+"exchanger",
+		"platforms/sealed-leaf/"+unpassed+"asic, fan1, fan2, fan3, fan4, psu1, psu2",
+		"plants/generator.yaml: /stands: nothing is said to stand at c/1 of the hall small")
+	for plant, blocks := range map[string]string{
+		"chain":     "kinds/airHandlers/crah kinds/loops/cdu kinds/loops/chilled feeds/board feeds/mechanical feeds/pdu",
+		"generator": "kinds/airHandlers/crah kinds/loops/chilled kinds/ups/battery feeds/board feeds/generator feeds/mechanical",
+		"sealed":    "kinds/airHandlers/unit kinds/loops/chilled kinds/loops/plates feeds/power jobs/training",
+	} {
+		for _, block := range strings.Fields(blocks) {
+			own = append(own, "plants/"+plant+".yaml: /"+block+": every number is invented")
+		}
+	}
 	guarded := machines.Replace(hardware, "regions: [power, boot-progress]\n",
 		"regions: [power, boot-progress]\n    guards: {dc-cycle: \"mirror(card1.health) == ok\"}\n")
+	apartBy := func(loop, holds, circuit string) string {
+		return "plants/sealed.yaml: /loops/" + loop + ": its coolant holds " + holds +
+			" J/(m3 K), over 1 % from the capacity of the circuit " + circuit
+	}
 	awaited := machines.Replace(counted, "message: Card inserted\n",
 		"message: Card inserted\n            on: [{event: dc-cycle-skipped}]\n")
 	for name, c := range map[string]struct {
@@ -47,6 +77,19 @@ func TestNotices(t *testing.T) {
 				machines.Write("platforms/levels/controllers/bmc/L3.yaml", set+"templatesFrom: bmc/L2\n"+
 					"key: {image: {line: ALPHA, channel: OEM, version: L1}}\n"+
 					"capabilities: {reset: {acts: {\"On\": on, ForceOff: off, ForceRestart: restart}}}\n")}, nil},
+		"a loop of another coolant than a circuit on it is worked out with alone": {
+			[]machines.Change{machines.Replace("plants/sealed.yaml", "coolant: pg25", "coolant: water")},
+			[]string{apartBy("own-loop", "4170000", "left of platforms/liquid-tray"),
+				apartBy("own-loop", "4170000", "main of devices/tray"),
+				apartBy("own-loop", "4170000", "right of platforms/liquid-tray"),
+				apartBy("trays", "4170000", "left of platforms/liquid-tray"),
+				apartBy("trays", "4170000", "right of platforms/liquid-tray")}},
+		"a circuit within 1 % of its loop's coolant": {
+			[]machines.Change{machines.Replace("devices/tray.yaml", "4.053e6", "4.02e6")}, nil},
+		"a circuit past 1 % of its loop's coolant": {
+			[]machines.Change{machines.Replace("devices/tray.yaml", "4.053e6", "4.1e6")},
+			[]string{strings.Replace(apartBy("plates", "4053000", "main of devices/tray"), "sealed", "chain", 1),
+				apartBy("own-loop", "4053000", "main of devices/tray")}},
 		"what a scenario gives a machine that does not run it": {
 			[]machines.Change{machines.Replace(boot, "  kept-target:", "  pair: {start: {bundle: b1}}\n  kept-target:")},
 			[]string{boot + " gives /machines/pair, which does not run it, as it has not all of its needs and roles"}},
@@ -209,7 +252,7 @@ func TestNotices(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Checked = %v, want the roost taken", err)
 			}
-			// Two platforms of the module's own roost say that their physics is invented, which no change here ends.
+			// The module's own roost says of what it invented that it is invented.
 			all := ch.Notices()
 			got := slices.DeleteFunc(slices.Clone(all), func(s string) bool { return slices.Contains(own, s) })
 			if len(all) != len(got)+len(own) || !slices.Equal(got, c.want) {

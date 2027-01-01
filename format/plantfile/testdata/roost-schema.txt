@@ -1,0 +1,243 @@
+# The formats this package reads: each file, the keys of the types it decodes into, the forms of the types that
+# decode themselves, the free nodes, and the closed word lists its checks hold. A test holds it to the code.
+# Rewrite it with: go test -tags testhooks -run '^TestRoostSchema$' -update
+
+file plants/*.yaml kind Plant reader yaml type plantfile.plantForm
+
+type plantfile.airHandlerForm
+  feed string
+  kind string
+  loop string
+  set *float64
+  speed *float64
+  water *plantfile.waterForm
+
+type plantfile.airHandlerKindForm
+  coil *take.CoilForm
+  fan *float64
+  flow *float64
+  from string
+  passes *float64
+  standing *float64
+
+type plantfile.bankForm
+  breaker string
+  line string
+  outlets int
+  rating *float64
+
+type plantfile.breakerForm
+  from string
+  points [][]float64
+  runsOn string
+  testedFrom []float64
+
+type plantfile.cappingForm
+  feed string
+  floor *float64
+  from string
+  kind string
+  limit *float64
+  most *float64
+  of []string
+
+type plantfile.cappingKindForm
+  cut *float64
+  delay *float64
+  from string
+  hold *float64
+  raise *float64
+  release *float64
+  target *float64
+  window *float64
+
+type plantfile.chargeForm
+  knee *float64
+  seconds *float64
+  watts *float64
+
+type plantfile.chillersForm
+  cop *float64
+  number int
+  restart *float64
+  watts *float64
+
+type plantfile.feedForm
+  breaker string
+  from string
+  generator *plantfile.generatorForm
+  line string
+  loss *plantfile.lossForm
+  on string
+  rating *float64
+  transfer *plantfile.transferForm
+  ups string
+
+type plantfile.generatorForm
+  starts *float64
+
+type plantfile.hallForm
+  airHandlers map[string]plantfile.airHandlerForm
+  dewPoint *float64
+  layout string
+  push *float64
+
+type plantfile.jobForm
+  from string
+  high *float64
+  low *float64
+  of []string
+  period *float64
+  share *float64
+
+type plantfile.kindsForm
+  airHandlers map[string]plantfile.airHandlerKindForm
+  breakers map[string]plantfile.breakerForm
+  capping map[string]plantfile.cappingKindForm
+  loops map[string]plantfile.loopKindForm
+  pdus map[string]plantfile.pduKindForm
+  ups map[string]plantfile.upsForm
+
+type plantfile.loopForm
+  chillerFeeds []string
+  feeds []string
+  held *float64
+  hold string
+  kind string
+  loop string
+  running *int
+  set *float64
+  water *plantfile.waterForm
+
+type plantfile.loopKindForm
+  chillers *plantfile.chillersForm
+  common *take.DropForm
+  coolant string
+  exchanger *take.CoilForm
+  exponent *float64
+  from string
+  inSeries bool
+  passes *float64
+  pump *plantfile.pumpForm
+  pumps int
+  unit *take.DropForm
+  volume *float64
+
+type plantfile.lossForm
+  efficiency [][]float64
+  rated *float64
+
+type plantfile.pduForm
+  kind string
+  line string
+  on string
+
+type plantfile.pduKindForm
+  banks []plantfile.bankForm
+  breaker string
+  from string
+  outlets *int
+  rating *float64
+  volts *float64
+
+type plantfile.plantForm
+  apiVersion string
+  capping map[string]plantfile.cappingForm
+  feeds map[string]plantfile.feedForm
+  halls map[string]plantfile.hallForm
+  jobs map[string]plantfile.jobForm
+  kind string
+  kinds plantfile.kindsForm
+  loops map[string]plantfile.loopForm
+  pdus map[string]plantfile.pduForm
+  probes map[string]plantfile.probeForm
+  stands *plantfile.standsForm
+
+type plantfile.probeForm
+  airHandler string
+  aisle string
+  error *float64
+  feed string
+  hall string
+  lag *float64
+  loop string
+  offset []float64
+  rack string
+  side string
+  unit *int
+
+type plantfile.pumpForm
+  at *float64
+  falls *float64
+  head *float64
+  watts *float64
+
+type plantfile.standDeviceForm
+  air *float64
+  device string
+  feeds []string
+  in string
+  load *float64
+  loads map[string]float64
+  platform string
+
+type plantfile.standLoopForm
+  from []string
+  serves []string
+
+type plantfile.standRackForm
+  at string
+  doorFeed string
+  feeds []string
+  slots map[string]*plantfile.standSlotForm
+
+type plantfile.standSlotForm
+  feeds []string
+  load *float64
+  loads map[string]float64
+
+type plantfile.standsForm
+  devices map[string]plantfile.standDeviceForm
+  loops map[string]plantfile.standLoopForm
+  racks map[string]plantfile.standRackForm
+
+type plantfile.transferForm
+  gap *float64
+  other string
+  returns *float64
+  waits *float64
+
+type plantfile.upsForm
+  batteryLimits [][]float64
+  charge *plantfile.chargeForm
+  efficiency [][]float64
+  exponent *float64
+  from string
+  limits [][]float64
+  rated *float64
+  runtimes [][]float64
+  transfer *float64
+
+type plantfile.waterForm
+  flow *float64
+  temperature *float64
+
+type take.CoilForm
+  difference *float64
+  exponent *float64
+  flow *float64
+  ua *float64
+  water *float64
+  waterExponent *float64
+  waterPart *float64
+  watts *float64
+
+type take.DropForm
+  drop *float64
+  flow *float64
+
+words Plant feeds.*.line: L1 L1-L2 L2 L2-L3 L3 L3-L1
+words Plant kinds.loops.*.coolant: pg25 water
+words Plant loops.*.hold: flow pressure speed
+words Plant probes.*.side: ceiling door floor front rear return supply
+words every file from: data-sheet fitted invented measured published read-off-a-figure

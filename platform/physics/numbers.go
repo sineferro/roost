@@ -114,3 +114,43 @@ func (n *numbers) efficiency(points [][]float64) (out []Point) {
 	}
 	return out
 }
+
+// protection reads into s when a supply goes off, comes back and goes on without its feed. A 0 that it leaves out of these is
+// listed only where it has limits, as a supply that states none of them has nothing of the kind.
+func (n *numbers) protection(s *Supply, f *supplyForm) {
+	if f.Limits == nil {
+		if key := stated(keyed{"retries", f.Retries != nil}, keyed{"retryAfter", f.RetryAfter != nil},
+			keyed{"forgets", f.Forgets != nil}); key != "" {
+			n.refuse(key, "with no limits")
+		}
+		if f.HoldUp != nil {
+			s.HoldUp = n.must("holdUp", f.HoldUp, 0, mostHoldUp)
+		}
+		return
+	}
+	if len(f.Limits) == 0 {
+		n.refuse("limits", "no pair of a load and seconds")
+	}
+	for i, p := range f.Limits {
+		switch {
+		case len(p) != 2:
+			n.refuse(fmt.Sprintf("limits/%d", i), "not a load and seconds")
+			return
+		case !(p[0] > 0 && p[0] <= most):
+			n.refuse(fmt.Sprintf("limits/%d/0", i), fmt.Sprintf("a load that is not above 0 and at most %g", float64(most)))
+		case !(p[1] >= leastMean && p[1] <= mostMean):
+			n.refuse(fmt.Sprintf("limits/%d/1", i), fmt.Sprintf("not from %g to %g", leastMean, float64(mostMean)))
+		}
+		s.Limits = append(s.Limits, Trip{p[0], p[1]})
+	}
+	if f.Retries == nil {
+		n.fill("retries")
+	} else {
+		s.Retries = int(n.must("retries", new(float64(*f.Retries)), always, most))
+	}
+	if s.Retries != 0 || f.RetryAfter != nil {
+		s.RetryAfter = n.must("retryAfter", f.RetryAfter, leastRetry, most)
+	}
+	s.Forgets = n.may("forgets", f.Forgets, 0, 0, most)
+	s.HoldUp = n.may("holdUp", f.HoldUp, 0, 0, mostHoldUp)
+}
