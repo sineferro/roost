@@ -13,12 +13,16 @@ type plantfile.airHandlerForm
   water *plantfile.waterForm
 
 type plantfile.airHandlerKindForm
+  blows *float64
   coil *take.CoilForm
+  draws *float64
   fan *float64
   flow *float64
   from string
   passes *float64
+  ramp *float64
   standing *float64
+  stores *float64
 
 type plantfile.bankForm
   breaker string
@@ -59,6 +63,7 @@ type plantfile.chargeForm
 type plantfile.chillersForm
   cop *float64
   number int
+  ramp *float64
   restart *float64
   watts *float64
 
@@ -127,15 +132,28 @@ type plantfile.lossForm
   efficiency [][]float64
   rated *float64
 
+type plantfile.manageForm
+  cycleSeconds *float64
+  firmware string
+  maker string
+  model string
+  outletType string
+  partNumber string
+  snmp string
+  switched bool
+
 type plantfile.pduForm
   kind string
+  label string
   line string
   on string
+  serial string
 
 type plantfile.pduKindForm
   banks []plantfile.bankForm
   breaker string
   from string
+  manage *plantfile.manageForm
   outlets *int
   rating *float64
   volts *float64
@@ -156,6 +174,7 @@ type plantfile.plantForm
 type plantfile.probeForm
   airHandler string
   aisle string
+  device string
   error *float64
   feed string
   hall string
@@ -163,6 +182,7 @@ type plantfile.probeForm
   loop string
   offset []float64
   rack string
+  reads string
   side string
   unit *int
 
@@ -239,5 +259,6 @@ type take.DropForm
 words Plant feeds.*.line: L1 L1-L2 L2 L2-L3 L3 L3-L1
 words Plant kinds.loops.*.coolant: pg25 water
 words Plant loops.*.hold: flow pressure speed
-words Plant probes.*.side: ceiling door floor front rear return supply
+words Plant probes.*.reads: flow pressure temperature
+words Plant probes.*.side: ceiling cooled door floor front inlet outlet rear return supply
 words every file from: data-sheet fitted invented measured published read-off-a-figure

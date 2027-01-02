@@ -17,7 +17,7 @@ import (
 // FuzzBlock holds whatever a block says to a refusal at a place, or to a device whose places are there, none in two streams, with
 // shares that a stream has.
 func FuzzBlock(f *testing.F) {
-	for _, text := range []string{node, tray, small, silent} {
+	for _, text := range []string{node, tray, small, silent, cooled} {
 		f.Add(text)
 	}
 	halved := strings.Replace(silent, "busy: 700, ", "", 1)

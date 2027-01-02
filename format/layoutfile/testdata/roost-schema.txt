@@ -13,6 +13,7 @@ type layoutfile.airForm
 
 type layoutfile.aisleAirForm
   depth *float64
+  holds *float64
   leak *float64
   opening *float64
 
@@ -47,6 +48,8 @@ type layoutfile.hallPhysicsForm
   ceiling *layoutfile.plenumForm
   floor *layoutfile.plenumForm
   from string
+  layers *float64
+  stack *float64
   structure *layoutfile.structureForm
   volume *float64
 

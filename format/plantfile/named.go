@@ -3,6 +3,7 @@
 package plantfile
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 	"strconv"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/sineferro/roost/format/layoutfile"
 	"github.com/sineferro/roost/internal/take"
+	"github.com/sineferro/roost/platform/physics"
 )
 
 // part says whether name is a unit, or a part of one as rack/slot/part or device/part.
@@ -198,7 +200,18 @@ func (b *builder) jobs() error {
 	return nil
 }
 
-// probed looks up the racks and aisles of the probes.
+// emptyUnits are the units by which the air of a hall with no rack in it is probed.
+const emptyUnits = 42
+
+// aired says whether air passes a device: by its streams, and by its face where somebody else works it out.
+func (b *builder) aired(d *physics.Device) bool {
+	if b.toldOutside(d) {
+		return d.Air.Face != nil
+	}
+	return len(d.Air.Streams) > 0
+}
+
+// probed looks up the racks, aisles and devices of the probes.
 func (b *builder) probed() error {
 	aisles := map[string]bool{}
 	for hall, h := range b.out.Halls {
@@ -206,12 +219,33 @@ func (b *builder) probed() error {
 			aisles[hall+"/"+a.Name] = true
 		}
 	}
+	tallest := map[string]int{} // by hall
+	for _, placed := range b.out.Stands {
+		tallest[placed.Hall] = max(tallest[placed.Hall], b.out.Racks[placed.Rack].Units)
+	}
 	for _, name := range slices.Sorted(maps.Keys(b.out.Probes)) {
 		p, at := b.out.Probes[name], take.Under("/probes", name)
 		if p.Aisle != "" && !aisles[p.Aisle] {
 			return b.Refuse(at+"/aisle", "nothing stands beside that aisle")
 		}
-		if p.Rack == "" {
+		if p.Device != "" {
+			u, ok := b.out.Units[p.Device]
+			switch {
+			case !ok:
+				return b.Refuse(at+"/device", "no device of the plant")
+			case p.Side == "outlet" && b.toldOutside(b.out.Physics(u)):
+				return b.Refuse(at+"/side", "a device that is told from outside does not say what it gives off")
+			case p.Reads == "flow" && !b.aired(b.out.Physics(u)):
+				return b.Refuse(at+"/reads", "no flow is read of a device without air")
+			}
+		}
+		if hall, _, _ := strings.Cut(p.Aisle, "/"); p.Rack == "" {
+			if p.Hall != "" {
+				hall = p.Hall
+			}
+			if p.Unit > cmp.Or(tallest[hall], emptyUnits) {
+				return b.Refuse(at+"/unit", "past the units of the hall's racks")
+			}
 			continue
 		}
 		placed, ok := b.out.Stands[p.Rack]

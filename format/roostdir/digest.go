@@ -26,7 +26,7 @@ import (
 // digested are the names at a roost's top that its digest covers: the marker and the directories of its kinds. A
 // capture, which a roost keeps out of its history, and whatever a site keeps beside the layout, are not its content.
 var digested = []string{marker, devices, families, goldens, halls, machines, plants, platforms, racks, sanitizer, scenarios,
-	tools}
+	snmpTables, tools}
 
 // The digest's bounds: the entries it walks, the elements of the longest name, and the bytes it reads. Each is above what
 // a roost check admits, so a roost the check passes is never refused them.

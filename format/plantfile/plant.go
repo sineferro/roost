@@ -4,6 +4,7 @@ package plantfile
 
 import (
 	"github.com/sineferro/roost/format/layoutfile"
+	"github.com/sineferro/roost/format/snmpfile"
 	"github.com/sineferro/roost/platform/physics"
 )
 
@@ -13,16 +14,18 @@ type Plant struct {
 	APIVersion string `json:"apiVersion"`
 	Kind       string `json:"kind"`
 	// Outside is as of Stands.
-	Outside bool                  `json:"outside,omitempty"`
-	Kinds   Kinds                 `json:"kinds"`
-	Feeds   map[string]Feed       `json:"feeds,omitempty"`
-	PDUs    map[string]PDU        `json:"pdus,omitempty"`
-	Loops   map[string]PlantLoop  `json:"loops,omitempty"`
-	Halls   map[string]PlantHall  `json:"halls,omitempty"`
-	Capping map[string]Capping    `json:"capping,omitempty"`
-	Jobs    map[string]Job        `json:"jobs,omitempty"`
-	Probes  map[string]Probe      `json:"probes,omitempty"`
-	Stands  map[string]PlacedRack `json:"stands,omitempty"`
+	Outside bool                 `json:"outside,omitempty"`
+	Kinds   Kinds                `json:"kinds"`
+	Feeds   map[string]Feed      `json:"feeds,omitempty"`
+	PDUs    map[string]PDU       `json:"pdus,omitempty"`
+	Loops   map[string]PlantLoop `json:"loops,omitempty"`
+	Halls   map[string]PlantHall `json:"halls,omitempty"`
+	Capping map[string]Capping   `json:"capping,omitempty"`
+	Jobs    map[string]Job       `json:"jobs,omitempty"`
+	Probes  map[string]Probe     `json:"probes,omitempty"`
+	// SNMP are the tables that the kinds of PDUs name, by name.
+	SNMP   map[string]*snmpfile.Table `json:"snmp,omitempty"`
+	Stands map[string]PlacedRack      `json:"stands,omitempty"`
 	// Units are the things that draw power: what is in a filled slot as rack/slot, and what stands in no rack by its name.
 	Units map[string]Unit `json:"units,omitempty"`
 	// Racks are the files of racks that the Stands are of, each once, by name.
@@ -31,6 +34,8 @@ type Plant struct {
 	Platforms map[string]*physics.Device `json:"platforms,omitempty"`
 	Devices   map[string]*physics.Device `json:"devices,omitempty"`
 	Filled    []layoutfile.Filled        `json:"filled,omitempty"`
+	// Notices are what is allowed in what stands, and probably a mistake.
+	Notices []string `json:"-"`
 }
 
 // Physics is what the Unit u of the plant is made of.

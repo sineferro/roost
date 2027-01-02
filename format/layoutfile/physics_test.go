@@ -4,6 +4,7 @@ package layoutfile_test
 
 import (
 	"encoding/json"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -139,13 +140,13 @@ func TestHallPhysics(t *testing.T) {
 	// as it says: row-3 has one rack past the end of its aisle.
 	const contained, rack = 1200 * 2300 * 1200 / 1e9, 0.6 * 2.3 * 1.2
 	want := []layoutfile.AisleAir{
-		{Name: "hot-1", Holds: "hot", Contained: true, Volume: contained, Leak: 1.8, Opening: 120},
-		{Name: "hot-2", Holds: "hot", Contained: true, Volume: contained},
-		{Name: "row-1/front", Holds: "cold", Volume: 2 * rack, Opening: 60, Depth: 1200},
-		{Name: "row-2/front", Holds: "cold", Volume: 2 * rack, Opening: 60, Depth: 1200},
-		{Name: "row-3/front", Holds: "cold", Volume: 3 * rack / 2, Depth: 600},
-		{Name: "row-3/rear", Holds: "hot", Volume: rack, Depth: 1200},
-		{Name: "row-4/front", Holds: "cold", Volume: 2 * rack, Depth: 1200},
+		{Name: "hot-1", Side: "hot", Contained: true, Volume: contained, Leak: 1.8, Opening: 120},
+		{Name: "hot-2", Side: "hot", Contained: true, Volume: contained},
+		{Name: "row-1/front", Side: "cold", Volume: 2 * rack, Opening: 60, Depth: 1200},
+		{Name: "row-2/front", Side: "cold", Volume: 2 * rack, Opening: 60, Depth: 1200},
+		{Name: "row-3/front", Side: "cold", Volume: 3 * rack / 2, Depth: 600},
+		{Name: "row-3/rear", Side: "hot", Volume: rack, Depth: 1200},
+		{Name: "row-4/front", Side: "cold", Volume: 2 * rack, Depth: 1200},
 	}
 	for i := range h.Physics.Aisles {
 		h.Physics.Aisles[i].Volume = float64(int(h.Physics.Aisles[i].Volume*1e6+0.5)) / 1e6
@@ -158,7 +159,8 @@ func TestHallPhysics(t *testing.T) {
 	}
 	p := *h.Physics
 	p.Aisles, p.Filled = nil, nil
-	if !reflect.DeepEqual(p, layoutfile.HallPhysics{Source: layoutfile.Source{From: "invented"}, Volume: 110,
+	if !reflect.DeepEqual(p, layoutfile.HallPhysics{Source: layoutfile.Source{From: "invented"}, Volume: 110, Layers: 3,
+		Stack:     0.5,
 		Structure: layoutfile.Structure{Stores: 4000000, Passes: 1500}, Floor: &layoutfile.Plenum{Volume: 30},
 		Ceiling: &layoutfile.Plenum{Volume: 20, Leak: 60}}) {
 		t.Errorf("the air is %+v", p)
@@ -167,7 +169,7 @@ func TestHallPhysics(t *testing.T) {
 		filled("aisles/row-1/front/depth", 1200), filled("aisles/row-2/front/depth", 1200),
 		filled("aisles/row-3/front/opening", 0), filled("aisles/row-3/rear/depth", 1200),
 		filled("aisles/row-3/rear/opening", 0), filled("aisles/row-4/front/depth", 1200),
-		filled("aisles/row-4/front/opening", 0), filled("floor/leak", 0)}
+		filled("aisles/row-4/front/opening", 0), filled("floor/leak", 0), filled("stack", 0.5)}
 	if !slices.Equal(h.Physics.Filled, all) {
 		t.Errorf("filled in: %+v", h.Physics.Filled)
 	}
@@ -201,7 +203,7 @@ physics: {from: invented, volume: 5}
 	} {
 		h, err := files{"pod": hall, "r": c.rack}.hall("pod")
 		testkit.Must(t, err)
-		if a := h.Physics.Aisles; a[0].Holds != c.front || a[1].Holds != c.rear {
+		if a := h.Physics.Aisles; a[0].Side != c.front || a[1].Side != c.rear {
 			t.Errorf("%s: %+v", name, a)
 		}
 	}
@@ -273,6 +275,11 @@ var hallAirChanges = []change{
 	{"no from", "  from: invented\n  volume", "  volume", "/physics/from: " + layoutfile.NoFrom},
 	{"no volume", "  volume: 110\n", "", "/physics/volume: " + need},
 	{"a room of nothing", "volume: 110", "volume: 0", "/physics/volume: not above 0"},
+	{"no layer", "volume: 110\n", "volume: 110\n  layers: 0\n", "/physics/layers: not a whole number from 1 to 8"},
+	{"layers past all", "volume: 110\n", "volume: 110\n  layers: 9\n", "/physics/layers: not a whole number from 1 to 8"},
+	{"a stack below none", "volume: 110\n", "volume: 110\n  stack: -0.1\n", "/physics/stack: not from 0 to 1"},
+	{"a stack past all", "volume: 110\n", "volume: 110\n  stack: 1.5\n", "/physics/stack: not from 0 to 1"},
+	{"a part of a layer", "volume: 110\n", "volume: 110\n  layers: 2.5\n", "/physics/layers: not a whole number from 1 to 8"},
 	{"a structure below 0", "stores: 4000000", "stores: -1", "/physics/structure/stores: not from 0 to 1e+09"},
 	{"a structure that takes none", "passes: 1500", "passes: -1", "/physics/structure/passes: not from 0 to 1e+09"},
 	{"a floor of no volume", "{volume: 30}", "{leak: 1}", "/physics/floor/volume: " + need},
@@ -286,6 +293,10 @@ var hallAirChanges = []change{
 		"/physics/aisles/row-1~1rear: no rack of the row has its rear in the open room"},
 	{"a side with gaps", "depth: 600", "leak: 1", "/physics/aisles/row-3~1front/leak: a side of a row that is open has no gaps " +
 		"to the room"},
+	{"gaps that hold nothing", "leak: 1.8, ", "holds: 0, ", "/physics/aisles/hot-1/holds: not above 0"},
+	{"a hold below 0", "leak: 1.8, ", "holds: -1, ", "/physics/aisles/hot-1/holds: not from 0 to 1e+09"},
+	{"a side that holds a pressure", "depth: 600", "holds: 20", "/physics/aisles/row-3~1front/holds: a side of a row that " +
+		"is open has no containment to give way"},
 	{"a side twice", "row-3/front", "row-2/front", "/physics/aisles/row-{1,2}~1front: a name that is there already"},
 	{"gaps below 0", "leak: 1.8", "leak: -1", "/physics/aisles/hot-1/leak: not from 0 to 6e+07"},
 	{"an opening below 0", "opening: 60", "opening: -1", "/physics/aisles/row-{1,2}~1front/opening: not from 0 to 6e+07"},
@@ -295,4 +306,59 @@ var hallAirChanges = []change{
 func TestPhysicsRefusals(t *testing.T) {
 	refusals(t, airRack, func(text string) error { _, err := files{"r": text}.rack("r"); return err }, rackAirChanges)
 	refusals(t, airHall, func(text string) error { _, err := files{"pod": text}.hall("pod"); return err }, hallAirChanges)
+}
+
+func TestHallLayers(t *testing.T) {
+	for now, want := range map[string]int{"": 3, "  layers: 1\n": 1, "  layers: 8\n": 8} {
+		h, err := files{"pod": strings.Replace(airHall, "volume: 110\n", "volume: 110\n"+now, 1)}.hall("pod")
+		testkit.Must(t, err)
+		of := func(f layoutfile.Filled) bool { return f.Place == "layers" }
+		if h.Physics.Layers != want || slices.ContainsFunc(h.Physics.Filled, of) {
+			t.Errorf("%s: %d layers, filled %v", now, h.Physics.Layers, h.Physics.Filled)
+		}
+	}
+}
+
+// What a containment holds is not filled in: one that says nothing of it never gives way.
+func TestWhatAContainmentHolds(t *testing.T) {
+	text := strings.Replace(airHall, "leak: 1.8, ", "leak: 1.8, holds: 20, ", 1)
+	h, err := files{"pod": text}.hall("pod")
+	testkit.Must(t, err)
+	holds := map[string]float64{}
+	for _, a := range h.Physics.Aisles {
+		if a.Holds != 0 {
+			holds[a.Name] = a.Holds
+		}
+	}
+	if !maps.Equal(holds, map[string]float64{"hot-1": 20}) {
+		t.Errorf("the aisles hold %v", holds)
+	}
+	if slices.ContainsFunc(h.Physics.Filled, func(f layoutfile.Filled) bool { return strings.HasSuffix(f.Place, "/holds") }) {
+		t.Errorf("filled in: %+v", h.Physics.Filled)
+	}
+}
+
+// The side of an aisle and the pressure that it holds have in JSON the words of the resolved plant.
+func TestAisleAirInJSON(t *testing.T) {
+	text := strings.Replace(airHall, "leak: 1.8, ", "leak: 1.8, holds: 20, ", 1)
+	h, err := files{"pod": text}.hall("pod")
+	testkit.Must(t, err)
+	b, err := json.Marshal(h.Physics.Aisles[0])
+	testkit.Must(t, err)
+	for _, want := range []string{`"side":"hot"`, `"holds":20`} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("no %s in %s", want, b)
+		}
+	}
+}
+
+// Which of several faults is told does not go by the order of a map.
+func TestTheFirstFaultOfAnAisleIsTheSame(t *testing.T) {
+	text := strings.Replace(airHall, `"row-{1,2}/front": {opening: 60}`, `row-1/front: {opening: -1}
+    row-2/front: {opening: -1}`, 1)
+	for range 40 {
+		if _, err := (files{"pod": text}).hall("pod"); err == nil || !strings.Contains(err.Error(), "row-1~1front/opening") {
+			t.Fatalf("%v", err)
+		}
+	}
 }

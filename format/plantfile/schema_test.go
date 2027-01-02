@@ -3,7 +3,9 @@
 package plantfile
 
 import (
+	"maps"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -13,14 +15,23 @@ import (
 )
 
 func TestRoostSchema(t *testing.T) {
+	var named []string
+	for _, at := range sides {
+		for _, of := range at {
+			named = append(named, of...)
+		}
+	}
+	slices.Sort(named)
+	// No side is no word.
+	named = slices.DeleteFunc(slices.Compact(named), func(side string) bool { return side == "" })
 	out, err := tagdump.Dump(tagdump.Layout{
 		Roots: []tagdump.Root{{File: "plants/*.yaml", Kind: "Plant", Reader: "yaml", Type: reflect.TypeFor[plantForm]()}},
 		Words: map[string][]string{
-			"every file from":    layoutfile.FromWords,
-			"Plant feeds.*.line": lines[1:],
-			"Plant loops.*.hold": {"speed", "pressure", "flow"},
-			"Plant probes.*.side": {layoutfile.Front, layoutfile.Rear, layoutfile.DoorName,
-				"floor", "ceiling", "supply", "return"},
+			"Plant probes.*.reads":        slices.Collect(maps.Keys(sides)),
+			"every file from":             layoutfile.FromWords,
+			"Plant feeds.*.line":          lines[1:],
+			"Plant loops.*.hold":          {"speed", "pressure", "flow"},
+			"Plant probes.*.side":         named,
 			"Plant kinds.loops.*.coolant": {"water", "pg25"},
 		},
 	})

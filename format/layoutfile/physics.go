@@ -4,6 +4,7 @@ package layoutfile
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -80,6 +81,11 @@ type HallPhysics struct {
 	Source
 	// Volume is that of the open room.
 	Volume float64 `json:"volume"`
+	// Layers is into how many by height the air of the aisles and of the open room is taken apart, 1 to MostLayers.
+	Layers int `json:"layers"`
+	// Stack is the part of the heat that a device sheds past its stream which goes into the air that the device right above
+	// it takes in, 0 to 1.
+	Stack float64 `json:"stack"`
 	// Structure warms and cools with the air of the room.
 	Structure Structure `json:"structure"`
 	// Floor is the space that the air handlers blow into, and Ceiling that which they draw from: nil for the room itself.
@@ -105,17 +111,25 @@ type Plenum struct {
 // AisleAir is the air between two rows, or beside one.
 type AisleAir struct {
 	Name string `json:"name"`
-	// Holds is Cold where machines breathe from it, and Hot where they blow into it.
-	Holds     string  `json:"holds"`
+	// Side is Cold where machines breathe from it, and Hot where they blow into it.
+	Side      string  `json:"side"`
 	Contained bool    `json:"contained,omitempty"`
 	Volume    float64 `json:"volume"`
 	// Leak is what goes through its gaps to the room at 1 Pa while it is contained, and Opening what comes through its tiles or
 	// grilles.
 	Leak    float64 `json:"leak"`
 	Opening float64 `json:"opening"`
+	// Holds is the pressure against the room, either way, Pa, up to which the containment stays closed, 0 where it never gives
+	// way.
+	Holds float64 `json:"holds,omitempty"`
 	// Depth is how far from the row one that is not contained reaches, 0 for a contained one.
 	Depth float64 `json:"depth,omitempty"`
 }
+
+// MostLayers is the most layers that the air of a hall may be taken apart into.
+const MostLayers = 8
+
+const defaultLayers, defaultStack = 3, 0.5
 
 // The largest flow of air, and what is taken where a file leaves a number out.
 const (
@@ -137,6 +151,8 @@ type rackPhysicsForm struct {
 type hallPhysicsForm struct {
 	From      string                  `yaml:"from"`
 	Volume    *float64                `yaml:"volume"`
+	Layers    *float64                `yaml:"layers"`
+	Stack     *float64                `yaml:"stack"`
 	Structure *structureForm          `yaml:"structure"`
 	Floor     *plenumForm             `yaml:"floor"`
 	Ceiling   *plenumForm             `yaml:"ceiling"`
@@ -157,6 +173,7 @@ type aisleAirForm struct {
 	Leak    *float64 `yaml:"leak"`
 	Opening *float64 `yaml:"opening"`
 	Depth   *float64 `yaml:"depth"`
+	Holds   *float64 `yaml:"holds"`
 }
 
 // taker takes the numbers of one block, and says where they come from.
@@ -260,7 +277,14 @@ func isAisle(s string) bool {
 func (r *hallReader) physics(f *hallPhysicsForm) error {
 	h := r.h
 	t := takerOf("/physics", f.From)
-	p := &HallPhysics{Volume: t.Above("volume", f.Volume, mostAmount)}
+	p := &HallPhysics{Volume: t.Above("volume", f.Volume, mostAmount), Layers: defaultLayers}
+	// A choice of how finely to look and no number of the hall, so it is not filled in.
+	if l := f.Layers; l != nil {
+		if p.Layers = int(*l); !(*l >= 1 && *l <= MostLayers && *l == float64(p.Layers)) {
+			t.Fail("layers", "not a whole number from 1 to 8")
+		}
+	}
+	p.Stack = t.May("stack", f.Stack, defaultStack, 0, 1)
 	s := f.Structure
 	if s == nil {
 		s = &structureForm{}
@@ -291,6 +315,8 @@ func (r *hallReader) physics(f *hallPhysicsForm) error {
 				return refuse(at, "no rack of the row has its "+side+" in the open room")
 			case a.Leak != nil:
 				return refuse(at+"/leak", "a side of a row that is open has no gaps to the room")
+			case a.Holds != nil:
+				return refuse(at+"/holds", "a side of a row that is open has no containment to give way")
 			}
 			written[name], places[name] = a, at
 		}
@@ -311,20 +337,34 @@ func (r *hallReader) physics(f *hallPhysicsForm) error {
 		}
 		return is
 	}
+	// One that is left out never gives way, which is no number to fill in.
+	holds := func(name string, v *float64) float64 {
+		if v == nil {
+			return 0
+		}
+		n := &take.Taker{Invalid: ErrInvalid, At: places[name]}
+		is := n.Above("holds", v, mostAmount)
+		if t.Err == nil {
+			t.Err = n.Err
+		}
+		return is
+	}
 	for _, a := range h.Aisles {
 		w := written[a.Name]
-		p.Aisles = append(p.Aisles, AisleAir{Name: a.Name, Holds: a.Contains, Contained: true,
-			Volume: a.Size[0] * a.Size[1] * a.Size[2] / 1e9,
-			Leak:   number(a.Name, "leak", w.Leak, 0, 0, mostAir), Opening: number(a.Name, "opening", w.Opening, 0, 0, mostAir)})
+		p.Aisles = append(p.Aisles, AisleAir{Name: a.Name, Side: a.Contains, Contained: true,
+			Volume:  a.Size[0] * a.Size[1] * a.Size[2] / 1e9,
+			Leak:    number(a.Name, "leak", w.Leak, 0, 0, mostAir),
+			Opening: number(a.Name, "opening", w.Opening, 0, 0, mostAir), Holds: holds(a.Name, w.Holds)})
 	}
 	backwards := r.backwards()
-	for name, stands := range open {
+	for _, name := range slices.Sorted(maps.Keys(open)) {
+		stands := open[name]
 		row, side, _ := strings.Cut(name, "/")
 		w := written[name]
-		a := AisleAir{Name: name, Holds: Cold, Opening: number(name, "opening", w.Opening, 0, 0, mostAir),
+		a := AisleAir{Name: name, Side: Cold, Opening: number(name, "opening", w.Opening, 0, 0, mostAir),
 			Depth: number(name, "depth", w.Depth, openDepth, least, maxLength)}
 		if (side == Rear) != backwards[row] {
-			a.Holds = Hot
+			a.Side = Hot
 		}
 		for _, s := range stands {
 			along, _ := axes(s.Faces)

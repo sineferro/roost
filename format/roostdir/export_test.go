@@ -94,6 +94,13 @@ func SetMaxTop(n int) func() {
 	return func() { maxTop = was }
 }
 
+// SetMaxSNMPTables sets the most SNMP tables of a roost, until the function it returns restores them.
+func SetMaxSNMPTables(n int) func() {
+	was := maxSNMPTables
+	maxSNMPTables = n
+	return func() { maxSNMPTables = was }
+}
+
 // SetMaxDevices sets the most devices of a roost, until the function it returns restores them.
 func SetMaxDevices(n int) func() {
 	was := maxDevices

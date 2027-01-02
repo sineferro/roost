@@ -26,14 +26,15 @@ const full = head + `kinds:
       {breaker: main, rating: 100, outlets: 2}]}
     plain: {from: invented, outlets: 4}
   airHandlers:
-    crah: {from: invented, flow: 100, standing: 1, fan: 10, passes: 30, coil: {ua: 900, flow: 100, water: 20, exponent: 0.5, 
+    crah: {from: invented, flow: 100, standing: 1, fan: 10, passes: 30, stores: 5000, ramp: 12,
+      draws: 1000, blows: 100, coil: {ua: 900, flow: 100, water: 20, exponent: 0.5, 
       waterExponent: 0.5, waterPart: 0.5}}
   loops:
     cdu: {from: invented, coolant: pg25, volume: 60, exponent: 1.5, pumps: 2, inSeries: true, passes: 15,
       pump: {head: 150, falls: 50, at: 60, watts: 4},
       unit: {flow: 5, drop: 1}, common: {flow: 5, drop: 1}, exchanger: {watts: 60000, difference: 15, flow: 60, water: 100}}
     chilled: {from: invented, coolant: water, volume: 500, pumps: 1, pump: {head: 200, falls: 80, at: 400},
-      chillers: {number: 2, watts: 900, cop: 4, restart: 300}}
+      chillers: {number: 2, watts: 900, cop: 4, restart: 300, ramp: 60}}
   ups:
     battery: {from: invented, rated: 6000, efficiency: [[0.1, 0.9], [0.5, 0.9], [1, 0.9]], runtimes: [[1, 300]], exponent: 1.3,
       transfer: 0.01, charge: {watts: 150, seconds: 900, knee: 0.2}, limits: [[1.1, 10]], batteryLimits: [[1.2, 5]]}
@@ -139,6 +140,12 @@ func TestRead(t *testing.T) {
 	if got := p.Probes["r2-front"]; got.Rack != "r2" || got.Unit != 18 || got.Offset != [3]float64{0, 50, -1} || got.Error != -1 {
 		t.Errorf("a probe: %+v", got)
 	}
+	if k := p.Kinds.AirHandlers["crah"]; k.Stores != 5000 || k.Ramp != 12 || k.Draws != 1000 || k.Blows != 100 {
+		t.Errorf("a kind of air handler: %+v", k)
+	}
+	if c := p.Kinds.Loops["chilled"].Chillers; c.Ramp != 60 {
+		t.Errorf("chillers: %+v", c)
+	}
 	l := p.Loops["plates-2"]
 	if l.Running != 1 || l.Held != 60 || !slices.Equal(l.Feeds, []string{"whip-1", "b"}) || p.Loops["watered"].Running != 2 {
 		t.Errorf("a loop: %+v", l)
@@ -180,9 +187,13 @@ halls/sealed/airHandlers/unit/speed 1
 halls/sealed/dewPoint 10
 halls/sealed/push 0
 jobs/training/share 0.5
+kinds/airHandlers/crah/blows 300
 kinds/airHandlers/crah/coil/exponent 0.7
 kinds/airHandlers/crah/coil/waterExponent 0.7
 kinds/airHandlers/crah/coil/waterPart 0.5
+kinds/airHandlers/crah/draws 2000
+kinds/airHandlers/crah/ramp 30
+kinds/airHandlers/crah/stores 54000
 kinds/breakers/main/testedFrom/0 0
 kinds/breakers/main/testedFrom/1 1
 kinds/capping/rack/cut 0.97
@@ -191,6 +202,7 @@ kinds/capping/rack/raise 0.05
 kinds/capping/rack/release 0.9
 kinds/capping/rack/target 0.95
 kinds/capping/rack/window 7
+kinds/loops/chilled/chillers/ramp 180
 kinds/loops/chilled/exponent 1.7
 kinds/ups/battery/charge/knee 0.217
 kinds/ups/battery/charge/seconds 1533
@@ -220,16 +232,38 @@ func TestRefused(t *testing.T) {
 		{"line: L1},", "line: L4},", "/banks/0/line: none of L1"},
 		{"breaker: main, rating: 100,", "breaker: gone, rating: 100,", "/banks/1/breaker: no kind of breaker"},
 		{"breaker: main, rating: 100,", "rating: 100,", "/banks/1/rating: it is that of a breaker"},
+		{"feed: a-1/bank2", "feed: a-1/bank02", "/capping/bank/feed: no bank"},
+		{"feed: a-1/bank2", "feed: a-1/bank+2", "/capping/bank/feed: no bank"},
 		{"standing: 1", "standing: -1", "/standing: not from 0"},
 		{"coil: {ua: 900, ", "coil: {", "/coil/ua: it has either"},
 		{"coolant: pg25", "coolant: oil", "/coolant: neither"},
 		{"exponent: 1.5, pumps: 2", "exponent: 3, pumps: 2", "/cdu/exponent: not from 1 to 2"},
 		{"falls: 50", "falls: 500", "/pump/falls: not from 0 to 150"},
 		{"falls: 80, at: 400}", "falls: 0, at: 400}", "/chilled/unit: one of unit, common"},
-		{"      chillers: {number: 2, watts: 900, cop: 4, restart: 300}", "      inSeries: false",
+		{"      chillers: {number: 2, watts: 900, cop: 4, restart: 300, ramp: 60}", "      inSeries: false",
 			"/chilled/exchanger: it has either"},
 		{"cop: 4, ", "cop: 400, ", "/chillers/cop: not from 0 to 100"},
 		{", restart: 300", "", "/chillers/restart: left out"},
+		{"ramp: 60}", "ramp: -1}", "/chillers/ramp: not from 0 to 1e+06"},
+		{"stores: 5000", "stores: 0", "/crah/stores: not above 0"},
+		{"stores: 5000", "stores: 2e9", "/crah/stores: not from 0 to 1e+09"},
+		{"ramp: 12", "ramp: -1", "/crah/ramp: not from 0 to 1e+06"},
+		{"draws: 1000", "draws: -1", "/crah/draws: not from 0 to 20000"},
+		{"draws: 1000", "draws: 20001", "/crah/draws: not from 0 to 20000"},
+		{"blows: 100", "blows: -1", "/crah/blows: not from 0 to 20000"},
+		{"blows: 100", "blows: 20001", "/crah/blows: not from 0 to 20000"},
+		{"side: ceiling}", "side: ceiling, unit: 1}", "/probes/above/unit: unit is for a probe at a rack, or at"},
+		{"side: return}", "side: return, unit: 1}", "/probes/out/unit: unit is for"},
+		{"side: supply}", "side: supply, unit: 1}", "/probes/back/unit: unit is for"},
+		{`side: ""}`, "unit: 1, offset: [0, 0, 0]}", "/probes/under/offset: offset is for a probe at a rack"},
+		{"side: supply}", "side: inlet}", "/probes/back/side: no side of a probe at its loop"},
+		{"{loop: facility, side: supply}", "{device: r1/n1}", "/probes/back/side: no side of a probe at its device"},
+		{"{loop: facility, side: supply}", "{device: r1/n1, side: front}", "/probes/back/side: no side"},
+		{"{loop: facility, side: supply}", "{device: r1/n1, side: inlet, unit: 1}", "/probes/back/unit: unit is for"},
+		{"{loop: facility, side: supply}", "{device: r1/n1, side: inlet, offset: [0, 0, 0]}",
+			"/probes/back/offset: offset is for"},
+		{"{loop: facility, side: supply}", "{device: a/b/c, side: inlet}", "/probes/back/device: not there"},
+		{"{loop: facility, side: supply}", "{device: r1/n1, loop: facility, side: supply}", "/probes/back/rack: it is at one of"},
 		{"runtimes: [[0.5, 900], [1, 300]]", "runtimes: [[0.5, 900], [1, 0.5]]", "/runtimes/1: not a load above 0"},
 		{"runtimes: [[0.5, 900], [1, 300]]", "runtimes: [[0.5, 900], [1, 300]], exponent: 1.2", "/pair/exponent: it is for"},
 		{"charge: {watts: 150}", "charge: {}", "/charge/watts: left out"},
@@ -304,7 +338,6 @@ func TestRefused(t *testing.T) {
 		{"aisle: sealed/hot-1", "aisle: sealed/cold-1", "/hot/aisle: not there"},
 		{"airHandler: sealed/unit-2", "airHandler: second/unit-2", "/out/airHandler: not there"},
 		{"loop: facility, side: supply", "loop: gone, side: supply", "/back/loop: not there"},
-		{"under: {hall: sealed", "under: {unit: 1, hall: sealed", "/under/unit: unit and offset"},
 		{"unit: 18, ", "", "/offset: not 3 numbers from a unit"},
 		{"unit: 18", "unit: 101", "/unit: not from 1 to 100"},
 		{"feed: a-1, lag", "feed: a-1/1, lag", "/feed: no outlet"},

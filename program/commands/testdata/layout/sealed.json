@@ -366,9 +366,15 @@
       {
         "place": "aisles/row-3/rear/opening",
         "is": 0
+      },
+      {
+        "place": "stack",
+        "is": 0.5
       }
     ],
     "volume": 110,
+    "layers": 3,
+    "stack": 0.5,
     "structure": {
       "stores": 4000000,
       "passes": 1500
@@ -380,7 +386,7 @@
     "aisles": [
       {
         "name": "hot-1",
-        "holds": "hot",
+        "side": "hot",
         "contained": true,
         "volume": 4.4298,
         "leak": 1.8,
@@ -388,7 +394,7 @@
       },
       {
         "name": "row-1/front",
-        "holds": "cold",
+        "side": "cold",
         "volume": 4.968,
         "leak": 0,
         "opening": 0,
@@ -396,7 +402,7 @@
       },
       {
         "name": "row-2/front",
-        "holds": "cold",
+        "side": "cold",
         "volume": 4.968,
         "leak": 0,
         "opening": 0,
@@ -404,7 +410,7 @@
       },
       {
         "name": "row-3/front",
-        "holds": "cold",
+        "side": "cold",
         "volume": 4.968,
         "leak": 0,
         "opening": 0,
@@ -412,7 +418,7 @@
       },
       {
         "name": "row-3/rear",
-        "holds": "hot",
+        "side": "hot",
         "volume": 4.968,
         "leak": 0,
         "opening": 0,

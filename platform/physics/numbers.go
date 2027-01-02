@@ -33,9 +33,9 @@ func (n *numbers) refuse(key, why string) {
 	}
 }
 
-func (n *numbers) fill(key string) {
-	i, _ := slices.BinarySearch(n.Filled, key)
-	n.Filled = slices.Insert(n.Filled, i, key)
+func (s *Source) fill(key string) {
+	i, _ := slices.BinarySearch(s.Filled, key)
+	s.Filled = slices.Insert(s.Filled, i, key)
 }
 
 // must is a number that the file has to state, from lo to hi.

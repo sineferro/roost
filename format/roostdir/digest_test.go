@@ -113,6 +113,12 @@ func TestDigest(t *testing.T) {
 				}
 				return put("devices/d.yaml", "x")(dir)
 			}, true},
+			{"an SNMP table added", func(dir string) error {
+				if err := os.Mkdir(filepath.Join(dir, "snmp"), 0o755); err != nil {
+					return err
+				}
+				return put("snmp/s.yaml", "x")(dir)
+			}, true},
 			{"a file removed", func(dir string) error { return os.Remove(filepath.Join(dir, "goldens/g")) }, true},
 			{"a file renamed", mv("machines/m.yaml", "machines/n.yaml"), true},
 			{"a file moved to another kind", mv("goldens/g", "machines/g"), true},

@@ -27,8 +27,9 @@ ALLPKGS     := $(addprefix ./,$(LONGEST)) ./...
 # pass fails; what it does not try, the pass may miss. TestEphemeralKey builds its capture and trace through capture's and
 # record's release hooks, and sanitizes them under the release bounds; TestTraceLogsDropped meets sanitize's release decode
 # budget; TestVersion reads the version a release binary reports; TestRootLinksUnderTheCapturesCaps imports captures under the
-# release limits; TestStated reads stated rows under theirs; TestSkewInDurations reads a machine file.
-RELEASEALSO := TestEphemeralKey|TestTraceLogsDropped|TestVersion|TestRootLinksUnderTheCapturesCaps|TestStated|TestSkewInDurations
+# release limits; TestStated reads stated rows under theirs; TestSkewInDurations reads a machine file;
+# TestRowsByKey shows a document by SNMP.
+RELEASEALSO := TestEphemeralKey|TestTraceLogsDropped|TestVersion|TestRootLinksUnderTheCapturesCaps|TestStated|TestSkewInDurations|TestRowsByKey
 # For go list: the files of a package's tests.
 TESTFILES   := {{range .TestGoFiles}}{{$$.Dir}}/{{.}} {{end}}{{range .XTestGoFiles}}{{$$.Dir}}/{{.}} {{end}}
 # COUNT=1 runs every test again; without it a test whose package and inputs are unchanged keeps Go's cached result.
@@ -39,8 +40,8 @@ PKG         ?= ./...
 # version to Go's build information.
 VERSION      = $(shell scripts/version.sh 2>/dev/null)
 GATECHECK    = $(GO) run ./internal/dev/gatecheck $(if $(SUITE),-suite $(SUITE))
-# JSONDIR=<dir> keeps the events of a gate, test-release or race run there, as go test -json, one file for each; the run prints
-# what go test does.
+# JSONDIR=<dir> keeps the events of a gate, test, test-release or race run there, as go test -json, one file for each; the
+# run prints what go test does.
 KEEP         = $(if $(JSONDIR),tee '$(JSONDIR)/$(1).json' |)
 KEPT         = $(if $(JSONDIR),| tee '$(JSONDIR)/$(1).json' | $(GO) run ./internal/dev/gatecheck -print)
 # The unix systems make cross builds and vets for, and the tag sets it vets: both, or testhooks alone, as CI
@@ -49,6 +50,10 @@ CROSS_OS    ?= linux darwin freebsd netbsd openbsd
 CROSSVET    ?= both
 # What a release has a binary for, and CI builds.
 PLATFORMS   ?= linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 freebsd/amd64 netbsd/amd64 openbsd/amd64
+# What make profile runs, and where it puts the CPU profiles. PROFILE_BENCH=<packages> also profiles the benchmarks of those.
+PROFILE       ?= ./...
+PROFILE_BENCH ?=
+PROFILEDIR    ?= local/profile
 
 .PHONY: all build check test test-release race fuzz fmt lint lint-config cross gate dist release-tag licenses test-container \
 	test-image-names verdict public-documents container clean help
@@ -63,16 +68,36 @@ check: lint lint-config test-image-names gate test-release race cross dist licen
 	@echo 'check: passed. CI also runs, and this did not:'
 	@echo '  make test-container  needs docker, or nerdctl by ENGINE=nerdctl. CI runs it on arm64 too'
 	@echo '  make release-tag     only the commit of a release passes it, so release.yml runs it'
-	@echo '  integration.yml      needs checkouts of tyto and parliament: scripts/check-tyto.sh, scripts/check-parliament.sh'
+	@echo '  make profile         measures where the CPU time of the tests goes, and judges nothing'
+	@echo '  integration.yml      needs checkouts: scripts/check-tyto.sh, check-parliament.sh, check-updraft.sh'
 
 ## build: the roost binary, ./roost, stamped with its version (plain go build falls back to Go's VCS stamp)
 build:
 	$(GO) build -ldflags '-X main.stamped=$(VERSION)' -o roost ./cmd/roost
 
+# go test takes the profile of one package at a time. Each is named after its package, with __ for each slash.
+## profile: a CPU profile of the tests of each package, and of the benchmarks of PROFILE_BENCH, into local/profile
+.PHONY: profile
+profile:
+	@mkdir -p $(PROFILEDIR)/tests $(PROFILEDIR)/benchmarks; \
+	module=$$($(GO) list -m) || exit 1; failed=""; \
+	take() { kind=$$1; pkg=$$2; shift 2; name=$${pkg#"$$module"}; name=$${name#/}; name=$${name:-$${module##*/}}; \
+		$(GO) test -tags testhooks -timeout 20m -count=1 "$$@" \
+			-cpuprofile $(PROFILEDIR)/$$kind/$${name//\//__}.pb.gz -o $(PROFILEDIR)/test.bin $$pkg || \
+			failed="$$failed $$pkg"; }; \
+	tested=$$($(GO) list -tags testhooks -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' $(PROFILE)) || exit 1; \
+	for pkg in $$tested; do take tests $$pkg; done; \
+	if [ -n "$(PROFILE_BENCH)" ]; then \
+		measured=$$($(GO) list $(PROFILE_BENCH)) || exit 1; \
+		for pkg in $$measured; do take benchmarks $$pkg -run '^$$' -bench .; done; \
+	fi; \
+	if [ -n "$$failed" ]; then echo "profile: failed:$$failed"; exit 1; fi
+
 ## test: run all tests with the testhooks build tag, then test-release. It trusts Go's test cache, which cannot see files
 ## outside the module, subprocesses or the network: COUNT=1 bypasses it, as make gate does. PKG=./capture/... narrows it
 test:
-	$(GO) test -tags testhooks -timeout 20m $(TESTFLAGS) $(PKG)
+	$(if $(JSONDIR),@mkdir -p '$(JSONDIR)')
+	@set -o pipefail; set -x; $(GO) test $(if $(JSONDIR),-json) -tags testhooks -timeout 20m $(TESTFLAGS) $(PKG) $(call KEPT,test)
 	@$(MAKE) --no-print-directory test-release
 
 ## test-release: the tests that only the build without the testhooks tag has, and those RELEASEALSO names, as the release

@@ -37,12 +37,24 @@ type breakerForm struct {
 }
 
 type pduKindForm struct {
-	From    string     `yaml:"from"`
-	Breaker string     `yaml:"breaker"`
-	Rating  *float64   `yaml:"rating"`
-	Volts   *float64   `yaml:"volts"`
-	Outlets *int       `yaml:"outlets"`
-	Banks   []bankForm `yaml:"banks"`
+	From    string      `yaml:"from"`
+	Breaker string      `yaml:"breaker"`
+	Rating  *float64    `yaml:"rating"`
+	Volts   *float64    `yaml:"volts"`
+	Outlets *int        `yaml:"outlets"`
+	Banks   []bankForm  `yaml:"banks"`
+	Manage  *manageForm `yaml:"manage"`
+}
+
+type manageForm struct {
+	Maker        string   `yaml:"maker"`
+	Model        string   `yaml:"model"`
+	PartNumber   string   `yaml:"partNumber"`
+	Firmware     string   `yaml:"firmware"`
+	OutletType   string   `yaml:"outletType"`
+	Switched     bool     `yaml:"switched"`
+	CycleSeconds *float64 `yaml:"cycleSeconds"`
+	SNMP         string   `yaml:"snmp"`
 }
 
 type bankForm struct {
@@ -59,6 +71,10 @@ type airHandlerKindForm struct {
 	Fan      *float64       `yaml:"fan"`
 	Coil     *take.CoilForm `yaml:"coil"`
 	Passes   *float64       `yaml:"passes"`
+	Stores   *float64       `yaml:"stores"`
+	Ramp     *float64       `yaml:"ramp"`
+	Draws    *float64       `yaml:"draws"`
+	Blows    *float64       `yaml:"blows"`
 }
 
 type loopKindForm struct {
@@ -88,6 +104,7 @@ type chillersForm struct {
 	Watts   *float64 `yaml:"watts"`
 	COP     *float64 `yaml:"cop"`
 	Restart *float64 `yaml:"restart"`
+	Ramp    *float64 `yaml:"ramp"`
 }
 
 type upsForm struct {
@@ -148,9 +165,11 @@ type generatorForm struct {
 }
 
 type pduForm struct {
-	Kind string `yaml:"kind"`
-	On   string `yaml:"on"`
-	Line string `yaml:"line"`
+	Kind   string `yaml:"kind"`
+	On     string `yaml:"on"`
+	Line   string `yaml:"line"`
+	Serial string `yaml:"serial"`
+	Label  string `yaml:"label"`
 }
 
 type loopForm struct {
@@ -213,8 +232,10 @@ type probeForm struct {
 	Aisle      string    `yaml:"aisle"`
 	AirHandler string    `yaml:"airHandler"`
 	Loop       string    `yaml:"loop"`
+	Device     string    `yaml:"device"`
 	Side       string    `yaml:"side"`
 	Feed       string    `yaml:"feed"`
+	Reads      string    `yaml:"reads"`
 	Lag        *float64  `yaml:"lag"`
 	Error      *float64  `yaml:"error"`
 }

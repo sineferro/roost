@@ -154,6 +154,27 @@ func TestDecodeBounds(t *testing.T) {
 			d := device(v, "liquid-tray")
 			d["coolant"] = slices.Repeat(d["coolant"].([]any), 33)
 		}, "/platforms/liquid-tray: more than"},
+		"no layer": {func(v any) {
+			member(v, "halls", "sealed", "room", "physics").(map[string]any)["layers"] = 0
+		}, "/halls/sealed/room/physics/layers: "},
+		"layers past all": {func(v any) {
+			member(v, "halls", "sealed", "room", "physics").(map[string]any)["layers"] = 9
+		}, "/halls/sealed/room/physics/layers: "},
+		"a stack past all": {func(v any) {
+			member(v, "halls", "sealed", "room", "physics").(map[string]any)["stack"] = 1.5
+		}, "/halls/sealed/room/physics/stack: "},
+		"points of a curve": {func(v any) {
+			points := slices.Repeat([]any{map[string]any{}}, 17)
+			device(v, "gpu-node")["movers"] = []any{map[string]any{"curve": map[string]any{"inlet": points}}}
+		}, "/platforms/gpu-node: more than"},
+		"points of the parts of a curve": {func(v any) {
+			points := slices.Repeat([]any{map[string]any{}}, 17)
+			device(v, "gpu-node")["movers"] = []any{map[string]any{"curve": map[string]any{"parts": points}}}
+		}, "/platforms/gpu-node: more than"},
+		"parts that a curve follows": {func(v any) {
+			of := slices.Repeat([]any{"x"}, 4097)
+			device(v, "gpu-node")["movers"] = []any{map[string]any{"curve": map[string]any{"of": of}}}
+		}, "/platforms/gpu-node: more than"},
 		"no room": {func(v any) { member(v, "halls", "sealed").(map[string]any)["room"] = nil }, "left out"},
 		"no feed": {func(v any) { device(v, "sealed-cdu")["feeds"] = []any{} }, outside},
 	} {
@@ -188,7 +209,7 @@ var changed = map[string][2]string{
 	"a unit's loops":    {`"loops":["trays","trays"]`, `"loops":["trays"]`},
 	"a pump's feed":     {`"feeds":["power","power"],"from"`, `"feeds":["cooling","power"],"from"`},
 	"a door":            {`"doorLoop":"doors"`, `"doorLoop":"trays"`},
-	"a volume":          {`"holds":"cold","volume":`, `"holds":"cold","volume":9`},
+	"a volume":          {`"side":"cold","volume":`, `"side":"cold","volume":9`},
 	"a stand":           {`"row":"row-1","number":1,"rack":"sealed-rack"}`, `"row":"row-1","number":9,"rack":"sealed-rack"}`},
 	"a rack nobody has": {`"racks":{`, `"racks":{"spare":null,`},
 	"a kind nobody has": {`"devices":{`, `"devices":{"spare":{"feeds":[{}]},`},

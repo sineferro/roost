@@ -126,7 +126,7 @@ func (p *File) With(s *Stands) (*Plant, error) {
 	}
 	b.out = &Plant{APIVersion: yamlfile.APIVersion, Kind: "Plant", Outside: s.Outside, Kinds: p.Kinds,
 		Feeds: p.Feeds, PDUs: p.PDUs, Loops: map[string]PlantLoop{}, Halls: map[string]PlantHall{}, Capping: p.Capping,
-		Jobs: p.Jobs, Probes: p.Probes, Stands: map[string]PlacedRack{}, Units: map[string]Unit{},
+		Jobs: p.Jobs, Probes: p.Probes, SNMP: p.SNMP, Stands: map[string]PlacedRack{}, Units: map[string]Unit{},
 		Racks: map[string]*layoutfile.Rack{}, Platforms: map[string]*physics.Device{}, Devices: map[string]*physics.Device{},
 		Filled: slices.Clone(p.Filled)}
 	for name, l := range p.Loops {
@@ -481,11 +481,15 @@ func (b *builder) coolant() error {
 
 // circuits gives each circuit of a unit its loop: the only one that serves it, or else one each, in the order of their names.
 func (b *builder) circuits(on map[string][]string) error {
+	uncooled := map[string][]string{} // by loop
 	for _, name := range slices.Sorted(maps.Keys(b.out.Units)) {
 		u := b.out.Units[name]
 		n, loops := len(b.out.Physics(u).Coolant), on[name]
 		switch {
 		case n == 0:
+			for _, loop := range loops {
+				uncooled[loop] = append(uncooled[loop], name)
+			}
 			continue
 		case len(loops) == n:
 			u.Loops = loops
@@ -496,6 +500,10 @@ func (b *builder) circuits(on map[string][]string) error {
 				strconv.Itoa(len(loops))+" loops serve it")
 		}
 		b.out.Units[name] = u
+	}
+	for _, loop := range slices.Sorted(maps.Keys(uncooled)) {
+		b.out.Notices = append(b.out.Notices, "/stands/loops/"+loop+": takes no heat from "+some(uncooled[loop])+
+			", which have no circuit of coolant")
 	}
 	return nil
 }
@@ -608,4 +616,13 @@ func (b *builder) pumps() error {
 		b.out.Loops[name] = l
 	}
 	return nil
+}
+
+// some joins the first few names, and says how many more there are.
+func some(names []string) string {
+	const shown = 8
+	if len(names) <= shown {
+		return strings.Join(names, ", ")
+	}
+	return strings.Join(names[:shown], ", ") + " and " + strconv.Itoa(len(names)-shown) + " more"
 }

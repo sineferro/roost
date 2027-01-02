@@ -3,6 +3,7 @@
 package take
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -20,13 +21,15 @@ const maxNodes, maxWidth, maxDepth = 8 << 10, 1 << 10, 8
 // File is what a kind of file may hold: its bytes, the names that its texts stand for in all, and the kind of its refusals.
 type File struct {
 	Bytes, Names int
-	Invalid      error
+	// Depth is how deep it may be nested, 0 for 8.
+	Depth   int
+	Invalid error
 }
 
 // Read reads data, a document of kind, into v, its nodes charged to shared where that is given, and then has resolve make of
 // it what it comes to.
 func (f File) Read(data []byte, shared *yamlfile.Reader, kind string, v any, resolve func(*Names) error) error {
-	y := yamlfile.New(yamlfile.Limits{Bytes: f.Bytes, Nodes: maxNodes, Width: maxWidth, Depth: maxDepth,
+	y := yamlfile.New(yamlfile.Limits{Bytes: f.Bytes, Nodes: maxNodes, Width: maxWidth, Depth: cmp.Or(f.Depth, maxDepth),
 		KeyWork: 2 * maxWidth * maxWidth})
 	err := y.Document(data, kind, v, func(doc *yaml.Node) error { return yamlfile.NoNull(yamlfile.Below(doc), "") })
 	if err == nil && shared != nil {

@@ -30,6 +30,9 @@ Formats, those of the files of a roost or a capture under `format/`:
 - `format/roostdir`: a roost's layout, its goldens and its digest, and the check of all that one holds.
 - `format/machinefile`, `format/scenariofile`, `format/seriesfile`, `format/toolfile`: a machine, a scenario, a series and a tool as their files hold
   them, and what each means.
+- `format/snmpfile`: the tables by which a simulated thing is shown by SNMP, as `snmp/<name>.yaml` says them.
+- `platform/snmpview`: a thing shown through such a table, as libhootl's SNMP agent takes it; its test in
+  `platform/snmpview/e2e` uses the programs of net-snmp, and skips where they are not.
 - `format/plantfile`: what feeds, cools and caps a site, as `plants/<name>.yaml` says it. It works out nothing.
 - `format/layoutfile`: where things are in a machine, a rack and a hall, as files say it and as readers want it. It knows no
   platform, and is told the parts of one.
@@ -109,8 +112,8 @@ what is built:
 - `functional / release (amd64)`: the binary for the container image, the licenses, and the image
 - `functional / release (arm64)`: the binary of each other target, the licenses, and the image
 
-The jobs of `unit` keep every test's events, as `go test -json`, for two weeks as the artifacts `test-timings` and `race-timings`,
-from a run that failed too.
+The jobs of `unit` keep every test's events, as `go test -json`, for two weeks as the artifacts `timings-unit-tests` and
+`timings-unit-race`, from a run that failed too. The job `ci` records from them where the time of the run went.
 `JSONDIR=<dir>` keeps them of a run of your own.
 
 A release starts with a pushed tag, `vX.Y.Z`. `release.yml` re-runs no test, but refuses unless the tagged commit is on
@@ -145,12 +148,13 @@ the version that the pinned `sbom-action` picks, and rises with it.
 ## The projects that are built on this roost
 
 What roost changes can break the projects that use it, so each is tried on the change at hand. A script takes the directory with
-the project's source, and `integration.yml` runs both on every pull request and at each push to `main`:
+the project's source, and `integration.yml` runs each on every pull request and at each push to `main`:
 
 | Project | Script | What runs |
 |---|---|---|
 | tyto, its latest release | `scripts/check-tyto.sh DIR` | It is built and vetted on this checkout, by a workspace of its own, and the tests of its packages that import roost |
 | parliament, its latest release | `scripts/check-parliament.sh DIR` | The same. No real node runs |
+| updraft, its latest release | `scripts/check-updraft.sh DIR` | The same. Its pages are held to what its examples print on this roost |
 
 owlet, whose inventory of a host roost sanitizes, is tried from its own side alone, by its `scripts/check-roost.sh`. What roost
 changes in the reading of one shows there, and not here.
@@ -186,7 +190,7 @@ by line, and run the test again without `-update`: a file that changes twice is 
 | Commands, settings and exit codes in `docs/reference/` | `go test ./cmd/roost -run '^TestReferences$' -update` |
 | What the physics of the test roost comes to | `go test -tags testhooks ./format/roostdir -run '^TestPhysicsStandsStill$' -update` |
 | The capability reference | `go test ./platform -run '^TestCapabilityReference$' -update` |
-| The schemas of a roost's files | `go test -tags testhooks ./format/{layoutfile,machinefile,plantfile,roostdir,scenariofile,seriesfile,toolfile} ./platform ./platform/profile ./platform/physics -run '^TestRoostSchema$' -update` |
+| The schemas of a roost's files | `go test -tags testhooks ./format/{layoutfile,machinefile,plantfile,roostdir,scenariofile,seriesfile,snmpfile,toolfile} ./platform ./platform/profile ./platform/physics -run '^TestRoostSchema$' -update` |
 
 Five more pages are written by hand and held to the code by a test:
 

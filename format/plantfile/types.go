@@ -2,7 +2,10 @@
 
 package plantfile
 
-import "github.com/sineferro/roost/format/layoutfile"
+import (
+	"github.com/sineferro/roost/format/layoutfile"
+	"github.com/sineferro/roost/format/snmpfile"
+)
 
 // The units are those of the physics of racks and halls: m3/min of air, l/min of coolant and water, C, K, W, W/K, J/K, V, Pa,
 // kPa, l, mm and s. A reference to a thing is its name, a range taken apart; "" is the mains for a feed, and none elsewhere.
@@ -17,6 +20,8 @@ type File struct {
 	Capping map[string]Capping `json:"capping,omitempty"`
 	Jobs    map[string]Job     `json:"jobs,omitempty"`
 	Probes  map[string]Probe   `json:"probes,omitempty"`
+	// SNMP are the tables that the kinds of PDUs name, by name.
+	SNMP map[string]*snmpfile.Table `json:"snmp,omitempty"`
 	// Stands is what the file says stands where, nil where it says nothing.
 	Stands *Stands `json:"stands,omitempty"`
 	// Filled are the numbers that the file leaves out, by their places, in order. They are nobody's, so they are invented.
@@ -55,6 +60,22 @@ type PDUKind struct {
 	Volts   float64 `json:"volts,omitempty"` // between a line and neutral, 0 for none told
 	Outlets int     `json:"outlets,omitempty"`
 	Banks   []Bank  `json:"banks,omitempty"`
+	// Manage is nil for a PDU that says nothing of how it is managed.
+	Manage *Manage `json:"manage,omitempty"`
+}
+
+// Manage is what a kind of PDU says of itself to those who manage it.
+type Manage struct {
+	Maker      string `json:"maker,omitempty"`
+	Model      string `json:"model,omitempty"`
+	PartNumber string `json:"partNumber,omitempty"`
+	Firmware   string `json:"firmware,omitempty"`
+	OutletType string `json:"outletType,omitempty"`
+	// Switched says whether its outlets switch, and CycleSeconds is how long one that is power-cycled stays off.
+	Switched     bool    `json:"switched"`
+	CycleSeconds float64 `json:"cycleSeconds,omitempty"`
+	// SNMP names a table of the plant's SNMP, empty for none.
+	SNMP string `json:"snmp,omitempty"`
 }
 
 // Bank is some outlets behind one breaker. Outlets are numbered from 1, bank by bank.
@@ -74,7 +95,19 @@ type AirHandlerKind struct {
 	Fan      float64              `json:"fan"` // W at full speed
 	Coil     layoutfile.Exchanger `json:"coil"`
 	Passes   float64              `json:"passes"` // water at 1 kPa, on a loop
+	// Stores is the J/K of the coil's metal and the water in it. Where a file leaves it out it is CoilSeconds times the coil's
+	// UA, to a whole number, and is invented.
+	Stores float64 `json:"stores"`
+	// Ramp is the seconds that its fan takes from standing to full speed, and back.
+	Ramp float64 `json:"ramp"`
+	// Draws and Blows are the mm above the floor that the racks stand on at which it draws air in and blows it out. They count
+	// only in a hall without a ceiling, and without a floor.
+	Draws float64 `json:"draws"`
+	Blows float64 `json:"blows"`
 }
+
+// CoilSeconds is by what the store of a coil that a file leaves out goes: s of its UA, W/K.
+const CoilSeconds = 60
 
 // LoopKind is what drives and cools a loop. It has an Exchanger or Chillers.
 type LoopKind struct {
@@ -106,6 +139,7 @@ type Chillers struct {
 	Watts   float64 `json:"watts"`
 	COP     float64 `json:"cop"`
 	Restart float64 `json:"restart"` // s
+	Ramp    float64 `json:"ramp"`    // s from nothing to all, after Restart
 }
 
 // UPSKind is a UPS or a shelf of batteries.
@@ -177,6 +211,9 @@ type PDU struct {
 	Kind string `json:"kind"`
 	On   string `json:"on,omitempty"`
 	Line string `json:"line,omitempty"`
+	// Serial and Label are what this one is known by, empty for none.
+	Serial string `json:"serial,omitempty"`
+	Label  string `json:"label,omitempty"`
 }
 
 // Water is what a facility gives.
@@ -241,7 +278,7 @@ type Job struct {
 	Share  float64  `json:"share"`
 }
 
-// Probe reads a temperature at one of a rack, a hall, an aisle, an air handler or a loop.
+// Probe reads a temperature, a pressure or a flow at one of a rack, a hall, an aisle, an air handler, a loop or a device.
 type Probe struct {
 	Rack       string     `json:"rack,omitempty"`
 	Unit       int        `json:"unit,omitempty"`
@@ -250,8 +287,11 @@ type Probe struct {
 	Aisle      string     `json:"aisle,omitempty"`      // hall/aisle
 	AirHandler string     `json:"airHandler,omitempty"` // hall/name
 	Loop       string     `json:"loop,omitempty"`
+	Device     string     `json:"device,omitempty"` // as a unit of the plant is named
 	Side       string     `json:"side,omitempty"`
 	Feed       string     `json:"feed,omitempty"`
-	Lag        float64    `json:"lag"`
-	Error      float64    `json:"error"`
+	// Reads is temperature, pressure or flow. Lag and Error are of what is read: C, Pa against the open room, or m3/s.
+	Reads string  `json:"reads"`
+	Lag   float64 `json:"lag"`
+	Error float64 `json:"error"`
 }

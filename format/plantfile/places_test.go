@@ -21,7 +21,7 @@ func TestDecodePlaces(t *testing.T) {
 	for name, c := range map[string]struct{ old, now, at string }{
 		"a member that a plant does not have": {unit + "1", unit + `1,"lode":1`, "/units/d1~1node-1/lode: "},
 		"a value of another type":             {unit + "1", unit + `"x"`, "/units/d1~1node-1/load: "},
-		"what its parts do not come to":       {`"holds":"cold"`, `"holds":"hot"`, "/halls/sealed/room/physics/aisles/1/holds: "},
+		"what its parts do not come to":       {`"side":"cold"`, `"side":"hot"`, "/halls/sealed/room/physics/aisles/1/side: "},
 		"a unit that cannot be":               {unit + "1", unit + "2", "/units/d1~1node-1/load: "},
 		"a loose unit that cannot be":         {`"stands":{`, `"stands":{"x y":{},`, "/stands/x y"},
 		"a rack at no stand":                  {`"row":"row-1","number":1,`, `"row":"row-1","number":9,`, "/stands/n1/at: "},

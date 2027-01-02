@@ -12,6 +12,13 @@ if [ $# -ne 1 ]; then
 	exit 2
 fi
 roost=$(cd "$(dirname "$0")/.." && pwd -P)
+[[ -z ${JSONDIR:-} ]] || { mkdir -p "$JSONDIR" && JSONDIR=$(cd "$JSONDIR" && pwd); }
+# Where JSONDIR is set, the events of the tests go there too, as go test -json, for their times.
+tests() {
+  if [[ -z ${JSONDIR:-} ]]; then "${GO:-go}" test "$@"; return; fi
+  "${GO:-go}" test -json "$@" | tee "$JSONDIR/tyto.json" |
+    jq -j '.Output // empty | select(test("^ *(=== |--- PASS)|^PASS\n") | not)'
+}
 cd "$1"
 if [ "$(GOWORK=off go list -m)" != github.com/sineferro/tyto ]; then
 	echo "check-tyto.sh: $1 is no checkout of tyto" >&2
@@ -29,4 +36,4 @@ packages=$(go list -tags testhooks \
 	awk '/ github\.com\/sineferro\/roost\// { print $1 }')
 [ -n "$packages" ] || { echo "check-tyto.sh: no package of this tyto imports roost" >&2; exit 1; }
 # shellcheck disable=SC2086 # one word for each package
-go test -tags testhooks -timeout 10m -skip '^(TestRelease|TestGoIPMI|TestReferences$)' $packages
+tests -tags testhooks -timeout 10m -skip '^(TestRelease|TestGoIPMI|TestReferences$)' $packages

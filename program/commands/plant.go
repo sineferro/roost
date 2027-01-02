@@ -33,6 +33,9 @@ var plantFlags = []config.Flag{
 	{Name: "json", Kind: config.Bool, Help: "print one JSON object"},
 }
 
+// maxPlantBytes is the most bytes that a plant is printed in: what Decode reads.
+var maxPlantBytes = plantfile.MaxPlantBytes
+
 // Plant is the command that prints a plant resolved.
 func Plant() cli.Tool {
 	return cli.Tool{Use: "plant NAME", Short: "Print a plant resolved", Long: plantLong,
@@ -55,6 +58,17 @@ func Plant() cli.Tool {
 			if err != nil {
 				return RoostExit(err)
 			}
+			var resolved []byte
+			if eff["json"].Val == "true" {
+				if resolved, err = json.Marshal(p); err != nil {
+					return RoostExit(err)
+				}
+				// With its last line end, as it is read.
+				if resolved = append(resolved, '\n'); len(resolved) > maxPlantBytes {
+					return RoostExit(fmt.Errorf("roost: plants/%s.yaml %w: resolved, it is over the bytes a plant may take",
+						name, plantfile.ErrInvalid))
+				}
+			}
 			out := cli.NewOutput(env.Stdout)
 			if eff["json"].Val != "true" {
 				w := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
@@ -62,7 +76,8 @@ func Plant() cli.Tool {
 				w.Flush()
 				return out.Or(nil)
 			}
-			return out.Or(json.NewEncoder(out).Encode(p))
+			_, err = out.Write(resolved)
+			return out.Or(err)
 		}}
 }
 

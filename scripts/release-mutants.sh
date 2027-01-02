@@ -83,4 +83,6 @@ mutant 'the capture command reaches no BMC' program/commands/capturehook.go \
   's/return tcp\n/return func(context.Context, string, string) (net.Conn, error) { return nil, net.ErrClosed }\n/'
 mutant 'the version is reported wrong' program/version/hook.go \
   's/\{ return v \}/{ return v + "-x" }/'
+mutant 'an SNMP view is shown by a build that fails at each read' platform/snmpview/hook.go \
+  's/func readHook\(\) \{\}/func readHook() { panic(0) }/'
 exit $survived

@@ -23,6 +23,8 @@ const (
 	leastAir         = 0.05 // m3/min
 	mostAir          = 6e7  // m3/min
 	mostWithin       = 1e3  // K/W
+	leastDie         = 0.01 // J/K
+	mostDie          = 1e6  // J/K
 	mostDegrees      = 1e3  // C
 	perMinute        = 1.0 / 60
 	litresPerMinute  = 1.0 / 60_000
@@ -50,7 +52,8 @@ func (b *Block) resolve(m Machine, alone bool) (*Device, error) {
 	if alone && !r.d.Silent {
 		return nil, refuse(b.signal(), "a signal, which a device has none of")
 	}
-	for _, step := range []func() error{r.head, r.parts, r.supplies, r.moved, r.coolant, r.air, r.loose, r.feeds, r.held} {
+	steps := []func() error{r.head, r.parts, r.supplies, r.moved, r.coolant, r.air, r.loose, r.curves, r.feeds, r.held}
+	for _, step := range steps {
 		if err := step(); err != nil {
 			return nil, err
 		}
@@ -344,6 +347,15 @@ func (r *resolver) part(p *Part, index int, e entry[partForm]) error {
 		n.refuse("leaksFrom", "with no leaks")
 	}
 	p.Body = n.body(&f.Body)
+	if f.Die != nil {
+		switch {
+		case f.Body.Stores == nil:
+			n.refuse("die", "with no stores")
+		case !(p.Body.Within > 0):
+			n.refuse("die", "with no within above 0")
+		}
+		p.Die = n.must("die", f.Die, leastDie, mostDie)
+	}
 	p.Limit = r.limit(n, "limit", f.Limit)
 	if f.Foul != "" && f.Body.Within == nil && f.Body.Passes == nil {
 		n.refuse("foul", "with neither within nor passes, which are what it makes worse")
@@ -428,11 +440,18 @@ func (r *resolver) moved() error {
 			}
 			m.In = supplies[e.at][e.nth%len(supplies[e.at])]
 		}
-		var bad error
+		var bad, curved error
+		if f.Curve != nil {
+			if f.Speed != "" {
+				n.refuse("curve", "beside speed")
+			}
+			m.Curve, curved = r.curve(n, f.Curve)
+			m.Source = n.Source
+		}
 		m.Speed, bad = r.signal(e.at+"/speed", e.name, f.Speed, "")
 		r.partOfOne(e.at+"/speed", m.Speed)
 		m.Tells, err = r.tells(e.at, e.name, f.Tells, MoverWords)
-		if err := cmp.Or(n.err, bad, r.region(e.at, f.While), err); err != nil {
+		if err := cmp.Or(n.err, curved, bad, r.region(e.at, f.While), err); err != nil {
 			return err
 		}
 	}

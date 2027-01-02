@@ -36,6 +36,7 @@ machines/<machine>.yaml                      a machine: the oracle a test builds
 racks/<rack>.yaml                            a rack: the machines in its units, its manifolds, its door (optional)
 halls/<hall>.yaml                            a hall: its rows of racks, its contained aisles and its pods (optional)
 devices/<device>.yaml                        a thing with physics that is no emulated machine (optional)
+snmp/<table>.yaml                            what a thing of a site shows by SNMP (optional)
 plants/<plant>.yaml                          what feeds, cools and caps a site (optional)
 scenarios/<scenario>.yaml                    a scenario: steps run against every machine that has what it needs
 tools/<tool>.yaml                            a tool under test: how it is built or found, run, and what it writes
@@ -184,7 +185,8 @@ profile and `ipmi` in a controller set. [The IPMI guide][tyto: ipmi.md] says wha
 | a layout, a rack or a hall | 64 KiB, and 4096 names that its ranges stand for |
 | a device | 64 KiB, and 4096 names that its ranges stand for |
 | a plant | 64 KiB, and 65536 names that its ranges stand for |
-| racks, halls, devices, plants | 256, 64, 256 and 64 files |
+| an SNMP table | 64 KiB, nested at most 12 deep, 1 to 8 acts for a number that is set |
+| racks, halls, devices, plants, SNMP tables | 256, 64, 256, 64 and 64 files |
 | sanitizer rule files | 64 files of 256 KiB each, and 16 named by one family |
 | starts one check admits | 1024: one for each bundle, and one for each other bundle that a scenario starts a machine on |
 | captures that sets list beside their primary | 1024, each a start more |
@@ -1748,6 +1750,7 @@ A stream has the name of one in `layout.yaml`, and then need not say what it is 
 | `foul` | 1 | the signal of how fouled the part's sink or plate is, as by dust, or how badly it sits: it multiplies `within` and divides `passes`, one of which it stands beside. 1 is clean, and what is below 1 is taken for that; left out it is always clean. `toAir` stays as it is |
 | `toAir` | W/K | what the body gives to the air around the machine at any flow, the second path of a part on a cold plate; 0. A part with neither this nor a flow warms for ever |
 | `share` | 1 | the part of its stream that comes to the place; left out, a stage shares all of the stream evenly. All places of a stage have one, or none |
+| `die` | J/K | the heat that the die and its package take to warm by a degree, 0.01 to 1e6: they stand `within` of the body away from it, and the sensor reads them. It goes with `stores` and a `within` above 0. Left out, the sensor is warmer than the body at once by what the draw does over `within` |
 | `behind` | | the movers whose flow comes to the place first. Left out, where the stream has `walls`, they are those that the boxes of the layout put before or after it |
 | `tells` | | the signals that are told `temperature`, C, where the part's sensor is; `inlet`, C, of what comes to it; `power`, W; `clock`, 0 to 1 |
 
@@ -1758,11 +1761,47 @@ A stream has the name of one in `layout.yaml`, and then need not say what it is 
 | `from` | | as that of the block |
 | `turning` | W | what it draws at full speed beyond `still`, by the cube of the speed; required |
 | `still` | W | what it draws at any speed; 0 |
-| `speed` | 1 | the signal of its speed, 0 to 1, which is no duty; left out it is 1 |
+| `speed` | 1 | the signal of its speed, 0 to 1, which is no duty; left out, its `curve` sets it |
+| `curve` | | the speed by temperatures, [below](#the-curve-of-a-mover); not beside `speed` |
 | `rotation` | 1/min | its full speed; required where that is told |
 | `while` | | as that of a part |
 | `in` | | the supply that it is in: it stands while that has failed or has no feed, and turns on if a limit took that off. One supply for all that the key stands for, or a range with one for each, in their order |
 | `tells` | | the signals that are told `rotation`, 1/min, and `power`, W |
+
+#### The curve of a mover
+
+A mover with no `speed` turns as fast as the temperatures ask. Each line of its curve wants a speed, straight from point to
+point and flat outside them, and the fan takes the most of them.
+
+```yaml
+movers:
+  "fan{1..4}":
+    turning: 24
+    curve:
+      inlet: [[23, 0.2], [41, 0.7]]
+      parts: [[50, 0.2], [85, 1]]
+      of: ["gpu{1..4}"]
+      rises: 0.02
+      falls: 0.005
+```
+
+<!-- keys physics.curveForm -->
+
+| Key | Unit | Holds |
+|---|---|---|
+| `inlet` | C, 1 | points of a temperature and a speed, by what the sensor at the inlet shows. 1 to 16, temperatures from -40 to 150 and rising, speeds from 0.05 to 1 and not falling |
+| `parts` | C, 1 | the same, by the sensor of each part of `of`. A curve has `inlet`, `parts` or both. Not of a device none of whose parts has a body |
+| `of` | | 1 to 64 parts of the block that have `stores`, each once, by name or range; with `parts`. Left out it is all with a body |
+| `rises` | 1/s | how much of full speed it may speed up in a second, 1e-4 to 10; 0.02 |
+| `falls` | 1/s | how much it may slow down in a second, 1e-4 to 10; 0.005 |
+
+The curves of a block that follow parts have to be one and the same.
+
+A mover that states neither `speed` nor `curve` has a default curve, and is marked as filled in: 0.2 of full speed up to
+23 C at the inlet, straight to 0.7 at 41 C. A fan in the air of the machine, but not one `in` a supply, also follows each
+part with a body, by a line that who simulates it draws from the part's `limit`. A pump, a mover in a coolant, has no default
+curve and turns at full speed. The default line, 0.2 of full speed at 23 C to 0.7 at 41, and the default `rises` and `falls`
+are invented.
 
 <!-- keys physics.supplyForm -->
 
@@ -3825,6 +3864,8 @@ physics:
 |---|---|
 | `from` | required |
 | `volume` | the m3 of the open room; required, above 0 |
+| `layers` | into how many layers by height the air of the aisles and of the open room is taken apart, a whole number from 1 to 8, by default 3: a choice and no measurement, so it is not listed as filled in. With 1 an aisle and the room have one temperature each |
+| `stack` | the part of the heat that a device sheds past its stream which goes into the air that the device right above it in the rack takes in, 0 to 1, by default 0.5: invented. With 0 all of it goes to the room |
 | `structure` | what warms and cools with the air: racks, floor, coils |
 | `floor` | the space that the air handlers blow into; without it the room |
 | `ceiling` | the space that they draw from; without it the room |
@@ -3850,6 +3891,7 @@ physics:
 |---|---|
 | `leak` | of a contained aisle alone: the air through its gaps to the room at 1 Pa, by default 0 |
 | `opening` | the air through its tiles from the floor, or its grilles to the ceiling, at 1 Pa, by default 0 |
+| `holds` | of a contained aisle alone: the pressure against the room, Pa, above 0, either way, up to which its containment stays closed; left out, it never gives way |
 | `depth` | of a side of a row alone: how far from the row its air reaches, in mm, by default 1200 |
 
 Every aisle is there, whether the file names it or not: each contained one, and each side of a row that has a rack in the open
@@ -3860,8 +3902,81 @@ its machines breathe from the rear of their racks than from the front.
 
 A block is refused for a number that is left out where no other can stand for it, or out of range; a coil with both `ua` and
 `watts` and `difference`, or neither; a `drop` in a rack with no `physics`; and in `aisles` for an aisle or a row that the hall
-does not have, a side of a row with no rack in the open room, a `depth` of a contained aisle and a `leak` of a side. What only an
+does not have, a side of a row with no rack in the open room, a `depth` of a contained aisle, a `leak` or `holds` of a side, and a `holds` of 0 or below. What only an
 equation shows, as an exchanger that cannot pass what is said of it, is for the program that has the equations to refuse.
+
+## SNMP tables: `snmp/*.yaml`
+
+`kind: SNMPTable`, one file for each table. A table says which objects a thing of a simulation shows by SNMP: which
+member of the thing's JSON document each shows, and what setting it does. It knows no kind of thing. The one that reads it
+gives it the document and does the acts, so what an operator can do, a table can offer. `roost check` reads every table.
+
+The [test roost](../../testing/roost)'s `snmp/strip.yaml` is a strip with switched outlets. It is invented, objects and
+all: it is no maker's MIB, and its numbers are those that RFC 5612 keeps for examples.
+
+<!-- keys snmpfile.Table -->
+
+| Key | Holds |
+|---|---|
+| `from` | required |
+| `objects` | by OID, what is there once: the whole OID of the instance, as `1.3.6.1.2.1.1.5.0` |
+| `tables` | by OID, what has rows |
+
+An OID is 2 to 128 numbers of 32 bits with dots between them, the first 0 to 2, and no dot in front; that of a table has at
+most 120. None of a file is another's or lies within it. A file has an object or a table at least.
+
+The OID of what is there once ends in `.0`. `roost check` prints a notice of one of `objects` that does not, but for cells of
+a table that are written out: two or more columns of one row, right below an entry `.1`.
+
+<!-- keys snmpfile.Rows -->
+
+| Key | Holds |
+|---|---|
+| `name` | a name, which nothing else of the file has |
+| `each` | a JSON pointer to a list, whose rows count from 1, or to an object, whose rows go by their keys |
+| `columns` | by column number from 1, each an object. The instance of column c and row i is at the table's OID, then .1.c.i |
+
+<!-- keys snmpfile.Object -->
+
+| Key | Holds |
+|---|---|
+| `name` | required: a name, which nothing else of the file has |
+| `type` | `integer`, `gauge`, `counter`, `counter64`, `ticks`, `text` or `oid` |
+| `value` | what is shown as it is written. In it `{name}` is the thing's name, and in a column `{index}` is the row. Of ticks it may be `{uptime}` |
+| `read` | a JSON pointer into the thing's document; in a column, from the row, with no `/` in front. What is not there, or null, has no instance |
+| `count` | a pointer to a list or an object whose members are counted, for an `integer` or a `gauge` |
+| `times` | a factor above 0 from what is read to the integer that is shown, by default 1 |
+| `words` | what is read, as text, to the integer that shows it, for an `integer` without `times`: `{true: 1, false: 2}`. A boolean is read as `true` or `false`, and `True`, `TRUE`, `False` and `FALSE` are refused. A value in no word has no instance |
+| `write` | by the number that an `integer` is set to, 1 to 8 acts. Without it the object is read only, and a number that it does not name is refused |
+
+An object has one of `value`, `read` and `count`. Texts and pointers are at most 255 bytes.
+
+<!-- keys snmpfile.Act -->
+
+| Key | Holds |
+|---|---|
+| `do` | the word of an act of the operator, as `feed-off` |
+| `body` | its body. In its texts `{name}` is the thing's name, `{index}` the row of a column and `{value}` the number that was set |
+| `after` | how long after the request it is done, as `5s`, at most `1h`, or `"{cycle}"`, the thing's power cycle time, which the program that shows the thing gives; left out, at once |
+
+The acts of one request are done all or none.
+
+### What an agent sees
+
+`platform/snmpview` shows a thing through its table; the program that does so gives it the document and does the acts.
+
+- A row of a list has its place, from 1, as its index. A row of an object has its key, as SNMP writes a text as an index:
+  its length and then its bytes. A key that would make an OID of more than 128 parts has no row. `{index}` is the place or
+  the key, and of an `integer` or a `gauge` a key that is no number has no instance.
+- What is missing, is null, or is of another shape than the type takes has no instance: a number is taken from a number, a
+  `text` from a text, an `oid` from a text that is an OID, and a count from a list or an object.
+- A number is multiplied by `times` and then rounded to the nearest, halves away from 0. One out of the type's range shows
+  the end of the range, counters too. `{uptime}` starts over from 0 after 2^32 hundredths of a second, as TimeTicks do.
+- A word is looked for as the text `true` or `false`, as the text itself, or as the number written out.
+- A SET is refused as a whole at its first binding that cannot be done: `notWritable` without `write`, then `wrongType`
+  for what is no integer, `wrongValue` for a number that `write` does not name, and `noCreation` where there is no
+  instance. If the operator will not have the acts, it is `inconsistentValue`, or `notWritable` where the operator says
+  that what they are for cannot be written.
 
 ## Devices: `devices/*.yaml`
 
@@ -3929,7 +4044,7 @@ C, K, W, W/K, J/K, V, Pa, kPa, l, mm and s. Every number is finite, and an amoun
 | `halls` | by name, what cools the air of each hall |
 | `capping` | by name, the programs that hold devices under a limit |
 | `jobs` | by name, the jobs whose load goes up and down |
-| `probes` | by name, what reads a temperature somewhere |
+| `probes` | by name, what reads a temperature, a pressure or a flow somewhere |
 | `stands` | which racks and devices are there, [below](#what-stands-there); a program that says so itself replaces it whole |
 
 ### Kinds of a plant
@@ -3966,6 +4081,23 @@ A kind's name takes no range. Every kind has `from`, and is held to its ranges w
 | `volts` | V between a line and neutral, 0 to 1e6; without it no amperes are told |
 | `outlets` | 1 to 1000; or `banks`, never both |
 | `banks` | the banks, 1000 outlets at most in all |
+| `manage` | what the PDU says of itself to those who manage it; without it nothing |
+
+<!-- keys plantfile.manageForm -->
+
+| Key | Holds |
+|---|---|
+| `maker` | its maker |
+| `model` | its model |
+| `partNumber` | its part number |
+| `firmware` | the version of its firmware |
+| `outletType` | the type of its outlets, as `IEC_60320_C13` |
+| `switched` | whether its outlets switch, by default not. Neither Redfish nor SNMP switches an outlet of one that does not |
+| `cycleSeconds` | s that a power-cycled outlet stays off, 0 to 3600, by default 5: invented. Only with `switched`. A table's cycle waits this long with `after: "{cycle}"` |
+| `snmp` | the [SNMP table](#snmp-tables-snmpyaml) by which it is shown, the name of a file of `snmp/` |
+
+The texts of `manage`, and a PDU's `serial` and `label`, are at most 64 bytes of printable characters. The block is under the
+kind's `from`.
 
 <!-- keys plantfile.bankForm -->
 
@@ -3986,6 +4118,10 @@ A kind's name takes no range. Every kind has `from`, and is held to its ranges w
 | `fan` | W that its fan draws at full speed, by default 0 |
 | `coil` | its coil, as [of a door](#the-physics-of-racks-and-halls), with m3/min of air; required |
 | `passes` | l/min of water at 1 kPa, by default 0; required to hang it on a loop |
+| `stores` | J/K of the coil's metal and the water in it, above 0 to 1e9. Left out it is 60 s times the UA of the coil at its own flows, to a whole number. A coil that has `watts` and `difference` has the UA of an exchanger in counterflow that passes them, of air of 1206 J/m3/K and water of 4.17e6; watts that no such exchanger passes are refused, and so is a default that is not above 0 and at most 1e9. The default is invented |
+| `ramp` | s that its fan takes from standing to full speed, and back, 0 to 1e6, by default 30; 0 is at once |
+| `draws` | mm above the floor that the racks stand on at which it draws air in, 0 to 20000, by default 2000. It counts only in a hall without a ceiling. The default is invented: a unit that draws in at its top |
+| `blows` | mm at which it blows air out, 0 to 20000, by default 300. It counts only in a hall without a floor. The default is invented: a unit that blows out near the ground. `roost check` prints a notice of a height of `draws` or `blows` above 0 and below 10 |
 
 <!-- keys plantfile.loopKindForm -->
 
@@ -4023,6 +4159,7 @@ One of `unit`, `common` and `pump.falls` has to hold back the flow. `unit` and `
 | `watts` | W of heat that each takes out at most; required |
 | `cop` | W of heat for each W that it draws, above 0 and at most 100; required |
 | `restart` | s from the return of its power until it cools again, 0 to 1e6; required |
+| `ramp` | s that it then takes from cooling nothing to all that it can, in a straight line, 0 to 1e6, by default 180; 0 is at once |
 
 <!-- keys plantfile.upsForm -->
 
@@ -4104,6 +4241,8 @@ One of `unit`, `common` and `pump.falls` has to hold back the flow. `unit` and `
 | `kind` | its kind; required. A PDU is a feed, whose name no feed has |
 | `on` | the feed or outlet that it hangs on |
 | `line` | the line of that feed that it is on |
+| `serial` | its serial number; without it none is shown. A range pairs with that of the name |
+| `label` | what its user calls it; a range pairs with that of the name |
 
 <!-- keys plantfile.loopForm -->
 
@@ -4173,19 +4312,29 @@ One of `unit`, `common` and `pump.falls` has to hold back the flow. `unit` and `
 
 | Key | Holds |
 |---|---|
+| `reads` | `temperature`, the default, `pressure` or `flow`: where each is read is below |
 | `rack` | the rack that it hangs at |
-| `unit` | the unit at whose middle, 1 to 100; at a rack alone |
-| `offset` | mm from there: right as one looks at the front, away from the rack, and up; only from a `unit` |
+| `unit` | the unit at whose middle: 1 to 100 at a rack, and not above the rack's. At an aisle, or a hall with no `side`, 1 to the units of the tallest rack that stands in the hall, or 42 where none does |
+| `offset` | mm from there: right as one looks at the front, away from the rack, and up; only from a `unit`, at a rack |
 | `hall` | the hall of the plant whose open room it is in |
 | `aisle` | an aisle of one, as `hall/hot-1` or `hall/row-1/front` |
 | `airHandler` | as `hall/unit-1` |
 | `loop` | the loop |
-| `side` | of a rack `front`, `rear` or `door`; of a hall nothing, `floor` or `ceiling` where it has that space; of an air handler or a loop `supply` or `return`; of an aisle none |
+| `device` | a device that stands, by its name in the plant, as `rack/slot` |
+| `side` | of a rack `front`, `rear` or `door`; of a hall nothing, `floor` or `ceiling` where it has that space; of an air handler `supply` or `return`; of a loop `supply`, `return` or `cooled`, which is what leaves its chillers or its exchanger; of a device `inlet` or `outlet`, not `outlet` of one that is told from outside; of an aisle none. That is for a temperature: see below for the others |
 | `feed` | the feed or PDU without which it reads nothing |
 | `lag` | s after which it has gone 63 % of the way, by default 0 |
-| `error` | K that it reads too much, or too little below 0, -100 to 100 |
+| `error` | what it reads too much, or too little below 0, -100 to 100: K, Pa or m3/s, as `reads` |
 
-A probe is at exactly one of `rack`, `hall`, `aisle`, `airHandler` and `loop`.
+A probe is at exactly one of `rack`, `hall`, `aisle`, `airHandler`, `loop` and `device`.
+
+| `reads` | Is | Where |
+|---|---|---|
+| `temperature` | C | at any of the six, with the sides above |
+| `pressure` | Pa against the open room | a `hall` with `side` `floor` or `ceiling`, an `aisle`, or a `rack` with no `side`, where it is what the push of its cold side has over that of its hot side |
+| `flow` | m3/s | an `airHandler` or a `device` with no `side`, or an `aisle`, where it is what is supplied to it, below 0 where the air leaves, as from a hot aisle. No `device` that no air passes |
+
+A pressure and a flow are of a whole place: they take no `unit` and no `offset`.
 
 ### What stands there
 
@@ -4244,14 +4393,16 @@ as many loops as it has circuits, in the order of their names. A cooled door nee
 
 ### A plant resolved
 
-`roost plant NAME --json` prints a plant with what stands in it as one JSON object, with the numbers of all that it names: halls
-with the racks that are there, the air of the open aisles beside those, the pods with their rows or racks, each file of a rack and each
-kind of device once, and each unit with its feeds and loops. Each cord on a PDU has its outlet by number. The names of keys are
-those above. Under `platforms` and `devices` the physics are in SI units, under the keys of a hardware file's `physics` where it
-has one: a stream's stages are `past`, and a part, mover or supply is named in its `name`. What the file does not have is said
-under a key of its own, as `filled`, `silent`, and the `body` of what stores heat. It is at most 16 MiB and 65536 units. A
-program that takes one from another is refused what it does not know, a member in another case or twice, and what no plant of a
-roost comes to. Each refusal names its place as a JSON pointer.
+`roost plant NAME --json` prints a plant with what stands in it as one JSON object, with the numbers of all that it names:
+halls with the racks that are there, the air of the open aisles beside those, the pods with their rows or racks, each file
+of a rack and each kind of device once, each unit with its feeds and loops, and under `snmp` the tables that kinds of PDUs
+name, by name. Each cord on a PDU has its outlet by number. The names of keys are those above. An aisle of the air says
+under `side` whether it is `cold` or `hot`, and its `holds` is the pressure, as in a hall's file. Under `platforms` and
+`devices` the physics are in SI units, under the keys of a hardware file's `physics` where it has one: a stream's stages
+are `past`, and a part, mover or supply is named in its `name`. What the file does not have is said under a key of its
+own, as `filled`, `silent`, and the `body` of what stores heat. It is at most 16 MiB and 65536 units. A program that takes
+one from another is refused what it does not know, a member in another case or twice, and what no plant of a roost comes
+to. Each refusal names its place as a JSON pointer.
 
 A plant is refused for a name that is not there, a circle of feeds or loops, two things on one outlet or more cords than a PDU has
 outlets, a number left out where no other can stand for it or out of range, and a hall that the roost does not have or that says
@@ -4265,7 +4416,7 @@ equation shows is for the program that has the equations to refuse.
 
 The `capacity` of a circuit holds for a machine alone: on a loop of a plant it is the loop's `coolant` that counts, with
 4.17e6 J/(m3 K) for `water` and 4.053e6 for `pg25`. [`roost check`](#roost-check) has a notice for a circuit that is more than
-1 % from that of its loop.
+1 % from that of its loop, and one for a loop that serves what has no circuit of coolant, from which it takes no heat.
 
 [`plants/`](../../testing/roost/plants) of the test roost has three, with invented numbers.
 
@@ -4771,7 +4922,7 @@ $ echo $?
 ### Digests
 
 The digest is the SHA-256, in hex, of the roost's tracked content: `roost.yaml`, and every file and link under
-`devices`, `families`, `goldens`, `halls`, `machines`, `plants`, `platforms`, `racks`, `sanitizer`, `scenarios` and `tools`.
+`devices`, `families`, `goldens`, `halls`, `machines`, `plants`, `platforms`, `racks`, `sanitizer`, `scenarios`, `snmp` and `tools`.
 Names that start with `.` are left out, as the layout skips them, but within a tool's source directory, whose build copies them. Each file counts by its
 name below the roost and its bytes, and each link by its name and the name it holds, never what it reaches. So a change to
 a file that is not tracked content, and that a link among it leads to, changes no digest: `roost check` prints a notice of

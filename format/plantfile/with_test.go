@@ -54,6 +54,7 @@ func fromRoost(t *testing.T) plantfile.Lookup {
 			d.Parts = []physics.Part{{Name: "gpu1", Busy: 700, Load: "load"}, {Name: "cpu1", Idle: 150}}
 		case "gpu-node":
 			d.Parts = []physics.Part{{Name: "gpu1", Busy: 700}}
+			d.Air.Streams = []physics.Stream{{Name: "upper", Full: 0.5}}
 		case "sealed-leaf":
 			d.Parts = []physics.Part{{Name: "asic", Busy: 1, Load: "load"}}
 		case "sealed-cdu":
@@ -194,9 +195,9 @@ func TestOpenAisles(t *testing.T) {
 		t.Error("an aisle beside a row where nothing stands")
 	}
 	eq(t, "one rack's width, height and the depth", got["row-1/front"].Volume, 0.6*2.3*1.2)
-	eq(t, "what it holds", got["row-1/front"].Holds, "cold")
+	eq(t, "what it holds", got["row-1/front"].Side, "cold")
 	turned = true
-	eq(t, "what it holds of a row that is turned round", air(one)["row-1/front"].Holds, "hot")
+	eq(t, "what it holds of a row that is turned round", air(one)["row-1/front"].Side, "hot")
 }
 
 func TestOutlets(t *testing.T) {
@@ -412,5 +413,33 @@ func TestOutletsByBank(t *testing.T) {
 			}
 			eq(t, name, strings.Join(got, " "), c.want)
 		})
+	}
+}
+
+// A loop that serves what has no circuit of coolant takes no heat from it, which is said and not refused.
+func TestLoopOfWhatNoCoolantPasses(t *testing.T) {
+	p, err := resolve(t, nil, "serves: [own/main]", `serves: [own/main, "n{1..2}/node-1"]`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"/stands/loops/own-loop: takes no heat from n1/node-1, n2/node-1, which have no circuit of coolant"}
+	if !slices.Equal(p.Notices, want) || p.Units["n1/node-1"].Loops != nil {
+		t.Errorf("notices %q, loops %v", p.Notices, p.Units["n1/node-1"].Loops)
+	}
+	if q, err := resolve(t, nil); err != nil || len(q.Notices) != 0 {
+		t.Errorf("as it is: %q, %v", q.Notices, err)
+	}
+}
+
+// Which of several faults is told does not go by the order of a map.
+func TestTheFirstFaultIsTheSame(t *testing.T) {
+	const text = head + `kinds: {pdus: {plain: {from: invented, outlets: 4}}}
+feeds: {"p{1..3}": {}}
+pdus: {"p{1..3}": {kind: plain}}
+`
+	for range 40 {
+		if _, err := readPlant(text); err == nil || !strings.Contains(err.Error(), "/pdus/p1: there is a feed") {
+			t.Fatalf("%v", err)
+		}
 	}
 }

@@ -3,8 +3,14 @@
 package plantfile
 
 import (
+	"errors"
 	"fmt"
+	"github.com/sineferro/roost/format/naming"
+	"github.com/sineferro/roost/format/snmpfile"
+	"math"
 	"slices"
+	"strings"
+	"unicode"
 
 	"github.com/sineferro/roost/format/layoutfile"
 	"github.com/sineferro/roost/internal/take"
@@ -26,6 +32,14 @@ const (
 	cut, target    = 0.97, 0.95
 	release, raise = 0.9, 0.05
 	window, hold   = 7, 30
+
+	handlerRamp, chillerRamp = 30, 180 // s
+	draws, blows             = 2000, 300
+	// J/(m3 K) of air at 20 C or so, and of water.
+	airPerDegree, waterPerDegree = 1206, 4.17e6
+	mostHeight                   = 20_000 // mm
+	// Below this a height is most likely one in metres.
+	leastHeight = 10
 )
 
 // lines are the lines that a feed, a PDU and a bank may be on.
@@ -132,6 +146,9 @@ func (r *reader) breaker(t *take.Taker, f breakerForm) Breaker {
 
 func (r *reader) pduKind(t *take.Taker, f pduKindForm) PDUKind {
 	k := PDUKind{From: r.from(t, f.From, true), Breaker: f.Breaker}
+	if f.Manage != nil {
+		k.Manage = r.manage(t, f.Manage)
+	}
 	k.Rating = r.guards(t, f.Breaker, f.Rating)
 	if f.Volts != nil {
 		k.Volts = t.Must("volts", f.Volts, 0, 1e6)
@@ -160,9 +177,55 @@ func (r *reader) pduKind(t *take.Taker, f pduKindForm) PDUKind {
 }
 
 func (r *reader) airHandlerKind(t *take.Taker, f airHandlerKindForm) AirHandlerKind {
-	return AirHandlerKind{From: r.from(t, f.From, true), Flow: t.Above("flow", f.Flow, mostAir),
+	k := AirHandlerKind{From: r.from(t, f.From, true), Flow: t.Above("flow", f.Flow, mostAir),
 		Standing: optional(t, "standing", f.Standing, mostAir), Fan: optional(t, "fan", f.Fan, mostAmount),
-		Coil: layoutfile.Exchanger(t.Coil("coil", f.Coil, mostAir)), Passes: optional(t, "passes", f.Passes, mostAmount)}
+		Coil: layoutfile.Exchanger(t.Coil("coil", f.Coil, mostAir)), Passes: optional(t, "passes", f.Passes, mostAmount),
+		Ramp: t.May("ramp", f.Ramp, handlerRamp, 0, mostSeconds), Draws: t.May("draws", f.Draws, draws, 0, mostHeight),
+		Blows: t.May("blows", f.Blows, blows, 0, mostHeight)}
+	// Rounded, so that machines whose logarithm differs in the last bit resolve the same plant.
+	stores := 0.0
+	if ua := rated(k.Coil); ua >= 0 {
+		stores = math.Round(CoilSeconds * ua)
+	} else {
+		t.Fail("coil/watts", "more than any exchanger passes between these two streams")
+	}
+	if f.Stores != nil {
+		k.Stores = t.Above("stores", f.Stores, mostAmount)
+	} else {
+		k.Stores = t.May("stores", nil, stores, 0, mostAmount)
+		// A coil that was refused has said why, and that stays what is told.
+		if !(stores > 0 && stores <= mostAmount) {
+			t.Fail("coil", "the metal that it stores by default, 60 s of its UA, is not above 0 and at most 1e9")
+		}
+	}
+	for _, h := range []struct {
+		key string
+		mm  float64
+	}{{"draws", k.Draws}, {"blows", k.Blows}} {
+		if h.mm > 0 && h.mm < leastHeight {
+			r.p.Notices = append(r.p.Notices, t.At+"/"+h.key+": below 10, and heights are in mm")
+		}
+	}
+	return k
+}
+
+// rated is the UA of a coil of an air handler at its two flows, and below 0 where its watts are more than an exchanger in
+// counterflow passes. A coil that was refused already has 0.
+func rated(c layoutfile.Exchanger) float64 {
+	if c.UA != 0 || !(c.Watts > 0 && c.Difference > 0 && c.Flow > 0 && c.Water > 0) {
+		return c.UA
+	}
+	// W/K that the air, in m3/min, and the water, in l/min, take to warm by a degree.
+	air, water := c.Flow/60*airPerDegree, c.Water/60000*waterPerDegree
+	least := min(air, water)
+	ratio, part := least/max(air, water), c.Watts/float64(least*c.Difference)
+	switch {
+	case !(part < 1):
+		return -1
+	case 1-ratio < 1e-7:
+		return least * (part / (1 - part))
+	}
+	return least * (math.Log((1-float64(part*ratio))/(1-part)) / (1 - ratio))
 }
 
 // optional is a number from 0 to hi that says of itself that there is nothing where it is left out.
@@ -208,7 +271,8 @@ func (r *reader) loopKind(t *take.Taker, f loopKindForm) LoopKind {
 	default:
 		k.Chillers = &Chillers{Number: count(t, "chillers/number", c.Number, mostParts),
 			Watts: t.Above("chillers/watts", c.Watts, mostAmount), COP: t.Above("chillers/cop", c.COP, 100),
-			Restart: t.Must("chillers/restart", c.Restart, 0, mostSeconds)}
+			Restart: t.Must("chillers/restart", c.Restart, 0, mostSeconds),
+			Ramp:    t.May("chillers/ramp", c.Ramp, chillerRamp, 0, mostSeconds)}
 	}
 	return k
 }
@@ -276,4 +340,57 @@ func (r *reader) kinds(f *plantForm) (err error) {
 	}
 	k.Capping, err = kinds(r, "capping", from.Capping, r.cappingKind)
 	return err
+}
+
+// maxTold is the most bytes of a text by which a thing tells what it is.
+const maxTold = 64
+
+// told is a text of printable characters, or nothing.
+func told(t *take.Taker, key, text string) string {
+	if len(text) > maxTold || strings.ContainsFunc(text, func(r rune) bool { return !unicode.IsPrint(r) }) {
+		t.Fail(key, "not at most 64 bytes of printable characters")
+	}
+	return text
+}
+
+// cycle is the s that a power-cycled outlet stays off where its kind does not say, and mostCycle the most that it may say.
+const cycle, mostCycle = 5, 3600
+
+func (r *reader) manage(t *take.Taker, f *manageForm) *Manage {
+	m := &Manage{Maker: told(t, "manage/maker", f.Maker), Model: told(t, "manage/model", f.Model),
+		PartNumber: told(t, "manage/partNumber", f.PartNumber), Firmware: told(t, "manage/firmware", f.Firmware),
+		OutletType: told(t, "manage/outletType", f.OutletType), Switched: f.Switched, SNMP: f.SNMP}
+	switch {
+	case f.Switched:
+		m.CycleSeconds = t.May("manage/cycleSeconds", f.CycleSeconds, cycle, 0, mostCycle)
+	case f.CycleSeconds != nil:
+		t.Fail("manage/cycleSeconds", "only outlets that switch are power-cycled")
+	}
+	if f.SNMP != "" {
+		keep(t, r.table(t.At+"/manage/snmp", f.SNMP))
+	}
+	return m
+}
+
+// table takes the SNMP table of a name into the plant.
+func (r *reader) table(at, name string) error {
+	if r.p.SNMP[name] != nil {
+		return nil
+	}
+	find := r.p.lookup.SNMP
+	if find == nil || !naming.Valid(name) {
+		return r.Refuse(at, "no table of that name")
+	}
+	table, err := find(name)
+	switch {
+	case errors.Is(err, layoutfile.ErrAbsent):
+		return r.Refuse(at, "no table of that name")
+	case err != nil:
+		return err
+	}
+	if r.p.SNMP == nil {
+		r.p.SNMP = map[string]*snmpfile.Table{}
+	}
+	r.p.SNMP[name] = table
+	return nil
 }

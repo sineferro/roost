@@ -86,6 +86,7 @@ type partForm struct {
 	Cap           string            `yaml:"cap,omitempty"`
 	Job           string            `yaml:"job,omitempty"`
 	Foul          string            `yaml:"foul,omitempty"`
+	Die           *float64          `yaml:"die,omitempty"`
 	Limit         *float64          `yaml:"limit,omitempty"` // as InletLimit
 	While         string            `yaml:"while,omitempty"`
 	Body          bodyForm          `yaml:",inline"`
@@ -98,6 +99,7 @@ type moverForm struct {
 	Turning  *float64          `yaml:"turning"`
 	Rotation *float64          `yaml:"rotation,omitempty"`
 	Speed    string            `yaml:"speed,omitempty"`
+	Curve    *curveForm        `yaml:"curve,omitempty"`
 	While    string            `yaml:"while,omitempty"`
 	In       string            `yaml:"in,omitempty"`
 	Tells    map[string]string `yaml:"tells,omitempty"`

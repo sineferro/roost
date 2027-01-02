@@ -86,7 +86,7 @@ func (b *builder) breathing(room *layoutfile.Hall, in map[string]string, turned 
 		switch {
 		case s.FrontAisle != "" && s.RearAisle != "":
 			why = "it stands between two contained aisles, and one of its sides has to be open"
-		case aisles[cold].Holds != layoutfile.Cold || aisles[hot].Holds != layoutfile.Hot:
+		case aisles[cold].Side != layoutfile.Cold || aisles[hot].Side != layoutfile.Hot:
 			why = "its machines breathe from a side that holds hot air"
 		case back && file.Door != nil && file.Door.Physics != nil:
 			why = "its door is on the side that its machines breathe from"
@@ -130,9 +130,9 @@ func (b *builder) air(hall string, of *layoutfile.HallPhysics, stands []layoutfi
 				continue
 			}
 			delete(open, a.Name)
-			a.Volume, a.Holds = area*(a.Depth/1000), layoutfile.Cold
+			a.Volume, a.Side = area*(a.Depth/1000), layoutfile.Cold
 			if (side == layoutfile.Rear) != (backwards[row] > 0) {
-				a.Holds = layoutfile.Hot
+				a.Side = layoutfile.Hot
 			}
 		}
 		out.Aisles = append(out.Aisles, a)

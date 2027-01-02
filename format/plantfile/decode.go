@@ -8,6 +8,7 @@ import (
 	"encoding/json/jsontext"
 	jsonv2 "encoding/json/v2"
 	"errors"
+	"github.com/sineferro/roost/format/snmpfile"
 	"io"
 	"maps"
 	"reflect"
@@ -178,12 +179,28 @@ func (p *Plant) held() error {
 		return invalid("/platforms", "more kinds of things than a plant may have")
 	case len(p.Devices) > maxHeld:
 		return invalid("/devices", "more kinds of things than a plant may have")
+	case len(p.SNMP) > maxHeld:
+		return invalid("/snmp", "more kinds of things than a plant may have")
+	}
+	for _, name := range slices.Sorted(maps.Keys(p.SNMP)) {
+		t, at := p.SNMP[name], take.Under("/snmp", name)
+		if t == nil {
+			return invalid(at, "left out")
+		}
+		var e *fault.Error
+		if err := t.Check(); errors.As(err, &e) {
+			return invalid(at+e.At, e.Why)
+		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(p.Halls)) {
 		h, at := p.Halls[name], take.Under("/halls", name)+"/room"
 		switch {
 		case h.Room == nil:
 			return invalid(at, "left out")
+		case h.Room.Physics != nil && (h.Room.Physics.Layers < 1 || h.Room.Physics.Layers > layoutfile.MostLayers):
+			return invalid(at+"/physics/layers", "not a whole number from 1 to 8")
+		case h.Room.Physics != nil && !(h.Room.Physics.Stack >= 0 && h.Room.Physics.Stack <= 1):
+			return invalid(at+"/physics/stack", "not from 0 to 1")
 		case len(h.Room.Stands) > maxItems || len(h.Pods) > maxItems ||
 			h.Room.Physics != nil && len(h.Room.Physics.Aisles) > 3*maxItems:
 			return invalid(at, "more than a hall may have")
@@ -200,7 +217,8 @@ func (p *Plant) held() error {
 	}{{"/platforms", p.Platforms}, {"/devices", p.Devices}} {
 		for _, name := range slices.Sorted(maps.Keys(of.held)) {
 			switch d, at := of.held[name], take.Under(of.section, name); {
-			case d != nil && (max(len(d.Parts), len(d.Supplies), len(d.Movers)) > maxItems || len(d.Coolant) > maxCords):
+			case d != nil && (max(len(d.Parts), len(d.Supplies), len(d.Movers)) > maxItems || len(d.Coolant) > maxCords ||
+				slices.ContainsFunc(d.Movers, longCurve)):
 				return invalid(at, "more than a device may have")
 			case d == nil || !inList(d):
 				return invalid(at, "no device, or a place outside of its lists")
@@ -208,6 +226,14 @@ func (p *Plant) held() error {
 		}
 	}
 	return nil
+}
+
+// mostCurve is the most points that a line of a curve has.
+const mostCurve = 16
+
+func longCurve(m physics.Mover) bool {
+	c := m.Curve
+	return c != nil && (max(len(c.Inlet), len(c.Parts)) > mostCurve || len(c.Of) > maxItems)
 }
 
 func heldRack(at, name string, r *layoutfile.Rack) error {
@@ -287,6 +313,12 @@ func (p *Plant) again() (*Plant, error) {
 		Hall:     func(name string) (*layoutfile.Hall, error) { return p.room(name) },
 		Device:   func(name string) (*physics.Device, error) { return found(p.Devices, name) },
 		Platform: func(name string) (*physics.Device, error) { return found(p.Platforms, name) },
+		SNMP: func(name string) (*snmpfile.Table, error) {
+			if t := p.SNMP[name]; t != nil {
+				return t, nil
+			}
+			return nil, layoutfile.ErrAbsent
+		},
 	})
 	r.Names = take.NewNames(ErrInvalid, maxNames)
 	if err := r.resolve(&f); err != nil {
