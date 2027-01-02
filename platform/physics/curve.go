@@ -17,7 +17,7 @@ const (
 	leastRate, mostRate    = 1e-4, 10.0   // of full speed in a second
 )
 
-// The curve of a mover for which a file states neither a speed nor one. Nobody measured its rates.
+// The curve of a mover for which a file states neither a speed nor one: invented, line and rates.
 const (
 	rises, falls           = 0.02, 0.005
 	idleInlet, idleSpeed   = 23, 0.2

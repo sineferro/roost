@@ -1800,7 +1800,8 @@ The curves of a block that follow parts have to be one and the same.
 A mover that states neither `speed` nor `curve` has a default curve, and is marked as filled in: 0.2 of full speed up to
 23 C at the inlet, straight to 0.7 at 41 C. A fan in the air of the machine, but not one `in` a supply, also follows each
 part with a body, by a line that who simulates it draws from the part's `limit`. A pump, a mover in a coolant, has no default
-curve and turns at full speed. Nobody measured the default `rises` and `falls`.
+curve and turns at full speed. The default line, 0.2 of full speed at 23 C to 0.7 at 41, and the default `rises` and `falls`
+are invented.
 
 <!-- keys physics.supplyForm -->
 
@@ -3890,7 +3891,7 @@ physics:
 |---|---|
 | `leak` | of a contained aisle alone: the air through its gaps to the room at 1 Pa, by default 0 |
 | `opening` | the air through its tiles from the floor, or its grilles to the ceiling, at 1 Pa, by default 0 |
-| `holds` | of a contained aisle alone: the pressure against the room, Pa, above 0, up to which its containment stays closed; left out, it never gives way |
+| `holds` | of a contained aisle alone: the pressure against the room, Pa, above 0, either way, up to which its containment stays closed; left out, it never gives way |
 | `depth` | of a side of a row alone: how far from the row its air reaches, in mm, by default 1200 |
 
 Every aisle is there, whether the file names it or not: each contained one, and each side of a row that has a rack in the open
@@ -4331,7 +4332,7 @@ A probe is at exactly one of `rack`, `hall`, `aisle`, `airHandler`, `loop` and `
 |---|---|---|
 | `temperature` | C | at any of the six, with the sides above |
 | `pressure` | Pa against the open room | a `hall` with `side` `floor` or `ceiling`, an `aisle`, or a `rack` with no `side`, where it is what the push of its cold side has over that of its hot side |
-| `flow` | m3/s | an `airHandler` or a `device` with no `side`, or an `aisle`, where it is what is supplied to it. No `device` that no air passes |
+| `flow` | m3/s | an `airHandler` or a `device` with no `side`, or an `aisle`, where it is what is supplied to it, below 0 where the air leaves, as from a hot aisle. No `device` that no air passes |
 
 A pressure and a flow are of a whole place: they take no `unit` and no `offset`.
 

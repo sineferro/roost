@@ -271,10 +271,10 @@ Flags:
 
 ```text
 Check the data of the roost at DIR, the working directory by default: roost.yaml, every family over its
-baseline, every platform tree for each of its bundles, each sanitizer rule file against base and each family's against the
-files there, each machine, each rack and hall against what it names, each tool file and the source directories it names, which are
-walked but never built or run, and each scenario's own shape. Of a sanitized capture only capture.json is read, for the
-sanitizer's stamp.
+baseline, every platform tree for each of its bundles, each sanitizer rule file against base and each family's
+against the files there, each machine, each device, each rack, hall and plant against what it names, each SNMP
+table, each tool file and the source directories it names, which are walked but never built or run, and each
+scenario's own shape. Of a sanitized capture only capture.json is read, for the sanitizer's stamp.
 --roost or ROOST_ROOST may name the roost in place of DIR.
 
 A roost that passes is named first on standard output, as "roost data sha256:<hex>": the SHA-256 of its tracked content.
