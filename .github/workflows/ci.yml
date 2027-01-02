@@ -56,9 +56,17 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      - name: install net-snmp
+        if: ${{ !cancelled() }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends snmp
+          snmpget -V
       - name: test (with test hooks), and the gate cases
         if: ${{ !cancelled() }}
         run: make gate JSONDIR=timings
+        env:
+          ROOST_E2E: required
       - name: test (the release build)
         if: ${{ !cancelled() }}
         run: make test-release COUNT=1 JSONDIR=timings

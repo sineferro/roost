@@ -45,7 +45,11 @@ func program(t *testing.T, name string) string {
 	t.Helper()
 	path, err := exec.LookPath(name)
 	if err != nil {
-		t.Skip("there is no " + name + " of net-snmp in the PATH")
+		why := "there is no " + name + " of net-snmp in the PATH"
+		if os.Getenv("ROOST_E2E") == "required" {
+			t.Fatal(why)
+		}
+		t.Skip(why)
 	}
 	return path
 }

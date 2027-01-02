@@ -32,6 +32,7 @@ func TestWorkflows(t *testing.T) {
 		Except: map[string]string{
 			"make profile":        "it measures, and judges nothing",
 			"make test-container": "it needs containers",
+			"install net-snmp":    "it sets up the runner",
 		},
 		RollUp: "verdict",
 	})
