@@ -4,6 +4,7 @@ package layoutfile
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -337,7 +338,8 @@ func (r *hallReader) physics(f *hallPhysicsForm) error {
 			Leak:   number(a.Name, "leak", w.Leak, 0, 0, mostAir), Opening: number(a.Name, "opening", w.Opening, 0, 0, mostAir)})
 	}
 	backwards := r.backwards()
-	for name, stands := range open {
+	for _, name := range slices.Sorted(maps.Keys(open)) {
+		stands := open[name]
 		row, side, _ := strings.Cut(name, "/")
 		w := written[name]
 		a := AisleAir{Name: name, Holds: Cold, Opening: number(name, "opening", w.Opening, 0, 0, mostAir),

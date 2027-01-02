@@ -4393,7 +4393,7 @@ equation shows is for the program that has the equations to refuse.
 
 The `capacity` of a circuit holds for a machine alone: on a loop of a plant it is the loop's `coolant` that counts, with
 4.17e6 J/(m3 K) for `water` and 4.053e6 for `pg25`. [`roost check`](#roost-check) has a notice for a circuit that is more than
-1 % from that of its loop.
+1 % from that of its loop, and one for a loop that serves what has no circuit of coolant, from which it takes no heat.
 
 [`plants/`](../../testing/roost/plants) of the test roost has three, with invented numbers.
 

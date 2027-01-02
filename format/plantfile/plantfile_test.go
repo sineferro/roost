@@ -232,6 +232,8 @@ func TestRefused(t *testing.T) {
 		{"line: L1},", "line: L4},", "/banks/0/line: none of L1"},
 		{"breaker: main, rating: 100,", "breaker: gone, rating: 100,", "/banks/1/breaker: no kind of breaker"},
 		{"breaker: main, rating: 100,", "rating: 100,", "/banks/1/rating: it is that of a breaker"},
+		{"feed: a-1/bank2", "feed: a-1/bank02", "/capping/bank/feed: no bank"},
+		{"feed: a-1/bank2", "feed: a-1/bank+2", "/capping/bank/feed: no bank"},
 		{"standing: 1", "standing: -1", "/standing: not from 0"},
 		{"coil: {ua: 900, ", "coil: {", "/coil/ua: it has either"},
 		{"coolant: pg25", "coolant: oil", "/coolant: neither"},

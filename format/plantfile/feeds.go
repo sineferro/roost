@@ -91,7 +91,7 @@ func (r *reader) ref(at, name string, mode int) error {
 		}
 	default:
 		if n, ok := strings.CutPrefix(part, "bank"); ok {
-			if i, err := strconv.Atoi(n); err != nil || i < 1 || i > p.banks || mode&aBank == 0 {
+			if i, err := strconv.Atoi(n); err != nil || i < 1 || i > p.banks || strconv.Itoa(i) != n || mode&aBank == 0 {
 				return r.Refuse(at, "no bank that may be named here")
 			}
 			return nil
@@ -182,7 +182,8 @@ func (r *reader) feeds(f *plantForm) (err error) {
 	if r.p.PDUs, err = entries(r, "pdus", f.PDUs, r.pdu); err != nil {
 		return err
 	}
-	for name, p := range r.p.PDUs {
+	for _, name := range slices.Sorted(maps.Keys(r.p.PDUs)) {
+		p := r.p.PDUs[name]
 		if _, ok := r.p.Feeds[name]; ok {
 			return r.Refuse(take.Under("/pdus", name), "there is a feed of that name as well")
 		}

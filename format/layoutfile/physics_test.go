@@ -313,3 +313,14 @@ func TestHallLayers(t *testing.T) {
 		}
 	}
 }
+
+// Which of several faults is told does not go by the order of a map.
+func TestTheFirstFaultOfAnAisleIsTheSame(t *testing.T) {
+	text := strings.Replace(airHall, `"row-{1,2}/front": {opening: 60}`, `row-1/front: {opening: -1}
+    row-2/front: {opening: -1}`, 1)
+	for range 40 {
+		if _, err := (files{"pod": text}).hall("pod"); err == nil || !strings.Contains(err.Error(), "row-1~1front/opening") {
+			t.Fatalf("%v", err)
+		}
+	}
+}

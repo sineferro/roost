@@ -34,6 +34,8 @@ type Plant struct {
 	Platforms map[string]*physics.Device `json:"platforms,omitempty"`
 	Devices   map[string]*physics.Device `json:"devices,omitempty"`
 	Filled    []layoutfile.Filled        `json:"filled,omitempty"`
+	// Notices are what is allowed in what stands, and probably a mistake.
+	Notices []string `json:"-"`
 }
 
 // Physics is what the Unit u of the plant is made of.

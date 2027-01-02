@@ -112,7 +112,7 @@ func (r *Roost) checkPlants() (notices []string, err error) {
 					return refused(label, err)
 				}
 				says = append(says, unnamed(file, p)...)
-				says = append(says, apart(p)...)
+				says = append(append(says, p.Notices...), apart(p)...)
 			}
 			for _, s := range says {
 				notices = append(notices, label+": "+s)
