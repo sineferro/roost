@@ -27,8 +27,9 @@ ALLPKGS     := $(addprefix ./,$(LONGEST)) ./...
 # pass fails; what it does not try, the pass may miss. TestEphemeralKey builds its capture and trace through capture's and
 # record's release hooks, and sanitizes them under the release bounds; TestTraceLogsDropped meets sanitize's release decode
 # budget; TestVersion reads the version a release binary reports; TestRootLinksUnderTheCapturesCaps imports captures under the
-# release limits; TestStated reads stated rows under theirs; TestSkewInDurations reads a machine file.
-RELEASEALSO := TestEphemeralKey|TestTraceLogsDropped|TestVersion|TestRootLinksUnderTheCapturesCaps|TestStated|TestSkewInDurations
+# release limits; TestStated reads stated rows under theirs; TestSkewInDurations reads a machine file;
+# TestRowsByKey shows a document by SNMP.
+RELEASEALSO := TestEphemeralKey|TestTraceLogsDropped|TestVersion|TestRootLinksUnderTheCapturesCaps|TestStated|TestSkewInDurations|TestRowsByKey
 # For go list: the files of a package's tests.
 TESTFILES   := {{range .TestGoFiles}}{{$$.Dir}}/{{.}} {{end}}{{range .XTestGoFiles}}{{$$.Dir}}/{{.}} {{end}}
 # COUNT=1 runs every test again; without it a test whose package and inputs are unchanged keeps Go's cached result.
