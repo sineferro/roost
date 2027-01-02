@@ -209,7 +209,7 @@ var changed = map[string][2]string{
 	"a unit's loops":    {`"loops":["trays","trays"]`, `"loops":["trays"]`},
 	"a pump's feed":     {`"feeds":["power","power"],"from"`, `"feeds":["cooling","power"],"from"`},
 	"a door":            {`"doorLoop":"doors"`, `"doorLoop":"trays"`},
-	"a volume":          {`"holds":"cold","volume":`, `"holds":"cold","volume":9`},
+	"a volume":          {`"side":"cold","volume":`, `"side":"cold","volume":9`},
 	"a stand":           {`"row":"row-1","number":1,"rack":"sealed-rack"}`, `"row":"row-1","number":9,"rack":"sealed-rack"}`},
 	"a rack nobody has": {`"racks":{`, `"racks":{"spare":null,`},
 	"a kind nobody has": {`"devices":{`, `"devices":{"spare":{"feeds":[{}]},`},

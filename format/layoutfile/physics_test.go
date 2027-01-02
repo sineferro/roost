@@ -140,13 +140,13 @@ func TestHallPhysics(t *testing.T) {
 	// as it says: row-3 has one rack past the end of its aisle.
 	const contained, rack = 1200 * 2300 * 1200 / 1e9, 0.6 * 2.3 * 1.2
 	want := []layoutfile.AisleAir{
-		{Name: "hot-1", Holds: "hot", Contained: true, Volume: contained, Leak: 1.8, Opening: 120},
-		{Name: "hot-2", Holds: "hot", Contained: true, Volume: contained},
-		{Name: "row-1/front", Holds: "cold", Volume: 2 * rack, Opening: 60, Depth: 1200},
-		{Name: "row-2/front", Holds: "cold", Volume: 2 * rack, Opening: 60, Depth: 1200},
-		{Name: "row-3/front", Holds: "cold", Volume: 3 * rack / 2, Depth: 600},
-		{Name: "row-3/rear", Holds: "hot", Volume: rack, Depth: 1200},
-		{Name: "row-4/front", Holds: "cold", Volume: 2 * rack, Depth: 1200},
+		{Name: "hot-1", Side: "hot", Contained: true, Volume: contained, Leak: 1.8, Opening: 120},
+		{Name: "hot-2", Side: "hot", Contained: true, Volume: contained},
+		{Name: "row-1/front", Side: "cold", Volume: 2 * rack, Opening: 60, Depth: 1200},
+		{Name: "row-2/front", Side: "cold", Volume: 2 * rack, Opening: 60, Depth: 1200},
+		{Name: "row-3/front", Side: "cold", Volume: 3 * rack / 2, Depth: 600},
+		{Name: "row-3/rear", Side: "hot", Volume: rack, Depth: 1200},
+		{Name: "row-4/front", Side: "cold", Volume: 2 * rack, Depth: 1200},
 	}
 	for i := range h.Physics.Aisles {
 		h.Physics.Aisles[i].Volume = float64(int(h.Physics.Aisles[i].Volume*1e6+0.5)) / 1e6
@@ -203,7 +203,7 @@ physics: {from: invented, volume: 5}
 	} {
 		h, err := files{"pod": hall, "r": c.rack}.hall("pod")
 		testkit.Must(t, err)
-		if a := h.Physics.Aisles; a[0].Holds != c.front || a[1].Holds != c.rear {
+		if a := h.Physics.Aisles; a[0].Side != c.front || a[1].Side != c.rear {
 			t.Errorf("%s: %+v", name, a)
 		}
 	}
@@ -326,8 +326,8 @@ func TestWhatAContainmentHolds(t *testing.T) {
 	testkit.Must(t, err)
 	holds := map[string]float64{}
 	for _, a := range h.Physics.Aisles {
-		if a.HoldsTo != 0 {
-			holds[a.Name] = a.HoldsTo
+		if a.Holds != 0 {
+			holds[a.Name] = a.Holds
 		}
 	}
 	if !maps.Equal(holds, map[string]float64{"hot-1": 20}) {
@@ -335,6 +335,20 @@ func TestWhatAContainmentHolds(t *testing.T) {
 	}
 	if slices.ContainsFunc(h.Physics.Filled, func(f layoutfile.Filled) bool { return strings.HasSuffix(f.Place, "/holds") }) {
 		t.Errorf("filled in: %+v", h.Physics.Filled)
+	}
+}
+
+// The side of an aisle and the pressure that it holds have in JSON the words of the resolved plant.
+func TestAisleAirInJSON(t *testing.T) {
+	text := strings.Replace(airHall, "leak: 1.8, ", "leak: 1.8, holds: 20, ", 1)
+	h, err := files{"pod": text}.hall("pod")
+	testkit.Must(t, err)
+	b, err := json.Marshal(h.Physics.Aisles[0])
+	testkit.Must(t, err)
+	for _, want := range []string{`"side":"hot"`, `"holds":20`} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("no %s in %s", want, b)
+		}
 	}
 }
 

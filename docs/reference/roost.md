@@ -4389,14 +4389,15 @@ as many loops as it has circuits, in the order of their names. A cooled door nee
 ### A plant resolved
 
 `roost plant NAME --json` prints a plant with what stands in it as one JSON object, with the numbers of all that it names:
-halls with the racks that are there, the air of the open aisles beside those, the pods with their rows or racks, each file of
-a rack and each kind of device once, each unit with its feeds and loops, and under `snmp` the tables that kinds of PDUs name,
-by name. Each cord on a PDU has its outlet by number. The names of keys are those above. Under `platforms` and `devices` the
-physics are in SI units, under the keys of a hardware file's `physics` where it has one: a stream's stages are `past`, and a
-part, mover or supply is named in its `name`. What the file does not have is said under a key of its own, as `filled`,
-`silent`, and the `body` of what stores heat. It is at most 16 MiB and 65536 units. A program that takes one from another is
-refused what it does not know, a member in another case or twice, and what no plant of a roost comes to. Each refusal names
-its place as a JSON pointer.
+halls with the racks that are there, the air of the open aisles beside those, the pods with their rows or racks, each file
+of a rack and each kind of device once, each unit with its feeds and loops, and under `snmp` the tables that kinds of PDUs
+name, by name. Each cord on a PDU has its outlet by number. The names of keys are those above. An aisle of the air says
+under `side` whether it is `cold` or `hot`, and its `holds` is the pressure, as in a hall's file. Under `platforms` and
+`devices` the physics are in SI units, under the keys of a hardware file's `physics` where it has one: a stream's stages
+are `past`, and a part, mover or supply is named in its `name`. What the file does not have is said under a key of its
+own, as `filled`, `silent`, and the `body` of what stores heat. It is at most 16 MiB and 65536 units. A program that takes
+one from another is refused what it does not know, a member in another case or twice, and what no plant of a roost comes
+to. Each refusal names its place as a JSON pointer.
 
 A plant is refused for a name that is not there, a circle of feeds or loops, two things on one outlet or more cords than a PDU has
 outlets, a number left out where no other can stand for it or out of range, and a hall that the roost does not have or that says

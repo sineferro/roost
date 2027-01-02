@@ -194,9 +194,9 @@ func TestOpenAisles(t *testing.T) {
 		t.Error("an aisle beside a row where nothing stands")
 	}
 	eq(t, "one rack's width, height and the depth", got["row-1/front"].Volume, 0.6*2.3*1.2)
-	eq(t, "what it holds", got["row-1/front"].Holds, "cold")
+	eq(t, "what it holds", got["row-1/front"].Side, "cold")
 	turned = true
-	eq(t, "what it holds of a row that is turned round", air(one)["row-1/front"].Holds, "hot")
+	eq(t, "what it holds of a row that is turned round", air(one)["row-1/front"].Side, "hot")
 }
 
 func TestOutlets(t *testing.T) {

@@ -111,16 +111,17 @@ type Plenum struct {
 // AisleAir is the air between two rows, or beside one.
 type AisleAir struct {
 	Name string `json:"name"`
-	// Holds is Cold where machines breathe from it, and Hot where they blow into it.
-	Holds     string  `json:"holds"`
+	// Side is Cold where machines breathe from it, and Hot where they blow into it.
+	Side      string  `json:"side"`
 	Contained bool    `json:"contained,omitempty"`
 	Volume    float64 `json:"volume"`
 	// Leak is what goes through its gaps to the room at 1 Pa while it is contained, and Opening what comes through its tiles or
 	// grilles.
 	Leak    float64 `json:"leak"`
 	Opening float64 `json:"opening"`
-	// HoldsTo is the pressure against the room, Pa, up to which the containment stays closed, 0 where it never gives way.
-	HoldsTo float64 `json:"holdsTo,omitempty"`
+	// Holds is the pressure against the room, either way, Pa, up to which the containment stays closed, 0 where it never gives
+	// way.
+	Holds float64 `json:"holds,omitempty"`
 	// Depth is how far from the row one that is not contained reaches, 0 for a contained one.
 	Depth float64 `json:"depth,omitempty"`
 }
@@ -350,20 +351,20 @@ func (r *hallReader) physics(f *hallPhysicsForm) error {
 	}
 	for _, a := range h.Aisles {
 		w := written[a.Name]
-		p.Aisles = append(p.Aisles, AisleAir{Name: a.Name, Holds: a.Contains, Contained: true,
+		p.Aisles = append(p.Aisles, AisleAir{Name: a.Name, Side: a.Contains, Contained: true,
 			Volume:  a.Size[0] * a.Size[1] * a.Size[2] / 1e9,
 			Leak:    number(a.Name, "leak", w.Leak, 0, 0, mostAir),
-			Opening: number(a.Name, "opening", w.Opening, 0, 0, mostAir), HoldsTo: holds(a.Name, w.Holds)})
+			Opening: number(a.Name, "opening", w.Opening, 0, 0, mostAir), Holds: holds(a.Name, w.Holds)})
 	}
 	backwards := r.backwards()
 	for _, name := range slices.Sorted(maps.Keys(open)) {
 		stands := open[name]
 		row, side, _ := strings.Cut(name, "/")
 		w := written[name]
-		a := AisleAir{Name: name, Holds: Cold, Opening: number(name, "opening", w.Opening, 0, 0, mostAir),
+		a := AisleAir{Name: name, Side: Cold, Opening: number(name, "opening", w.Opening, 0, 0, mostAir),
 			Depth: number(name, "depth", w.Depth, openDepth, least, maxLength)}
 		if (side == Rear) != backwards[row] {
-			a.Holds = Hot
+			a.Side = Hot
 		}
 		for _, s := range stands {
 			along, _ := axes(s.Faces)
