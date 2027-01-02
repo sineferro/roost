@@ -4,6 +4,7 @@ package plantfile
 
 import (
 	"fmt"
+	"math"
 	"slices"
 
 	"github.com/sineferro/roost/format/layoutfile"
@@ -29,7 +30,9 @@ const (
 
 	handlerRamp, chillerRamp = 30, 180 // s
 	draws, blows             = 2000, 300
-	mostHeight               = 20_000 // mm
+	// J/(m3 K) of air at 20 C or so, and of water.
+	airPerDegree, waterPerDegree = 1206, 4.17e6
+	mostHeight                   = 20_000 // mm
 )
 
 // lines are the lines that a feed, a PDU and a bank may be on.
@@ -169,10 +172,38 @@ func (r *reader) airHandlerKind(t *take.Taker, f airHandlerKindForm) AirHandlerK
 		Coil: layoutfile.Exchanger(t.Coil("coil", f.Coil, mostAir)), Passes: optional(t, "passes", f.Passes, mostAmount),
 		Ramp: t.May("ramp", f.Ramp, handlerRamp, 0, mostSeconds), Draws: t.May("draws", f.Draws, draws, 0, mostHeight),
 		Blows: t.May("blows", f.Blows, blows, 0, mostHeight)}
+	// Rounded, so that machines whose logarithm differs in the last bit resolve the same plant.
+	stores := 0.0
+	if ua := rated(k.Coil); ua >= 0 {
+		stores = math.Round(CoilSeconds * ua)
+	} else {
+		t.Fail("coil/watts", "more than any exchanger passes between these two streams")
+	}
 	if f.Stores != nil {
 		k.Stores = t.Above("stores", f.Stores, mostAmount)
+	} else {
+		k.Stores = t.May("stores", nil, stores, 0, mostAmount)
 	}
 	return k
+}
+
+// rated is the UA of a coil of an air handler at its two flows, and below 0 where its watts are more than an exchanger in
+// counterflow passes. A coil that was refused already has 0.
+func rated(c layoutfile.Exchanger) float64 {
+	if c.UA != 0 || !(c.Watts > 0 && c.Difference > 0 && c.Flow > 0 && c.Water > 0) {
+		return c.UA
+	}
+	// W/K that the air, in m3/min, and the water, in l/min, take to warm by a degree.
+	air, water := c.Flow/60*airPerDegree, c.Water/60000*waterPerDegree
+	least := min(air, water)
+	ratio, part := least/max(air, water), c.Watts/float64(least*c.Difference)
+	switch {
+	case !(part < 1):
+		return -1
+	case 1-ratio < 1e-7:
+		return least * (part / (1 - part))
+	}
+	return least * (math.Log((1-float64(part*ratio))/(1-part)) / (1 - ratio))
 }
 
 // optional is a number from 0 to hi that says of itself that there is nothing where it is left out.

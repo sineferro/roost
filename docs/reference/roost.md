@@ -4023,7 +4023,7 @@ A kind's name takes no range. Every kind has `from`, and is held to its ranges w
 | `fan` | W that its fan draws at full speed, by default 0 |
 | `coil` | its coil, as [of a door](#the-physics-of-racks-and-halls), with m3/min of air; required |
 | `passes` | l/min of water at 1 kPa, by default 0; required to hang it on a loop |
-| `stores` | J/K of the coil's metal, above 0 to 1e9. Left out it is 15 s times the sum of what passes from the air to the metal and from the metal to the water at the coil's own flows, which the program that has the equations works out. It is invented then, and is not in what `roost` lists as filled in |
+| `stores` | J/K of the coil's metal and the water in it, above 0 to 1e9. Left out it is 60 s times the UA of the coil at its own flows, to a whole number. A coil that has `watts` and `difference` has the UA of an exchanger in counterflow that passes them, of air of 1206 J/m3/K and water of 4.17e6; watts that no such exchanger passes are refused. The default is invented |
 | `ramp` | s that its fan takes from standing to full speed, and back, 0 to 1e6, by default 30; 0 is at once |
 | `draws` | mm above the floor that the racks stand on at which it draws air in, 0 to 20000, by default 2000. It counts only in a hall without a ceiling. The default is invented: a unit that draws in at its top |
 | `blows` | mm at which it blows air out, 0 to 20000, by default 300. It counts only in a hall without a floor. The default is invented: a unit that blows out near the ground |

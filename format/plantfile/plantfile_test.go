@@ -146,14 +146,6 @@ func TestRead(t *testing.T) {
 	if c := p.Kinds.Loops["chilled"].Chillers; c.Ramp != 60 {
 		t.Errorf("chillers: %+v", c)
 	}
-	// A coil's store goes by its films, which only whoever has the equations can say.
-	q, err := readPlant(strings.Replace(full, "stores: 5000, ", "", 1))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := q.Kinds.AirHandlers["crah"].Stores; got != 0 || plantfile.CoilSeconds != 15 {
-		t.Errorf("a store that is left out is %v, by %v s", got, plantfile.CoilSeconds)
-	}
 	l := p.Loops["plates-2"]
 	if l.Running != 1 || l.Held != 60 || !slices.Equal(l.Feeds, []string{"whip-1", "b"}) || p.Loops["watered"].Running != 2 {
 		t.Errorf("a loop: %+v", l)
@@ -201,6 +193,7 @@ kinds/airHandlers/crah/coil/waterExponent 0.7
 kinds/airHandlers/crah/coil/waterPart 0.5
 kinds/airHandlers/crah/draws 2000
 kinds/airHandlers/crah/ramp 30
+kinds/airHandlers/crah/stores 54000
 kinds/breakers/main/testedFrom/0 0
 kinds/breakers/main/testedFrom/1 1
 kinds/capping/rack/cut 0.97

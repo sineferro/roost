@@ -93,3 +93,42 @@ func TestProbeOfOutside(t *testing.T) {
 		}
 	}
 }
+
+// The metal of a coil that a file leaves out goes by its size: 60 s of its UA, whichever way a data sheet says that.
+func TestStoresByTheCoil(t *testing.T) {
+	kind := func(coil string) (plantfile.AirHandlerKind, []string, error) {
+		p, err := readPlant(head + "kinds: {airHandlers: {crah: {from: invented, flow: 120, coil: " + coil + "}}}\n")
+		if err != nil {
+			return plantfile.AirHandlerKind{}, nil, err
+		}
+		var filled []string
+		for _, f := range p.Filled {
+			if f.Place == "kinds/airHandlers/crah/stores" {
+				filled = append(filled, trimmed(f.Is))
+			}
+		}
+		return p.Kinds.AirHandlers["crah"], filled, nil
+	}
+	// By the rating of a counterflow exchanger, of air of 1206 J/m3/K and water of 4.17e6, worked out apart.
+	for name, c := range map[string]struct {
+		coil   string
+		stores float64
+	}{
+		"ua":            {"{ua: 900, flow: 100, water: 20}", 54000},
+		"air is least":  {"{watts: 30000, difference: 25, flow: 120, water: 80}", 113759},
+		"water is":      {"{watts: 30000, difference: 25, flow: 600, water: 20}", 177710},
+		"both the same": {"{watts: 20000, difference: 20, flow: 100, water: 28.92086330935252}", 119406},
+	} {
+		k, filled, err := kind(c.coil)
+		if err != nil || k.Stores != c.stores || !slices.Equal(filled, []string{trimmed(c.stores)}) {
+			t.Errorf("%s: %v, filled %v, %v, not %v", name, k.Stores, filled, err, c.stores)
+		}
+	}
+	if plantfile.CoilSeconds != 60 {
+		t.Errorf("by %v s", plantfile.CoilSeconds)
+	}
+	_, _, err := kind("{watts: 300000, difference: 25, flow: 120, water: 80}")
+	if !errors.Is(err, plantfile.ErrInvalid) || !strings.Contains(err.Error(), "/coil/watts: more than any exchanger passes") {
+		t.Errorf("a coil that passes more than there is: %v", err)
+	}
+}

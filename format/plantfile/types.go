@@ -74,10 +74,9 @@ type AirHandlerKind struct {
 	Fan      float64              `json:"fan"` // W at full speed
 	Coil     layoutfile.Exchanger `json:"coil"`
 	Passes   float64              `json:"passes"` // water at 1 kPa, on a loop
-	// Stores is the J/K of the coil's metal, 0 where the file leaves it out: then it is CoilSeconds times the sum of what
-	// passes from the air to the metal and from the metal to the water at the coil's own flows, which only whoever has the
-	// equations of an exchanger can say. It is invented then.
-	Stores float64 `json:"stores,omitempty"`
+	// Stores is the J/K of the coil's metal and the water in it. Where a file leaves it out it is CoilSeconds times the coil's
+	// UA, to a whole number, and is invented.
+	Stores float64 `json:"stores"`
 	// Ramp is the seconds that its fan takes from standing to full speed, and back.
 	Ramp float64 `json:"ramp"`
 	// Draws and Blows are the mm above the floor that the racks stand on at which it draws air in and blows it out. They count
@@ -86,8 +85,8 @@ type AirHandlerKind struct {
 	Blows float64 `json:"blows"`
 }
 
-// CoilSeconds is by what the store of a coil that a file leaves out goes.
-const CoilSeconds = 15
+// CoilSeconds is by what the store of a coil that a file leaves out goes: s of its UA, W/K.
+const CoilSeconds = 60
 
 // LoopKind is what drives and cools a loop. It has an Exchanger or Chillers.
 type LoopKind struct {
