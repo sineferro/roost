@@ -154,6 +154,24 @@ func TestDecodeBounds(t *testing.T) {
 			d := device(v, "liquid-tray")
 			d["coolant"] = slices.Repeat(d["coolant"].([]any), 33)
 		}, "/platforms/liquid-tray: more than"},
+		"no layer": {func(v any) {
+			member(v, "halls", "sealed", "room", "physics").(map[string]any)["layers"] = 0
+		}, "/halls/sealed/room/physics/layers: "},
+		"layers past all": {func(v any) {
+			member(v, "halls", "sealed", "room", "physics").(map[string]any)["layers"] = 9
+		}, "/halls/sealed/room/physics/layers: "},
+		"points of a curve": {func(v any) {
+			points := slices.Repeat([]any{map[string]any{}}, 17)
+			device(v, "gpu-node")["movers"] = []any{map[string]any{"curve": map[string]any{"inlet": points}}}
+		}, "/platforms/gpu-node: more than"},
+		"points of the parts of a curve": {func(v any) {
+			points := slices.Repeat([]any{map[string]any{}}, 17)
+			device(v, "gpu-node")["movers"] = []any{map[string]any{"curve": map[string]any{"parts": points}}}
+		}, "/platforms/gpu-node: more than"},
+		"parts that a curve follows": {func(v any) {
+			of := slices.Repeat([]any{"x"}, 4097)
+			device(v, "gpu-node")["movers"] = []any{map[string]any{"curve": map[string]any{"of": of}}}
+		}, "/platforms/gpu-node: more than"},
 		"no room": {func(v any) { member(v, "halls", "sealed").(map[string]any)["room"] = nil }, "left out"},
 		"no feed": {func(v any) { device(v, "sealed-cdu")["feeds"] = []any{} }, outside},
 	} {

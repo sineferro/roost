@@ -184,6 +184,8 @@ func (p *Plant) held() error {
 		switch {
 		case h.Room == nil:
 			return invalid(at, "left out")
+		case h.Room.Physics != nil && (h.Room.Physics.Layers < 1 || h.Room.Physics.Layers > layoutfile.MostLayers):
+			return invalid(at+"/physics/layers", "not a whole number from 1 to 8")
 		case len(h.Room.Stands) > maxItems || len(h.Pods) > maxItems ||
 			h.Room.Physics != nil && len(h.Room.Physics.Aisles) > 3*maxItems:
 			return invalid(at, "more than a hall may have")
@@ -200,7 +202,8 @@ func (p *Plant) held() error {
 	}{{"/platforms", p.Platforms}, {"/devices", p.Devices}} {
 		for _, name := range slices.Sorted(maps.Keys(of.held)) {
 			switch d, at := of.held[name], take.Under(of.section, name); {
-			case d != nil && (max(len(d.Parts), len(d.Supplies), len(d.Movers)) > maxItems || len(d.Coolant) > maxCords):
+			case d != nil && (max(len(d.Parts), len(d.Supplies), len(d.Movers)) > maxItems || len(d.Coolant) > maxCords ||
+				slices.ContainsFunc(d.Movers, longCurve)):
 				return invalid(at, "more than a device may have")
 			case d == nil || !inList(d):
 				return invalid(at, "no device, or a place outside of its lists")
@@ -208,6 +211,14 @@ func (p *Plant) held() error {
 		}
 	}
 	return nil
+}
+
+// mostCurve is the most points that a line of a curve has.
+const mostCurve = 16
+
+func longCurve(m physics.Mover) bool {
+	c := m.Curve
+	return c != nil && (max(len(c.Inlet), len(c.Parts)) > mostCurve || len(c.Of) > maxItems)
 }
 
 func heldRack(at, name string, r *layoutfile.Rack) error {

@@ -369,6 +369,7 @@
       }
     ],
     "volume": 110,
+    "layers": 3,
     "structure": {
       "stores": 4000000,
       "passes": 1500

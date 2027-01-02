@@ -74,7 +74,20 @@ type AirHandlerKind struct {
 	Fan      float64              `json:"fan"` // W at full speed
 	Coil     layoutfile.Exchanger `json:"coil"`
 	Passes   float64              `json:"passes"` // water at 1 kPa, on a loop
+	// Stores is the J/K of the coil's metal, 0 where the file leaves it out: then it is CoilSeconds times the sum of what
+	// passes from the air to the metal and from the metal to the water at the coil's own flows, which only whoever has the
+	// equations of an exchanger can say. It is invented then.
+	Stores float64 `json:"stores,omitempty"`
+	// Ramp is the seconds that its fan takes from standing to full speed, and back.
+	Ramp float64 `json:"ramp"`
+	// Draws and Blows are the mm above the floor that the racks stand on at which it draws air in and blows it out. They count
+	// only in a hall without a ceiling, and without a floor.
+	Draws float64 `json:"draws"`
+	Blows float64 `json:"blows"`
 }
+
+// CoilSeconds is by what the store of a coil that a file leaves out goes.
+const CoilSeconds = 15
 
 // LoopKind is what drives and cools a loop. It has an Exchanger or Chillers.
 type LoopKind struct {
@@ -106,6 +119,7 @@ type Chillers struct {
 	Watts   float64 `json:"watts"`
 	COP     float64 `json:"cop"`
 	Restart float64 `json:"restart"` // s
+	Ramp    float64 `json:"ramp"`    // s from nothing to all, after Restart
 }
 
 // UPSKind is a UPS or a shelf of batteries.
@@ -241,7 +255,7 @@ type Job struct {
 	Share  float64  `json:"share"`
 }
 
-// Probe reads a temperature at one of a rack, a hall, an aisle, an air handler or a loop.
+// Probe reads a temperature at one of a rack, a hall, an aisle, an air handler, a loop or a device.
 type Probe struct {
 	Rack       string     `json:"rack,omitempty"`
 	Unit       int        `json:"unit,omitempty"`
@@ -250,6 +264,7 @@ type Probe struct {
 	Aisle      string     `json:"aisle,omitempty"`      // hall/aisle
 	AirHandler string     `json:"airHandler,omitempty"` // hall/name
 	Loop       string     `json:"loop,omitempty"`
+	Device     string     `json:"device,omitempty"` // as a unit of the plant is named
 	Side       string     `json:"side,omitempty"`
 	Feed       string     `json:"feed,omitempty"`
 	Lag        float64    `json:"lag"`

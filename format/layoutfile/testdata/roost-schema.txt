@@ -47,6 +47,7 @@ type layoutfile.hallPhysicsForm
   ceiling *layoutfile.plenumForm
   floor *layoutfile.plenumForm
   from string
+  layers *float64
   structure *layoutfile.structureForm
   volume *float64
 

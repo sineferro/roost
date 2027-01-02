@@ -158,7 +158,7 @@ func TestHallPhysics(t *testing.T) {
 	}
 	p := *h.Physics
 	p.Aisles, p.Filled = nil, nil
-	if !reflect.DeepEqual(p, layoutfile.HallPhysics{Source: layoutfile.Source{From: "invented"}, Volume: 110,
+	if !reflect.DeepEqual(p, layoutfile.HallPhysics{Source: layoutfile.Source{From: "invented"}, Volume: 110, Layers: 3,
 		Structure: layoutfile.Structure{Stores: 4000000, Passes: 1500}, Floor: &layoutfile.Plenum{Volume: 30},
 		Ceiling: &layoutfile.Plenum{Volume: 20, Leak: 60}}) {
 		t.Errorf("the air is %+v", p)
@@ -273,6 +273,9 @@ var hallAirChanges = []change{
 	{"no from", "  from: invented\n  volume", "  volume", "/physics/from: " + layoutfile.NoFrom},
 	{"no volume", "  volume: 110\n", "", "/physics/volume: " + need},
 	{"a room of nothing", "volume: 110", "volume: 0", "/physics/volume: not above 0"},
+	{"no layer", "volume: 110\n", "volume: 110\n  layers: 0\n", "/physics/layers: not a whole number from 1 to 8"},
+	{"layers past all", "volume: 110\n", "volume: 110\n  layers: 9\n", "/physics/layers: not a whole number from 1 to 8"},
+	{"a part of a layer", "volume: 110\n", "volume: 110\n  layers: 2.5\n", "/physics/layers: not a whole number from 1 to 8"},
 	{"a structure below 0", "stores: 4000000", "stores: -1", "/physics/structure/stores: not from 0 to 1e+09"},
 	{"a structure that takes none", "passes: 1500", "passes: -1", "/physics/structure/passes: not from 0 to 1e+09"},
 	{"a floor of no volume", "{volume: 30}", "{leak: 1}", "/physics/floor/volume: " + need},
@@ -295,4 +298,15 @@ var hallAirChanges = []change{
 func TestPhysicsRefusals(t *testing.T) {
 	refusals(t, airRack, func(text string) error { _, err := files{"r": text}.rack("r"); return err }, rackAirChanges)
 	refusals(t, airHall, func(text string) error { _, err := files{"pod": text}.hall("pod"); return err }, hallAirChanges)
+}
+
+func TestHallLayers(t *testing.T) {
+	for now, want := range map[string]int{"": 3, "  layers: 1\n": 1, "  layers: 8\n": 8} {
+		h, err := files{"pod": strings.Replace(airHall, "volume: 110\n", "volume: 110\n"+now, 1)}.hall("pod")
+		testkit.Must(t, err)
+		of := func(f layoutfile.Filled) bool { return f.Place == "layers" }
+		if h.Physics.Layers != want || slices.ContainsFunc(h.Physics.Filled, of) {
+			t.Errorf("%s: %d layers, filled %v", now, h.Physics.Layers, h.Physics.Filled)
+		}
+	}
 }

@@ -59,6 +59,10 @@ type airHandlerKindForm struct {
 	Fan      *float64       `yaml:"fan"`
 	Coil     *take.CoilForm `yaml:"coil"`
 	Passes   *float64       `yaml:"passes"`
+	Stores   *float64       `yaml:"stores"`
+	Ramp     *float64       `yaml:"ramp"`
+	Draws    *float64       `yaml:"draws"`
+	Blows    *float64       `yaml:"blows"`
 }
 
 type loopKindForm struct {
@@ -88,6 +92,7 @@ type chillersForm struct {
 	Watts   *float64 `yaml:"watts"`
 	COP     *float64 `yaml:"cop"`
 	Restart *float64 `yaml:"restart"`
+	Ramp    *float64 `yaml:"ramp"`
 }
 
 type upsForm struct {
@@ -213,6 +218,7 @@ type probeForm struct {
 	Aisle      string    `yaml:"aisle"`
 	AirHandler string    `yaml:"airHandler"`
 	Loop       string    `yaml:"loop"`
+	Device     string    `yaml:"device"`
 	Side       string    `yaml:"side"`
 	Feed       string    `yaml:"feed"`
 	Lag        *float64  `yaml:"lag"`

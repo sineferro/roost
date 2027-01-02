@@ -80,6 +80,8 @@ type HallPhysics struct {
 	Source
 	// Volume is that of the open room.
 	Volume float64 `json:"volume"`
+	// Layers is into how many by height the air of the aisles and of the open room is taken apart, 1 to MostLayers.
+	Layers int `json:"layers"`
 	// Structure warms and cools with the air of the room.
 	Structure Structure `json:"structure"`
 	// Floor is the space that the air handlers blow into, and Ceiling that which they draw from: nil for the room itself.
@@ -117,6 +119,11 @@ type AisleAir struct {
 	Depth float64 `json:"depth,omitempty"`
 }
 
+// MostLayers is the most layers that the air of a hall may be taken apart into.
+const MostLayers = 8
+
+const defaultLayers = 3
+
 // The largest flow of air, and what is taken where a file leaves a number out.
 const (
 	mostAmount = take.MostAmount
@@ -137,6 +144,7 @@ type rackPhysicsForm struct {
 type hallPhysicsForm struct {
 	From      string                  `yaml:"from"`
 	Volume    *float64                `yaml:"volume"`
+	Layers    *float64                `yaml:"layers"`
 	Structure *structureForm          `yaml:"structure"`
 	Floor     *plenumForm             `yaml:"floor"`
 	Ceiling   *plenumForm             `yaml:"ceiling"`
@@ -260,7 +268,13 @@ func isAisle(s string) bool {
 func (r *hallReader) physics(f *hallPhysicsForm) error {
 	h := r.h
 	t := takerOf("/physics", f.From)
-	p := &HallPhysics{Volume: t.Above("volume", f.Volume, mostAmount)}
+	p := &HallPhysics{Volume: t.Above("volume", f.Volume, mostAmount), Layers: defaultLayers}
+	// A choice of how finely to look and no number of the hall, so it is not filled in.
+	if l := f.Layers; l != nil {
+		if p.Layers = int(*l); !(*l >= 1 && *l <= MostLayers && *l == float64(p.Layers)) {
+			t.Fail("layers", "not a whole number from 1 to 8")
+		}
+	}
 	s := f.Structure
 	if s == nil {
 		s = &structureForm{}

@@ -26,6 +26,10 @@ const (
 	cut, target    = 0.97, 0.95
 	release, raise = 0.9, 0.05
 	window, hold   = 7, 30
+
+	handlerRamp, chillerRamp = 30, 180 // s
+	draws, blows             = 2000, 300
+	mostHeight               = 20_000 // mm
 )
 
 // lines are the lines that a feed, a PDU and a bank may be on.
@@ -160,9 +164,15 @@ func (r *reader) pduKind(t *take.Taker, f pduKindForm) PDUKind {
 }
 
 func (r *reader) airHandlerKind(t *take.Taker, f airHandlerKindForm) AirHandlerKind {
-	return AirHandlerKind{From: r.from(t, f.From, true), Flow: t.Above("flow", f.Flow, mostAir),
+	k := AirHandlerKind{From: r.from(t, f.From, true), Flow: t.Above("flow", f.Flow, mostAir),
 		Standing: optional(t, "standing", f.Standing, mostAir), Fan: optional(t, "fan", f.Fan, mostAmount),
-		Coil: layoutfile.Exchanger(t.Coil("coil", f.Coil, mostAir)), Passes: optional(t, "passes", f.Passes, mostAmount)}
+		Coil: layoutfile.Exchanger(t.Coil("coil", f.Coil, mostAir)), Passes: optional(t, "passes", f.Passes, mostAmount),
+		Ramp: t.May("ramp", f.Ramp, handlerRamp, 0, mostSeconds), Draws: t.May("draws", f.Draws, draws, 0, mostHeight),
+		Blows: t.May("blows", f.Blows, blows, 0, mostHeight)}
+	if f.Stores != nil {
+		k.Stores = t.Above("stores", f.Stores, mostAmount)
+	}
+	return k
 }
 
 // optional is a number from 0 to hi that says of itself that there is nothing where it is left out.
@@ -208,7 +218,8 @@ func (r *reader) loopKind(t *take.Taker, f loopKindForm) LoopKind {
 	default:
 		k.Chillers = &Chillers{Number: count(t, "chillers/number", c.Number, mostParts),
 			Watts: t.Above("chillers/watts", c.Watts, mostAmount), COP: t.Above("chillers/cop", c.COP, 100),
-			Restart: t.Must("chillers/restart", c.Restart, 0, mostSeconds)}
+			Restart: t.Must("chillers/restart", c.Restart, 0, mostSeconds),
+			Ramp:    t.May("chillers/ramp", c.Ramp, chillerRamp, 0, mostSeconds)}
 	}
 	return k
 }

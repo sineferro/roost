@@ -13,12 +13,16 @@ type plantfile.airHandlerForm
   water *plantfile.waterForm
 
 type plantfile.airHandlerKindForm
+  blows *float64
   coil *take.CoilForm
+  draws *float64
   fan *float64
   flow *float64
   from string
   passes *float64
+  ramp *float64
   standing *float64
+  stores *float64
 
 type plantfile.bankForm
   breaker string
@@ -59,6 +63,7 @@ type plantfile.chargeForm
 type plantfile.chillersForm
   cop *float64
   number int
+  ramp *float64
   restart *float64
   watts *float64
 
@@ -156,6 +161,7 @@ type plantfile.plantForm
 type plantfile.probeForm
   airHandler string
   aisle string
+  device string
   error *float64
   feed string
   hall string

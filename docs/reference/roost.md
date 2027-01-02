@@ -3861,6 +3861,7 @@ physics:
 |---|---|
 | `from` | required |
 | `volume` | the m3 of the open room; required, above 0 |
+| `layers` | into how many layers by height the air of the aisles and of the open room is taken apart, a whole number from 1 to 8, by default 3: a choice and no measurement, so it is not listed as filled in. With 1 an aisle and the room have one temperature each |
 | `structure` | what warms and cools with the air: racks, floor, coils |
 | `floor` | the space that the air handlers blow into; without it the room |
 | `ceiling` | the space that they draw from; without it the room |
@@ -4022,6 +4023,10 @@ A kind's name takes no range. Every kind has `from`, and is held to its ranges w
 | `fan` | W that its fan draws at full speed, by default 0 |
 | `coil` | its coil, as [of a door](#the-physics-of-racks-and-halls), with m3/min of air; required |
 | `passes` | l/min of water at 1 kPa, by default 0; required to hang it on a loop |
+| `stores` | J/K of the coil's metal, above 0 to 1e9. Left out it is 15 s times the sum of what passes from the air to the metal and from the metal to the water at the coil's own flows, which the program that has the equations works out. It is invented then, and is not in what `roost` lists as filled in |
+| `ramp` | s that its fan takes from standing to full speed, and back, 0 to 1e6, by default 30; 0 is at once |
+| `draws` | mm above the floor that the racks stand on at which it draws air in, 0 to 20000, by default 2000. It counts only in a hall without a ceiling. The default is invented: a unit that draws in at its top |
+| `blows` | mm at which it blows air out, 0 to 20000, by default 300. It counts only in a hall without a floor. The default is invented: a unit that blows out near the ground |
 
 <!-- keys plantfile.loopKindForm -->
 
@@ -4059,6 +4064,7 @@ One of `unit`, `common` and `pump.falls` has to hold back the flow. `unit` and `
 | `watts` | W of heat that each takes out at most; required |
 | `cop` | W of heat for each W that it draws, above 0 and at most 100; required |
 | `restart` | s from the return of its power until it cools again, 0 to 1e6; required |
+| `ramp` | s that it then takes from cooling nothing to all that it can, in a straight line, 0 to 1e6, by default 180; 0 is at once |
 
 <!-- keys plantfile.upsForm -->
 
@@ -4210,18 +4216,19 @@ One of `unit`, `common` and `pump.falls` has to hold back the flow. `unit` and `
 | Key | Holds |
 |---|---|
 | `rack` | the rack that it hangs at |
-| `unit` | the unit at whose middle, 1 to 100; at a rack alone |
-| `offset` | mm from there: right as one looks at the front, away from the rack, and up; only from a `unit` |
+| `unit` | the unit at whose middle: 1 to 100 at a rack, and not above the rack's. At an aisle, or a hall with no `side`, 1 to the units of the tallest rack that stands in the hall, or 42 where none does |
+| `offset` | mm from there: right as one looks at the front, away from the rack, and up; only from a `unit`, at a rack |
 | `hall` | the hall of the plant whose open room it is in |
 | `aisle` | an aisle of one, as `hall/hot-1` or `hall/row-1/front` |
 | `airHandler` | as `hall/unit-1` |
 | `loop` | the loop |
-| `side` | of a rack `front`, `rear` or `door`; of a hall nothing, `floor` or `ceiling` where it has that space; of an air handler or a loop `supply` or `return`; of an aisle none |
+| `device` | a device that stands, by its name in the plant, as `rack/slot` |
+| `side` | of a rack `front`, `rear` or `door`; of a hall nothing, `floor` or `ceiling` where it has that space; of an air handler `supply` or `return`; of a loop `supply`, `return` or `cooled`, which is what leaves its chillers or its exchanger; of a device `inlet` or `outlet`, not `outlet` of one that is told from outside; of an aisle none |
 | `feed` | the feed or PDU without which it reads nothing |
 | `lag` | s after which it has gone 63 % of the way, by default 0 |
 | `error` | K that it reads too much, or too little below 0, -100 to 100 |
 
-A probe is at exactly one of `rack`, `hall`, `aisle`, `airHandler` and `loop`.
+A probe is at exactly one of `rack`, `hall`, `aisle`, `airHandler`, `loop` and `device`.
 
 ### What stands there
 

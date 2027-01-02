@@ -261,6 +261,9 @@ at most 4096 stands and pods and three times as many aisles, in each file of a r
 serve, and in each physics 4096 parts, supplies and movers (`plantfile.maxItems`) and 64 circuits of coolant. A feed or PDU of a
 plant hangs on at most 64 others (`plantfile.mostAbove`). It is resolved again in a time that grows with its size and no faster.
 
+A line of a fan's curve has at most 16 points (`physics.maxPoints`), and a curve that states its parts at most 64
+(`physics.maxFollowed`).
+
 A device's file is at most 64 KiB (`physics.MaxDeviceBytes`), 8 Ki YAML nodes, 1 Ki entries in one mapping or sequence and 8
 levels deep, and its ranges stand for at most 4096 names, as those of `physics` below. A roost has at most 256 devices
 (`roostdir.maxDevices`).
