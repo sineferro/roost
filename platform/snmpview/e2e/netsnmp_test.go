@@ -105,7 +105,9 @@ func run(t *testing.T, name, address string, args ...string) ([]string, error) {
 	cmd := exec.CommandContext(ctx, path, append([]string{"-v2c", "-c", "writes", "-m", "", "-On", address}, args...)...)
 	cmd.Env = append(os.Environ(), "SNMPCONFPATH="+t.TempDir(), "SNMP_PERSISTENT_DIR="+t.TempDir(), "MIBS=")
 	out, err := cmd.CombinedOutput()
-	return strings.Split(strings.TrimSpace(string(out)), "\n"), err
+	lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+	// Some releases tell of each directory that they make for their own files.
+	return slices.DeleteFunc(lines, func(line string) bool { return strings.HasPrefix(line, "Created directory: ") }), err
 }
 
 func TestWalk(t *testing.T) {
