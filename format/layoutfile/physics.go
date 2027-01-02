@@ -82,6 +82,9 @@ type HallPhysics struct {
 	Volume float64 `json:"volume"`
 	// Layers is into how many by height the air of the aisles and of the open room is taken apart, 1 to MostLayers.
 	Layers int `json:"layers"`
+	// Stack is the part of the heat that a device sheds past its stream which goes into the air that the device right above
+	// it takes in, 0 to 1.
+	Stack float64 `json:"stack"`
 	// Structure warms and cools with the air of the room.
 	Structure Structure `json:"structure"`
 	// Floor is the space that the air handlers blow into, and Ceiling that which they draw from: nil for the room itself.
@@ -122,7 +125,7 @@ type AisleAir struct {
 // MostLayers is the most layers that the air of a hall may be taken apart into.
 const MostLayers = 8
 
-const defaultLayers = 3
+const defaultLayers, defaultStack = 3, 0.5
 
 // The largest flow of air, and what is taken where a file leaves a number out.
 const (
@@ -145,6 +148,7 @@ type hallPhysicsForm struct {
 	From      string                  `yaml:"from"`
 	Volume    *float64                `yaml:"volume"`
 	Layers    *float64                `yaml:"layers"`
+	Stack     *float64                `yaml:"stack"`
 	Structure *structureForm          `yaml:"structure"`
 	Floor     *plenumForm             `yaml:"floor"`
 	Ceiling   *plenumForm             `yaml:"ceiling"`
@@ -275,6 +279,7 @@ func (r *hallReader) physics(f *hallPhysicsForm) error {
 			t.Fail("layers", "not a whole number from 1 to 8")
 		}
 	}
+	p.Stack = t.May("stack", f.Stack, defaultStack, 0, 1)
 	s := f.Structure
 	if s == nil {
 		s = &structureForm{}

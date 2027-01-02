@@ -30,11 +30,11 @@ func TestProbePlaces(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, want := range map[string]plantfile.Probe{
-		"room":   {Hall: "sealed", Unit: 40},
-		"aisle":  {Aisle: "sealed/hot-1", Unit: 3},
-		"out":    {Device: "n1/node-1", Side: "outlet"},
-		"n2-out": {Device: "n2/node-2", Side: "outlet"},
-		"cooled": {Loop: "trays", Side: "cooled"},
+		"room":   {Hall: "sealed", Unit: 40, Reads: "temperature"},
+		"aisle":  {Aisle: "sealed/hot-1", Unit: 3, Reads: "temperature"},
+		"out":    {Device: "n1/node-1", Side: "outlet", Reads: "temperature"},
+		"n2-out": {Device: "n2/node-2", Side: "outlet", Reads: "temperature"},
+		"cooled": {Loop: "trays", Side: "cooled", Reads: "temperature"},
 	} {
 		eq(t, name, p.Probes[name], want)
 	}
@@ -130,5 +130,57 @@ func TestStoresByTheCoil(t *testing.T) {
 	_, _, err := kind("{watts: 300000, difference: 25, flow: 120, water: 80}")
 	if !errors.Is(err, plantfile.ErrInvalid) || !strings.Contains(err.Error(), "/coil/watts: more than any exchanger passes") {
 		t.Errorf("a coil that passes more than there is: %v", err)
+	}
+}
+
+// A probe reads a temperature, a pressure or a flow, and only where there is one to read.
+func TestProbeReads(t *testing.T) {
+	p, err := probed(t, `  warm: {aisle: sealed/hot-1}
+  said: {aisle: sealed/hot-1, reads: temperature}
+  contained: {aisle: sealed/hot-1, reads: pressure, error: -2, lag: 1}
+  drop: {rack: n1, reads: pressure}
+  blown: {aisle: sealed/hot-1, reads: flow}
+  through: {device: n1/node-1, reads: flow}
+  handled: {airHandler: sealed/unit-1, reads: flow}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]plantfile.Probe{
+		"warm":      {Aisle: "sealed/hot-1", Reads: "temperature"},
+		"said":      {Aisle: "sealed/hot-1", Reads: "temperature"},
+		"contained": {Aisle: "sealed/hot-1", Reads: "pressure", Error: -2, Lag: 1},
+		"drop":      {Rack: "n1", Reads: "pressure"},
+		"blown":     {Aisle: "sealed/hot-1", Reads: "flow"},
+		"through":   {Device: "n1/node-1", Reads: "flow"},
+		"handled":   {AirHandler: "sealed/unit-1", Reads: "flow"},
+	} {
+		eq(t, name, p.Probes[name], want)
+	}
+	again, err := plantfile.Decode(bytes.NewReader(asJSON(t, p)))
+	if err != nil || again.Probes["drop"].Reads != "pressure" {
+		t.Errorf("as JSON: %v", err)
+	}
+	for name, c := range map[string]struct{ text, says string }{
+		"another thing":         {"{aisle: sealed/hot-1, reads: humidity}", "/reads: neither temperature, pressure nor flow"},
+		"the open room's":       {"{hall: sealed, reads: pressure}", "/side: no place at its hall where a pressure is read"},
+		"a floor that is not":   {"{hall: sealed, side: floor, reads: pressure}", "/side: the hall has no such space"},
+		"a side of a rack":      {"{rack: n1, side: front, reads: pressure}", "/side: no place at its rack where a pressure"},
+		"of a loop":             {"{loop: trays, reads: pressure}", "/reads: no pressure is read at a loop"},
+		"of a handler":          {"{airHandler: sealed/unit-1, reads: pressure}", "/reads: no pressure is read at a airHandler"},
+		"of a device":           {"{device: n1/node-1, reads: pressure}", "/reads: no pressure is read at a device"},
+		"flow of a rack":        {"{rack: n1, reads: flow}", "/reads: no flow is read at a rack"},
+		"flow of a hall":        {"{hall: sealed, reads: flow}", "/reads: no flow is read at a hall"},
+		"flow of a loop":        {"{loop: trays, reads: flow}", "/reads: no flow is read at a loop"},
+		"a side of a flow":      {"{device: n1/node-1, side: inlet, reads: flow}", "/side: no place at its device where a flow"},
+		"a pressure by height":  {"{aisle: sealed/hot-1, unit: 3, reads: pressure}", "/unit: "},
+		"a flow by height":      {"{aisle: sealed/hot-1, unit: 3, reads: flow}", "/unit: "},
+		"an offset of a rack's": {"{rack: n1, offset: [1, 2, 3], reads: pressure}", "/unit: "},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := probed(t, "  a: "+c.text)
+			if !errors.Is(err, plantfile.ErrInvalid) || !strings.Contains(err.Error(), "/probes/a"+c.says) {
+				t.Errorf("%v, not %q", err, c.says)
+			}
+		})
 	}
 }

@@ -160,6 +160,9 @@ func TestDecodeBounds(t *testing.T) {
 		"layers past all": {func(v any) {
 			member(v, "halls", "sealed", "room", "physics").(map[string]any)["layers"] = 9
 		}, "/halls/sealed/room/physics/layers: "},
+		"a stack past all": {func(v any) {
+			member(v, "halls", "sealed", "room", "physics").(map[string]any)["stack"] = 1.5
+		}, "/halls/sealed/room/physics/stack: "},
 		"points of a curve": {func(v any) {
 			points := slices.Repeat([]any{map[string]any{}}, 17)
 			device(v, "gpu-node")["movers"] = []any{map[string]any{"curve": map[string]any{"inlet": points}}}

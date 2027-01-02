@@ -254,7 +254,7 @@ type Job struct {
 	Share  float64  `json:"share"`
 }
 
-// Probe reads a temperature at one of a rack, a hall, an aisle, an air handler, a loop or a device.
+// Probe reads a temperature, a pressure or a flow at one of a rack, a hall, an aisle, an air handler, a loop or a device.
 type Probe struct {
 	Rack       string     `json:"rack,omitempty"`
 	Unit       int        `json:"unit,omitempty"`
@@ -266,6 +266,8 @@ type Probe struct {
 	Device     string     `json:"device,omitempty"` // as a unit of the plant is named
 	Side       string     `json:"side,omitempty"`
 	Feed       string     `json:"feed,omitempty"`
-	Lag        float64    `json:"lag"`
-	Error      float64    `json:"error"`
+	// Reads is temperature, pressure or flow. Lag and Error are of what is read: C, Pa against the open room, or m3/s.
+	Reads string  `json:"reads"`
+	Lag   float64 `json:"lag"`
+	Error float64 `json:"error"`
 }

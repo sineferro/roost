@@ -3862,6 +3862,7 @@ physics:
 | `from` | required |
 | `volume` | the m3 of the open room; required, above 0 |
 | `layers` | into how many layers by height the air of the aisles and of the open room is taken apart, a whole number from 1 to 8, by default 3: a choice and no measurement, so it is not listed as filled in. With 1 an aisle and the room have one temperature each |
+| `stack` | the part of the heat that a device sheds past its stream which goes into the air that the device right above it in the rack takes in, 0 to 1, by default 0.5: invented. With 0 all of it goes to the room |
 | `structure` | what warms and cools with the air: racks, floor, coils |
 | `floor` | the space that the air handlers blow into; without it the room |
 | `ceiling` | the space that they draw from; without it the room |
@@ -3966,7 +3967,7 @@ C, K, W, W/K, J/K, V, Pa, kPa, l, mm and s. Every number is finite, and an amoun
 | `halls` | by name, what cools the air of each hall |
 | `capping` | by name, the programs that hold devices under a limit |
 | `jobs` | by name, the jobs whose load goes up and down |
-| `probes` | by name, what reads a temperature somewhere |
+| `probes` | by name, what reads a temperature, a pressure or a flow somewhere |
 | `stands` | which racks and devices are there, [below](#what-stands-there); a program that says so itself replaces it whole |
 
 ### Kinds of a plant
@@ -4215,6 +4216,7 @@ One of `unit`, `common` and `pump.falls` has to hold back the flow. `unit` and `
 
 | Key | Holds |
 |---|---|
+| `reads` | `temperature`, the default, `pressure` or `flow`: where each is read is below |
 | `rack` | the rack that it hangs at |
 | `unit` | the unit at whose middle: 1 to 100 at a rack, and not above the rack's. At an aisle, or a hall with no `side`, 1 to the units of the tallest rack that stands in the hall, or 42 where none does |
 | `offset` | mm from there: right as one looks at the front, away from the rack, and up; only from a `unit`, at a rack |
@@ -4223,12 +4225,20 @@ One of `unit`, `common` and `pump.falls` has to hold back the flow. `unit` and `
 | `airHandler` | as `hall/unit-1` |
 | `loop` | the loop |
 | `device` | a device that stands, by its name in the plant, as `rack/slot` |
-| `side` | of a rack `front`, `rear` or `door`; of a hall nothing, `floor` or `ceiling` where it has that space; of an air handler `supply` or `return`; of a loop `supply`, `return` or `cooled`, which is what leaves its chillers or its exchanger; of a device `inlet` or `outlet`, not `outlet` of one that is told from outside; of an aisle none |
+| `side` | of a rack `front`, `rear` or `door`; of a hall nothing, `floor` or `ceiling` where it has that space; of an air handler `supply` or `return`; of a loop `supply`, `return` or `cooled`, which is what leaves its chillers or its exchanger; of a device `inlet` or `outlet`, not `outlet` of one that is told from outside; of an aisle none. That is for a temperature: see below for the others |
 | `feed` | the feed or PDU without which it reads nothing |
 | `lag` | s after which it has gone 63 % of the way, by default 0 |
-| `error` | K that it reads too much, or too little below 0, -100 to 100 |
+| `error` | what it reads too much, or too little below 0, -100 to 100: K, Pa or m3/s, as `reads` |
 
 A probe is at exactly one of `rack`, `hall`, `aisle`, `airHandler`, `loop` and `device`.
+
+| `reads` | Is | Where |
+|---|---|---|
+| `temperature` | C | at any of the six, with the sides above |
+| `pressure` | Pa against the open room | a `hall` with `side` `floor` or `ceiling`, an `aisle`, or a `rack` with no `side`, where it is what the push of its cold side has over that of its hot side |
+| `flow` | m3/s | an `airHandler` or a `device` with no `side`, or an `aisle`, where it is what is supplied to it |
+
+A pressure and a flow are of a whole place: they take no `unit` and no `offset`.
 
 ### What stands there
 

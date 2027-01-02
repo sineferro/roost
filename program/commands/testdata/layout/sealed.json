@@ -366,10 +366,15 @@
       {
         "place": "aisles/row-3/rear/opening",
         "is": 0
+      },
+      {
+        "place": "stack",
+        "is": 0.5
       }
     ],
     "volume": 110,
     "layers": 3,
+    "stack": 0.5,
     "structure": {
       "stores": 4000000,
       "passes": 1500

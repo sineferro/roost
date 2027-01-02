@@ -159,6 +159,7 @@ func TestHallPhysics(t *testing.T) {
 	p := *h.Physics
 	p.Aisles, p.Filled = nil, nil
 	if !reflect.DeepEqual(p, layoutfile.HallPhysics{Source: layoutfile.Source{From: "invented"}, Volume: 110, Layers: 3,
+		Stack:     0.5,
 		Structure: layoutfile.Structure{Stores: 4000000, Passes: 1500}, Floor: &layoutfile.Plenum{Volume: 30},
 		Ceiling: &layoutfile.Plenum{Volume: 20, Leak: 60}}) {
 		t.Errorf("the air is %+v", p)
@@ -167,7 +168,7 @@ func TestHallPhysics(t *testing.T) {
 		filled("aisles/row-1/front/depth", 1200), filled("aisles/row-2/front/depth", 1200),
 		filled("aisles/row-3/front/opening", 0), filled("aisles/row-3/rear/depth", 1200),
 		filled("aisles/row-3/rear/opening", 0), filled("aisles/row-4/front/depth", 1200),
-		filled("aisles/row-4/front/opening", 0), filled("floor/leak", 0)}
+		filled("aisles/row-4/front/opening", 0), filled("floor/leak", 0), filled("stack", 0.5)}
 	if !slices.Equal(h.Physics.Filled, all) {
 		t.Errorf("filled in: %+v", h.Physics.Filled)
 	}
@@ -275,6 +276,8 @@ var hallAirChanges = []change{
 	{"a room of nothing", "volume: 110", "volume: 0", "/physics/volume: not above 0"},
 	{"no layer", "volume: 110\n", "volume: 110\n  layers: 0\n", "/physics/layers: not a whole number from 1 to 8"},
 	{"layers past all", "volume: 110\n", "volume: 110\n  layers: 9\n", "/physics/layers: not a whole number from 1 to 8"},
+	{"a stack below none", "volume: 110\n", "volume: 110\n  stack: -0.1\n", "/physics/stack: not from 0 to 1"},
+	{"a stack past all", "volume: 110\n", "volume: 110\n  stack: 1.5\n", "/physics/stack: not from 0 to 1"},
 	{"a part of a layer", "volume: 110\n", "volume: 110\n  layers: 2.5\n", "/physics/layers: not a whole number from 1 to 8"},
 	{"a structure below 0", "stores: 4000000", "stores: -1", "/physics/structure/stores: not from 0 to 1e+09"},
 	{"a structure that takes none", "passes: 1500", "passes: -1", "/physics/structure/passes: not from 0 to 1e+09"},

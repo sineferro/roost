@@ -186,6 +186,8 @@ func (p *Plant) held() error {
 			return invalid(at, "left out")
 		case h.Room.Physics != nil && (h.Room.Physics.Layers < 1 || h.Room.Physics.Layers > layoutfile.MostLayers):
 			return invalid(at+"/physics/layers", "not a whole number from 1 to 8")
+		case h.Room.Physics != nil && !(h.Room.Physics.Stack >= 0 && h.Room.Physics.Stack <= 1):
+			return invalid(at+"/physics/stack", "not from 0 to 1")
 		case len(h.Room.Stands) > maxItems || len(h.Pods) > maxItems ||
 			h.Room.Physics != nil && len(h.Room.Physics.Aisles) > 3*maxItems:
 			return invalid(at, "more than a hall may have")

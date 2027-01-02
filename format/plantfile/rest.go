@@ -3,6 +3,7 @@
 package plantfile
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -265,14 +266,22 @@ func (r *reader) jobs(f *plantForm) (err error) {
 	return err
 }
 
-// The sides that a probe may name at each kind of place, "" where it may name none.
-var sides = map[string][]string{
-	"rack":       {layoutfile.Front, layoutfile.Rear, layoutfile.DoorName},
-	"hall":       {"", "floor", "ceiling"},
-	"aisle":      {""},
-	"device":     {"inlet", "outlet"},
-	"airHandler": {"supply", "return"},
-	"loop":       {"supply", "return", "cooled"},
+// temperature is what a probe reads where it does not say.
+const temperature = "temperature"
+
+// For each thing that a probe reads, the kinds of place where it does, and the sides that it may name there, "" where it may
+// name none. Pressures are against the open room, and of whole aisles and plenums.
+var sides = map[string]map[string][]string{
+	temperature: {
+		"rack":       {layoutfile.Front, layoutfile.Rear, layoutfile.DoorName},
+		"hall":       {"", "floor", "ceiling"},
+		"aisle":      {""},
+		"device":     {"inlet", "outlet"},
+		"airHandler": {"supply", "return"},
+		"loop":       {"supply", "return", "cooled"},
+	},
+	"pressure": {"rack": {""}, "hall": {"floor", "ceiling"}, "aisle": {""}},
+	"flow":     {"aisle": {""}, "device": {""}, "airHandler": {""}},
 }
 
 // lacks says whether a side of a hall is a space that it does not have.
@@ -290,8 +299,8 @@ func (r *reader) inHall(name string, has func(Hall, string) bool) bool {
 func (r *reader) probe(t *take.Taker, f probeForm, p pair) Probe {
 	out := Probe{Rack: p.of("rack", f.Rack), Hall: p.of("hall", f.Hall), Loop: p.of("loop", f.Loop), Side: f.Side,
 		Aisle: p.of("aisle", f.Aisle), AirHandler: p.of("airHandler", f.AirHandler), Device: p.of("device", f.Device),
-		Feed: p.of("feed", f.Feed),
-		Lag:  optional(t, "lag", f.Lag, mostSeconds)}
+		Feed: p.of("feed", f.Feed), Reads: cmp.Or(f.Reads, temperature),
+		Lag: optional(t, "lag", f.Lag, mostSeconds)}
 	if f.Error != nil {
 		out.Error = t.Must("error", f.Error, -100, 100)
 	}
@@ -302,9 +311,20 @@ func (r *reader) probe(t *take.Taker, f probeForm, p pair) Probe {
 		t.Fail("rack", "it is at one of rack, hall, aisle, airHandler, loop and device")
 		return out
 	}
+	at, known := sides[out.Reads]
+	if !known {
+		t.Fail("reads", "neither temperature, pressure nor flow")
+		return out
+	}
+	byHeight := out.Reads == temperature
 	for kind, name := range places {
-		if !slices.Contains(sides[kind], out.Side) {
+		switch {
+		case at[kind] == nil:
+			t.Fail("reads", fmt.Sprintf("no %s is read at a %s", out.Reads, kind))
+		case !slices.Contains(at[kind], out.Side) && byHeight:
 			t.Fail("side", fmt.Sprintf("no side of a probe at its %s", kind))
+		case !slices.Contains(at[kind], out.Side):
+			t.Fail("side", fmt.Sprintf("no place at its %s where a %s is read", kind, out.Reads))
 		}
 		ok := true
 		switch kind {
@@ -328,6 +348,9 @@ func (r *reader) probe(t *take.Taker, f probeForm, p pair) Probe {
 		}
 		if !ok {
 			t.Fail(kind, "not there")
+		}
+		if !byHeight && (f.Unit != nil || f.Offset != nil) {
+			t.Fail("unit", "a pressure and a flow are of a whole place, with no unit or offset")
 		}
 		if f.Unit != nil && kind != "rack" && kind != "aisle" && (kind != "hall" || out.Side != "") {
 			t.Fail("unit", "unit is for a probe at a rack, or at an aisle or a hall with no side")

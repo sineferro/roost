@@ -221,6 +221,7 @@ type probeForm struct {
 	Device     string    `yaml:"device"`
 	Side       string    `yaml:"side"`
 	Feed       string    `yaml:"feed"`
+	Reads      string    `yaml:"reads"`
 	Lag        *float64  `yaml:"lag"`
 	Error      *float64  `yaml:"error"`
 }
