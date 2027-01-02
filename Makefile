@@ -63,7 +63,7 @@ check: lint lint-config test-image-names gate test-release race cross dist licen
 	@echo 'check: passed. CI also runs, and this did not:'
 	@echo '  make test-container  needs docker, or nerdctl by ENGINE=nerdctl. CI runs it on arm64 too'
 	@echo '  make release-tag     only the commit of a release passes it, so release.yml runs it'
-	@echo '  integration.yml      needs checkouts of tyto and parliament: scripts/check-tyto.sh, scripts/check-parliament.sh'
+	@echo '  integration.yml      needs checkouts: scripts/check-tyto.sh, check-parliament.sh, check-updraft.sh'
 
 ## build: the roost binary, ./roost, stamped with its version (plain go build falls back to Go's VCS stamp)
 build:

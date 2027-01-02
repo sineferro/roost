@@ -26,7 +26,7 @@ func TestWorkflows(t *testing.T) {
 	repocheck.Open(t, ".").Workflows(t, repocheck.Workflows{
 		Skip: map[string]string{
 			"container.yml":   "it only publishes the image of a release",
-			"integration.yml": "it needs checkouts of tyto and parliament",
+			"integration.yml": "it needs checkouts of tyto, parliament and updraft",
 			"release.yml":     "it only publishes a release",
 		},
 		Except: map[string]string{

@@ -146,12 +146,13 @@ the version that the pinned `sbom-action` picks, and rises with it.
 ## The projects that are built on this roost
 
 What roost changes can break the projects that use it, so each is tried on the change at hand. A script takes the directory with
-the project's source, and `integration.yml` runs both on every pull request and at each push to `main`:
+the project's source, and `integration.yml` runs each on every pull request and at each push to `main`:
 
 | Project | Script | What runs |
 |---|---|---|
 | tyto, its latest release | `scripts/check-tyto.sh DIR` | It is built and vetted on this checkout, by a workspace of its own, and the tests of its packages that import roost |
 | parliament, its latest release | `scripts/check-parliament.sh DIR` | The same. No real node runs |
+| updraft, its latest release | `scripts/check-updraft.sh DIR` | The same. Its pages are held to what its examples print on this roost |
 
 owlet, whose inventory of a host roost sanitizes, is tried from its own side alone, by its `scripts/check-roost.sh`. What roost
 changes in the reading of one shows there, and not here.
