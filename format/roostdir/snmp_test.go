@@ -14,7 +14,7 @@ const snmpStrip = `apiVersion: roost/v1
 kind: SNMPTable
 from: published
 objects:
-  1.3.6.1.1: {name: watts, type: gauge, read: /feed/watts}
+  1.3.6.1.1.0: {name: watts, type: gauge, read: /feed/watts}
 `
 
 func TestSNMPTables(t *testing.T) {
@@ -23,10 +23,10 @@ func TestSNMPTables(t *testing.T) {
 	r, err := roostdir.Open(dir)
 	testkit.Must(t, err)
 	defer r.Close()
-	if s, err := r.SNMPTable("strip"); err != nil || s.Objects["1.3.6.1.1"].Name != "watts" {
+	if s, err := r.SNMPTable("strip"); err != nil || s.Objects["1.3.6.1.1.0"].Name != "watts" {
 		t.Errorf("SNMPTable = %+v, %v", s, err)
 	}
-	const want = "roost: snmp/bad.yaml is not a valid SNMP table: line 5: /objects/1.3.6.1.1/type: not a type of an object"
+	const want = "roost: snmp/bad.yaml is not a valid SNMP table: line 5: /objects/1.3.6.1.1.0/type: not a type of an object"
 	if _, err := r.SNMPTable("bad"); err == nil || err.Error() != want {
 		t.Errorf("SNMPTable = %v, want %q", err, want)
 	}
@@ -43,6 +43,11 @@ func TestCheckSNMPTables(t *testing.T) {
 	testkit.Must(t, err)
 	if len(ch.Notices()) != 0 {
 		t.Errorf("Notices = %q", ch.Notices())
+	}
+	ch, err = checked(t, made(t, map[string]string{"snmp/strip.yaml": strings.Replace(snmpStrip, "1.1.0:", "1.1:", 1)}))
+	testkit.Must(t, err)
+	if n := ch.Notices(); len(n) != 1 || !strings.HasPrefix(n[0], "snmp/strip.yaml: /objects/1.3.6.1.1: ") {
+		t.Errorf("of an OID without .0: %q", n)
 	}
 	for name, files := range map[string]map[string]string{
 		"a table that is refused": {"snmp/strip.yaml": "kind: SNMPTable\n"},

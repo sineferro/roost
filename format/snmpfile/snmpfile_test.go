@@ -9,7 +9,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/sineferro/roost/format/snmpfile"
 )
@@ -38,7 +37,7 @@ func TestTheTableThatWeShip(t *testing.T) {
 		t.Errorf("%+v", table)
 	}
 	cycle := command.Write["3"]
-	if len(cycle) != 2 || cycle[0].Do != "feed-off" || cycle[0].Delay() != 0 || cycle[1].Delay() != 5*time.Second ||
+	if len(cycle) != 2 || cycle[0].Do != "feed-off" || cycle[0].Delay() != 0 || cycle[1].After != snmpfile.AfterCycle ||
 		cycle[1].Body["of"] != "{name}/{index}" {
 		t.Errorf("a cycle: %+v", cycle)
 	}
@@ -107,6 +106,8 @@ func TestRefused(t *testing.T) {
 		"words of a gauge":    {"type: integer, " + column, "type: gauge, " + column, in + "/words: "},
 		"words and times":     {column, column + ", times: 2", in + "/words: "},
 		"words of nothing":    {column, "read: watts, words: {}", in + "/words: "},
+		"a word True":         {"{true: 1}", "{True: 1}", in + "/words: true and false are written small"},
+		"a word FALSE":        {"{true: 1}", "{true: 1, FALSE: 2}", in + "/words: true and false are written small"},
 		"a value too large":   {object, "value: 2147483648", at + "/value: "},
 		"a gauge below none":  {"type: integer, " + object, "type: gauge, value: -1", at + "/value: "},
 		"a value of no OID":   {"type: integer, " + object, "type: oid, value: x", at + "/value: "},
@@ -118,6 +119,7 @@ func TestRefused(t *testing.T) {
 		"no act":              {"[{do: feed-on, body: {of: \"{name}/{index}\"}}]", "[]", in + "/write/1: "},
 		"an act of no word":   {"do: feed-on", "do: \"feed on\"", in + "/write/1/0/do: "},
 		"a time that is none": {"do: feed-on", "after: soon, do: feed-on", in + "/write/1/0/after: "},
+		"a wait of no name":   {"do: feed-on", `after: "{wait}", do: feed-on`, in + "/write/1/0/after: "},
 		"a time before":       {"do: feed-on", "after: -1s, do: feed-on", in + "/write/1/0/after: "},
 		"another placeholder": {"{name}/{index}", "{thing}", in + "/write/1/0/body: "},
 		"a column 0":          {"      1: {name: b", "      0: {name: b", "/tables/1.3.6.1.2/columns/0: "},
@@ -136,5 +138,32 @@ func TestRefused(t *testing.T) {
 				t.Errorf("%v, not %q", err, c.says)
 			}
 		})
+	}
+}
+
+// An object that is there once is at an OID that ends in .0. One that is written out beside another column of its row is a
+// cell of a table, and ends in its index.
+func TestNoticesOfAnOIDWithoutZero(t *testing.T) {
+	text := func(oids ...string) *snmpfile.Table {
+		of := &snmpfile.Table{Objects: map[string]snmpfile.Object{}}
+		for _, o := range oids {
+			of.Objects[o] = snmpfile.Object{}
+		}
+		return of
+	}
+	says := text("1.3.6.1.2.1.1.5", "1.3.6.1.2.1.1.3.0", "1.3.6.1.2.1.1.6").Notices()
+	if len(says) != 2 || !strings.HasPrefix(says[0], "/objects/1.3.6.1.2.1.1.5: ") ||
+		!strings.HasPrefix(says[1], "/objects/1.3.6.1.2.1.1.6: ") {
+		t.Errorf("of scalars without .0: %q", says)
+	}
+	if says := text("1.3.6.1.4.1.32473.2.1.1.7", "1.3.6.1.4.1.32473.2.1.2.7").Notices(); len(says) != 0 {
+		t.Errorf("of the cells of a row: %q", says)
+	}
+}
+
+// A table may wait as long as the thing takes to power-cycle.
+func TestAfterTheCycle(t *testing.T) {
+	if _, err := read(strings.Replace(small, "do: feed-on", `after: "{cycle}", do: feed-on`, 1)); err != nil {
+		t.Error(err)
 	}
 }

@@ -51,7 +51,9 @@ func (v *view) written(o *object, key string) (snmp.Value, bool) {
 	case o.Type == "oid":
 		return objectID(o.Value)
 	case o.Value == "{uptime}":
-		return number(o.Type, float64(v.thing.UpTime/(10*time.Millisecond)), nil)
+		// TimeTicks wrap, where another number of SNMP that is out of range shows its end.
+		ticks := max(v.thing.UpTime/(10*time.Millisecond), 0)
+		return number(o.Type, float64(ticks%(1<<32)), nil)
 	case o.Value == "{index}":
 		// A row that goes by a key has a number only if the key is one.
 		n, err := strconv.ParseInt(key, 10, 64)

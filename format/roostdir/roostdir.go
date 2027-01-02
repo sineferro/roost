@@ -358,7 +358,8 @@ func (r *Roost) Checked() (*Checked, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := r.checkSNMPTables(); err != nil {
+	tableNotices, err := r.checkSNMPTables()
+	if err != nil {
 		return nil, err
 	}
 	plantNotices, err := r.checkPlants()
@@ -389,7 +390,8 @@ func (r *Roost) Checked() (*Checked, error) {
 	if ch != nil {
 		ch.acts, ch.emulated = acts, emulations(names, trees)
 		ch.notices = slices.Concat(r.topNotices(), r.linkNotices(), notices, suiteNotices(table),
-			treeNotices(table, names, trees), standing, apart, plantNotices, shown.notices, idle, r.captureNotices(names, trees))
+			treeNotices(table, names, trees), standing, apart, tableNotices,
+			plantNotices, shown.notices, idle, r.captureNotices(names, trees))
 	}
 	return ch, err
 }

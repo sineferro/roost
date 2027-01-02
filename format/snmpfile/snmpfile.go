@@ -74,16 +74,19 @@ type Rows struct {
 	Columns map[string]Object `yaml:"columns" json:"columns"`
 }
 
+// AfterCycle is the After of an act that is done once the thing's power cycle is over.
+const AfterCycle = "{cycle}"
+
 // Act is one act of the thing's operator, as its schedule takes them. In the texts of Body {name} is the thing's name, {index}
 // the row and {value} the number that was set.
 type Act struct {
-	// After is how long after the request it is done, as 5s, and empty for at once.
+	// After is how long after the request it is done, as 5s, or AfterCycle, and empty for at once.
 	After string         `yaml:"after" json:"after,omitempty"`
 	Do    string         `yaml:"do" json:"do"`
 	Body  map[string]any `yaml:"body" json:"body,omitempty"`
 }
 
-// Delay is After as a time, of a table that was checked.
+// Delay is After as a time, of a table that was checked, and 0 for AfterCycle, which the table does not say.
 func (a Act) Delay() time.Duration {
 	d, _ := time.ParseDuration(a.After)
 	return d
@@ -249,6 +252,8 @@ func (c *checker) object(at string, o Object, column bool) error {
 		return c.Refuse(at+"/times", "a factor above 0 of a number that is read")
 	case o.Words != nil && (o.Read == "" || o.Type != "integer" || o.Times != nil || len(o.Words) == 0):
 		return c.Refuse(at+"/words", "words of an integer that is read, without times")
+	case slices.ContainsFunc([]string{"True", "TRUE", "False", "FALSE"}, func(w string) bool { _, ok := o.Words[w]; return ok }):
+		return c.Refuse(at+"/words", "true and false are written small")
 	case o.Write != nil && (o.Type != "integer" || len(o.Write) == 0):
 		return c.Refuse(at+"/write", "acts by the number that an integer is set to")
 	}
@@ -305,8 +310,8 @@ func (c *checker) writes(at string, write map[string][]Act, column bool) error {
 			switch {
 			case !naming.Valid(a.Do):
 				return c.Refuse(at+"/do", "not the word of an act")
-			case a.After != "" && (err != nil || d <= 0 || d > maxAfter):
-				return c.Refuse(at+"/after", "a time above 0 and at most 1h, as 5s")
+			case a.After != "" && a.After != AfterCycle && (err != nil || d <= 0 || d > maxAfter):
+				return c.Refuse(at+"/after", "a time above 0 and at most 1h, as 5s, or "+AfterCycle)
 			case !bodied(a.Body, placeholders):
 				return c.Refuse(at+"/body", "a text with another placeholder than the place has, or a number that is none")
 			}
@@ -339,4 +344,28 @@ func bodied(v any, placeholders []string) bool {
 		return false
 	}
 	return true
+}
+
+// Notices are what a table that was checked may have and is probably a mistake.
+func (t *Table) Notices() (notices []string) {
+	keys := slices.Sorted(maps.Keys(t.Objects))
+	// The cells of one row that are written out differ in their column alone, right below the entry, which is .1.
+	row := func(key string) string {
+		p := strings.Split(key, ".")
+		if n := len(p); n > 3 && p[n-3] == "1" {
+			return strings.Join(p[:n-2], ".") + " " + p[n-1]
+		}
+		return ""
+	}
+	columns := map[string]int{}
+	for _, key := range keys {
+		columns[row(key)]++
+	}
+	for _, key := range keys {
+		if r := row(key); !strings.HasSuffix(key, ".0") && (r == "" || columns[r] < 2) {
+			at := take.Under("/objects", key)
+			notices = append(notices, at+": the OID does not end in .0, as that of an object there once does")
+		}
+	}
+	return notices
 }

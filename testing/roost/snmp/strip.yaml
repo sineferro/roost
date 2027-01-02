@@ -45,4 +45,4 @@ tables:
         write:
           1: [{do: feed-on, body: {of: "{name}/{index}"}}]
           2: [{do: feed-off, body: {of: "{name}/{index}"}}]
-          3: [{do: feed-off, body: {of: "{name}/{index}"}}, {after: 5s, do: feed-on, body: {of: "{name}/{index}"}}]
+          3: [{do: feed-off, body: {of: "{name}/{index}"}}, {after: "{cycle}", do: feed-on, body: {of: "{name}/{index}"}}]

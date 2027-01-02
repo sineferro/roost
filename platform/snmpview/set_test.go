@@ -3,9 +3,11 @@
 package snmpview_test
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/sineferro/libhootl/net/snmp"
 	"github.com/sineferro/roost/platform/snmpview"
@@ -16,6 +18,7 @@ var errRefused = errors.New("no")
 // operator writes down what it is given. It refuses an act whose body is refuse.
 type operator struct {
 	refuse  string
+	why     error // of a refusal, errRefused where nil
 	fails   error
 	checked int
 	done    []string
@@ -32,7 +35,7 @@ func (o *operator) Check(acts []snmpview.Act) error {
 	o.checked++
 	for _, a := range acts {
 		if string(a.Body) == o.refuse {
-			return errRefused
+			return cmp.Or(o.why, errRefused)
 		}
 	}
 	return nil
@@ -45,7 +48,8 @@ func (o *operator) Do(acts []snmpview.Act) error {
 
 func operated(t *testing.T, o *operator) snmp.View {
 	t.Helper()
-	return compiled(t, stripYAML(t)).View(snmpview.Thing{Name: "r1-a", Document: decoded(t, stripDocument), Operator: o})
+	return compiled(t, stripYAML(t)).View(snmpview.Thing{Name: "r1-a", Document: decoded(t, stripDocument), Operator: o,
+		Cycle: 7 * time.Second})
 }
 
 func set(t *testing.T, at string, v snmp.Value) snmp.Binding {
@@ -68,7 +72,7 @@ func TestSet(t *testing.T) {
 		t.Fatal(err)
 	}
 	same(t, o.done, []string{
-		`0s feed-off {"of":"r1-a/2"}`, `5s feed-on {"of":"r1-a/2"}`, `0s breaker-close {"of":"r1-a/bank1"}`,
+		`0s feed-off {"of":"r1-a/2"}`, `7s feed-on {"of":"r1-a/2"}`, `0s breaker-close {"of":"r1-a/bank1"}`,
 	})
 }
 
@@ -133,18 +137,23 @@ func TestSetRefused(t *testing.T) {
 
 // What the operator will not do is refused at the binding that it will not do by itself.
 func TestSetOperatorRefuses(t *testing.T) {
-	for at, bindings := range [][]snmp.Binding{
-		{set(t, "e.1.3.1.6.1", snmp.Integer(2))},
-		{set(t, "e.1.3.1.6.2", snmp.Integer(2)), set(t, "e.1.3.1.6.1", snmp.Integer(2))},
+	for why, status := range map[error]snmp.Status{
+		errRefused: snmp.StatusInconsistentValue,
+		fmt.Errorf("outlet 1: %w", snmpview.ErrNotWritable): snmp.StatusNotWritable,
 	} {
-		o := &operator{refuse: `{"of":"r1-a/1"}`}
-		commit, err := operated(t, o).Check(bindings)
-		var refused *snmp.SetError
-		if !errors.As(err, &refused) || refused.Status != snmp.StatusInconsistentValue || refused.Index != at || commit != nil {
-			t.Errorf("%v, want inconsistentValue at %d", err, at)
-		}
-		if o.done != nil {
-			t.Errorf("done: %v", o.done)
+		for at, bindings := range [][]snmp.Binding{
+			{set(t, "e.1.3.1.6.1", snmp.Integer(2))},
+			{set(t, "e.1.3.1.6.2", snmp.Integer(2)), set(t, "e.1.3.1.6.1", snmp.Integer(2))},
+		} {
+			o := &operator{refuse: `{"of":"r1-a/1"}`, why: why}
+			commit, err := operated(t, o).Check(bindings)
+			var refused *snmp.SetError
+			if !errors.As(err, &refused) || refused.Status != status || refused.Index != at || commit != nil {
+				t.Errorf("%v: %v, want status %d at %d", why, err, status, at)
+			}
+			if o.done != nil {
+				t.Errorf("done: %v", o.done)
+			}
 		}
 	}
 }

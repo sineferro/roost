@@ -4,12 +4,14 @@ package snmpview
 
 import (
 	"encoding/json"
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/sineferro/libhootl/net/snmp"
+	"github.com/sineferro/roost/format/snmpfile"
 )
 
 // Act is one call of a thing's operator.
@@ -21,6 +23,9 @@ type Act struct {
 	Body json.RawMessage
 }
 
+// ErrNotWritable is what an Operator's Check returns, wrapped or not, for an act on what cannot be written.
+var ErrNotWritable = errors.New("cannot be written")
+
 // Operator is what does the acts of a SET.
 type Operator interface {
 	// Check says whether the acts could be done, all of them, and does none.
@@ -29,8 +34,8 @@ type Operator interface {
 	Do([]Act) error
 }
 
-// Check makes one list of acts of all the bindings. A SET that the operator will not have is inconsistentValue at the first
-// binding that it will not have by itself.
+// Check makes one list of acts of all the bindings. A SET that the operator will not have is refused at the first binding that
+// it will not have by itself: notWritable where it says ErrNotWritable, and else inconsistentValue.
 func (v *view) Check(bindings []snmp.Binding) (func() error, error) {
 	var all []Act
 	each := make([][]Act, len(bindings))
@@ -54,7 +59,11 @@ func (v *view) Check(bindings []snmp.Binding) (func() error, error) {
 		if at < 0 {
 			at = len(each) - 1
 		}
-		return nil, &snmp.SetError{Status: snmp.StatusInconsistentValue, Index: at}
+		status := snmp.StatusInconsistentValue
+		if errors.Is(v.thing.Operator.Check(each[at]), ErrNotWritable) {
+			status = snmp.StatusNotWritable
+		}
+		return nil, &snmp.SetError{Status: status, Index: at}
 	}
 	return func() error { return v.thing.Operator.Do(all) }, nil
 }
@@ -86,7 +95,11 @@ func (v *view) acts(b snmp.Binding) ([]Act, snmp.Status, error) {
 		if err != nil {
 			return nil, 0, err
 		}
-		acts[i] = Act{a.Delay(), a.Do, body}
+		after := a.Delay()
+		if a.After == snmpfile.AfterCycle {
+			after = v.thing.Cycle
+		}
+		acts[i] = Act{after, a.Do, body}
 	}
 	return acts, 0, nil
 }

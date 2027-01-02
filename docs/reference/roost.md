@@ -3924,6 +3924,9 @@ all: it is no maker's MIB, and its numbers are those that RFC 5612 keeps for exa
 An OID is 2 to 128 numbers of 32 bits with dots between them, the first 0 to 2, and no dot in front; that of a table has at
 most 120. None of a file is another's or lies within it. A file has an object or a table at least.
 
+The OID of what is there once ends in `.0`. `roost check` prints a notice of one of `objects` that does not, but for cells of
+a table that are written out: two or more columns of one row, right below an entry `.1`.
+
 <!-- keys snmpfile.Rows -->
 
 | Key | Holds |
@@ -3942,7 +3945,7 @@ most 120. None of a file is another's or lies within it. A file has an object or
 | `read` | a JSON pointer into the thing's document; in a column, from the row, with no `/` in front. What is not there, or null, has no instance |
 | `count` | a pointer to a list or an object whose members are counted, for an `integer` or a `gauge` |
 | `times` | a factor above 0 from what is read to the integer that is shown, by default 1 |
-| `words` | what is read, as text, to the integer that shows it, for an `integer` without `times`: `{true: 1, false: 2}`. A value in no word has no instance |
+| `words` | what is read, as text, to the integer that shows it, for an `integer` without `times`: `{true: 1, false: 2}`. A boolean is read as `true` or `false`, and `True`, `TRUE`, `False` and `FALSE` are refused. A value in no word has no instance |
 | `write` | by the number that an `integer` is set to, 1 to 8 acts. Without it the object is read only, and a number that it does not name is refused |
 
 An object has one of `value`, `read` and `count`. Texts and pointers are at most 255 bytes.
@@ -3953,7 +3956,7 @@ An object has one of `value`, `read` and `count`. Texts and pointers are at most
 |---|---|
 | `do` | the word of an act of the operator, as `feed-off` |
 | `body` | its body. In its texts `{name}` is the thing's name, `{index}` the row of a column and `{value}` the number that was set |
-| `after` | how long after the request it is done, as `5s`, at most `1h`; left out, at once |
+| `after` | how long after the request it is done, as `5s`, at most `1h`, or `"{cycle}"`, the thing's power cycle time, which the program that shows the thing gives; left out, at once |
 
 The acts of one request are done all or none.
 
@@ -3967,11 +3970,12 @@ The acts of one request are done all or none.
 - What is missing, is null, or is of another shape than the type takes has no instance: a number is taken from a number, a
   `text` from a text, an `oid` from a text that is an OID, and a count from a list or an object.
 - A number is multiplied by `times` and then rounded to the nearest, halves away from 0. One out of the type's range shows
-  the end of the range, counters and `{uptime}` too.
+  the end of the range, counters too. `{uptime}` starts over from 0 after 2^32 hundredths of a second, as TimeTicks do.
 - A word is looked for as the text `true` or `false`, as the text itself, or as the number written out.
 - A SET is refused as a whole at its first binding that cannot be done: `notWritable` without `write`, then `wrongType`
   for what is no integer, `wrongValue` for a number that `write` does not name, and `noCreation` where there is no
-  instance. If the operator will not have the acts, it is `inconsistentValue`.
+  instance. If the operator will not have the acts, it is `inconsistentValue`, or `notWritable` where the operator says
+  that what they are for cannot be written.
 
 ## Devices: `devices/*.yaml`
 
@@ -4087,8 +4091,8 @@ A kind's name takes no range. Every kind has `from`, and is held to its ranges w
 | `partNumber` | its part number |
 | `firmware` | the version of its firmware |
 | `outletType` | the type of its outlets, as `IEC_60320_C13` |
-| `switched` | whether its outlets switch, by default not |
-| `cycleSeconds` | s that a power-cycled outlet stays off, 0 to 3600, by default 5: invented. Only with `switched` |
+| `switched` | whether its outlets switch, by default not. Neither Redfish nor SNMP switches an outlet of one that does not |
+| `cycleSeconds` | s that a power-cycled outlet stays off, 0 to 3600, by default 5: invented. Only with `switched`. A table's cycle waits this long with `after: "{cycle}"` |
 | `snmp` | the [SNMP table](#snmp-tables-snmpyaml) by which it is shown, the name of a file of `snmp/` |
 
 The texts of `manage`, and a PDU's `serial` and `label`, are at most 64 bytes of printable characters. The block is under the

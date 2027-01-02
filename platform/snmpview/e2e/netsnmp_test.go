@@ -77,7 +77,10 @@ func serve(t *testing.T, o *operator) string {
 		t.Fatal(err)
 	}
 	a, err := snmp.New(snmp.Config{
-		View:        func() snmp.View { return table.View(snmpview.Thing{Name: "r1-a", Document: document, Operator: o}) },
+		View: func() snmp.View {
+			return table.View(snmpview.Thing{Name: "r1-a", Document: document, Operator: o,
+				Cycle: 5 * time.Second})
+		},
 		Communities: []snmp.Community{{Name: "writes", Write: true}},
 	})
 	if err != nil {

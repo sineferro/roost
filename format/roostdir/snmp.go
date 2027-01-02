@@ -27,8 +27,15 @@ func (r *Roost) SNMPTable(name string) (*snmpfile.Table, error) {
 	})
 }
 
-// checkSNMPTables reads every table. A table has no numbers of a machine, so one that is invented is no notice.
-func (r *Roost) checkSNMPTables() error {
-	return each(r, snmpTables, maxSNMPTables, snmpfile.MaxBytes, maxSNMPTables*snmpfile.MaxBytes, nodeReader(maxRoostNodes),
-		snmpfile.Read, func(string, *snmpfile.Table) error { return nil })
+// checkSNMPTables reads every table and returns what they have that is probably a mistake. A table has no numbers of a
+// machine, so one that is invented is no notice.
+func (r *Roost) checkSNMPTables() (notices []string, err error) {
+	err = each(r, snmpTables, maxSNMPTables, snmpfile.MaxBytes, maxSNMPTables*snmpfile.MaxBytes, nodeReader(maxRoostNodes),
+		snmpfile.Read, func(name string, t *snmpfile.Table) error {
+			for _, says := range t.Notices() {
+				notices = append(notices, snmpTables+"/"+name+".yaml: "+says)
+			}
+			return nil
+		})
+	return notices, err
 }

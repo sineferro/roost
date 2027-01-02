@@ -356,6 +356,7 @@ func TestNumbers(t *testing.T) {
 	}
 }
 
+// TimeTicks wrap, as 500 days do once.
 func TestValuesAsWritten(t *testing.T) {
 	view := compiled(t, `
 apiVersion: roost/v1
@@ -369,7 +370,7 @@ objects:
   1.3.5: {name: e, type: text, value: "unit {name}."}
 `).View(snmpview.Thing{Name: "{uptime}", UpTime: 500 * 24 * time.Hour})
 	same(t, walk(t, view), []string{"1.3.1 integer -7", "1.3.2 counter64 18446744073709551615", "1.3.3 counter 9",
-		"1.3.4 ticks 4294967295", "1.3.5 text unit {uptime}."})
+		"1.3.4 ticks 25032704", "1.3.5 text unit {uptime}."})
 }
 
 // The rows of an object go by their keys, as a text is an index in SNMP: its length and then its bytes.

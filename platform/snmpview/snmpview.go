@@ -26,6 +26,8 @@ type Thing struct {
 	Document any
 	// UpTime is how long the thing has run.
 	UpTime time.Duration
+	// Cycle is how long the thing takes to power-cycle, which an act may wait.
+	Cycle time.Duration
 	// Operator does what a SET asks for. A table that writes nothing needs none.
 	Operator Operator
 }
