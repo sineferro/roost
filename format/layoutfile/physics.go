@@ -119,6 +119,8 @@ type AisleAir struct {
 	// grilles.
 	Leak    float64 `json:"leak"`
 	Opening float64 `json:"opening"`
+	// HoldsTo is the pressure against the room, Pa, up to which the containment stays closed, 0 where it never gives way.
+	HoldsTo float64 `json:"holdsTo,omitempty"`
 	// Depth is how far from the row one that is not contained reaches, 0 for a contained one.
 	Depth float64 `json:"depth,omitempty"`
 }
@@ -170,6 +172,7 @@ type aisleAirForm struct {
 	Leak    *float64 `yaml:"leak"`
 	Opening *float64 `yaml:"opening"`
 	Depth   *float64 `yaml:"depth"`
+	Holds   *float64 `yaml:"holds"`
 }
 
 // taker takes the numbers of one block, and says where they come from.
@@ -311,6 +314,8 @@ func (r *hallReader) physics(f *hallPhysicsForm) error {
 				return refuse(at, "no rack of the row has its "+side+" in the open room")
 			case a.Leak != nil:
 				return refuse(at+"/leak", "a side of a row that is open has no gaps to the room")
+			case a.Holds != nil:
+				return refuse(at+"/holds", "a side of a row that is open has no containment to give way")
 			}
 			written[name], places[name] = a, at
 		}
@@ -331,11 +336,24 @@ func (r *hallReader) physics(f *hallPhysicsForm) error {
 		}
 		return is
 	}
+	// One that is left out never gives way, which is no number to fill in.
+	holds := func(name string, v *float64) float64 {
+		if v == nil {
+			return 0
+		}
+		n := &take.Taker{Invalid: ErrInvalid, At: places[name]}
+		is := n.Above("holds", v, mostAmount)
+		if t.Err == nil {
+			t.Err = n.Err
+		}
+		return is
+	}
 	for _, a := range h.Aisles {
 		w := written[a.Name]
 		p.Aisles = append(p.Aisles, AisleAir{Name: a.Name, Holds: a.Contains, Contained: true,
-			Volume: a.Size[0] * a.Size[1] * a.Size[2] / 1e9,
-			Leak:   number(a.Name, "leak", w.Leak, 0, 0, mostAir), Opening: number(a.Name, "opening", w.Opening, 0, 0, mostAir)})
+			Volume:  a.Size[0] * a.Size[1] * a.Size[2] / 1e9,
+			Leak:    number(a.Name, "leak", w.Leak, 0, 0, mostAir),
+			Opening: number(a.Name, "opening", w.Opening, 0, 0, mostAir), HoldsTo: holds(a.Name, w.Holds)})
 	}
 	backwards := r.backwards()
 	for _, name := range slices.Sorted(maps.Keys(open)) {

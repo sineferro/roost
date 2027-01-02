@@ -13,6 +13,7 @@ type layoutfile.airForm
 
 type layoutfile.aisleAirForm
   depth *float64
+  holds *float64
   leak *float64
   opening *float64
 

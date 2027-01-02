@@ -4,6 +4,7 @@ package layoutfile_test
 
 import (
 	"encoding/json"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -292,6 +293,10 @@ var hallAirChanges = []change{
 		"/physics/aisles/row-1~1rear: no rack of the row has its rear in the open room"},
 	{"a side with gaps", "depth: 600", "leak: 1", "/physics/aisles/row-3~1front/leak: a side of a row that is open has no gaps " +
 		"to the room"},
+	{"gaps that hold nothing", "leak: 1.8, ", "holds: 0, ", "/physics/aisles/hot-1/holds: not above 0"},
+	{"a hold below 0", "leak: 1.8, ", "holds: -1, ", "/physics/aisles/hot-1/holds: not from 0 to 1e+09"},
+	{"a side that holds a pressure", "depth: 600", "holds: 20", "/physics/aisles/row-3~1front/holds: a side of a row that " +
+		"is open has no containment to give way"},
 	{"a side twice", "row-3/front", "row-2/front", "/physics/aisles/row-{1,2}~1front: a name that is there already"},
 	{"gaps below 0", "leak: 1.8", "leak: -1", "/physics/aisles/hot-1/leak: not from 0 to 6e+07"},
 	{"an opening below 0", "opening: 60", "opening: -1", "/physics/aisles/row-{1,2}~1front/opening: not from 0 to 6e+07"},
@@ -311,6 +316,25 @@ func TestHallLayers(t *testing.T) {
 		if h.Physics.Layers != want || slices.ContainsFunc(h.Physics.Filled, of) {
 			t.Errorf("%s: %d layers, filled %v", now, h.Physics.Layers, h.Physics.Filled)
 		}
+	}
+}
+
+// What a containment holds is not filled in: one that says nothing of it never gives way.
+func TestWhatAContainmentHolds(t *testing.T) {
+	text := strings.Replace(airHall, "leak: 1.8, ", "leak: 1.8, holds: 20, ", 1)
+	h, err := files{"pod": text}.hall("pod")
+	testkit.Must(t, err)
+	holds := map[string]float64{}
+	for _, a := range h.Physics.Aisles {
+		if a.HoldsTo != 0 {
+			holds[a.Name] = a.HoldsTo
+		}
+	}
+	if !maps.Equal(holds, map[string]float64{"hot-1": 20}) {
+		t.Errorf("the aisles hold %v", holds)
+	}
+	if slices.ContainsFunc(h.Physics.Filled, func(f layoutfile.Filled) bool { return strings.HasSuffix(f.Place, "/holds") }) {
+		t.Errorf("filled in: %+v", h.Physics.Filled)
 	}
 }
 

@@ -3890,6 +3890,7 @@ physics:
 |---|---|
 | `leak` | of a contained aisle alone: the air through its gaps to the room at 1 Pa, by default 0 |
 | `opening` | the air through its tiles from the floor, or its grilles to the ceiling, at 1 Pa, by default 0 |
+| `holds` | of a contained aisle alone: the pressure against the room, Pa, above 0, up to which its containment stays closed; left out, it never gives way |
 | `depth` | of a side of a row alone: how far from the row its air reaches, in mm, by default 1200 |
 
 Every aisle is there, whether the file names it or not: each contained one, and each side of a row that has a rack in the open
@@ -3900,7 +3901,7 @@ its machines breathe from the rear of their racks than from the front.
 
 A block is refused for a number that is left out where no other can stand for it, or out of range; a coil with both `ua` and
 `watts` and `difference`, or neither; a `drop` in a rack with no `physics`; and in `aisles` for an aisle or a row that the hall
-does not have, a side of a row with no rack in the open room, a `depth` of a contained aisle and a `leak` of a side. What only an
+does not have, a side of a row with no rack in the open room, a `depth` of a contained aisle, a `leak` or `holds` of a side, and a `holds` of 0 or below. What only an
 equation shows, as an exchanger that cannot pass what is said of it, is for the program that has the equations to refuse.
 
 ## SNMP tables: `snmp/*.yaml`
