@@ -249,6 +249,10 @@ sequence and 8 levels deep. The ranges in one stand for at most 4096 names in al
 (`layoutfile.maxNames`), as each thing is compared with all others beside it. A roost has at most 256 racks and 64 halls
 (`roostdir.maxRacks`, `roostdir.maxHalls`).
 
+An SNMP table is at most 64 KiB (`snmpfile.MaxBytes`), with at most 8 Ki YAML nodes, 1024 entries in a mapping or sequence and
+12 levels of nesting (`snmpfile.maxDepth`). A number that is set does at most 8 acts (`snmpfile.maxActs`), and a roost has at
+most 64 tables (`roostdir.maxSNMPTables`).
+
 A plant is at most 64 KiB (`plantfile.MaxBytes`) with the YAML bounds of a layout, and the names of its ranges are at most
 65536 in all, as many as a large site has things. A range that pairs is expanded once, however many entries it is paired with. A
 roost has at most 64 plants (`roostdir.maxPlants`). What stands in a plant is at most 65536 units (`plantfile.maxUnits`), each

@@ -1,0 +1,38 @@
+# The formats this package reads: each file, the keys of the types it decodes into, the forms of the types that
+# decode themselves, the free nodes, and the closed word lists its checks hold. A test holds it to the code.
+# Rewrite it with: go test -tags testhooks -run '^TestRoostSchema$' -update
+
+file snmp/*.yaml kind SNMPTable reader yaml type snmpfile.Table
+
+type snmpfile.Act
+  after string
+  body map[string]any
+  do string
+
+type snmpfile.Object
+  count string
+  name string
+  read string
+  times *float64
+  type string
+  value string
+  words map[string]int32
+  write map[string][]snmpfile.Act
+
+type snmpfile.Rows
+  columns map[string]snmpfile.Object
+  each string
+  name string
+
+type snmpfile.Table
+  apiVersion string
+  from string
+  kind string
+  objects map[string]snmpfile.Object
+  tables map[string]snmpfile.Rows
+
+node snmpfile.Act.body: the body of the act, as the thing's operator takes it
+
+words SNMPTable objects.*.type: counter counter64 gauge integer oid text ticks
+words SNMPTable tables.*.columns.*.type: counter counter64 gauge integer oid text ticks
+words every file from: data-sheet fitted invented measured published read-off-a-figure

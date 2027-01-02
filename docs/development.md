@@ -30,6 +30,7 @@ Formats, those of the files of a roost or a capture under `format/`:
 - `format/roostdir`: a roost's layout, its goldens and its digest, and the check of all that one holds.
 - `format/machinefile`, `format/scenariofile`, `format/seriesfile`, `format/toolfile`: a machine, a scenario, a series and a tool as their files hold
   them, and what each means.
+- `format/snmpfile`: the tables by which a simulated thing is shown by SNMP, as `snmp/<name>.yaml` says them.
 - `format/plantfile`: what feeds, cools and caps a site, as `plants/<name>.yaml` says it. It works out nothing.
 - `format/layoutfile`: where things are in a machine, a rack and a hall, as files say it and as readers want it. It knows no
   platform, and is told the parts of one.
@@ -186,7 +187,7 @@ by line, and run the test again without `-update`: a file that changes twice is 
 | Commands, settings and exit codes in `docs/reference/` | `go test ./cmd/roost -run '^TestReferences$' -update` |
 | What the physics of the test roost comes to | `go test -tags testhooks ./format/roostdir -run '^TestPhysicsStandsStill$' -update` |
 | The capability reference | `go test ./platform -run '^TestCapabilityReference$' -update` |
-| The schemas of a roost's files | `go test -tags testhooks ./format/{layoutfile,machinefile,plantfile,roostdir,scenariofile,seriesfile,toolfile} ./platform ./platform/profile ./platform/physics -run '^TestRoostSchema$' -update` |
+| The schemas of a roost's files | `go test -tags testhooks ./format/{layoutfile,machinefile,plantfile,roostdir,scenariofile,seriesfile,snmpfile,toolfile} ./platform ./platform/profile ./platform/physics -run '^TestRoostSchema$' -update` |
 
 Five more pages are written by hand and held to the code by a test:
 

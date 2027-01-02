@@ -36,6 +36,7 @@ machines/<machine>.yaml                      a machine: the oracle a test builds
 racks/<rack>.yaml                            a rack: the machines in its units, its manifolds, its door (optional)
 halls/<hall>.yaml                            a hall: its rows of racks, its contained aisles and its pods (optional)
 devices/<device>.yaml                        a thing with physics that is no emulated machine (optional)
+snmp/<table>.yaml                            what a thing of a site shows by SNMP (optional)
 plants/<plant>.yaml                          what feeds, cools and caps a site (optional)
 scenarios/<scenario>.yaml                    a scenario: steps run against every machine that has what it needs
 tools/<tool>.yaml                            a tool under test: how it is built or found, run, and what it writes
@@ -184,7 +185,8 @@ profile and `ipmi` in a controller set. [The IPMI guide][tyto: ipmi.md] says wha
 | a layout, a rack or a hall | 64 KiB, and 4096 names that its ranges stand for |
 | a device | 64 KiB, and 4096 names that its ranges stand for |
 | a plant | 64 KiB, and 65536 names that its ranges stand for |
-| racks, halls, devices, plants | 256, 64, 256 and 64 files |
+| an SNMP table | 64 KiB, nested at most 12 deep, 1 to 8 acts for a number that is set |
+| racks, halls, devices, plants, SNMP tables | 256, 64, 256, 64 and 64 files |
 | sanitizer rule files | 64 files of 256 KiB each, and 16 named by one family |
 | starts one check admits | 1024: one for each bundle, and one for each other bundle that a scenario starts a machine on |
 | captures that sets list beside their primary | 1024, each a start more |
@@ -3901,6 +3903,59 @@ A block is refused for a number that is left out where no other can stand for it
 does not have, a side of a row with no rack in the open room, a `depth` of a contained aisle and a `leak` of a side. What only an
 equation shows, as an exchanger that cannot pass what is said of it, is for the program that has the equations to refuse.
 
+## SNMP tables: `snmp/*.yaml`
+
+`kind: SNMPTable`, one file for each table. A table says which objects a thing of a simulation shows by SNMP: which
+member of the thing's JSON document each shows, and what setting it does. It knows no kind of thing. The one that reads it
+gives it the document and does the acts, so what an operator can do, a table can offer. `roost check` reads every table.
+
+The [test roost](../../testing/roost)'s `snmp/strip.yaml` is a strip with switched outlets. It is invented, objects and
+all: it is no maker's MIB, and its numbers are those that RFC 5612 keeps for examples.
+
+<!-- keys snmpfile.Table -->
+
+| Key | Holds |
+|---|---|
+| `from` | required |
+| `objects` | by OID, what is there once: the whole OID of the instance, as `1.3.6.1.2.1.1.5.0` |
+| `tables` | by OID, what has rows |
+
+An OID is 2 to 128 numbers of 32 bits with dots between them, the first 0 to 2, and no dot in front; that of a table has at
+most 120. None of a file is another's or lies within it. A file has an object or a table at least.
+
+<!-- keys snmpfile.Rows -->
+
+| Key | Holds |
+|---|---|
+| `name` | a name, which nothing else of the file has |
+| `each` | a JSON pointer to a list, whose rows count from 1, or to an object, whose rows go by their keys |
+| `columns` | by column number from 1, each an object. The instance of column c and row i is at the table's OID, then .1.c.i |
+
+<!-- keys snmpfile.Object -->
+
+| Key | Holds |
+|---|---|
+| `name` | required: a name, which nothing else of the file has |
+| `type` | `integer`, `gauge`, `counter`, `counter64`, `ticks`, `text` or `oid` |
+| `value` | what is shown as it is written. In it `{name}` is the thing's name, and in a column `{index}` is the row. Of ticks it may be `{uptime}` |
+| `read` | a JSON pointer into the thing's document; in a column, from the row, with no `/` in front. What is not there, or null, has no instance |
+| `count` | a pointer to a list or an object whose members are counted, for an `integer` or a `gauge` |
+| `times` | a factor above 0 from what is read to the integer that is shown, by default 1 |
+| `words` | what is read, as text, to the integer that shows it, for an `integer` without `times`: `{true: 1, false: 2}`. A value in no word has no instance |
+| `write` | by the number that an `integer` is set to, 1 to 8 acts. Without it the object is read only, and a number that it does not name is refused |
+
+An object has one of `value`, `read` and `count`. Texts and pointers are at most 255 bytes.
+
+<!-- keys snmpfile.Act -->
+
+| Key | Holds |
+|---|---|
+| `do` | the word of an act of the operator, as `feed-off` |
+| `body` | its body. In its texts `{name}` is the thing's name, `{index}` the row of a column and `{value}` the number that was set |
+| `after` | how long after the request it is done, as `5s`, at most `1h`; left out, at once |
+
+The acts of one request are done all or none.
+
 ## Devices: `devices/*.yaml`
 
 `kind: Device`, a file for each thing that has physics and is no emulated machine, such as a server that only takes its place in
@@ -4824,7 +4879,7 @@ $ echo $?
 ### Digests
 
 The digest is the SHA-256, in hex, of the roost's tracked content: `roost.yaml`, and every file and link under
-`devices`, `families`, `goldens`, `halls`, `machines`, `plants`, `platforms`, `racks`, `sanitizer`, `scenarios` and `tools`.
+`devices`, `families`, `goldens`, `halls`, `machines`, `plants`, `platforms`, `racks`, `sanitizer`, `scenarios`, `snmp` and `tools`.
 Names that start with `.` are left out, as the layout skips them, but within a tool's source directory, whose build copies them. Each file counts by its
 name below the roost and its bytes, and each link by its name and the name it holds, never what it reaches. So a change to
 a file that is not tracked content, and that a link among it leads to, changes no digest: `roost check` prints a notice of
