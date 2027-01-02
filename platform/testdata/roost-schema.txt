@@ -56,6 +56,13 @@ type physics.coolantForm
   tells map[string]string inline omitempty
   walls *float64 inline omitempty
 
+type physics.curveForm
+  falls *float64 omitempty
+  inlet [][]float64 omitempty
+  of []string omitempty
+  parts [][]float64 omitempty
+  rises *float64 omitempty
+
 type physics.feedForm
   share *float64 omitempty
   tells map[string]string omitempty
@@ -65,6 +72,7 @@ type physics.intakeForm
   stops *float64
 
 type physics.moverForm
+  curve *physics.curveForm omitempty
   from string omitempty
   in string omitempty
   rotation *float64 omitempty
@@ -79,6 +87,7 @@ type physics.partForm
   busy *float64 omitempty
   cap string omitempty
   clockExponent *float64 omitempty
+  die *float64 omitempty
   draw string omitempty
   foul string omitempty
   from string omitempty

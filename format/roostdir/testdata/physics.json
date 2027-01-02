@@ -1262,7 +1262,33 @@
     "from": "invented",
     "movers": [
       {
+        "curve": {
+          "byLimit": true,
+          "falls": 0.005,
+          "inlet": [
+            {
+              "speed": 0.2,
+              "temperature": 23
+            },
+            {
+              "speed": 0.7,
+              "temperature": 41
+            }
+          ],
+          "of": [
+            "cpu1",
+            "cpu2",
+            "gpu1",
+            "gpu2",
+            "gpu3",
+            "gpu4",
+            "nic1",
+            "nic2"
+          ],
+          "rises": 0.02
+        },
         "filled": [
+          "curve",
           "still"
         ],
         "from": "invented",
@@ -1271,7 +1297,33 @@
         "while": "host.power"
       },
       {
+        "curve": {
+          "byLimit": true,
+          "falls": 0.005,
+          "inlet": [
+            {
+              "speed": 0.2,
+              "temperature": 23
+            },
+            {
+              "speed": 0.7,
+              "temperature": 41
+            }
+          ],
+          "of": [
+            "cpu1",
+            "cpu2",
+            "gpu1",
+            "gpu2",
+            "gpu3",
+            "gpu4",
+            "nic1",
+            "nic2"
+          ],
+          "rises": 0.02
+        },
         "filled": [
+          "curve",
           "still"
         ],
         "from": "invented",
@@ -1280,7 +1332,33 @@
         "while": "host.power"
       },
       {
+        "curve": {
+          "byLimit": true,
+          "falls": 0.005,
+          "inlet": [
+            {
+              "speed": 0.2,
+              "temperature": 23
+            },
+            {
+              "speed": 0.7,
+              "temperature": 41
+            }
+          ],
+          "of": [
+            "cpu1",
+            "cpu2",
+            "gpu1",
+            "gpu2",
+            "gpu3",
+            "gpu4",
+            "nic1",
+            "nic2"
+          ],
+          "rises": 0.02
+        },
         "filled": [
+          "curve",
           "still"
         ],
         "from": "invented",
@@ -1289,7 +1367,33 @@
         "while": "host.power"
       },
       {
+        "curve": {
+          "byLimit": true,
+          "falls": 0.005,
+          "inlet": [
+            {
+              "speed": 0.2,
+              "temperature": 23
+            },
+            {
+              "speed": 0.7,
+              "temperature": 41
+            }
+          ],
+          "of": [
+            "cpu1",
+            "cpu2",
+            "gpu1",
+            "gpu2",
+            "gpu3",
+            "gpu4",
+            "nic1",
+            "nic2"
+          ],
+          "rises": 0.02
+        },
         "filled": [
+          "curve",
           "still"
         ],
         "from": "invented",

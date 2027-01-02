@@ -1748,6 +1748,7 @@ A stream has the name of one in `layout.yaml`, and then need not say what it is 
 | `foul` | 1 | the signal of how fouled the part's sink or plate is, as by dust, or how badly it sits: it multiplies `within` and divides `passes`, one of which it stands beside. 1 is clean, and what is below 1 is taken for that; left out it is always clean. `toAir` stays as it is |
 | `toAir` | W/K | what the body gives to the air around the machine at any flow, the second path of a part on a cold plate; 0. A part with neither this nor a flow warms for ever |
 | `share` | 1 | the part of its stream that comes to the place; left out, a stage shares all of the stream evenly. All places of a stage have one, or none |
+| `die` | J/K | the heat that the die and its package take to warm by a degree, 0.01 to 1e6: they stand `within` of the body away from it, and the sensor reads them. It goes with `stores` and a `within` above 0. Left out, the sensor is warmer than the body at once by what the draw does over `within` |
 | `behind` | | the movers whose flow comes to the place first. Left out, where the stream has `walls`, they are those that the boxes of the layout put before or after it |
 | `tells` | | the signals that are told `temperature`, C, where the part's sensor is; `inlet`, C, of what comes to it; `power`, W; `clock`, 0 to 1 |
 
@@ -1758,11 +1759,46 @@ A stream has the name of one in `layout.yaml`, and then need not say what it is 
 | `from` | | as that of the block |
 | `turning` | W | what it draws at full speed beyond `still`, by the cube of the speed; required |
 | `still` | W | what it draws at any speed; 0 |
-| `speed` | 1 | the signal of its speed, 0 to 1, which is no duty; left out it is 1 |
+| `speed` | 1 | the signal of its speed, 0 to 1, which is no duty; left out, its `curve` sets it |
+| `curve` | | the speed by temperatures, [below](#the-curve-of-a-mover); not beside `speed` |
 | `rotation` | 1/min | its full speed; required where that is told |
 | `while` | | as that of a part |
 | `in` | | the supply that it is in: it stands while that has failed or has no feed, and turns on if a limit took that off. One supply for all that the key stands for, or a range with one for each, in their order |
 | `tells` | | the signals that are told `rotation`, 1/min, and `power`, W |
+
+#### The curve of a mover
+
+A mover with no `speed` turns as fast as the temperatures ask. Each line of its curve wants a speed, straight from point to
+point and flat outside them, and the fan takes the most of them.
+
+```yaml
+movers:
+  "fan{1..4}":
+    turning: 24
+    curve:
+      inlet: [[23, 0.2], [41, 0.7]]
+      parts: [[50, 0.2], [85, 1]]
+      of: ["gpu{1..4}"]
+      rises: 0.02
+      falls: 0.005
+```
+
+<!-- keys physics.curveForm -->
+
+| Key | Unit | Holds |
+|---|---|---|
+| `inlet` | C, 1 | points of a temperature and a speed, by what the sensor at the inlet shows. 1 to 16, temperatures from -40 to 150 and rising, speeds from 0.05 to 1 and not falling |
+| `parts` | C, 1 | the same, by the sensor of each part of `of`. A curve has `inlet`, `parts` or both. Not of a device none of whose parts has a body |
+| `of` | | 1 to 64 parts of the block that have `stores`, each once, by name or range; with `parts`. Left out it is all with a body |
+| `rises` | 1/s | how much of full speed it may speed up in a second, 1e-4 to 10; 0.02 |
+| `falls` | 1/s | how much it may slow down in a second, 1e-4 to 10; 0.005 |
+
+The curves of a block that follow parts have to be one and the same.
+
+A mover that states neither `speed` nor `curve` has a default curve, and is marked as filled in: 0.2 of full speed up to
+23 C at the inlet, straight to 0.7 at 41 C. A fan in the air of the machine, but not one `in` a supply, also follows each
+part with a body, by a line that who simulates it draws from the part's `limit`. A pump, a mover in a coolant, has no default
+curve and turns at full speed. Nobody measured the default `rises` and `falls`.
 
 <!-- keys physics.supplyForm -->
 

@@ -178,6 +178,9 @@ type Part struct {
 	Leaks     float64 `json:"leaks"`
 	LeaksFrom float64 `json:"leaksFrom"`
 	Body      Body    `json:"body"`
+	// Die is in J/K, of the part alone where Body is of its sink: it stands within of Body away from it, and the sensor reads
+	// it. 0 for a part whose sensor is where its body is.
+	Die float64 `json:"die"`
 	// 0 to 1, or W where Busy is 1 by a draw; W; not 0 while work is set up on it
 	Load  string `json:"load"`
 	Cap   string `json:"cap"`
@@ -194,13 +197,37 @@ type Mover struct {
 	Source
 	Name string `json:"name"`
 	// W
-	Still    float64           `json:"still"`
-	Turning  float64           `json:"turning"`
-	Rotation float64           `json:"rotation"` // revolutions per minute at full speed
-	Speed    string            `json:"speed"`    // 0 to 1; "" for one that always turns at full speed
-	While    string            `json:"while"`    // as that of a Part
-	In       string            `json:"in"`       // the name of the supply that it is in, "" for none
-	Tells    map[string]string `json:"tells"`
+	Still    float64 `json:"still"`
+	Turning  float64 `json:"turning"`
+	Rotation float64 `json:"rotation"` // revolutions per minute at full speed
+	Speed    string  `json:"speed"`    // 0 to 1; "" for one that no signal sets
+	// Curve is what sets the speed of a mover with no Speed, nil for one with, and for one of a coolant that states none and
+	// so always turns at full speed.
+	Curve *Curve            `json:"curve"`
+	While string            `json:"while"` // as that of a Part
+	In    string            `json:"in"`    // the name of the supply that it is in, "" for none
+	Tells map[string]string `json:"tells"`
+}
+
+// Curve is the speed of a mover by temperatures: the most that any of its lines wants. A line goes straight from point to
+// point, and is flat outside them.
+type Curve struct {
+	// Inlet goes by what the device's sensor at the inlet shows, nil for a curve that does not.
+	Inlet []CurvePoint `json:"inlet"`
+	// Parts goes by the sensor of each part of Of, nil for a curve that does not, and where ByLimit is true.
+	Parts []CurvePoint `json:"parts"`
+	// ByLimit is true of a curve whose line for a part goes by that part's limit, which who simulates it draws.
+	ByLimit bool     `json:"byLimit"`
+	Of      []string `json:"of"`
+	// Rises and Falls are how much of full speed the speed may go up and down in a second.
+	Rises float64 `json:"rises"`
+	Falls float64 `json:"falls"`
+}
+
+// CurvePoint is a speed at a temperature, in C and from 0 to 1.
+type CurvePoint struct {
+	Temperature float64 `json:"temperature"`
+	Speed       float64 `json:"speed"`
 }
 
 // Supply is a power supply.
