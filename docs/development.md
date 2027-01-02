@@ -112,8 +112,8 @@ what is built:
 - `functional / release (amd64)`: the binary for the container image, the licenses, and the image
 - `functional / release (arm64)`: the binary of each other target, the licenses, and the image
 
-The jobs of `unit` keep every test's events, as `go test -json`, for two weeks as the artifacts `test-timings` and `race-timings`,
-from a run that failed too.
+The jobs of `unit` keep every test's events, as `go test -json`, for two weeks as the artifacts `timings-unit-tests` and
+`timings-unit-race`, from a run that failed too. The job `ci` records from them where the time of the run went.
 `JSONDIR=<dir>` keeps them of a run of your own.
 
 A release starts with a pushed tag, `vX.Y.Z`. `release.yml` re-runs no test, but refuses unless the tagged commit is on
