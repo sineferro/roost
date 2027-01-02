@@ -31,6 +31,8 @@ Formats, those of the files of a roost or a capture under `format/`:
 - `format/machinefile`, `format/scenariofile`, `format/seriesfile`, `format/toolfile`: a machine, a scenario, a series and a tool as their files hold
   them, and what each means.
 - `format/snmpfile`: the tables by which a simulated thing is shown by SNMP, as `snmp/<name>.yaml` says them.
+- `platform/snmpview`: a thing shown through such a table, as libhootl's SNMP agent takes it; its test in
+  `platform/snmpview/e2e` uses the programs of net-snmp, and skips where they are not.
 - `format/plantfile`: what feeds, cools and caps a site, as `plants/<name>.yaml` says it. It works out nothing.
 - `format/layoutfile`: where things are in a machine, a rack and a hall, as files say it and as readers want it. It knows no
   platform, and is told the parts of one.

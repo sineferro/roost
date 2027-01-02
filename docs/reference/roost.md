@@ -3956,6 +3956,22 @@ An object has one of `value`, `read` and `count`. Texts and pointers are at most
 
 The acts of one request are done all or none.
 
+### What an agent sees
+
+`platform/snmpview` shows a thing through its table; the program that does so gives it the document and does the acts.
+
+- A row of a list has its place, from 1, as its index. A row of an object has its key, as SNMP writes a text as an index:
+  its length and then its bytes. A key that would make an OID of more than 128 parts has no row. `{index}` is the place or
+  the key, and of an `integer` or a `gauge` a key that is no number has no instance.
+- What is missing, is null, or is of another shape than the type takes has no instance: a number is taken from a number, a
+  `text` from a text, an `oid` from a text that is an OID, and a count from a list or an object.
+- A number is multiplied by `times` and then rounded to the nearest, halves away from 0. One out of the type's range shows
+  the end of the range, counters and `{uptime}` too.
+- A word is looked for as the text `true` or `false`, as the text itself, or as the number written out.
+- A SET is refused as a whole at its first binding that cannot be done: `notWritable` without `write`, then `wrongType`
+  for what is no integer, `wrongValue` for a number that `write` does not name, and `noCreation` where there is no
+  instance. If the operator will not have the acts, it is `inconsistentValue`.
+
 ## Devices: `devices/*.yaml`
 
 `kind: Device`, a file for each thing that has physics and is no emulated machine, such as a server that only takes its place in
