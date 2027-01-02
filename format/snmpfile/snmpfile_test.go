@@ -86,6 +86,8 @@ func TestRefused(t *testing.T) {
 		"a zero in front":     {"1.3.6.1.1:", "1.3.06:", "not an OID"},
 		"one part":            {"1.3.6.1.1:", "\"1\":", "not an OID"},
 		"a root of 3":         {"1.3.6.1.1:", "3.1:", "not an OID"},
+		"a second part of 40": {"1.3.6.1.1:", "1.40:", "not an OID"},
+		"129 parts":           {"1.3.6.1.1:", "1.3" + strings.Repeat(".1", 127) + ":", "not an OID"},
 		"a part past 32 bits": {"1.3.6.1.1:", "1.3.4294967296:", "not an OID"},
 		"one in another":      {"1.3.6.1.1:", "1.3.6.1.2.7:", "within"},
 		"one of a table":      {"1.3.6.1.1:", "1.3.6.1.2:", "within"},

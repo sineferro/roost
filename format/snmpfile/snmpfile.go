@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sineferro/libhootl/net/snmp"
 	"github.com/sineferro/roost/format/layoutfile"
 	"github.com/sineferro/roost/format/naming"
 	"github.com/sineferro/roost/internal/take"
@@ -138,9 +139,9 @@ func (t *Table) Check() error {
 		}
 	}
 	// Sorted, what lies within another follows it.
-	slices.SortStableFunc(all, func(a, b placed) int { return slices.Compare(a.oid, b.oid) })
+	slices.SortStableFunc(all, func(a, b placed) int { return a.oid.Compare(b.oid) })
 	for i := 1; i < len(all); i++ {
-		if under := all[i-1].oid; len(all[i].oid) >= len(under) && slices.Equal(all[i].oid[:len(under)], under) {
+		if under := all[i-1].oid; len(all[i].oid) >= len(under) && all[i].oid[:len(under)].Compare(under) == 0 {
 			return c.Refuse(all[i].at, "an OID that is another's, or within it")
 		}
 	}
@@ -148,28 +149,18 @@ func (t *Table) Check() error {
 }
 
 type placed struct {
-	oid []uint64
+	oid snmp.OID
 	at  string
 }
 
-// oid is the parts of an OID in its one form, or nil: numbers of 32 bits with dots between them, two at least.
-func oid(text string, most int) []uint64 {
-	parts := strings.SplitN(text, ".", most+1)
-	if len(parts) < 2 || len(parts) > most {
+// oid is an OID in the one form that a file may have, or nil: as net/snmp writes it, with two parts at least and a root
+// that a message can carry.
+func oid(text string, most int) snmp.OID {
+	o, err := snmp.ParseOID(text)
+	if err != nil || o.String() != text || len(o) < 2 || len(o) > most || o[0] > 2 || o[0] < 2 && o[1] > 39 {
 		return nil
 	}
-	out := make([]uint64, len(parts))
-	for i, p := range parts {
-		n, err := strconv.ParseUint(p, 10, 32)
-		if err != nil || strconv.FormatUint(n, 10) != p {
-			return nil
-		}
-		out[i] = n
-	}
-	if out[0] > 2 || out[0] < 2 && out[1] > 39 {
-		return nil
-	}
-	return out
+	return o
 }
 
 func (c *checker) name(at, name string) error {
