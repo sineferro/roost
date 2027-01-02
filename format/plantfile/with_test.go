@@ -54,6 +54,7 @@ func fromRoost(t *testing.T) plantfile.Lookup {
 			d.Parts = []physics.Part{{Name: "gpu1", Busy: 700, Load: "load"}, {Name: "cpu1", Idle: 150}}
 		case "gpu-node":
 			d.Parts = []physics.Part{{Name: "gpu1", Busy: 700}}
+			d.Air.Streams = []physics.Stream{{Name: "upper", Full: 0.5}}
 		case "sealed-leaf":
 			d.Parts = []physics.Part{{Name: "asic", Busy: 1, Load: "load"}}
 		case "sealed-cdu":

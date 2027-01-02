@@ -172,8 +172,10 @@ func TestCurveRefuses(t *testing.T) {
 		{"a die that stores nothing", "gpu1: {idle: 1}", "gpu1: {idle: 1, die: 1}", "/parts/gpu1/die: with no stores"},
 		{"too small a die", "within: 1}", "within: 1, die: 0.001}", "/parts/board/die: not from 0.01 to 1e+06"},
 		{"too large a die", "within: 1}", "within: 1, die: 2e6}", "/parts/board/die: not from 0.01 to 1e+06"},
-		{"curves that differ", "}}}, parts", "}}, fan2: {turning: 1}}, parts",
+		{"curves that differ", "}}}, parts", "}}, fan2: {turning: 1, curve: {parts: [[50, 0.3]], of: [board]}}}, parts",
 			"/movers/fan2/curve: follows parts by another curve than fan1 does"},
+		{"the default curve differs", "}}}, parts", "}}, fan2: {turning: 1}}, parts",
+			"/movers/fan2/curve: left out, so it has the default curve, and that follows parts by another than fan1 does"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			d, err := resolve(t, c.in(t, base), machine(nil))
@@ -193,4 +195,11 @@ func TestCurveRefuses(t *testing.T) {
 			device(t, change{old: "}}}, parts", now: now}.in(t, base), nil)
 		})
 	}
+	t.Run("the same parts in another order", func(t *testing.T) {
+		two := strings.Replace(base, "of: [board]", "of: [gpu1, board]", 1)
+		two = strings.Replace(two, "gpu1: {idle: 1}", "gpu1: {idle: 1, stores: 1, within: 1}", 1)
+		other := "}}, fan2: {turning: 1, curve: {inlet: [[20, 0.2], [40, 0.7]], parts: [[50, 0.2], [85, 1]], " +
+			"of: [board, gpu1]}}}, parts"
+		device(t, change{old: "}}}, parts", now: other}.in(t, two), nil)
+	})
 }

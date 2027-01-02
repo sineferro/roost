@@ -38,6 +38,8 @@ const (
 	// J/(m3 K) of air at 20 C or so, and of water.
 	airPerDegree, waterPerDegree = 1206, 4.17e6
 	mostHeight                   = 20_000 // mm
+	// Below this a height is most likely one in metres.
+	leastHeight = 10
 )
 
 // lines are the lines that a feed, a PDU and a bank may be on.
@@ -191,6 +193,18 @@ func (r *reader) airHandlerKind(t *take.Taker, f airHandlerKindForm) AirHandlerK
 		k.Stores = t.Above("stores", f.Stores, mostAmount)
 	} else {
 		k.Stores = t.May("stores", nil, stores, 0, mostAmount)
+		// A coil that was refused has said why, and that stays what is told.
+		if !(stores > 0 && stores <= mostAmount) {
+			t.Fail("coil", "the metal that it stores by default, 60 s of its UA, is not above 0 and at most 1e9")
+		}
+	}
+	for _, h := range []struct {
+		key string
+		mm  float64
+	}{{"draws", k.Draws}, {"blows", k.Blows}} {
+		if h.mm > 0 && h.mm < leastHeight {
+			r.p.Notices = append(r.p.Notices, t.At+"/"+h.key+": below 10, and heights are in mm")
+		}
 	}
 	return k
 }

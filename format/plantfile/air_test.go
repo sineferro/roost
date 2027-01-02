@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/sineferro/roost/format/plantfile"
+	"github.com/sineferro/roost/platform/physics"
 )
 
 // probed is the sealed plant with the probes of text, stood and resolved.
@@ -182,5 +183,71 @@ func TestProbeReads(t *testing.T) {
 				t.Errorf("%v, not %q", err, c.says)
 			}
 		})
+	}
+}
+
+// A device that no air passes has no flow of it to read.
+func TestFlowOfDevices(t *testing.T) {
+	for device, says := range map[string]string{"n1/node-1": "", "t1/tray-1": "/probes/a/reads: no flow is read of a device"} {
+		_, err := probed(t, "  a: {device: "+device+", reads: flow}")
+		if says == "" && err != nil || says != "" && (err == nil || !strings.Contains(err.Error(), says)) {
+			t.Errorf("of %s: %v", device, err)
+		}
+	}
+}
+
+// One that is told from outside is moved air through by its face alone.
+func TestFlowOfOutside(t *testing.T) {
+	stands := &plantfile.Stands{Outside: true, Devices: map[string]plantfile.StandDevice{
+		"x": {Platform: "sealed-leaf", StandSlot: plantfile.StandSlot{Feeds: []string{"power"}}}}}
+	for _, faced := range []bool{true, false} {
+		lookup := altered(t, nil, "sealed-leaf")
+		platform := lookup.Platform
+		lookup.Platform = func(name string) (*physics.Device, error) {
+			d, err := platform(name)
+			if err == nil {
+				if d.Air.Face = nil; faced {
+					d.Air.Face = &physics.Face{Total: physics.Passage{Full: 1, Stops: 100}}
+				}
+			}
+			return d, err
+		}
+		_, err := resolveBy(t, lookup, stands, append(slices.Clone(noJobs),
+			"# What stands there", "probes: {a: {device: x, reads: flow}}\n# ")...)
+		if faced != (err == nil) || err != nil && !strings.Contains(err.Error(), "/probes/a/reads: no flow is read") {
+			t.Errorf("with a face %t: %v", faced, err)
+		}
+	}
+}
+
+// The default of what a coil's metal stores is held to the range of one that is written.
+func TestStoresOutOfRange(t *testing.T) {
+	for _, ua := range []string{"0.001", "2e7"} {
+		_, err := readPlant(head + "kinds: {airHandlers: {crah: {from: invented, flow: 120, coil: {ua: " + ua +
+			", flow: 100, water: 20}}}}\n")
+		if !errors.Is(err, plantfile.ErrInvalid) || !strings.Contains(err.Error(), "/coil: the metal that it stores by default") {
+			t.Errorf("a UA of %s: %v", ua, err)
+		}
+	}
+}
+
+// A height below 10 mm is most likely one in metres.
+func TestHeightsInMetres(t *testing.T) {
+	for heights, want := range map[string]string{"draws: 2.4, blows: 0.3": "draws blows", "draws: 10, blows: 0": ""} {
+		const kind = "kinds: {airHandlers: {crah: {from: published, flow: 120, coil: {ua: 900, flow: 100, water: 20}, "
+		p, err := readPlant(head + kind + heights + "}}}\n")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var said []string
+		for _, n := range p.Notices {
+			if key, ok := strings.CutPrefix(n, "/kinds/airHandlers/crah/"); ok {
+				key, _, _ = strings.Cut(key, ":")
+				said = append(said, key)
+			}
+		}
+		if got := strings.Join(said, " "); got != want {
+			t.Errorf("%s: notices of %q, not %q: %q", heights, got, want, p.Notices)
+		}
 	}
 }

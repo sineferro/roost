@@ -260,5 +260,5 @@ words Plant feeds.*.line: L1 L1-L2 L2 L2-L3 L3 L3-L1
 words Plant kinds.loops.*.coolant: pg25 water
 words Plant loops.*.hold: flow pressure speed
 words Plant probes.*.reads: flow pressure temperature
-words Plant probes.*.side: ceiling door floor front rear return supply
+words Plant probes.*.side: ceiling cooled door floor front inlet outlet rear return supply
 words every file from: data-sheet fitted invented measured published read-off-a-figure

@@ -113,6 +113,8 @@ func (r *resolver) followed(at string, texts []string) ([]string, error) {
 	if len(out) > maxFollowed {
 		return nil, many
 	}
+	// In one order, so that the same parts named in another make no other curve.
+	slices.Sort(out)
 	return out, nil
 }
 
@@ -132,7 +134,8 @@ func (r *resolver) curves() error {
 	var first *Mover
 	for i := range r.d.Movers {
 		m := &r.d.Movers[i]
-		if m.Curve == nil && m.Speed == "" && !r.stands[m.Name].coolant {
+		left := m.Curve == nil && m.Speed == "" && !r.stands[m.Name].coolant
+		if left {
 			m.Curve = &Curve{Inlet: []CurvePoint{{idleInlet, idleSpeed}, {loudInlet, loudestWith}}, Rises: rises, Falls: falls}
 			// The fan of a supply goes by the inlet alone.
 			if m.In == "" {
@@ -146,7 +149,11 @@ func (r *resolver) curves() error {
 		case first == nil:
 			first = m
 		case !reflect.DeepEqual(first.Curve, c):
-			return refuse(r.movers[m.Name].at+"/curve", "follows parts by another curve than "+first.Name+" does")
+			why := "follows parts by another curve than " + first.Name + " does"
+			if left {
+				why = "left out, so it has the default curve, and that follows parts by another than " + first.Name + " does"
+			}
+			return refuse(r.movers[m.Name].at+"/curve", why)
 		}
 	}
 	return nil
