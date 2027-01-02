@@ -3,9 +3,14 @@
 package plantfile
 
 import (
+	"errors"
 	"fmt"
+	"github.com/sineferro/roost/format/naming"
+	"github.com/sineferro/roost/format/snmpfile"
 	"math"
 	"slices"
+	"strings"
+	"unicode"
 
 	"github.com/sineferro/roost/format/layoutfile"
 	"github.com/sineferro/roost/internal/take"
@@ -139,6 +144,9 @@ func (r *reader) breaker(t *take.Taker, f breakerForm) Breaker {
 
 func (r *reader) pduKind(t *take.Taker, f pduKindForm) PDUKind {
 	k := PDUKind{From: r.from(t, f.From, true), Breaker: f.Breaker}
+	if f.Manage != nil {
+		k.Manage = r.manage(t, f.Manage)
+	}
 	k.Rating = r.guards(t, f.Breaker, f.Rating)
 	if f.Volts != nil {
 		k.Volts = t.Must("volts", f.Volts, 0, 1e6)
@@ -318,4 +326,57 @@ func (r *reader) kinds(f *plantForm) (err error) {
 	}
 	k.Capping, err = kinds(r, "capping", from.Capping, r.cappingKind)
 	return err
+}
+
+// maxTold is the most bytes of a text by which a thing tells what it is.
+const maxTold = 64
+
+// told is a text of printable characters, or nothing.
+func told(t *take.Taker, key, text string) string {
+	if len(text) > maxTold || strings.ContainsFunc(text, func(r rune) bool { return !unicode.IsPrint(r) }) {
+		t.Fail(key, "not at most 64 bytes of printable characters")
+	}
+	return text
+}
+
+// cycle is the s that a power-cycled outlet stays off where its kind does not say, and mostCycle the most that it may say.
+const cycle, mostCycle = 5, 3600
+
+func (r *reader) manage(t *take.Taker, f *manageForm) *Manage {
+	m := &Manage{Maker: told(t, "manage/maker", f.Maker), Model: told(t, "manage/model", f.Model),
+		PartNumber: told(t, "manage/partNumber", f.PartNumber), Firmware: told(t, "manage/firmware", f.Firmware),
+		OutletType: told(t, "manage/outletType", f.OutletType), Switched: f.Switched, SNMP: f.SNMP}
+	switch {
+	case f.Switched:
+		m.CycleSeconds = t.May("manage/cycleSeconds", f.CycleSeconds, cycle, 0, mostCycle)
+	case f.CycleSeconds != nil:
+		t.Fail("manage/cycleSeconds", "only outlets that switch are power-cycled")
+	}
+	if f.SNMP != "" {
+		keep(t, r.table(t.At+"/manage/snmp", f.SNMP))
+	}
+	return m
+}
+
+// table takes the SNMP table of a name into the plant.
+func (r *reader) table(at, name string) error {
+	if r.p.SNMP[name] != nil {
+		return nil
+	}
+	find := r.p.lookup.SNMP
+	if find == nil || !naming.Valid(name) {
+		return r.Refuse(at, "no table of that name")
+	}
+	table, err := find(name)
+	switch {
+	case errors.Is(err, layoutfile.ErrAbsent):
+		return r.Refuse(at, "no table of that name")
+	case err != nil:
+		return err
+	}
+	if r.p.SNMP == nil {
+		r.p.SNMP = map[string]*snmpfile.Table{}
+	}
+	r.p.SNMP[name] = table
+	return nil
 }

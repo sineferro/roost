@@ -3,6 +3,7 @@
 package roostdir
 
 import (
+	"github.com/sineferro/roost/format/snmpfile"
 	"maps"
 	"math"
 	"slices"
@@ -81,6 +82,12 @@ func (r *Roost) plantLookup(theirs *error) plantfile.Lookup {
 			}
 			return l.platforms[0].Physics, nil
 		}),
+		SNMP: below(theirs, func(name string) (*snmpfile.Table, error) {
+			if err := there(snmpTables + "/" + name + ".yaml"); err != nil {
+				return nil, err
+			}
+			return r.SNMPTable(name)
+		}),
 	}
 }
 
@@ -90,7 +97,7 @@ func (r *Roost) checkPlants() (notices []string, err error) {
 	lookup := r.plantLookup(&theirs)
 	// Each hall, device and platform is found once for all plants.
 	lookup.Hall, lookup.Device = once(lookup.Hall), once(lookup.Device)
-	lookup.Platform = once(lookup.Platform)
+	lookup.Platform, lookup.SNMP = once(lookup.Platform), once(lookup.SNMP)
 	err = each(r, plants, maxPlants, plantfile.MaxBytes, maxPlants*plantfile.MaxBytes, nodeReader(maxRoostNodes),
 		func(data []byte, shared *yamlfile.Reader) (*plantfile.File, error) {
 			return plantfile.Read(data, shared, lookup)

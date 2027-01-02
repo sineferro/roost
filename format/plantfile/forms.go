@@ -37,12 +37,24 @@ type breakerForm struct {
 }
 
 type pduKindForm struct {
-	From    string     `yaml:"from"`
-	Breaker string     `yaml:"breaker"`
-	Rating  *float64   `yaml:"rating"`
-	Volts   *float64   `yaml:"volts"`
-	Outlets *int       `yaml:"outlets"`
-	Banks   []bankForm `yaml:"banks"`
+	From    string      `yaml:"from"`
+	Breaker string      `yaml:"breaker"`
+	Rating  *float64    `yaml:"rating"`
+	Volts   *float64    `yaml:"volts"`
+	Outlets *int        `yaml:"outlets"`
+	Banks   []bankForm  `yaml:"banks"`
+	Manage  *manageForm `yaml:"manage"`
+}
+
+type manageForm struct {
+	Maker        string   `yaml:"maker"`
+	Model        string   `yaml:"model"`
+	PartNumber   string   `yaml:"partNumber"`
+	Firmware     string   `yaml:"firmware"`
+	OutletType   string   `yaml:"outletType"`
+	Switched     bool     `yaml:"switched"`
+	CycleSeconds *float64 `yaml:"cycleSeconds"`
+	SNMP         string   `yaml:"snmp"`
 }
 
 type bankForm struct {
@@ -153,9 +165,11 @@ type generatorForm struct {
 }
 
 type pduForm struct {
-	Kind string `yaml:"kind"`
-	On   string `yaml:"on"`
-	Line string `yaml:"line"`
+	Kind   string `yaml:"kind"`
+	On     string `yaml:"on"`
+	Line   string `yaml:"line"`
+	Serial string `yaml:"serial"`
+	Label  string `yaml:"label"`
 }
 
 type loopForm struct {

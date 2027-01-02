@@ -126,7 +126,7 @@ func (p *File) With(s *Stands) (*Plant, error) {
 	}
 	b.out = &Plant{APIVersion: yamlfile.APIVersion, Kind: "Plant", Outside: s.Outside, Kinds: p.Kinds,
 		Feeds: p.Feeds, PDUs: p.PDUs, Loops: map[string]PlantLoop{}, Halls: map[string]PlantHall{}, Capping: p.Capping,
-		Jobs: p.Jobs, Probes: p.Probes, Stands: map[string]PlacedRack{}, Units: map[string]Unit{},
+		Jobs: p.Jobs, Probes: p.Probes, SNMP: p.SNMP, Stands: map[string]PlacedRack{}, Units: map[string]Unit{},
 		Racks: map[string]*layoutfile.Rack{}, Platforms: map[string]*physics.Device{}, Devices: map[string]*physics.Device{},
 		Filled: slices.Clone(p.Filled)}
 	for name, l := range p.Loops {

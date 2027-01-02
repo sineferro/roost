@@ -4059,6 +4059,23 @@ A kind's name takes no range. Every kind has `from`, and is held to its ranges w
 | `volts` | V between a line and neutral, 0 to 1e6; without it no amperes are told |
 | `outlets` | 1 to 1000; or `banks`, never both |
 | `banks` | the banks, 1000 outlets at most in all |
+| `manage` | what the PDU says of itself to those who manage it; without it nothing |
+
+<!-- keys plantfile.manageForm -->
+
+| Key | Holds |
+|---|---|
+| `maker` | its maker |
+| `model` | its model |
+| `partNumber` | its part number |
+| `firmware` | the version of its firmware |
+| `outletType` | the type of its outlets, as `IEC_60320_C13` |
+| `switched` | whether its outlets switch, by default not |
+| `cycleSeconds` | s that a power-cycled outlet stays off, 0 to 3600, by default 5: invented. Only with `switched` |
+| `snmp` | the [SNMP table](#snmp-tables-snmpyaml) by which it is shown, the name of a file of `snmp/` |
+
+The texts of `manage`, and a PDU's `serial` and `label`, are at most 64 bytes of printable characters. The block is under the
+kind's `from`.
 
 <!-- keys plantfile.bankForm -->
 
@@ -4202,6 +4219,8 @@ One of `unit`, `common` and `pump.falls` has to hold back the flow. `unit` and `
 | `kind` | its kind; required. A PDU is a feed, whose name no feed has |
 | `on` | the feed or outlet that it hangs on |
 | `line` | the line of that feed that it is on |
+| `serial` | its serial number; without it none is shown. A range pairs with that of the name |
+| `label` | what its user calls it; a range pairs with that of the name |
 
 <!-- keys plantfile.loopForm -->
 
@@ -4352,14 +4371,15 @@ as many loops as it has circuits, in the order of their names. A cooled door nee
 
 ### A plant resolved
 
-`roost plant NAME --json` prints a plant with what stands in it as one JSON object, with the numbers of all that it names: halls
-with the racks that are there, the air of the open aisles beside those, the pods with their rows or racks, each file of a rack and each
-kind of device once, and each unit with its feeds and loops. Each cord on a PDU has its outlet by number. The names of keys are
-those above. Under `platforms` and `devices` the physics are in SI units, under the keys of a hardware file's `physics` where it
-has one: a stream's stages are `past`, and a part, mover or supply is named in its `name`. What the file does not have is said
-under a key of its own, as `filled`, `silent`, and the `body` of what stores heat. It is at most 16 MiB and 65536 units. A
-program that takes one from another is refused what it does not know, a member in another case or twice, and what no plant of a
-roost comes to. Each refusal names its place as a JSON pointer.
+`roost plant NAME --json` prints a plant with what stands in it as one JSON object, with the numbers of all that it names:
+halls with the racks that are there, the air of the open aisles beside those, the pods with their rows or racks, each file of
+a rack and each kind of device once, each unit with its feeds and loops, and under `snmp` the tables that kinds of PDUs name,
+by name. Each cord on a PDU has its outlet by number. The names of keys are those above. Under `platforms` and `devices` the
+physics are in SI units, under the keys of a hardware file's `physics` where it has one: a stream's stages are `past`, and a
+part, mover or supply is named in its `name`. What the file does not have is said under a key of its own, as `filled`,
+`silent`, and the `body` of what stores heat. It is at most 16 MiB and 65536 units. A program that takes one from another is
+refused what it does not know, a member in another case or twice, and what no plant of a roost comes to. Each refusal names
+its place as a JSON pointer.
 
 A plant is refused for a name that is not there, a circle of feeds or loops, two things on one outlet or more cords than a PDU has
 outlets, a number left out where no other can stand for it or out of range, and a hall that the roost does not have or that says

@@ -11,6 +11,7 @@ import (
 	"github.com/sineferro/libhootl/encoding/numbered"
 	"github.com/sineferro/roost/format/layoutfile"
 	"github.com/sineferro/roost/format/naming"
+	"github.com/sineferro/roost/format/snmpfile"
 	"github.com/sineferro/roost/internal/take"
 	"github.com/sineferro/roost/platform/physics"
 	"github.com/sineferro/roost/yamlfile"
@@ -44,9 +45,11 @@ type Lookup struct {
 	Hall     func(name string) (*layoutfile.Hall, error)
 	Device   func(name string) (*physics.Device, error)
 	Platform func(name string) (*physics.Device, error)
+	// SNMP gives a table of snmp/. It may be nil where there are none.
+	SNMP func(name string) (*snmpfile.Table, error)
 }
 
-// Read reads a plant. Only Hall of the lookup is asked now; With asks the rest.
+// Read reads a plant. Only Hall and SNMP of the lookup are asked now; With asks the rest.
 func Read(data []byte, shared *yamlfile.Reader, lookup Lookup) (*File, error) {
 	var f plantForm
 	r := newReader(lookup)

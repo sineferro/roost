@@ -17,6 +17,7 @@ import (
 // FuzzRead reads whatever it is given: it is refused in the words for that, or it comes to a plant that JSON can carry.
 func FuzzRead(f *testing.F) {
 	f.Add([]byte(full))
+	f.Add([]byte(managed))
 	files, _ := filepath.Glob("../../testing/roost/plants/*.yaml")
 	for _, file := range files {
 		data, err := os.ReadFile(file)

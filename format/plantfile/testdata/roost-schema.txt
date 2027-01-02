@@ -132,15 +132,28 @@ type plantfile.lossForm
   efficiency [][]float64
   rated *float64
 
+type plantfile.manageForm
+  cycleSeconds *float64
+  firmware string
+  maker string
+  model string
+  outletType string
+  partNumber string
+  snmp string
+  switched bool
+
 type plantfile.pduForm
   kind string
+  label string
   line string
   on string
+  serial string
 
 type plantfile.pduKindForm
   banks []plantfile.bankForm
   breaker string
   from string
+  manage *plantfile.manageForm
   outlets *int
   rating *float64
   volts *float64

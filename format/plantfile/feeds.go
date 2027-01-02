@@ -166,7 +166,8 @@ func (r *reader) feed(t *take.Taker, f feedForm, p pair) Feed {
 }
 
 func (r *reader) pdu(t *take.Taker, f pduForm, p pair) PDU {
-	out := PDU{Kind: f.Kind, On: p.of("on", f.On), Line: line(t, "line", f.Line)}
+	out := PDU{Kind: f.Kind, On: p.of("on", f.On), Line: line(t, "line", f.Line),
+		Serial: told(t, "serial", p.of("serial", f.Serial)), Label: told(t, "label", p.of("label", f.Label))}
 	if _, ok := r.p.Kinds.PDUs[f.Kind]; !ok {
 		t.Fail("kind", "no kind of PDU")
 	}

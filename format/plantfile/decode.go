@@ -8,6 +8,7 @@ import (
 	"encoding/json/jsontext"
 	jsonv2 "encoding/json/v2"
 	"errors"
+	"github.com/sineferro/roost/format/snmpfile"
 	"io"
 	"maps"
 	"reflect"
@@ -178,6 +179,18 @@ func (p *Plant) held() error {
 		return invalid("/platforms", "more kinds of things than a plant may have")
 	case len(p.Devices) > maxHeld:
 		return invalid("/devices", "more kinds of things than a plant may have")
+	case len(p.SNMP) > maxHeld:
+		return invalid("/snmp", "more kinds of things than a plant may have")
+	}
+	for _, name := range slices.Sorted(maps.Keys(p.SNMP)) {
+		t, at := p.SNMP[name], take.Under("/snmp", name)
+		if t == nil {
+			return invalid(at, "left out")
+		}
+		var e *fault.Error
+		if err := t.Check(); errors.As(err, &e) {
+			return invalid(at+e.At, e.Why)
+		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(p.Halls)) {
 		h, at := p.Halls[name], take.Under("/halls", name)+"/room"
@@ -300,6 +313,12 @@ func (p *Plant) again() (*Plant, error) {
 		Hall:     func(name string) (*layoutfile.Hall, error) { return p.room(name) },
 		Device:   func(name string) (*physics.Device, error) { return found(p.Devices, name) },
 		Platform: func(name string) (*physics.Device, error) { return found(p.Platforms, name) },
+		SNMP: func(name string) (*snmpfile.Table, error) {
+			if t := p.SNMP[name]; t != nil {
+				return t, nil
+			}
+			return nil, layoutfile.ErrAbsent
+		},
 	})
 	r.Names = take.NewNames(ErrInvalid, maxNames)
 	if err := r.resolve(&f); err != nil {

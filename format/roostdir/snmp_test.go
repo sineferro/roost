@@ -58,3 +58,24 @@ func TestCheckSNMPTables(t *testing.T) {
 		t.Errorf("two tables where one is allowed: %v", err)
 	}
 }
+
+// A plant's PDUs name tables of the roost. One that is refused is refused as its own file.
+func TestPlantNamesATable(t *testing.T) {
+	const plant = `apiVersion: roost/v1
+kind: Plant
+kinds: {pdus: {strip: {from: published, outlets: 2, manage: {snmp: strip}}}}
+pdus: {p1: {kind: strip}}
+`
+	if _, err := checked(t, made(t, map[string]string{"plants/p.yaml": plant, "snmp/strip.yaml": snmpStrip})); err != nil {
+		t.Fatal(err)
+	}
+	for want, files := range map[string]map[string]string{
+		"plants/p.yaml is not a valid plant": {"plants/p.yaml": plant},
+		"snmp/strip.yaml is not a valid SNMP table": {"plants/p.yaml": plant,
+			"snmp/strip.yaml": strings.Replace(snmpStrip, "gauge", "float", 1)},
+	} {
+		if _, err := checked(t, made(t, files)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%v, not %q", err, want)
+		}
+	}
+}

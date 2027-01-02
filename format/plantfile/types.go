@@ -2,7 +2,10 @@
 
 package plantfile
 
-import "github.com/sineferro/roost/format/layoutfile"
+import (
+	"github.com/sineferro/roost/format/layoutfile"
+	"github.com/sineferro/roost/format/snmpfile"
+)
 
 // The units are those of the physics of racks and halls: m3/min of air, l/min of coolant and water, C, K, W, W/K, J/K, V, Pa,
 // kPa, l, mm and s. A reference to a thing is its name, a range taken apart; "" is the mains for a feed, and none elsewhere.
@@ -17,6 +20,8 @@ type File struct {
 	Capping map[string]Capping `json:"capping,omitempty"`
 	Jobs    map[string]Job     `json:"jobs,omitempty"`
 	Probes  map[string]Probe   `json:"probes,omitempty"`
+	// SNMP are the tables that the kinds of PDUs name, by name.
+	SNMP map[string]*snmpfile.Table `json:"snmp,omitempty"`
 	// Stands is what the file says stands where, nil where it says nothing.
 	Stands *Stands `json:"stands,omitempty"`
 	// Filled are the numbers that the file leaves out, by their places, in order. They are nobody's, so they are invented.
@@ -55,6 +60,22 @@ type PDUKind struct {
 	Volts   float64 `json:"volts,omitempty"` // between a line and neutral, 0 for none told
 	Outlets int     `json:"outlets,omitempty"`
 	Banks   []Bank  `json:"banks,omitempty"`
+	// Manage is nil for a PDU that says nothing of how it is managed.
+	Manage *Manage `json:"manage,omitempty"`
+}
+
+// Manage is what a kind of PDU says of itself to those who manage it.
+type Manage struct {
+	Maker      string `json:"maker,omitempty"`
+	Model      string `json:"model,omitempty"`
+	PartNumber string `json:"partNumber,omitempty"`
+	Firmware   string `json:"firmware,omitempty"`
+	OutletType string `json:"outletType,omitempty"`
+	// Switched says whether its outlets switch, and CycleSeconds is how long one that is power-cycled stays off.
+	Switched     bool    `json:"switched"`
+	CycleSeconds float64 `json:"cycleSeconds,omitempty"`
+	// SNMP names a table of the plant's SNMP, empty for none.
+	SNMP string `json:"snmp,omitempty"`
 }
 
 // Bank is some outlets behind one breaker. Outlets are numbered from 1, bank by bank.
@@ -190,6 +211,9 @@ type PDU struct {
 	Kind string `json:"kind"`
 	On   string `json:"on,omitempty"`
 	Line string `json:"line,omitempty"`
+	// Serial and Label are what this one is known by, empty for none.
+	Serial string `json:"serial,omitempty"`
+	Label  string `json:"label,omitempty"`
 }
 
 // Water is what a facility gives.
